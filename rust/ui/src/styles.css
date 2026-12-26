@@ -1368,6 +1368,10 @@ textarea {
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
 }
 
+.nf-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
 .nf-range:focus-visible {
   outline: var(--nf-focus-width) solid var(--accent-focus);
   outline-offset: 2px;

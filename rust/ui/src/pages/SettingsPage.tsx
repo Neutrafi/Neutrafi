@@ -518,7 +518,7 @@ function AppearancePanel() {
             disabled={!nativeGlass}
             aria-describedby="transparency-reason"
             aria-valuetext={transparency === 0 ? 'Solid' : `${transparency} of 100`}
-            className="nf-range mt-2 disabled:cursor-not-allowed disabled:opacity-45"
+            className="nf-range mt-2"
             style={{ ['--range-progress' as string]: `${transparency}%` }}
             data-testid="transparency-slider"
           />
