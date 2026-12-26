@@ -157,3 +157,31 @@ fn help_says_how_to_open_the_app_and_describes_every_argument() {
     let command = <crate::cli::Cli as clap::CommandFactory>::command();
     assert_eq!(silent(&command, ""), Vec::<String>::new());
 }
+
+/// The app opens the file, so it needs a path that does not depend on the
+/// folder of the terminal.
+#[test]
+fn a_backup_command_sends_an_absolute_path_and_is_no_shortcut() {
+    for (name, is_save) in [("save", true), ("restore", false)] {
+        let args = ["neutrafi", "backup", name, "my.neutrafi-backup", "--json"];
+        let cli = super::parse(&args).expect("parse");
+        let super::super::Command::Backup { command } = cli.command else {
+            panic!("a backup command");
+        };
+        assert!(command.json());
+        let action = command.into_action().expect("action");
+        let path = match &action {
+            Action::BackupSave { path } if is_save => path,
+            Action::BackupRestore { path } if !is_save => path,
+            other => panic!("{other:?}"),
+        };
+        let here = std::env::current_dir().expect("folder");
+        assert_eq!(std::path::Path::new(path), here.join("my.neutrafi-backup"));
+        assert_eq!(action.validate(), Ok(()));
+        assert!(parse_action_command(&format!("backup {name} my.neutrafi-backup")).is_err());
+    }
+    let relative = Action::BackupSave {
+        path: "my.neutrafi-backup".to_string(),
+    };
+    assert!(relative.validate().is_err());
+}

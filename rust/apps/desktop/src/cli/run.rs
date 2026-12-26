@@ -1,8 +1,8 @@
 use super::{
     control_ipc, launch_hidden, plain_action_change, plain_app_list, plain_output_list,
-    plain_profile_list, plain_status, volume_line, Action, AppCommand, ClientError, Duration,
-    EffectCommand, Instant, OutputCommand, Parser, Path, PathBuf, ProfileCommand, Query, StateArg,
-    Subcommand, Value, VolumeCommand,
+    plain_profile_list, plain_status, volume_line, Action, AppCommand, BackupCommand, ClientError,
+    Duration, EffectCommand, Instant, OutputCommand, Parser, Path, PathBuf, ProfileCommand, Query,
+    StateArg, Subcommand, Value, VolumeCommand,
 };
 use serde_json::json;
 
@@ -142,6 +142,11 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: AppCommand,
     },
+    /// Save a backup file, or restore one.
+    Backup {
+        #[command(subcommand)]
+        command: BackupCommand,
+    },
     /// Show the running app's main window.
     ///
     /// Starts Neutrafi if it is not running.
@@ -190,6 +195,7 @@ impl Command {
             Command::Volume { command } => command.json(),
             Command::Profile { command } => command.json(),
             Command::App { command } => command.json(),
+            Command::Backup { command } => command.json(),
             Command::Effect { command } => command.json(),
             Command::Tools { command } => command.json(),
             Command::Open | Command::Quit => false,
@@ -237,6 +243,8 @@ impl Command {
             Command::Open => Ok(Action::WindowShow),
             Command::Quit => Ok(Action::AppQuit),
             Command::Status { .. } => Err("queries are not actions".to_string()),
+            // A key press must not replace settings or a file.
+            Command::Backup { .. } => Err("backup commands are not actions".to_string()),
             Command::Tools { .. } => Err("tools are not actions".to_string()),
             Command::Effect { .. } => Err("effect commands are not actions".to_string()),
         }
@@ -270,6 +278,10 @@ impl Cli {
             Command::Effect { command } => match command.run() {
                 Ok(()) => 0,
                 Err(error) => emit_error(&error, json),
+            },
+            Command::Backup { command } => match command.into_action() {
+                Ok(action) => run_cli_action(action, json),
+                Err(message) => emit_error(&CliError::new("invalid_params", message), json),
             },
             Command::Quit => emit_quit(),
             command => run_cli_action(command.into_action().expect("action command"), json),

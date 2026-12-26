@@ -200,6 +200,10 @@
     "allow-mics-set-default",
     "allow-mics-remember-input",
     "allow-mics-import",
+    "allow-backup-save",
+    "allow-backup-open",
+    "allow-backup-open-dropped",
+    "allow-backup-restore",
     "allow-log-ui-error"
   ]
 }

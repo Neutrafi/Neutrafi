@@ -1,4 +1,4 @@
-use super::{Action, Cli, OsString, Parser, Subcommand, ValueEnum};
+use super::{Action, Cli, OsString, Parser, PathBuf, Subcommand, ValueEnum};
 use clap::{CommandFactory, FromArgMatches};
 
 /// Parse the command part of a `[shortcuts]` entry with the same CLI grammar.
@@ -209,6 +209,62 @@ impl AppCommand {
         match self {
             Self::List { json } | Self::Volume { json, .. } | Self::Mute { json, .. } => *json,
         }
+    }
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum BackupCommand {
+    /// Save profiles, EQs, microphone files and settings to one file.
+    ///
+    /// The file is not encrypted. An existing file is replaced.
+    ///
+    /// Starts Neutrafi hidden in the tray if it is not running.
+    Save {
+        /// Where to save, for example `studio.neutrafi-backup`.
+        file: PathBuf,
+        /// Print JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Bring in what is in a backup file.
+    ///
+    /// No sound here is replaced, and the app settings of the file replace the
+    /// ones here. Neutrafi saves a backup of this computer first.
+    ///
+    /// Starts Neutrafi hidden in the tray if it is not running.
+    Restore {
+        /// The backup file.
+        file: PathBuf,
+        /// Print JSON.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+impl BackupCommand {
+    pub(super) fn json(&self) -> bool {
+        match self {
+            Self::Save { json, .. } | Self::Restore { json, .. } => *json,
+        }
+    }
+
+    /// The app opens the file, and its working directory is another one.
+    pub(super) fn into_action(self) -> Result<Action, String> {
+        let absolute = |file: PathBuf| {
+            std::path::absolute(&file)
+                .map_err(|error| format!("{} is no path: {error}", file.display()))?
+                .into_os_string()
+                .into_string()
+                .map_err(|_| "the path has characters that are no text".to_string())
+        };
+        Ok(match self {
+            Self::Save { file, .. } => Action::BackupSave {
+                path: absolute(file)?,
+            },
+            Self::Restore { file, .. } => Action::BackupRestore {
+                path: absolute(file)?,
+            },
+        })
     }
 }
 

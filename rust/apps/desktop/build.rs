@@ -190,6 +190,10 @@ const APP_COMMANDS: &[&str] = &[
     "mics_set_default",
     "mics_remember_input",
     "mics_import",
+    "backup_save",
+    "backup_open",
+    "backup_open_dropped",
+    "backup_restore",
     "log_ui_error",
 ];
 

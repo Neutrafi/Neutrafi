@@ -58,6 +58,11 @@ pub enum Action {
     AppMuteOff { app: String },
     #[serde(rename = "app.mute.toggle")]
     AppMuteToggle { app: String },
+    /// Absolute paths: the app has another working directory than the terminal.
+    #[serde(rename = "backup.save")]
+    BackupSave { path: String },
+    #[serde(rename = "backup.restore")]
+    BackupRestore { path: String },
     #[serde(rename = "window.show")]
     WindowShow,
     #[serde(rename = "app.quit")]
@@ -87,6 +92,8 @@ impl Action {
             Self::AppMuteOn { .. } => "app.mute.on",
             Self::AppMuteOff { .. } => "app.mute.off",
             Self::AppMuteToggle { .. } => "app.mute.toggle",
+            Self::BackupSave { .. } => "backup.save",
+            Self::BackupRestore { .. } => "backup.restore",
             Self::WindowShow => "window.show",
             Self::AppQuit => "app.quit",
         }
@@ -94,7 +101,10 @@ impl Action {
 
     /// Whether the action reads or changes a device on its way.
     fn needs_devices(&self) -> bool {
-        !matches!(self, Self::WindowShow | Self::AppQuit)
+        !matches!(
+            self,
+            Self::WindowShow | Self::AppQuit | Self::BackupSave { .. } | Self::BackupRestore { .. }
+        )
     }
 
     /// Validate parameters at the control-socket boundary.
@@ -137,6 +147,12 @@ impl Action {
             Self::AppVolume { app, percent } => {
                 check_target("app", app)?;
                 check_app_percent(*percent)
+            }
+            Self::BackupSave { path } | Self::BackupRestore { path } => {
+                let absolute = std::path::Path::new(path).is_absolute();
+                absolute
+                    .then_some(())
+                    .ok_or("the path must be absolute".to_string())
             }
             Self::VolumeSet { percent } => check_percent(*percent),
             Self::VolumeUp { step } | Self::VolumeDown { step } => check_step(*step),
@@ -585,6 +601,8 @@ pub async fn execute_action(app: &AppHandle, action: Action) -> Result<Value, Co
                 device_commands::set_app_muted_target(app.clone(), target.clone(), None).await?;
             app_change_result(&state, &target)
         }
+        Action::BackupSave { path } => crate::sync::backup::save_to(app, path).await,
+        Action::BackupRestore { path } => crate::sync::backup::restore_from(app, path).await,
         Action::WindowShow => {
             crate::tray::open_main(app, None, None, None);
             Ok(Value::Null)
