@@ -5,12 +5,12 @@ use super::*;
 
 /// Beside each saved room profile: what the designer needs to re-design
 /// toward another room target without measuring again.
-pub(super) const DESIGN_INPUT_FILE: &str = "design-input.json";
+pub(crate) const DESIGN_INPUT_FILE: &str = "design-input.json";
 
 /// Designer input saved with a room profile.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct StoredDesignInput {
+pub(crate) struct StoredDesignInput {
     pub(super) analysis: RoomAnalysis,
     pub(super) caps: RoomCaps,
     pub(super) correct_level: bool,

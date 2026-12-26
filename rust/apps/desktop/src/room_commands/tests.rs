@@ -223,6 +223,26 @@ fn sloped_points(slope_db_per_oct: f64) -> Vec<RoomPoint> {
         .collect()
 }
 
+/// A saved room with its recordings, for the tests of other modules.
+pub(crate) fn save_room(app_data: &Path, store: &ProfileStore, name: &str) -> Profile {
+    save_room_profile_blocking(
+        app_data.to_path_buf(),
+        store.clone(),
+        save_request(name, None),
+    )
+    .expect("save")
+    .profile
+}
+
+/// The person chooses another target for the room.
+pub(crate) fn change_room(app_data: &Path, store: &ProfileStore, id: &str) -> Profile {
+    let target = RoomTargetSpec {
+        preset: RoomTargetPreset::CinemaSmall,
+        ..RoomTargetSpec::default()
+    };
+    apply_target_blocking(app_data, store, id, target).expect("change")
+}
+
 fn saved_simulated_room(temp: &TempDir, store: &ProfileStore) -> RoomSaveResult {
     let analysis = simulated();
     let design = design_for(&analysis);

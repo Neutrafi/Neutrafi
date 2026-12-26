@@ -67,12 +67,16 @@ fn a_deleted_file_leaves_the_choices_and_the_oldest_becomes_the_default() {
             .remember_input(input.to_string(), Some(id.to_string()))
             .unwrap();
     }
+    assert!(store.is_chosen("c") && store.is_chosen("b") && !store.is_chosen("a"));
     store.delete("c").unwrap();
     let list = store.list().unwrap();
     assert_eq!(ids(&list), ["a", "b"]);
     assert_eq!(list.default_id.as_deref(), Some("a"));
     assert_eq!(list.by_input.len(), 1);
     assert!(matches!(store.delete("c"), Err(MicStoreError::NotFound)));
+
+    store.move_choices("b", "a").unwrap();
+    assert_eq!(store.list().unwrap().by_input["scarlett"], "a");
 }
 
 #[test]

@@ -13,7 +13,8 @@ path = "src/main.rs"
 [dependencies]
 tauri = { version = "2.13", features = ["tray-icon", "macos-private-api"] }
 serde.workspace = true
-serde_json.workspace = true
+# Exact numbers: a document has to give the same text after each read and write.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 thiserror.workspace = true
 clap.workspace = true
 nf-cli = { path = "../../crates/nf-cli" }

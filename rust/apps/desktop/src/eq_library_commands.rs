@@ -135,6 +135,10 @@ impl EqLibraryStore {
         self.one.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Every readable entry, sorted by name. A corrupt document is counted and
     /// logged, so one bad file cannot hide the rest.
     pub fn list(&self) -> Result<EqLibraryList, LibraryError> {

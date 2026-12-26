@@ -43,6 +43,7 @@ mod shortcuts;
 mod signals;
 #[cfg(target_os = "windows")]
 mod snap_picker;
+mod sync;
 #[cfg(test)]
 mod test_alloc;
 mod tray;

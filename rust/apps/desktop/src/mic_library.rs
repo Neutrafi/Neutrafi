@@ -219,6 +219,10 @@ impl MicStore {
         self.one.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
+    }
+
     fn path(&self, id: &str) -> Result<PathBuf, MicStoreError> {
         if !is_safe_id(id) {
             return Err(MicStoreError::NotFound);
@@ -357,6 +361,30 @@ impl MicStore {
             }
             None => {
                 choices.by_input.remove(&input);
+            }
+        })
+    }
+
+    /// Whether the file is the default or belongs to an input here.
+    pub(crate) fn is_chosen(&self, id: &str) -> bool {
+        let _one = self.lock();
+        // Unknown counts as chosen, so nothing goes without a question.
+        self.read_choices().map_or(true, |choices| {
+            choices.default_id.as_deref() == Some(id)
+                || choices.by_input.values().any(|mic| mic == id)
+        })
+    }
+
+    /// Let every choice of `from` be `to`.
+    pub(crate) fn move_choices(&self, from: &str, to: &str) -> Result<(), MicStoreError> {
+        let _one = self.lock();
+        self.change_choices(|choices| {
+            let named = choices
+                .default_id
+                .iter_mut()
+                .chain(choices.by_input.values_mut());
+            for mic in named.filter(|mic| *mic == from) {
+                *mic = to.to_string();
             }
         })
     }
@@ -500,4 +528,4 @@ pub async fn mics_import(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -164,17 +164,17 @@ pub use redesign::room_has_design_input;
 pub use redesign::room_redesign;
 use redesign::room_ref_of;
 use redesign::write_design_input;
-#[cfg(test)]
-use redesign::DESIGN_INPUT_FILE;
+pub(crate) use redesign::{StoredDesignInput, DESIGN_INPUT_FILE};
 pub use restore::__cmd__room_restore_profile;
 pub use restore::__tauri_command_name_room_restore_profile;
 #[cfg(test)]
 use restore::restore_profile_blocking;
 pub use restore::room_restore_profile;
-use restore::{
-    backup_previous_profile, copy_dir_all, name_room_file, recover_interrupted_restore, StagedRoom,
+use restore::{backup_previous_profile, recover_interrupted_restore};
+pub(crate) use restore::{
+    borrowed_folder, copy_dir_all, delete_locked, delete_with_room_files, lock_room_folders,
+    name_room_file, own_room_folder, recover_room_dir, StagedRoom,
 };
-pub(crate) use restore::{delete_with_room_files, lock_room_folders, own_room_folder};
 pub use save::__cmd__room_save_profile;
 pub use save::__tauri_command_name_room_save_profile;
 pub use save::room_save_profile;
@@ -258,7 +258,7 @@ impl RoomCommandError {
         &self.message
     }
 
-    fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             code: code.into(),
             message: message.into(),
@@ -284,4 +284,4 @@ fn io_error(context: &str, error: std::io::Error) -> RoomCommandError {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
