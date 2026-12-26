@@ -15,7 +15,7 @@ import { clampField, fieldRange, KIND_NAMES, kindUsesGain, type Field } from '@/
 import { CHANNELS, type Channel, type FilterKind, type ParametricBand } from '@/types'
 
 const CHANNEL_NAMES: Record<Channel, string> = {
-  both: 'Both channels',
+  both: 'Both',
   left: 'Left',
   right: 'Right',
 }
@@ -206,7 +206,7 @@ function NumberField({
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="text-[11px] text-muted-foreground">
+      <label htmlFor={id} className="whitespace-nowrap text-[11px] text-muted-foreground">
         {label}
         {unit ? ` (${unit})` : ''}
       </label>

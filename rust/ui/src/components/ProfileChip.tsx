@@ -167,7 +167,7 @@ export function ProfileChip({
           aria-label={output ? 'Outputs and corrections' : 'Profiles'}
           onKeyDown={moveInMenu}
           className={cn(
-            'nf-menu absolute right-0 z-50 mt-2 max-h-[calc(100dvh-72px)] animate-nf-rise-in overflow-y-auto [&>*]:shrink-0',
+            'nf-menu absolute right-0 z-50 mt-2 max-h-[calc(100dvh-72px)] animate-nf-rise-in overflow-y-auto overflow-x-hidden [&>*]:shrink-0',
             outputs.length > 1 ? 'w-[340px]' : 'w-[286px]',
           )}
         >
