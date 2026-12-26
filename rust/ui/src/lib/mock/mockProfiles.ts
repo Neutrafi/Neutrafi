@@ -1,3 +1,4 @@
+import { mockUnreadableFiles } from './mockConfig'
 import { mockState } from './mockState'
 import { profileSummary } from '../profiles'
 import type { Profile, ProfileList } from '../../types'
@@ -44,6 +45,7 @@ export function profileList(): ProfileList {
     activeId: rows.some((row) => row.id === mockState.activeProfileId)
       ? mockState.activeProfileId
       : null,
+    unreadable: mockUnreadableFiles(),
   }
 }
 

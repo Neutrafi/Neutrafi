@@ -10,6 +10,7 @@ function message(error: unknown): string {
 /** The EQ tab's saved and imported EQs. Mutations rethrow after showing `error`. */
 export function useEqLibrary() {
   const [entries, setEntries] = useState<EqLibraryEntry[]>([])
+  const [unreadable, setUnreadable] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
 
@@ -19,7 +20,8 @@ export function useEqLibrary() {
       .eqLibraryList()
       .then((list) => {
         if (cancelled) return
-        setEntries(list)
+        setEntries(list.entries)
+        setUnreadable(list.unreadable)
         setLoaded(true)
       })
       .catch((caught: unknown) => {
@@ -70,5 +72,5 @@ export function useEqLibrary() {
     [run],
   )
 
-  return { entries, error, loaded, save, rename, remove }
+  return { entries, unreadable, error, loaded, save, rename, remove }
 }

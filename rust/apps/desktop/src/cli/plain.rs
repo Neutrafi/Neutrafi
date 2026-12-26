@@ -159,21 +159,29 @@ pub(super) fn plain_profile_list(value: &Value) -> Result<Vec<String>, String> {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
+    let mut lines = Vec::new();
     if profiles.is_empty() {
-        return Ok(vec!["No profiles.".to_string()]);
+        lines.push("No profiles.".to_string());
     }
     let active = value_str(value, "activeId");
-    Ok(profiles
-        .iter()
-        .map(|profile| {
-            let id = value_str(profile, "id").unwrap_or("");
-            let name = value_str(profile, "name").unwrap_or("unknown");
-            let kind = value_str(profile, "kind").unwrap_or("");
-            let meta = value_str(profile, "meta").unwrap_or("");
-            let marker = if active == Some(id) { "*" } else { " " };
-            format!("{marker} {name} ({id}) - {kind}, {meta}")
-        })
-        .collect())
+    lines.extend(profiles.iter().map(|profile| {
+        let id = value_str(profile, "id").unwrap_or("");
+        let name = value_str(profile, "name").unwrap_or("unknown");
+        let kind = value_str(profile, "kind").unwrap_or("");
+        let meta = value_str(profile, "meta").unwrap_or("");
+        let marker = if active == Some(id) { "*" } else { " " };
+        format!("{marker} {name} ({id}) - {kind}, {meta}")
+    }));
+    match value.get("unreadable").and_then(Value::as_u64).unwrap_or(0) {
+        0 => {}
+        1 => lines.push(
+            "1 profile could not be read. It is damaged or from a newer Neutrafi.".to_string(),
+        ),
+        count => lines.push(format!(
+            "{count} profiles could not be read. They are damaged or from a newer Neutrafi."
+        )),
+    }
+    Ok(lines)
 }
 
 pub(super) fn plain_profile_change(value: &Value) -> Result<Vec<String>, String> {

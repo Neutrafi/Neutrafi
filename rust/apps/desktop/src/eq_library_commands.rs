@@ -47,6 +47,14 @@ pub struct EqLibraryEntry {
     pub eq: GlobalEq,
 }
 
+/// The readable entries, sorted by name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EqLibraryList {
+    pub entries: Vec<EqLibraryEntry>,
+    /// EQ files that are damaged or from a newer Neutrafi, so not listed.
+    pub unreadable: usize,
+}
+
 /// What the UI sends to save: a new entry (no `id`) or a replacement.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -102,11 +110,12 @@ impl EqLibraryStore {
         Self { root: root.into() }
     }
 
-    /// Every readable entry, sorted by name. A corrupt document is skipped
-    /// (and reported to stderr) so one bad file cannot hide the rest.
-    pub fn list(&self) -> Result<Vec<EqLibraryEntry>, LibraryError> {
+    /// Every readable entry, sorted by name. A corrupt document is counted and
+    /// logged, so one bad file cannot hide the rest.
+    pub fn list(&self) -> Result<EqLibraryList, LibraryError> {
         fs::create_dir_all(&self.root)?;
         let mut entries = Vec::new();
+        let mut unreadable = 0;
         for item in fs::read_dir(&self.root)? {
             let path = item?.path();
             if path.extension().and_then(|value| value.to_str()) != Some("json") {
@@ -114,7 +123,10 @@ impl EqLibraryStore {
             }
             match read_entry(&path) {
                 Ok(entry) => entries.push(entry),
-                Err(error) => tracing::warn!("skipping unreadable EQ {}: {error}", path.display()),
+                Err(error) => {
+                    tracing::warn!("skipping unreadable EQ {}: {error}", path.display());
+                    unreadable += 1;
+                }
             }
         }
         entries.sort_by(|left, right| {
@@ -123,7 +135,10 @@ impl EqLibraryStore {
                 .cmp(&right.name.to_lowercase())
                 .then_with(|| left.id.cmp(&right.id))
         });
-        Ok(entries)
+        Ok(EqLibraryList {
+            entries,
+            unreadable,
+        })
     }
 
     pub fn get(&self, id: &str) -> Result<EqLibraryEntry, LibraryError> {
@@ -261,7 +276,7 @@ fn new_id(now: u64) -> String {
 #[tauri::command]
 pub async fn eq_library_list(
     store: State<'_, EqLibraryStore>,
-) -> Result<Vec<EqLibraryEntry>, CommandError> {
+) -> Result<EqLibraryList, CommandError> {
     let store = store.inner().clone();
     offload(move || store.list()).await
 }
@@ -403,7 +418,7 @@ mod tests {
     fn saves_lists_renames_and_deletes_entries() {
         let temp = TempDir::new();
         let store = EqLibraryStore::new(temp.0.join("eq-library"));
-        assert!(store.list().expect("empty").is_empty());
+        assert!(store.list().expect("empty").entries.is_empty());
 
         let mine = store
             .save(draft("Vocal clarity", EqLibraryKind::My))
@@ -426,6 +441,7 @@ mod tests {
         let names: Vec<String> = store
             .list()
             .expect("list")
+            .entries
             .into_iter()
             .map(|entry| entry.name)
             .collect();
@@ -454,7 +470,7 @@ mod tests {
             store.delete(&mine.id),
             Err(LibraryError::NotFound(_))
         ));
-        assert_eq!(store.list().expect("list").len(), 1);
+        assert_eq!(store.list().expect("list").entries.len(), 1);
     }
 
     #[test]
@@ -480,17 +496,20 @@ mod tests {
                 ..draft("x", EqLibraryKind::My)
             })
             .is_err());
-        assert!(store.list().expect("list").is_empty());
+        assert!(store.list().expect("list").entries.is_empty());
     }
 
     #[test]
-    fn corrupt_documents_are_skipped_not_fatal() {
+    fn corrupt_documents_are_counted_not_fatal() {
         let temp = TempDir::new();
         let store = EqLibraryStore::new(temp.0.clone());
         store.save(draft("Good", EqLibraryKind::My)).expect("save");
         fs::write(temp.0.join("broken.json"), "{ not json").expect("write");
-        let entries = store.list().expect("list");
-        assert_eq!(entries.len(), 1);
+        let EqLibraryList {
+            entries,
+            unreadable,
+        } = store.list().expect("list");
+        assert_eq!((entries.len(), unreadable), (1, 1));
         assert_eq!(entries[0].name, "Good");
     }
 

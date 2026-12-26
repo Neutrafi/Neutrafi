@@ -38,6 +38,16 @@ describe('ProfileManagerSheet import and export', () => {
     vi.mocked(save).mockReset()
   })
 
+  it('says how many profiles could not be read', async () => {
+    const list = await api.profileList()
+    const listed = vi.spyOn(api, 'profileList').mockResolvedValue({ ...list, unreadable: 2 })
+    await renderSheet()
+    expect(
+      screen.getByText('2 profiles could not be read. They are damaged or from a newer Neutrafi.'),
+    ).toBeInTheDocument()
+    listed.mockRestore()
+  })
+
   it('exports a profile through the Save panel', async () => {
     const user = userEvent.setup()
     vi.mocked(save).mockResolvedValue(FILE)

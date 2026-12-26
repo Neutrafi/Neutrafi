@@ -11,11 +11,13 @@ import {
   matchesQuery,
 } from '@/lib/eqLibrary'
 import { TARGET_PRESETS, type TargetPresetId } from '@/lib/target'
-import { cn } from '@/lib/utils'
+import { cn, unreadableNote } from '@/lib/utils'
 import type { EqExportFormat, EqLibraryEntry } from '@/types'
 
 interface LibraryRailProps {
   entries: EqLibraryEntry[]
+  /** Saved files that are not in `entries` because they cannot be read. */
+  unreadable: number
   error: string | null
   selectedId: string | null
   targetPreset: TargetPresetId
@@ -32,6 +34,7 @@ interface LibraryRailProps {
 /** Targets, saved and imported EQs. Selecting an entry loads it into the editor. */
 export function LibraryRail({
   entries,
+  unreadable,
   error,
   selectedId,
   targetPreset,
@@ -133,6 +136,11 @@ export function LibraryRail({
             />
           ))}
         </Section>
+        {unreadable > 0 && (
+          <p className="px-2.5 text-[12px] text-[var(--nf-color-text-secondary)]">
+            {unreadableNote(unreadable, 'EQ')}
+          </p>
+        )}
         {error && (
           <p role="alert" className="px-1 text-[11px] text-[var(--nf-color-feedback-danger)]">
             {error}

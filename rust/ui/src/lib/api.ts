@@ -11,6 +11,7 @@ import type {
   EqImport,
   EqLibraryDraft,
   EqLibraryEntry,
+  EqLibraryList,
   GlobalEq,
   HeadphoneCorrection,
   Profile,
@@ -271,8 +272,7 @@ export const remoteSurveyCaptureCancel = (): Promise<void> =>
 
 export type { GlobalEq, HeadphoneCorrection, Profile, ProfileList }
 
-export const eqLibraryList = (): Promise<EqLibraryEntry[]> =>
-  call<EqLibraryEntry[]>('eq_library_list')
+export const eqLibraryList = (): Promise<EqLibraryList> => call<EqLibraryList>('eq_library_list')
 
 export const eqLibrarySave = (entry: EqLibraryDraft): Promise<EqLibraryEntry> =>
   call<EqLibraryEntry>('eq_library_save', { entry })

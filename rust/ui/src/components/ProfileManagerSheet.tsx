@@ -16,6 +16,7 @@ import {
   type ProfileRequest,
 } from '@/lib/profileManage'
 import { outputSounds } from '@/lib/soundsApi'
+import { unreadableNote } from '@/lib/utils'
 import { isPopoverRoute, openMain } from '@/popover/trayApi'
 import type { ProfileList } from '@/types'
 
@@ -403,6 +404,11 @@ export function ProfileManagerSheet({
           )
         })}
       </ul>
+      {list !== null && list.unreadable > 0 && (
+        <p className="mt-3 text-[12px] text-[var(--nf-color-text-secondary)]">
+          {unreadableNote(list.unreadable, 'profile')}
+        </p>
+      )}
     </AccessibleDialog>
   )
 }

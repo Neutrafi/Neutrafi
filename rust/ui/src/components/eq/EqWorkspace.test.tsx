@@ -22,7 +22,7 @@ const savedEntry: EqLibraryEntry = {
 }
 
 beforeEach(() => {
-  vi.mocked(api.eqLibraryList).mockResolvedValue([])
+  vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: [], unreadable: 0 })
 })
 
 function renderWorkspace(onReset = vi.fn(), overrides: Partial<EqWorkspaceProps> = {}) {
@@ -58,6 +58,14 @@ function renderWorkspace(onReset = vi.fn(), overrides: Partial<EqWorkspaceProps>
   return onReset
 }
 
+it('says how many saved EQs could not be read', async () => {
+  vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: [savedEntry], unreadable: 1 })
+  renderWorkspace()
+  expect(
+    await screen.findByText('1 EQ could not be read. It is damaged or from a newer Neutrafi.'),
+  ).toBeInTheDocument()
+})
+
 describe('EqWorkspace reset', () => {
   it('asks before it resets the EQ to flat', async () => {
     const user = userEvent.setup()
@@ -78,7 +86,7 @@ describe('EqWorkspace reset', () => {
 
   it('keeps the previous EQ selected when a library entry fails to load', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.eqLibraryList).mockResolvedValue([savedEntry])
+    vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: [savedEntry], unreadable: 0 })
     renderWorkspace(vi.fn(), {
       onLoadEntry: vi.fn(async () => {
         throw new Error('engine refused the EQ')
@@ -95,7 +103,7 @@ describe('EqWorkspace reset', () => {
 
   it('shows why a saved version could not be played and reverts to edits', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.eqLibraryList).mockResolvedValue([savedEntry])
+    vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: [savedEntry], unreadable: 0 })
     renderWorkspace(vi.fn(), {
       snapshot: { ...defaultUiState(), entryId: savedEntry.id },
       onAudition: vi.fn(async (eq: unknown) => {
@@ -117,7 +125,7 @@ describe('EqWorkspace reset', () => {
 
   it('shows B again after every edit made while A plays', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.eqLibraryList).mockResolvedValue([savedEntry])
+    vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: [savedEntry], unreadable: 0 })
     const onAudition = vi.fn(async () => {})
     const snapshot = { ...defaultUiState(), entryId: savedEntry.id }
     snapshot.settings.parametric.bands = [defaultBand()]
@@ -155,7 +163,7 @@ describe('EqWorkspace library state', () => {
 
   it('opens on the entry the backend restored, saved or with unsaved edits', async () => {
     const entry = { ...savedEntry, eq: withBand(-9) }
-    vi.mocked(api.eqLibraryList).mockResolvedValue([entry])
+    vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: [entry], unreadable: 0 })
     const at = (settings: GlobalEq) => ({
       ...defaultUiState(),
       settings,
@@ -189,7 +197,7 @@ describe('EqWorkspace library state', () => {
 
   it('stops playing A when its entry is deleted', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.eqLibraryList).mockResolvedValue([savedEntry])
+    vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: [savedEntry], unreadable: 0 })
     vi.spyOn(api, 'eqLibraryDelete').mockResolvedValue(undefined)
     const onAudition = vi.fn(async () => {})
     const onEntry = vi.fn(async () => {})

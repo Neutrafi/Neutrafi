@@ -81,6 +81,11 @@ export function mockSavedFilesProblems(): string[] {
     .map(([, text]) => text)
 }
 
+/** `?mockUnreadable=2` makes the profile and the EQ list leave out that many files. */
+export function mockUnreadableFiles(): number {
+  return Number(new URLSearchParams(window.location.search).get('mockUnreadable') ?? 0)
+}
+
 /** Test hook: make the preview's config file look invalid. */
 export function mockSetConfigProblem(problem: ConfigProblem | null): void {
   mockState.mockConfigProblem = problem

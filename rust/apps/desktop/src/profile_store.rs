@@ -77,6 +77,8 @@ pub struct ProfileSummary {
 pub struct ProfileList {
     pub profiles: Vec<ProfileSummary>,
     pub active_id: Option<String>,
+    /// Profile files that are damaged or from a newer Neutrafi, so not listed.
+    pub unreadable: usize,
 }
 
 /// Unreadable files already logged, with the version logged: modified time,
@@ -161,6 +163,7 @@ impl ProfileStore {
         Ok(ProfileList {
             profiles,
             active_id,
+            unreadable: unreadable.len(),
         })
     }
 
@@ -568,7 +571,8 @@ mod tests {
         fs::write(&path, "not json").expect("write bad profile");
 
         store.list().expect("first scan");
-        store.list().expect("second scan");
+        // Counted at each listing, logged once.
+        assert_eq!(store.list().expect("second scan").unreadable, 1);
         let (modified, len, error) = store
             .warned
             .lock()
@@ -589,7 +593,7 @@ mod tests {
         store
             .save(&seed_profile("bad", "Bad", TargetPreset::Flat))
             .expect("make the file valid");
-        store.list().expect("scan valid file");
+        assert_eq!(store.list().expect("scan valid file").unreadable, 0);
         assert!(!store.warned.lock().expect("lock").contains_key(&path));
         fs::write(&path, "not json").expect("break it again");
         store.list().expect("scan broken again");

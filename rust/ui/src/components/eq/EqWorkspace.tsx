@@ -327,6 +327,7 @@ export function EqWorkspace({
     >
       <LibraryRail
         entries={library.entries}
+        unreadable={library.unreadable}
         error={library.error}
         selectedId={entryId}
         targetPreset={targetPreset}

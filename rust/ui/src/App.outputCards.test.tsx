@@ -64,7 +64,7 @@ describe('the sound of each output on the Outputs page', () => {
     const { sounds } = await outputSounds()
     expect(sounds['out-hdmi']).toMatchObject({ correction: null, eq: { preampDb: -3 } })
     expect(
-      (await api.eqLibraryList()).find(({ name }) => name === 'Untitled EQ')?.eq,
+      (await api.eqLibraryList()).entries.find(({ name }) => name === 'Untitled EQ')?.eq,
     ).toMatchObject({ preampDb: -6 })
   })
 

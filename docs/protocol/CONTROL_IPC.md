@@ -105,7 +105,7 @@ omit `id`.
 |---|---|
 | `status` | `{ "version": string, "output": { "id": string, "name": string } \| null, "volume": { "level": number (0..1), "percent": number (0..100), "path": string }, "mute": boolean, "outputsError": string \| null, "neutrafi": { "enabled": boolean, "bypassed": boolean, "status": string }, "activeProfile": { "id": string, "name": string } \| null, "engine": { "running": boolean, "sampleRate": number, "bufferFrames": number, "starting": boolean, "startError": string \| null, "message": string } }`. When the outputs cannot be read, `outputsError` says why and `output`, `volume` and `mute` are `null`. `neutrafi` is the main switch; its `status` is the text that every view shows, such as `On · Studio room` |
 | `output.list` | `{ "activeId": string \| null, "outputs": [{ "id": string, "name": string, "active": boolean }] }` — connected output devices in backend listing order |
-| `profile.list` | `{ "profiles": [{ "id": string, "name": string, "kind": string, "meta": string }], "activeId": string \| null }` |
+| `profile.list` | `{ "profiles": [{ "id": string, "name": string, "kind": string, "meta": string }], "activeId": string \| null, "unreadable": number }`. `unreadable` counts the profile files that are damaged or from a newer Neutrafi, so not listed. |
 | `app.list` | `{ "apps": [{ "id": string, "name": string, "level": number (0..maxLevel), "muted": boolean, "status": string }], "perAppVolume": boolean, "perAppMute": boolean, "detail": string \| null }` |
 
 ### Actions

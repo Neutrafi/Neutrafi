@@ -90,6 +90,8 @@ export interface ProfileSummary {
 export interface ProfileList {
   profiles: ProfileSummary[]
   activeId: string | null
+  /** Profile files that are damaged or from a newer Neutrafi, so not listed. */
+  unreadable: number
 }
 
 export type ProfileTargetPreset = 'preference' | 'flat' | 'gentleTilt' | 'bassForward'
@@ -472,6 +474,12 @@ export interface EqLibraryEntry {
   createdAtMs: number
   updatedAtMs: number
   eq: GlobalEq
+}
+
+export interface EqLibraryList {
+  entries: EqLibraryEntry[]
+  /** EQ files that are damaged or from a newer Neutrafi, so not listed. */
+  unreadable: number
 }
 
 /** A library entry to save; without `id` a new entry is created. */

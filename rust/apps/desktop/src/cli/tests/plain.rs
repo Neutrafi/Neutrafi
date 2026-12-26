@@ -238,8 +238,11 @@ fn plain_profile_list_marks_the_active_profile_and_handles_empty() {
         vec!["  One (p1) - eq, 3 bands", "* Two (p2) - room, "]
     );
     assert_eq!(
-        plain_profile_list(&json!({"profiles": []})).unwrap(),
-        vec!["No profiles."]
+        plain_profile_list(&json!({"profiles": [], "unreadable": 1})).unwrap(),
+        vec![
+            "No profiles.",
+            "1 profile could not be read. It is damaged or from a newer Neutrafi."
+        ]
     );
 }
 

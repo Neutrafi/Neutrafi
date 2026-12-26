@@ -52,6 +52,7 @@ import {
   loadMockConfig,
   mockConfigSnapshot,
   mockSavedFilesProblems,
+  mockUnreadableFiles,
   saveMockConfig,
   setMockRemotePreference,
 } from './mockConfig'
@@ -446,7 +447,10 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       mockState.mockPhoneCaptureRun += 1
       return undefined as T
     case 'eq_library_list':
-      return clone(mockState.mockEqLibrary) as T
+      return {
+        entries: clone(mockState.mockEqLibrary),
+        unreadable: mockUnreadableFiles(),
+      } as T
     case 'eq_library_save': {
       const draft = args?.entry as EqLibraryDraft
       const now = Date.now()

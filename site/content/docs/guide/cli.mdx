@@ -408,5 +408,5 @@ The query commands answer with these fields. A field in brackets can be missing 
 | `status` | `version`, `output` (`id`, `name`), `volume` (`level` from 0 to 1, `percent`, `path`), `mute`, [`outputsError`], `neutrafi` (`enabled`, `bypassed`, `status`), [`activeProfile`] (`id`, `name`), `engine`. When the outputs cannot be read, `output`, `volume` and `mute` are `null` and `outputsError` says why |
 | `output list` | [`activeId`], `outputs`: a list of `id`, `name`, `active` |
 | `volume get` | `level`, `percent`, `path`, `muted` |
-| `profile list` | [`activeId`], `profiles`: a list of `id`, `name`, `kind` (`room`, `headphone` or `flat`), `meta` (a short description) |
+| `profile list` | [`activeId`], `profiles`: a list of `id`, `name`, `kind` (`room`, `headphone` or `flat`), `meta` (a short description), and `unreadable`: the number of profile files that are damaged or from a newer Neutrafi |
 | `app list` | `apps`: a list of `id`, `name`, `level`, `muted`, `status`; `perAppVolume`, `perAppMute`, [`detail`] |

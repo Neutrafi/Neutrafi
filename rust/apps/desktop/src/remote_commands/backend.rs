@@ -237,6 +237,7 @@ impl RemoteBackend for DesktopRemoteBackend {
         let list = self.store.list().unwrap_or(ProfileList {
             profiles: Vec::new(),
             active_id: None,
+            unreadable: 0,
         });
         let heard = self.heard();
         // The live Correction stage is the source of truth, so the phone sees
