@@ -103,7 +103,7 @@ omit `id`.
 
 | Query | `data` shape |
 |---|---|
-| `status` | `{ "version": string, "output": { "id": string, "name": string } \| null, "volume": { "level": number (0..1), "percent": number (0..100), "path": string }, "mute": boolean, "outputsError": string \| null, "neutrafi": { "enabled": boolean, "bypassed": boolean, "status": string }, "activeProfile": { "id": string, "name": string } \| null, "engine": { "running": boolean, "sampleRate": number, "bufferFrames": number, "starting": boolean, "startError": string \| null, "message": string } }`. When the outputs cannot be read, `outputsError` says why and `output`, `volume` and `mute` are `null`. `neutrafi` is the main switch; its `status` is the text that every view shows, such as `On · Studio room` |
+| `status` | `{ "version": string, "output": { "id": string, "name": string } \| null, "volume": { "level": number (0..1), "percent": number (0..100), "path": string }, "mute": boolean, "outputsError": string \| null, "neutrafi": { "enabled": boolean, "bypassed": boolean, "status": string }, "activeProfile": { "id": string, "name": string } \| null, "engine": { "running": boolean, "sampleRate": number, "bufferFrames": number, "latencySamples": number, "latencyMs": number, "starting": boolean, "measuring": boolean, "steppedAside": boolean, "correctionFaulted": boolean, "startError": string \| null, "message": string } }`. When the outputs cannot be read, `outputsError` says why and `output`, `volume` and `mute` are `null`. `neutrafi` is the main switch; its `status` is the text that every view shows, such as `On · Studio room`. In `engine`, `latencySamples` and `latencyMs` are the delay of the processing, `measuring` means that nothing runs while the test sound of a measurement plays, `steppedAside` means that Neutrafi is out of the audio path (bit-perfect while it is off), and `correctionFaulted` means that audio passes uncorrected until the engine restarts. On Windows `engine` can also have `effectState`, `setupOutputId` and `setupOutputName` |
 | `output.list` | `{ "activeId": string \| null, "outputs": [{ "id": string, "name": string, "active": boolean }] }` — connected output devices in backend listing order |
 | `profile.list` | `{ "profiles": [{ "id": string, "name": string, "kind": string, "meta": string }], "activeId": string \| null, "unreadable": number }`. `unreadable` counts the profile files that are damaged or from a newer Neutrafi, so not listed. |
 | `app.list` | `{ "apps": [{ "id": string, "name": string, "level": number (0..maxLevel), "muted": boolean, "status": string }], "perAppVolume": boolean, "perAppMute": boolean, "detail": string \| null }` |
@@ -123,7 +123,7 @@ stable id used by the CLI and by system-wide shortcuts.
 | `output.next` | none | same |
 | `output.previous` | none | same |
 | `output.switch_pair` | none | same; error `outputs.compare_pair_size` when the Compare pair has fewer than two routes |
-| `volume.set` | `percent`: 0–100 | `VolumeChange`: `{ "level": 0..1, "muted": boolean, "path": string, "deviceName": string \| null }` |
+| `volume.set` | `percent`: 0–100 | `VolumeChange`: `{ "level": 0..1, "muted": boolean, "path": string, "deviceName": string \| null, "deviceId": string \| null, "adjustable": boolean }`; `deviceId` is `null` while a group plays, and `adjustable` says whether a level change can be heard |
 | `volume.up` | optional `step`: 1–100 (default 2) | same |
 | `volume.down` | optional `step`: 1–100 (default 2) | same |
 | `mute.on` | none | same |
