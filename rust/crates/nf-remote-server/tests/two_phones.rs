@@ -17,7 +17,7 @@ use common::*;
 use futures_util::SinkExt;
 use nf_remote_proto::{
     Capability, CaptureReady, CaptureUpload, ErrorCode, MessageBody, MicStreamStop, SetVolume,
-    StreamPurpose,
+    StreamPurpose, SurveyLeave,
 };
 use std::time::Duration;
 
@@ -161,6 +161,42 @@ async fn the_other_phone_takes_over_when_the_microphone_leaves() {
         stream_events(&backend, 1).await,
         [format!("started:srv_test:{stream_no}")]
     );
+    server.shutdown();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn a_remote_that_dropped_does_not_become_the_microphone() {
+    let (server, backend, dir) = start_server("two-again").await;
+    let ticket = server.start_pairing().expect("pairing armed");
+    let (mut remote, _, _, token) = pair_phone(&server, &ticket, "Remote", capabilities()).await;
+    join_survey(&mut remote).await;
+    let (mut mic, _) = joined_phone(&server, capabilities()).await;
+    drop(remote);
+    wait_until("the remote is gone", || server.joined_phones() == 1).await;
+
+    let mut remote = sign_in(&server, &token, capabilities()).await;
+    join_survey(&mut remote).await;
+    let first = server
+        .request_mic_stream("srv_test", StreamPurpose::Locate, 480, 60)
+        .expect("request");
+    accept_stream(&mut mic).await;
+    assert_no_type(&mut remote, "mic_stream_request", QUIET).await;
+    server.stop_mic_stream("srv_test", first);
+
+    // The person who leaves and joins on that phone chooses it.
+    send(&mut remote, "l-1", MessageBody::SurveyLeave(SurveyLeave {})).await;
+    receive_ack(&mut remote, "survey_leave").await;
+    join_survey(&mut remote).await;
+    let second = server
+        .request_mic_stream("srv_test", StreamPurpose::Locate, 480, 60)
+        .expect("second request");
+    accept_stream(&mut remote).await;
+    wait_until("the chosen phone streams", || {
+        let events = backend.stream_events.lock().unwrap();
+        events.last() == Some(&format!("started:srv_test:{second}"))
+    })
+    .await;
     server.shutdown();
     let _ = std::fs::remove_dir_all(dir);
 }

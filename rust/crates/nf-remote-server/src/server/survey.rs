@@ -81,7 +81,7 @@ impl RemoteServer {
                 .map(|request| request.duration_ms)
                 .unwrap_or(0),
         });
-        self.add_joined(connection.no);
+        self.add_joined(connection);
         // Show the current remote view, if any, at the next send slot.
         connection.view_pending = true;
         if self.send_ack(websocket, &id, "survey_join").await.is_err() {

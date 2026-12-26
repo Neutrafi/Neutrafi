@@ -870,9 +870,12 @@ another speaker at it, comes with a new `pointId`. Only the phone that joined
 the survey last receives it, with or without `remote_actions`: that phone is
 the microphone, and another joined phone can still send `remote_action`. When
 the microphone leaves, the phone that joined before it takes over from the next
-request. The phone records after a tap, or at once while the desktop's current `remote_view` is `measure` or `apply`: the
-desktop sends any pending `remote_view` before the `capture_request`, so the
-view the phone holds is the one the request belongs to.
+request. A phone that was not the microphone when its connection dropped does
+not become it by joining again while another phone is joined; after a
+`survey_leave` it does. The phone records after a tap, or at once while the
+desktop's current `remote_view` is `measure` or `apply`: the desktop sends any
+pending `remote_view` before the `capture_request`, so the view the phone holds
+is the one the request belongs to.
 
 The phone opens its microphone only for a survey that it joined itself on this
 connection and has not left. It MUST ignore a `capture_request` for any other
@@ -1411,4 +1414,4 @@ remote support.
 | 1.8 | 2026-12-24 | Behaviour only, no field change: a phone that signs in again replaces its older connection (§6), `capture_request` and `mic_stream_request` go to the phone that joined last (§7.2), and a double tap runs a `remote_action` once (§7.1). |
 | 1.8 | 2026-12-24 | Additive: `mapDepthM` in the data of the `measure` view, so that the rings and the live dot stay on the map when the seat is far from the speakers (§7.2). Phones need no change. |
 | 1.9 | 2026-12-24 | Pairing with the typed code shows a check number on both screens and needs a yes on both. New messages `pairing_commitment`, `pairing_nonce`, `pairing_reveal` and `pairing_confirm`; a right code is no longer answered with `auth_ok` (§6.1). §3.3, §4.3 and §12 no longer say that the pin from mDNS stops a device in the middle. A phone opens its microphone only for a survey that it joined itself (§7.2). Nothing is released, so there is no way back to the old flow. |
-| 1.10 | 2026-12-26 | Additive: action `swap_channels` on the `speakers` view, so that swapped speakers can be put right from the phone, and action `stop_sweep` on `levels` and `measure` while a test or a sweep plays (§7.1). The `apply` view has the status `measuring` for its first sweep (§7.2). |
+| 1.10 | 2026-12-26 | Additive: action `swap_channels` on the `speakers` view, so that swapped speakers can be put right from the phone, and action `stop_sweep` on `levels` and `measure` while a test or a sweep plays (§7.1). The `apply` view has the status `measuring` for its first sweep (§7.2). A phone that was not the microphone when it dropped does not become it by joining again (§7.2). |

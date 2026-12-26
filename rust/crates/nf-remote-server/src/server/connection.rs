@@ -113,6 +113,7 @@ impl RemoteServer {
             () = replaced.notified() => true,
             () = self.serve(&mut websocket, &mut connection, peer) => false,
         };
+        self.note_drop(&connection);
         self.leave_joined_survey(&mut connection, "disconnected");
         self.drop_bypass(&connection);
         self.drop_code_pairing(&connection);

@@ -8,6 +8,8 @@ use std::sync::{MutexGuard, PoisonError};
 pub(crate) struct JoinedPhones {
     /// In the order they joined. Only the last one is the microphone.
     order: Vec<u64>,
+    /// Devices whose connection dropped while another phone was the microphone.
+    dropped: Vec<String>,
     /// The phone asked for the last capture, until it leaves.
     capture: Option<u64>,
 }
@@ -62,11 +64,36 @@ impl RemoteServer {
         }
     }
 
-    /// `connection` joined, or joined again: it is the microphone now.
-    pub(crate) fn add_joined(&self, connection: u64) {
+    /// `connection` joined, or joined again: it is the microphone now. A phone
+    /// that was not the microphone when its connection dropped gets its place
+    /// before the microphone back.
+    pub(crate) fn add_joined(&self, connection: &ConnectionState) {
         let mut phones = self.phones();
-        phones.order.retain(|phone| *phone != connection);
-        phones.order.push(connection);
+        phones.order.retain(|phone| *phone != connection.no);
+        let mut place = phones.order.len();
+        let device = connection.device_id();
+        if let Some(back) = phones
+            .dropped
+            .iter()
+            .position(|id| Some(id.as_str()) == device)
+        {
+            phones.dropped.swap_remove(back);
+            place = place.saturating_sub(1);
+        }
+        phones.order.insert(place, connection.no);
+    }
+
+    /// The connection ends without a `survey_leave`: note a phone that is
+    /// joined and not the microphone, for when it joins again.
+    pub(crate) fn note_drop(&self, connection: &ConnectionState) {
+        let mut phones = self.phones();
+        let remote = phones
+            .order
+            .split_last()
+            .is_some_and(|(_, remotes)| remotes.contains(&connection.no));
+        if let Some(device) = connection.device_id().filter(|_| remote) {
+            phones.dropped.push(device.to_string());
+        }
     }
 
     /// End what the connection held in the survey: its open mic stream, its
@@ -91,6 +118,7 @@ impl RemoteServer {
             phones.order.retain(|phone| *phone != connection.no);
             let last = phones.order.is_empty();
             if last {
+                phones.dropped.clear();
                 self.update_advertisement(self.inner.pairing.is_armed(), false);
             }
             let asked = phones.capture.take_if(|phone| *phone == connection.no);
