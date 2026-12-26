@@ -101,6 +101,7 @@ fn a_restore_replaces_and_renames_nothing_here() {
     assert_eq!(document.name, "Studio room (from Studio PC)");
     assert_eq!(text(document), "of the file");
     let copy = document.doc.clone();
+    assert_eq!(restored.copies, [(eq("a"), copy.clone())].into());
     for (doc, shown) in &before {
         assert_eq!(&mac.texts()[doc], shown);
     }
@@ -109,7 +110,9 @@ fn a_restore_replaces_and_renames_nothing_here() {
     // The same file again changes nothing, also after a rename of the copy.
     mac.save(&copy, "Renamed", "of the file");
     let before = mac.texts();
-    assert_eq!(restore(&file, &mut mac, both()).changes, []);
+    let again = restore(&file, &mut mac, both());
+    assert_eq!(again.changes, []);
+    assert_eq!(again.copies, [(eq("a"), copy.clone())].into());
     assert_eq!(mac.texts(), before);
 
     // What came from the file goes to the account with the next sync.
@@ -184,10 +187,17 @@ fn a_file_that_is_no_backup_is_refused() {
         Vec::new(),
         b"hello".to_vec(),
         zip(&[]),
+        zip(&[("documents/1.json", b"{}")]),
+    ] {
+        assert!(matches!(read(&file), Err(BackupError::NotABackup)));
+    }
+    let mut cut = zip(&[("backup.json", ABOUT)]);
+    cut.truncate(cut.len() - 1);
+    for file in [
+        cut,
         zip(&[("backup.json", b"{}")]),
         zip(&[("backup.json", b"[1]")]),
         zip(&[("backup.json", br#"{"format":1}"#)]),
-        zip(&[("documents/1.json", b"{}")]),
     ] {
         assert!(matches!(read(&file), Err(BackupError::Damaged)));
     }
