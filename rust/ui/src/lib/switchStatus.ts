@@ -28,6 +28,7 @@ export function switchStatus({
   faulted = false,
   measuring = false,
   steppedAside = false,
+  outputMissing = false,
 }: {
   enabled: boolean
   bypassed: boolean
@@ -39,9 +40,12 @@ export function switchStatus({
   measuring?: boolean
   /** Off, and Neutrafi is out of the audio path. */
   steppedAside?: boolean
+  /** No output is connected, so nothing is heard whatever the switch says. */
+  outputMissing?: boolean
 }): { label: string; tone: StatusTone } {
   // shortcut: Bit-perfect needs the source rate, which no platform reports yet. Once it does, return Bit-perfect here when the device runs at that rate with volume at 100 %.
   const naming = (state: string) => (plays ? `${state} · ${plays}` : state)
+  if (outputMissing) return { label: 'Output missing', tone: 'danger' }
   if (!enabled) {
     return { label: steppedAside ? 'Direct to device' : naming('Off'), tone: 'danger' }
   }

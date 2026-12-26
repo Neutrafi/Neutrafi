@@ -38,6 +38,7 @@ function showing(id: string, correction: string | null): OutputView {
     shown,
     playing: shown,
     live: true,
+    outputMissing: false,
     viewed: null,
     error: null,
     view: nothing,

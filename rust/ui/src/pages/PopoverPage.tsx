@@ -24,11 +24,11 @@ import { SoundTab } from './popover/SoundTab'
  */
 export function popoverStatus(
   state: Parameters<typeof switchStatus>[0],
-  { outputMissing = false, starting = false, clipped = false } = {},
+  { starting = false, clipped = false } = {},
 ): { label: string; tone: StatusTone } {
-  if (outputMissing) return { label: 'Output missing', tone: 'danger' }
-  if (state.running && starting) return { label: 'Starting…', tone: 'measuring' }
-  if (state.running && clipped) return { label: 'Clip', tone: 'danger' }
+  const audible = state.running && !state.outputMissing
+  if (audible && starting) return { label: 'Starting…', tone: 'measuring' }
+  if (audible && clipped) return { label: 'Clip', tone: 'danger' }
   return switchStatus(state)
 }
 
@@ -111,8 +111,9 @@ function PopoverPanel({ correction }: { correction: CorrectionSnapshot | null })
       faulted: audio.audio.correctionFaulted === true,
       measuring: audio.audio.measuring,
       steppedAside: audio.audio.steppedAside === true,
+      outputMissing,
     },
-    { outputMissing, starting: audio.busy, clipped },
+    { starting: audio.busy, clipped },
   )
   const lit = litStages(running && !outputMissing, correction, apps.state)
 

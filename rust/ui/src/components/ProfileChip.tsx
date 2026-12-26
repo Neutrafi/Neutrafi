@@ -42,6 +42,7 @@ export function ProfileChip({
   OutputRows,
 }: ProfileChipProps) {
   const { outputs, shown: output } = useOutputView()
+  const playing = output?.playing && output.connected
   const [open, setOpen] = useState(false)
   const [managing, setManaging] = useState(false)
   const [request, setRequest] = useState<ProfileRequest | null>(null)
@@ -138,7 +139,7 @@ export function ProfileChip({
           <span
             className={cn(
               'h-2 w-2 shrink-0 rounded-full',
-              (output ? !output.playing : active.kind === 'flat')
+              (output ? !playing : active.kind === 'flat')
                 ? 'bg-[var(--nf-color-text-tertiary)]'
                 : 'bg-[var(--accent)] shadow-[0_0_6px_var(--nf-glow)]',
             )}
@@ -149,7 +150,7 @@ export function ProfileChip({
           {output && (
             <span className={cn(ONE_LINE, 'leading-4')} data-testid="output-name">
               {output.name}
-              <span className="sr-only">{output.playing ? ', playing' : ', not playing'}</span>
+              <span className="sr-only">{playing ? ', playing' : ', not playing'}</span>
             </span>
           )}
           {output && active ? (

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import * as api from '@/lib/api'
 import {
+  activeOutput,
   getOutputsState,
   selectOutput,
   setGroupPlaying,
@@ -29,6 +30,8 @@ export interface OutputView {
   playing: OutputEntry | null
   /** Whether the output on screen plays, so what is measured live belongs to it. */
   live: boolean
+  /** True when it is known that no output is connected, so nothing is heard. */
+  outputMissing: boolean
   /** Id of the picked output, or null while the window follows the one that plays. */
   viewed: string | null
   error: string | null
@@ -46,6 +49,7 @@ const FOLLOWING: OutputView = {
   shown: null,
   playing: null,
   live: true,
+  outputMissing: false,
   viewed: null,
   error: null,
   view: () => {},
@@ -152,9 +156,10 @@ export function useOutputViewState(): OutputView {
       playing,
       shown: other ?? playing ?? unlisted,
       live: other === null,
+      outputMissing: state !== null && error === null && activeOutput(state) === null,
       viewed: other?.id ?? null,
     }
-  }, [picked, sounds, state])
+  }, [error, picked, sounds, state])
 
   // Forget a pick that no longer differs from the output that plays, so the
   // window follows again when that one changes.

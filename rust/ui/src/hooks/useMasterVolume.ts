@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  activeOutput,
   getOutputsState,
-  playingGroup,
   subscribeDeviceChanges,
   type AudioDevice,
 } from '@/lib/outputsApi'
@@ -93,11 +93,7 @@ export function useMasterVolume(): MasterVolume {
       const state = await getOutputsState()
       // A slower, older answer must not bring the previous output back.
       if (load !== loadRef.current) return
-      setOutput(
-        playingGroup(state) ??
-          state.devices.find((entry) => entry.id === state.activeOutputId) ??
-          null,
-      )
+      setOutput(activeOutput(state))
       setOutputError(null)
     } catch (cause) {
       // Keep the last known output when the list cannot be read.

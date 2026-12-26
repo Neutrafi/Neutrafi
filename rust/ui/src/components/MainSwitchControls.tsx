@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react'
 import { Switch } from '@/components/ui/switch'
 import { useCorrection } from '@/hooks/useCorrection'
 import { useMainSwitch } from '@/hooks/useMainSwitch'
+import { useOutputView } from '@/hooks/useOutputView'
 import { useSystemAudio } from '@/hooks/useSystemAudio'
 import { blockedByOutput, switchStatus } from '@/lib/switchStatus'
 import { SOUND_UNAVAILABLE } from '@/lib/hostApi'
@@ -35,6 +36,7 @@ export function MainSwitchControls({ className, compact = false }: MainSwitchCon
   } = useCorrection()
   const { audio, busy, error, start, restart } = useSystemAudio()
   const { canRun, perms, turn } = useMainSwitch()
+  const { outputMissing } = useOutputView()
   const faulted = audio.correctionFaulted === true
   const steppedAside = audio.steppedAside === true
   const effectState = audio.effectState ?? ''
@@ -61,6 +63,7 @@ export function MainSwitchControls({ className, compact = false }: MainSwitchCon
     faulted,
     measuring: audio.measuring,
     steppedAside,
+    outputMissing,
   })
   const pathIdle = enabled && !audio.running && !audio.measuring && !blockedByOutput(effectState)
 
@@ -70,7 +73,7 @@ export function MainSwitchControls({ className, compact = false }: MainSwitchCon
       aria-live="polite"
       className={cn(
         'mt-1 font-mono text-[10px] leading-4',
-        !enabled || !audio.running || faulted
+        outputMissing || !enabled || !audio.running || faulted
           ? 'text-[var(--nf-color-feedback-warning)]'
           : bypassed
             ? 'text-[var(--nf-color-text-primary)]'
@@ -87,7 +90,7 @@ export function MainSwitchControls({ className, compact = false }: MainSwitchCon
       aria-live="polite"
       className={cn(
         'mt-0.5 text-[12.5px] leading-4',
-        !enabled || !audio.running || faulted
+        outputMissing || !enabled || !audio.running || faulted
           ? 'text-[var(--nf-color-feedback-warning)]'
           : bypassed
             ? 'font-medium text-[var(--nf-color-text-primary)]'

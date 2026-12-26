@@ -335,7 +335,7 @@ function MainShell({
     return () => window.removeEventListener(NAVIGATE_EVENT, onNavigate)
   }, [onSoundViewChange, onTabChange])
   const { snapshot } = eq
-  const { live, playing } = useOutputView()
+  const { live, playing, outputMissing } = useOutputView()
   const running = audio.audio.running
   const apps = useAppsState()
   const status = switchStatus({
@@ -344,6 +344,7 @@ function MainShell({
     faulted: audio.audio.correctionFaulted === true,
     measuring: audio.audio.measuring,
     steppedAside: audio.audio.steppedAside === true,
+    outputMissing,
   })
 
   useEffect(() => {
@@ -370,7 +371,7 @@ function MainShell({
       onProfileSelect={onProfileSelect}
       statusLabel={status.label}
       statusTone={status.tone}
-      litStages={litStages(running, correction, apps.state)}
+      litStages={litStages(running && !outputMissing, correction, apps.state)}
       playingName={live ? null : (playing?.name ?? null)}
       sampleRate={running ? audio.audio.sampleRate : undefined}
       hideTabs={activeTab === 'calibrate' && calibrateImmersive}

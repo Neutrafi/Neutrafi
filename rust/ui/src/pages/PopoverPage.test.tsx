@@ -23,7 +23,7 @@ describe('PopoverPage', () => {
   it('maps processing and output state to the header status', () => {
     const on = { enabled: true, bypassed: false, running: true, ...ROOM }
     const idle = { ...on, running: false }
-    expect(popoverStatus(on, { outputMissing: true })).toEqual({
+    expect(popoverStatus({ ...on, outputMissing: true })).toEqual({
       label: 'Output missing',
       tone: 'danger',
     })
@@ -59,7 +59,7 @@ describe('PopoverPage', () => {
     const clipped = true
     expect(popoverStatus(on, { clipped })).toEqual({ label: 'Clip', tone: 'danger' })
     expect(popoverStatus({ ...on, bypassed: true }, { clipped }).label).toBe('Clip')
-    expect(popoverStatus(on, { clipped, outputMissing: true }).label).toBe('Output missing')
+    expect(popoverStatus({ ...on, outputMissing: true }, { clipped }).label).toBe('Output missing')
     expect(popoverStatus(on, { clipped, starting: true }).label).toBe('Starting…')
     // A latch that outlives the tap does not claim clipping.
     expect(popoverStatus({ ...on, running: false }, { clipped }).label).toBe('Not running')

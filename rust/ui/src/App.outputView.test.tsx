@@ -161,4 +161,16 @@ describe('viewing an output while another plays', () => {
     await waitFor(() => expect(chip()).toBeEnabled())
     expect(screen.queryByTestId('viewed-output-notice')).not.toBeInTheDocument()
   })
+
+  it('says Output missing, and shows nothing as playing, when no output is connected', async () => {
+    resetOutputsMock('mac', 'empty')
+    await api.startAudio()
+    render(<App />)
+    await waitFor(() =>
+      expect(screen.getByTestId('switch-status')).toHaveTextContent('Output missing'),
+    )
+    expect(screen.getByTestId('status-badge')).toHaveTextContent('Output missing')
+    expect(chip()).toHaveTextContent(', not playing')
+    expect(screen.getByRole('group', { name: /^Signal path/ })).not.toHaveTextContent(/ on/)
+  })
 })

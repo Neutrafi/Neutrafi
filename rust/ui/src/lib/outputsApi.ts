@@ -344,6 +344,15 @@ export function playingGroup(state: OutputsState): OutputGroup | null {
   return state.groups.find((group) => group.playing) ?? null
 }
 
+/** The output that plays: a group, or the default device. Null when none is connected. */
+export function activeOutput(state: OutputsState): OutputGroup | AudioDevice | null {
+  return (
+    playingGroup(state) ??
+    state.devices.find((device) => device.id === state.activeOutputId) ??
+    null
+  )
+}
+
 /** The route the sound has on the output in use. A group plays without one. */
 export function routeInUse(state: OutputsState): OutputRoute | null {
   if (playingGroup(state)) return null

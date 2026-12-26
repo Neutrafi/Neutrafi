@@ -160,7 +160,7 @@ export function SoundTab({
           </div>
 
           <div className="flex w-[156px] min-w-0 flex-col pt-[6px]">
-            <PopoverSwitch />
+            <PopoverSwitch outputMissing={outputMissing} />
             <div className="nf-pop-headroom mt-5">
               <HeadroomMeter compact headroomDb={headroomDb} />
             </div>
@@ -224,7 +224,7 @@ export function SoundTab({
  * idle audio path, pointer/Space/Enter/B hold, 600 ms latch), laid out to the
  * popover design.
  */
-function PopoverSwitch() {
+function PopoverSwitch({ outputMissing }: { outputMissing: boolean }) {
   const {
     enabled,
     bypassed,
@@ -263,6 +263,7 @@ function PopoverSwitch() {
     faulted,
     measuring: audio.measuring,
     steppedAside: audio.steppedAside === true,
+    outputMissing,
   }).label
 
   return (
@@ -279,7 +280,7 @@ function PopoverSwitch() {
             data-testid="switch-status"
             className={cn(
               'mt-1 truncate text-[12px] leading-[15px]',
-              !enabled || !running || faulted
+              outputMissing || !enabled || !running || faulted
                 ? 'text-[var(--nf-color-feedback-warning)]'
                 : bypassed
                   ? 'text-foreground'

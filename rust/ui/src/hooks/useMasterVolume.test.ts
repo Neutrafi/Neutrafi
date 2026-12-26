@@ -23,7 +23,7 @@ vi.mock('@/lib/volumeApi', () => ({
 }))
 
 vi.mock('@/lib/outputsApi', async (importOriginal) => ({
-  playingGroup: (await importOriginal<typeof import('@/lib/outputsApi')>()).playingGroup,
+  activeOutput: (await importOriginal<typeof import('@/lib/outputsApi')>()).activeOutput,
   getOutputsState: vi.fn(),
   subscribeDeviceChanges: vi.fn(),
 }))
