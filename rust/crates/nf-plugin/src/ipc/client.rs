@@ -39,6 +39,7 @@ impl IpcClient {
             connected: false,
             status: None,
             last_error: None,
+            version_mismatch: false,
             disable_error: None,
         }));
         let stop = Arc::new(StopSignal::default());

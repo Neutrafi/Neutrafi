@@ -69,8 +69,8 @@ pub(super) fn draw_panel_contents(
         systemwide_active(state, snapshot) && changes_the_sound(state, snapshot);
 
     // At the minimum size there is only room for one banner. Keep the most
-    // important one (error > double correction > other sample rate) and let the
-    // footer carry the rest instead of overflowing the panel.
+    // important one (error > double correction > other version > other sample
+    // rate) and let the footer carry the rest instead of overflowing the panel.
     // A failed user action (profile choice, file load) is always shown; the
     // no-profile hint is the first notice to give way.
     let action_notice = state
@@ -78,14 +78,17 @@ pub(super) fn draw_panel_contents(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .clone();
+    let ipc = state.ipc.snapshot();
     let has_action = action_notice.is_some();
     let mut has_double_warning = systemwide_active;
+    let mut has_other_version = ipc.version_mismatch;
     let mut has_mismatch = snapshot.status.sample_rate_mismatch;
     let mut has_error = snapshot.status.state == ProfileRuntimeState::Error;
     let mut has_no_profile = snapshot.status.state == ProfileRuntimeState::NoProfile;
     let max_notices = if compact { 1 } else { 2 };
     while has_action as usize
         + has_double_warning as usize
+        + has_other_version as usize
         + has_mismatch as usize
         + has_error as usize
         + has_no_profile as usize
@@ -95,6 +98,8 @@ pub(super) fn draw_panel_contents(
             has_no_profile = false;
         } else if has_mismatch {
             has_mismatch = false;
+        } else if has_other_version {
+            has_other_version = false;
         } else if has_double_warning {
             has_double_warning = false;
         } else {
@@ -106,7 +111,7 @@ pub(super) fn draw_panel_contents(
         draw_notice(ui, theme, NoticeKind::Danger, title, body, None);
     }
 
-    let double_body = match state.ipc.snapshot().disable_error {
+    let double_body = match ipc.disable_error {
         Some(reason) => format!("Not disabled: {reason}"),
         None => "You are hearing two corrections. Turn one off. This plugin stays on unless you bypass it.".to_string(),
     };
@@ -126,6 +131,16 @@ pub(super) fn draw_panel_contents(
         if !state.ipc.request_disable_systemwide() {
             state.show_systemwide_help = true;
         }
+    }
+    if has_other_version {
+        draw_notice(
+            ui,
+            theme,
+            NoticeKind::Warning,
+            "Neutrafi and this plugin are from different versions",
+            "This plugin cannot see whether Neutrafi corrects the sound too. Update both.",
+            None,
+        );
     }
     if has_mismatch {
         let designed = snapshot

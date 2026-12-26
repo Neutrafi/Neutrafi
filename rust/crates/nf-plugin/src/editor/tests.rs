@@ -309,6 +309,7 @@ fn systemwide_warning_prefers_connected_ipc_status() {
             active_profile_id: Some("studio-room".to_string()),
         }),
         last_error: None,
+        version_mismatch: false,
         disable_error: None,
     });
     // Connected and authoritative: the stale file flag is ignored.
@@ -321,6 +322,7 @@ fn systemwide_warning_prefers_connected_ipc_status() {
             active_profile_id: Some("studio-room".to_string()),
         }),
         last_error: None,
+        version_mismatch: false,
         disable_error: None,
     });
     assert!(systemwide_active(&state, &snapshot));

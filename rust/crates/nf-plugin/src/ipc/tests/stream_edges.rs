@@ -115,6 +115,7 @@ fn set_connected_publishes_a_status_it_is_given() {
         connected: false,
         status: None,
         last_error: Some("old".to_string()),
+        version_mismatch: false,
         disable_error: None,
     }));
 
@@ -132,6 +133,7 @@ fn set_connected_without_a_status_keeps_the_last_known_one() {
         connected: false,
         status: Some(status_on()),
         last_error: None,
+        version_mismatch: false,
         disable_error: None,
     }));
 
@@ -149,7 +151,7 @@ fn a_poisoned_lock_still_takes_connection_updates() {
     assert!(snapshot.connected);
     assert_eq!(snapshot.status, Some(status_on()));
 
-    set_disconnected(&shared, Some("gone".to_string()));
+    set_disconnected(&shared, Some(&io::Error::other("gone")));
     let snapshot = shared.lock().unwrap_or_else(|p| p.into_inner()).clone();
     assert!(!snapshot.connected);
     assert_eq!(snapshot.status, None);
@@ -181,6 +183,7 @@ fn client_snapshot_reads_through_a_poisoned_lock() {
         connected: true,
         status: Some(status_on()),
         last_error: None,
+        version_mismatch: false,
         disable_error: None,
     });
     let client = IpcClient {
@@ -204,6 +207,7 @@ fn a_poisoned_lock_still_takes_a_full_snapshot() {
             connected: true,
             status: Some(status_on()),
             last_error: None,
+            version_mismatch: false,
             disable_error: None,
         },
     );

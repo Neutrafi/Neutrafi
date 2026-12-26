@@ -22,6 +22,8 @@ pub struct IpcSnapshot {
     pub status: Option<IpcStatus>,
     /// Last connection or protocol error, for diagnostics.
     pub last_error: Option<String>,
+    /// The desktop answered, but it speaks another protocol version.
+    pub version_mismatch: bool,
     /// Why the desktop refused the last Disable. Kept while the systemwide
     /// correction it was meant to stop stays active.
     pub disable_error: Option<String>,

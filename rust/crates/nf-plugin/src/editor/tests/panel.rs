@@ -224,6 +224,7 @@ fn follow_desktop_label_says_desktop_active_only_while_connected() {
         connected: true,
         status: None,
         last_error: None,
+        version_mismatch: false,
         disable_error: None,
     });
     let snapshot = snapshot_with(|snapshot| {
@@ -374,6 +375,7 @@ fn a_refused_disable_says_so() {
             active_profile_id: None,
         }),
         last_error: None,
+        version_mismatch: false,
         disable_error: Some("the audio engine is busy".to_string()),
     });
     let snapshot = snapshot_with(|_| {});
@@ -382,6 +384,23 @@ fn a_refused_disable_says_so() {
         texts
             .iter()
             .any(|text| text.contains("the audio engine is busy")),
+        "{texts:?}"
+    );
+}
+
+#[test]
+fn a_neutrafi_of_another_version_is_named() {
+    let (mut state, _commands) = test_state();
+    state.ipc = IpcClient::for_test(IpcSnapshot {
+        version_mismatch: true,
+        ..IpcSnapshot::default()
+    });
+    let snapshot = snapshot_with(|_| {});
+    let texts = panel_texts(&mut state, &snapshot, 760.0, 480.0, false);
+    assert!(
+        texts
+            .iter()
+            .any(|text| text == "Neutrafi and this plugin are from different versions"),
         "{texts:?}"
     );
 }

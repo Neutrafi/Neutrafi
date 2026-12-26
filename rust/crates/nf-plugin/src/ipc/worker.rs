@@ -57,20 +57,27 @@ pub(super) fn set_connected(shared: &Arc<Mutex<IpcSnapshot>>, status: Option<Ipc
     };
     snapshot.connected = true;
     snapshot.last_error = None;
+    snapshot.version_mismatch = false;
     if status.is_some() {
         snapshot.status = status;
     }
 }
 
-pub(super) fn set_disconnected(shared: &Arc<Mutex<IpcSnapshot>>, error: Option<String>) {
+pub(super) fn set_disconnected(shared: &Arc<Mutex<IpcSnapshot>>, error: Option<&io::Error>) {
     let mut snapshot = match shared.lock() {
         Ok(snapshot) => snapshot,
         Err(poisoned) => poisoned.into_inner(),
     };
     snapshot.connected = false;
     snapshot.status = None;
-    snapshot.last_error = error;
+    snapshot.last_error = error.map(ToString::to_string);
+    snapshot.version_mismatch = error.is_some_and(is_version_mismatch);
     snapshot.disable_error = None;
+}
+
+/// `run_stream` gives this kind to a hello of another version and to nothing else.
+fn is_version_mismatch(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::Unsupported
 }
 
 pub(super) fn client_loop(
@@ -94,7 +101,7 @@ pub(super) fn client_loop(
                 set_disconnected(&shared, None);
             }
             Err(error) => {
-                set_disconnected(&shared, Some(error.to_string()));
+                set_disconnected(&shared, Some(&error));
             }
         }
 
@@ -203,7 +210,7 @@ pub(super) fn run_stream(
         ServerMessage::Hello { version, protocol } => {
             if version != PROTOCOL_VERSION {
                 return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
+                    io::ErrorKind::Unsupported,
                     format!(
                         "desktop speaks plugin IPC v{version}, this plugin speaks v{PROTOCOL_VERSION}"
                     ),
@@ -218,7 +225,11 @@ pub(super) fn run_stream(
         }
         ServerMessage::Error { code, message } => {
             return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
+                if code == "version_unsupported" {
+                    io::ErrorKind::Unsupported
+                } else {
+                    io::ErrorKind::InvalidData
+                },
                 format!("desktop rejected hello ({code}): {message}"),
             ));
         }
@@ -271,6 +282,7 @@ pub(super) fn run_stream(
                                     connected: true,
                                     status: Some(status),
                                     last_error: None,
+                                    version_mismatch: false,
                                     disable_error,
                                 },
                             );
@@ -285,6 +297,7 @@ pub(super) fn run_stream(
                                     connected: true,
                                     status: Some(status),
                                     last_error: refused.clone(),
+                                    version_mismatch: false,
                                     disable_error: refused,
                                 },
                             );

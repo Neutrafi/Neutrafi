@@ -48,11 +48,9 @@ fn run_session(lines: &[&str], commands: Vec<ClientCommand>, stop: bool) -> Sess
     }
 }
 
-fn handshake_error(line: &str) -> String {
+fn handshake_error(line: &str) -> io::Error {
     let session = run_session(&[line], Vec::new(), false);
-    let error = session.result.expect_err("handshake should fail");
-    assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{line}");
-    error.to_string()
+    session.result.expect_err("handshake should fail")
 }
 
 #[test]
@@ -76,28 +74,40 @@ fn handshake_then_status_connects_and_publishes_the_desktop_state() {
 
 #[test]
 fn handshake_rejects_other_versions_and_protocols() {
+    use io::ErrorKind::{InvalidData, Unsupported};
+
     let cases = [
         (
             r#"{"type":"hello","version":2,"protocol":"neutrafi.plugin-ipc"}"#,
+            Unsupported,
             "desktop speaks plugin IPC v2, this plugin speaks v1",
         ),
         (
+            r#"{"type":"error","code":"version_unsupported","message":"client sent v1"}"#,
+            Unsupported,
+            "desktop rejected hello (version_unsupported): client sent v1",
+        ),
+        (
             r#"{"type":"hello","version":1,"protocol":"other.protocol"}"#,
+            InvalidData,
             "unexpected desktop protocol `other.protocol`",
         ),
         (
             r#"{"type":"error","code":"unsupported","message":"upgrade the plugin"}"#,
+            InvalidData,
             "desktop rejected hello (unsupported): upgrade the plugin",
         ),
         (
             r#"{"type":"status","systemwideCorrectionActive":false}"#,
+            InvalidData,
             "unexpected hello response",
         ),
-        ("not json", ""),
+        ("not json", InvalidData, ""),
     ];
-    for (line, expected) in cases {
-        let message = handshake_error(line);
-        assert!(message.contains(expected), "{line}: {message}");
+    for (line, kind, expected) in cases {
+        let error = handshake_error(line);
+        assert_eq!(error.kind(), kind, "{line}");
+        assert!(error.to_string().contains(expected), "{line}: {error}");
     }
 }
 
@@ -231,9 +241,10 @@ fn disconnect_clears_status_and_keeps_the_reason() {
         connected: true,
         status: Some(IpcStatus::default()),
         last_error: None,
+        version_mismatch: false,
         disable_error: None,
     }));
-    set_disconnected(&shared, Some("gone".to_string()));
+    set_disconnected(&shared, Some(&io::Error::other("gone")));
     let snapshot = shared.lock().expect("snapshot").clone();
     assert!(!snapshot.connected);
     assert_eq!(snapshot.status, None);

@@ -33,11 +33,37 @@ fn a_test_client_that_reports_connected_still_cannot_send_a_disable() {
             active_profile_id: None,
         }),
         last_error: None,
+        version_mismatch: false,
         disable_error: None,
     });
     assert!(client.is_connected());
     assert!(!client.request_disable_systemwide());
     assert_eq!(client.snapshot().systemwide_correction_active(), Some(true));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_desktop_of_another_version_is_told_apart_from_no_desktop() {
+    let path = temp_socket("version");
+    let listener = std::os::unix::net::UnixListener::bind(&path).expect("bind");
+    let client = IpcClient::spawn_at(Some(path.clone()));
+    let (mut stream, _) = listener.accept().expect("accept");
+    let mut hello = String::new();
+    BufReader::new(stream.try_clone().expect("clone"))
+        .read_line(&mut hello)
+        .expect("hello");
+    writeln!(
+        stream,
+        r#"{{"type":"error","code":"version_unsupported","message":"client sent v1"}}"#
+    )
+    .expect("answer");
+    wait_for(|| client.snapshot().version_mismatch.then_some(()));
+    assert!(!client.is_connected());
+
+    // The desktop quits: the next try finds nobody.
+    drop((stream, listener));
+    let _ = std::fs::remove_file(&path);
+    wait_for(|| (!client.snapshot().version_mismatch).then_some(()));
 }
 
 #[cfg(unix)]
