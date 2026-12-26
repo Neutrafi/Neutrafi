@@ -14,6 +14,8 @@ const SOON: Duration = Duration::from_secs(60);
 const AFTER_FOCUS: Duration = Duration::from_secs(10);
 /// Between two looks at an open request.
 pub(super) const POLL: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 2000 });
+/// Between two looks whether another computer asks, while a window could show it.
+pub(super) const WATCH: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 20_000 });
 const AFTER_ERRORS: [Duration; 5] = [
     Duration::from_secs(60),
     Duration::from_secs(2 * 60),

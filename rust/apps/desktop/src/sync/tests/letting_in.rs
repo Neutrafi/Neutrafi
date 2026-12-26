@@ -156,6 +156,23 @@ fn not_mine_signs_the_computer_out_and_ends_its_request() {
 }
 
 #[test]
+fn an_open_window_hears_of_a_new_request_by_itself() {
+    let server = Server::start();
+    server.account("mira");
+    let mac = Computer::new("MacBook Air");
+    mac.sign_in(&server, "mira");
+    assert!(mac.is_up_to_date());
+    mac.machine.window.store(false, Ordering::SeqCst);
+    let pc = Computer::new("Studio PC");
+    pc.sign_in(&server, "mira");
+    pc.ask(|worker| worker.join_ask()).expect("ask");
+    std::thread::sleep(std::time::Duration::from_millis(900));
+    assert_eq!(mac.state().join_requests, []);
+    mac.machine.window.store(true, Ordering::SeqCst);
+    mac.wait("the request", |state| !state.join_requests.is_empty());
+}
+
+#[test]
 fn requests_are_only_followed_while_a_window_shows_them() {
     let server = Server::start();
     let (mac, pc, id) = asking(&server);
