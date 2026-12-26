@@ -59,7 +59,6 @@ export function FileArea({ onFile }: { onFile: (file: File | undefined) => void 
             correction from it, with up to +6 dB of boost.
           </li>
           <li>Duplicate or out-of-order frequencies are rejected.</li>
-          <li>Your file stays on this computer.</li>
         </ul>
       </details>
     </div>

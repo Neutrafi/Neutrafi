@@ -113,8 +113,8 @@ export function RemoteDevices() {
             </h2>
             <p className="mt-1 text-[12px] leading-[18px] text-[var(--nf-color-text-secondary)]">
               Off by default. When on, your phone can control this computer and act as a measurement
-              microphone over a direct connection. No account, no cloud, and no audio is sent to the
-              phone.
+              microphone over a direct connection. It needs no account and no server, and no audio
+              is sent to the phone.
             </p>
           </div>
           <label className="nf-tile flex items-center gap-3 !rounded-full py-1.5 pl-4 pr-1.5">

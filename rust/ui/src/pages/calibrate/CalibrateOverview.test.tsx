@@ -79,7 +79,9 @@ describe('Calibrate start', () => {
       screen.getByText('Your current Correction stays on until you apply a new one.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Calibration files stay in Neutrafi’s data folder. Nothing is uploaded.'),
+      screen.getByText(
+        'Calibration files are in Neutrafi’s data folder. Recordings are never uploaded.',
+      ),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Calibrate speakers' }))
