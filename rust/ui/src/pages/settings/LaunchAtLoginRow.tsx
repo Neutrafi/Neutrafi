@@ -6,6 +6,7 @@ import {
   subscribeLaunchAtLoginChanges,
   type LaunchAtLoginStatus,
 } from '@/lib/launchAtLoginApi'
+import { call } from '@/lib/api'
 import { subscribeConfigChanges } from '@/lib/configApi'
 import { useHostPermissions } from '@/hooks/useHostPermissions'
 import { Row, messageOf } from './SettingsParts'
@@ -15,6 +16,7 @@ export function LaunchAtLoginRow() {
   const [status, setStatus] = useState<LaunchAtLoginStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [tray, setTray] = useState(true)
   const host = useHostPermissions()
 
   const refresh = useCallback(async () => {
@@ -61,6 +63,12 @@ export function LaunchAtLoginRow() {
     }
   }, [refresh])
 
+  useEffect(() => {
+    void call<boolean>('tray_shows_icon')
+      .then(setTray)
+      .catch(() => {})
+  }, [])
+
   const toggle = async (enabled: boolean) => {
     setBusy(true)
     try {
@@ -87,7 +95,11 @@ export function LaunchAtLoginRow() {
         />
       }
     >
-      <span>Starts hidden in the {host?.platform === 'macos' ? 'menu bar' : 'tray'}.</span>
+      <span>
+        {tray
+          ? `Starts hidden in the ${host?.platform === 'macos' ? 'menu bar' : 'tray'}.`
+          : 'Starts without a window. Open Neutrafi to show it.'}
+      </span>
       {host?.platform === 'macos' && (
         <span className="block">
           macOS may show a “Background item added” notice. You can manage it in System Settings ›

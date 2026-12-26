@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as api from '@/lib/api'
 import { getConfig } from '@/lib/configApi'
 
 import { mockSetLaunchAtLoginError, resetMockBackend, resetHostMock } from '@/lib/mock'
@@ -26,6 +27,16 @@ describe('LaunchAtLoginRow', () => {
     expect(screen.getByText('Starts hidden in the tray.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Open at login' })).toBeEnabled())
     expect(screen.queryByText(/Login Items/)).not.toBeInTheDocument()
+    window.history.replaceState({}, '', '/')
+  })
+
+  it('names no tray where the desktop has none', async () => {
+    window.history.replaceState({}, '', '/?platform=linux')
+    const call = vi.spyOn(api, 'call').mockResolvedValue(false)
+    render(<LaunchAtLoginRow />)
+    expect(await screen.findByText(/Starts without a window/)).toBeInTheDocument()
+    expect(screen.queryByText(/tray/)).not.toBeInTheDocument()
+    call.mockRestore()
     window.history.replaceState({}, '', '/')
   })
 
