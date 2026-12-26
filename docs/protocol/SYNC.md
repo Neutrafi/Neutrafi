@@ -109,9 +109,12 @@ The payload is UTF-8 JSON:
   hex, and numbers its writes with a counter that never goes back. A content
   *covers* another one if none of its numbers is lower and none is missing. A
   payload in an account MUST have it; one in a backup file has none.
-* A reader that meets a higher `format`, an unknown `kind`, or a part with a
-  schema version newer than its own MUST NOT apply or replace the document. It
-  tells the person that a newer Neutrafi saved it.
+* A reader that meets a higher `format`, an unknown `kind`, an unknown `settings`
+  id, a part that the table does not list, or a part with a schema version newer
+  than its own MUST NOT apply or replace the document. It tells the person that a
+  newer Neutrafi saved it.
+* A local id is a file name on other computers: 1 to 64 ASCII letters, digits,
+  `-` and `_`. A reader MUST refuse any other one.
 * Every part passes the same validation as an import of that file. A document
   that fails is skipped and reported, never half applied.
 
@@ -345,14 +348,22 @@ number, the write arrived and is not a change of another computer.
 
 **Keep both:** the version in the account keeps its id and name. Ours is saved
 as a copy with a new id and the name `Studio room (from MacBook Air)`. Whatever
-used the old one here uses the copy, so nothing audible changes. For `settings`
-there is no copy: ours is uploaded.
+used the old one here uses the copy, so nothing audible changes. The copy is
+saved first. Its id comes from the content, so a crash in between does not make
+a second one. For `settings` there is no copy: ours is uploaded, except the first
+time they meet the ones of an account, which are taken.
 
 More rules:
 
 * What a client remembers belongs to one `key_id`. With another one it starts as
   if it met the account for the first time.
-* The `computer` document of this installation is only written, never taken.
+* The `computer` document of this installation is only written, never taken, and
+  only when it changed here or the account lost it. Two installations with the
+  same id would otherwise write it in turns.
+* Two contents are the same if this computer would store them the same way. An app
+  of another version may write the same content in another way.
+* A document that is damaged or not valid in the account is neither applied nor
+  replaced.
 * Only a file that is gone counts as deleted. One that cannot be read is left
   alone and reported.
 * A change to the correction that is playing is applied, and a notice offers to
@@ -360,7 +371,9 @@ More rules:
 * Changes are not applied while a measurement, a level check or a blind test
   runs. They wait.
 * If one sync would delete more than three and more than half of the documents
-  of this computer or of the account, it asks first.
+  of this computer or of the account, it asks first. `computer` documents do not
+  count. Everything else goes on while a question is open, and an answer is only
+  for the deletion that was asked about.
 * After `409 version` the client reads the list again and starts over. After
   `429` or `5xx` it waits: `Retry-After`, else 1, 2, 5, 15 and then 30 minutes.
 * After `401` it stops, keeps everything, and asks the person to sign in again.
