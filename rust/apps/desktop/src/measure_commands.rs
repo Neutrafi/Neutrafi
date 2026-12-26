@@ -30,6 +30,7 @@ pub(crate) use job::TEST_TURN;
 use job::{measure_error, ACTIVE_JOB};
 pub(crate) use rates::{restore_rates_on_exit, RatesInUse};
 
+pub(crate) mod awake;
 mod job;
 
 /// Whether a room measurement is recording (the tray asks before quitting).

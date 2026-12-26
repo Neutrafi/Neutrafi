@@ -296,6 +296,7 @@ static VOLUME_COALESCER: OnceLock<Coalescer<BackendVolumeSink>> = OnceLock::new(
 pub(crate) fn measuring_changed() {
     #[cfg(test)]
     tests::note_measuring();
+    crate::measure_commands::awake::follow_measurement();
     if let Some(app) = WATCHER.get() {
         let _ = app.emit(DEVICE_EVENT, ());
     }

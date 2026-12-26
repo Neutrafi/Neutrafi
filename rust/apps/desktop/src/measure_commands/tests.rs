@@ -187,6 +187,15 @@ fn the_page_hears_of_the_end_only_when_the_next_sweep_can_start() {
 }
 
 #[test]
+fn the_computer_stays_awake_only_while_a_measurement_runs() {
+    let _turn = TEST_TURN.lock().unwrap_or_else(|error| error.into_inner());
+    let job = LevelJob::begin().expect("begin");
+    assert!(awake::held());
+    drop(job);
+    assert!(!awake::held());
+}
+
+#[test]
 fn stop_works_while_the_clicks_are_still_being_stopped() {
     let _turn = TEST_TURN.lock().unwrap_or_else(|error| error.into_inner());
     let begun = begin_session(request().into_config().expect("config"), || {
