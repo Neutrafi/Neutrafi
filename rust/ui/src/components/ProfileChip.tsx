@@ -14,9 +14,7 @@ import { NAVIGATE_EVENT, type NavigateDetail } from '@/onboarding/navigation'
 import type { ProfileSummary } from '@/types'
 import { cn } from '@/lib/utils'
 
-// Cut like `truncate`, but the chip may become narrower than its text.
-const ONE_LINE = 'line-clamp-1 break-all'
-const SECOND_LINE = `${ONE_LINE} text-[11px] leading-[14px] text-[var(--nf-color-text-secondary)]`
+const SECOND_LINE = 'truncate text-[11px] leading-[14px] text-[var(--nf-color-text-secondary)]'
 
 interface ProfileChipProps {
   activeId: string
@@ -129,9 +127,10 @@ export function ProfileChip({
             aria-hidden="true"
           />
         ) : null}
-        <span className="min-w-0 text-[13px] font-medium text-foreground">
+        {/* The column lets the chip become narrower than its text. */}
+        <span className="grid min-w-0 grid-cols-[minmax(0,max-content)] text-[13px] font-medium text-foreground">
           {output && (
-            <span className={cn(ONE_LINE, 'leading-4')} data-testid="output-name">
+            <span className="truncate leading-4" data-testid="output-name">
               {output.name}
               <span className="sr-only">{playing ? ', playing' : ', not playing'}</span>
             </span>
@@ -142,7 +141,7 @@ export function ProfileChip({
               {ageLabel && <span data-testid="profile-age"> · {ageLabel}</span>}
             </span>
           ) : (
-            <span className={cn(ONE_LINE, 'leading-4')}>{active?.name ?? 'No profiles found'}</span>
+            <span className="truncate leading-4">{active?.name ?? 'No profiles found'}</span>
           )}
           {!output && ageLabel && (
             <span className={SECOND_LINE} data-testid="profile-age">
