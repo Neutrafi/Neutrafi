@@ -348,6 +348,11 @@ More rules:
   the app shows what is on both sides before it changes anything. App settings
   are taken from the account only if the person says so; otherwise they do not
   sync on this computer.
+* A computer has two switches: *Your sound* (`profile`, `eq`, `microphone`) and
+  *App settings* (`settings`). A kind that is off is ignored in both directions
+  and never looks like a deletion. Settings that are turned on later take the
+  ones of the account, after a question. A sound that went away here while the
+  switch was off comes back from the account.
 
 ---
 
@@ -356,6 +361,19 @@ More rules:
 A backup needs no account. It is a ZIP file, `.neutrafi-backup`, with
 `backup.json` (`format`, `created_at_ms`, `computer`, `app_version`) and one
 `documents/{number}.json` for each document, holding the payload of section 3.
-It is **not encrypted**, and the app says so. Restoring applies section 7 as if
-the file were an account that is met for the first time: both sides are kept,
-nothing is deleted.
+It is **not encrypted**, and the app says so.
+
+Restoring replaces, renames and deletes nothing on this computer:
+
+* Same content: nothing happens.
+* A document of the file whose id is used here with other content comes in as a
+  copy with a new id, named after the computer that wrote the file, for example
+  `Studio room (from Studio PC)`. What is here keeps its id and name.
+* App settings of the file are taken, and then replace the ones here, only if the
+  person ticks them; `apps-<os>` and `shortcuts-<os>` only on the same system.
+* The sounds in the `computer` document of the file are offered like the ones of
+  another computer.
+
+While sync is on, restored documents are ordinary new local documents and upload
+with the next sync. A reader MUST limit the size of the file, of what it unpacks
+and of each entry.
