@@ -2,6 +2,7 @@
 //! only [`wire`]; it has no way to read a document.
 
 pub mod envelope;
+pub mod join;
 pub mod keys;
 pub mod wire;
 
