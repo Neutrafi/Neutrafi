@@ -167,25 +167,45 @@ If the line shows <Ui>Retry</Ui>, press it to start the system-audio path again.
 
 <Step>
 
-**Confirm you built the bundles.** Outputs land in `rust/target/bundled` and `rust/target/plugin-wrapper/bundled`.
+**Check that your DAW loads the format.** There is a CLAP for macOS, Windows and Linux. The VST3 and AUv2 versions are for macOS only. There is no AAX, AUv3 or standalone version, so a DAW that loads only VST3 cannot load the plugin on Windows or Linux.
 
 </Step>
 
 <Step>
 
-**Install all three bundles with `rust/scripts/build-plugin.sh --install`.** The script copies them into `~/Library/Audio/Plug-Ins`.
+**Confirm that you built it.** The CLAP lands in `rust/target/bundled`. On macOS, the VST3 and the AUv2 land in `rust/target/plugin-wrapper/bundled`.
 
 </Step>
 
 <Step>
 
-**Use the deep ad-hoc signature that the build script applies.** macOS needs it before `auval` or a DAW loads the VST3 and AUv2 bundles.
+**Check the folder.** The CLAP must be in one of these folders, or in one that the environment variable `CLAP_PATH` names:
+
+| System | Your account | All accounts |
+|---|---|---|
+| macOS | `~/Library/Audio/Plug-Ins/CLAP` | `/Library/Audio/Plug-Ins/CLAP` |
+| Linux | `~/.clap` | `/usr/lib/clap` |
+| Windows | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%CommonProgramFiles%\CLAP` |
+
+On macOS, `rust/scripts/build-plugin.sh --install` copies all three formats into `~/Library/Audio/Plug-Ins`. On Windows and Linux, copy `Neutrafi Monitor Correction.clap` yourself. In the desktop app, Settings › Plugin shows what it finds and where it looks.
 
 </Step>
 
 <Step>
 
-If you built manually, sign the VST3 and AU bundles from the repository root:
+**Scan again in your DAW.** Most DAWs look for new plugins only when they start or when you ask for a scan. If the plugin is on a list of blocked or failed plugins there, take it off the list first.
+
+</Step>
+
+<Step>
+
+**On Windows and Linux, build on the same kind of computer.** A CLAP that you built on another system, or for another processor type, does not load.
+
+</Step>
+
+<Step>
+
+**On macOS, check the signature.** macOS needs the deep ad-hoc signature that the build script applies before `auval` or a DAW loads the VST3 and AUv2 bundles. If you built manually, sign them from the repository root:
 
 ```sh
 codesign --force --deep --sign - \
@@ -193,29 +213,33 @@ codesign --force --deep --sign - \
   "$PWD/rust/target/plugin-wrapper/bundled/Neutrafi Monitor Correction.component"
 ```
 
-</Step>
-
-<Step>
-
-Check the AU bundle with `auval -v aufx mcor Ntrf`.
+Then check the AU bundle with `auval -v aufx mcor Ntrf`.
 
 </Step>
 
 <Step>
 
-**Check the CLAP search paths.** The wrappers use `~/Library/Audio/Plug-Ins/CLAP`, `/Library/Audio/Plug-Ins/CLAP` and `CLAP_PATH`.
-
-</Step>
-
-<Step>
-
-**Expect CLAP, VST3 and AUv2 only.** There is no AAX, AUv3 or standalone version. The VST3 and AUv2 wrappers are for macOS only.
+**Put it on a stereo track or bus.** The plugin is stereo only and has no mono version, so some DAWs do not offer it on a mono track. Its place is the monitor bus, or last on the master.
 
 </Step>
 
 </Steps>
 
 Read [the plugin README](https://github.com/neutrafi/neutrafi/blob/main/rust/crates/nf-plugin/README.md) for the full build steps.
+
+## The plugin shows a message or sounds wrong
+
+Look for the message or the sound in this table:
+
+| What you see or hear | What it means | What to do |
+|---|---|---|
+| <Ui>No Profile selected</Ui> | The plugin is new in this project and plays no Correction yet. | Choose a Profile in the picker at the top of the editor. |
+| <Ui>Profile load failed</Ui> | The Profile was deleted, is damaged, or was made by a newer Neutrafi. The line below the title says which. | Choose another Profile. If a newer Neutrafi made it, update the plugin. |
+| <Ui>Made at another sample rate</Ui> | Your project runs at another sample rate than the Profile. The plugin fits the Correction to it. | Nothing. |
+| <Ui>Neutrafi and this plugin are from different versions</Ui> | The plugin cannot see whether the desktop app corrects the sound too. | Update the app and the plugin. |
+| <Ui>Mono check is on. Turn it off in your DAW.</Ui> | Your DAW turned on a listening check of the plugin. The same note names a solo of one side. | Turn the parameter <Ui>Mono check</Ui> or <Ui>Solo</Ui> off in your DAW. |
+| <Ui>Bypassed · Original sound</Ui> | You or your DAW bypassed the plugin. | Press <Ui>Hold to bypass</Ui> once, or end the bypass in your DAW. |
+| The exported file sounds wrong on other speakers | The plugin was on during the export, so the file holds the Correction for your speakers or headphones. | Turn the plugin off and export again. See [Mix with the plugin, and export without it](/docs/guide/plugin#mix-with-the-plugin-and-export-without-it). |
 
 ## The plugin and the desktop app both correct
 
