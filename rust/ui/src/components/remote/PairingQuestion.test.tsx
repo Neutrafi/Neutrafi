@@ -78,6 +78,23 @@ describe('PairingQuestion', () => {
     expect(answer.mock.calls).toEqual([[expect.any(Number), true]])
   })
 
+  it('says why an answer was not taken, and takes the next one', async () => {
+    const user = userEvent.setup()
+    const answer = vi
+      .spyOn(api, 'remotePairingAnswer')
+      .mockRejectedValueOnce(new Error('Remote is not ready.'))
+    render(<App />)
+    const dialog = await phoneSendsCode()
+    const allow = within(dialog).getByRole('button', { name: 'Allow' })
+    await user.click(allow)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Your answer was not taken: Remote is not ready. Press the button again.',
+    )
+    await user.click(allow)
+    await gone()
+    expect(answer).toHaveBeenCalledTimes(2)
+  })
+
   it('leaves the pairing sheet with the phone connected after Allow', async () => {
     const user = userEvent.setup()
     render(<App />)
