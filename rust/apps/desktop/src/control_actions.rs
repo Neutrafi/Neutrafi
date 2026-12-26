@@ -341,8 +341,13 @@ fn notify_output_changed(app: &AppHandle) {
     crate::tray::refresh(app);
 }
 
-fn resolve_target(target: &str, items: &[(String, String)]) -> Result<String, CommandError> {
-    name_match::resolve_name(target, items).map_err(name_match::MatchError::into_command_error)
+/// `what` is `output` or `profile`, for the error.
+fn resolve_target(
+    what: &str,
+    target: &str,
+    items: &[(String, String)],
+) -> Result<String, CommandError> {
+    name_match::resolve_name(target, items).map_err(|error| error.into_command_error(what))
 }
 
 fn app_change_result(
@@ -354,16 +359,14 @@ fn app_change_result(
         .iter()
         .map(|(id, name, _, _, _)| (id.clone(), name.clone()))
         .collect();
-    let id = match resolve_target(target, &items) {
+    let id = match name_match::resolve_name(target, &items) {
         Ok(id) => id,
-        Err(_) => state
+        Err(error) => state
             .hidden_apps()
             .into_iter()
             .find(|(id, _, _, _, _)| id.eq_ignore_ascii_case(target))
             .map(|(id, _, _, _, _)| id)
-            .ok_or_else(|| {
-                CommandError::new("name.not_found", format!("nothing matches `{target}`"))
-            })?,
+            .ok_or_else(|| error.into_command_error("app"))?,
     };
     let row = rows
         .into_iter()
@@ -472,7 +475,7 @@ async fn output_action(app: &AppHandle, kind: OutputAction) -> Result<Value, Com
     let outputs = read_outputs(app).await?;
     let state = match kind {
         OutputAction::Set(target) => {
-            let id = resolve_target(&target, &outputs.connected_outputs())?;
+            let id = resolve_target("output", &target, &outputs.connected_outputs())?;
             device_commands::select_output(app.clone(), id).await?
         }
         OutputAction::Next => device_commands::step_output(app.clone(), true).await?,
@@ -498,7 +501,7 @@ async fn activate_profile_action(app: &AppHandle, target: String) -> Result<Valu
         .into_iter()
         .map(|profile| (profile.id, profile.name))
         .collect();
-    let id = resolve_target(&target, &items)?;
+    let id = resolve_target("profile", &target, &items)?;
     let profile: Profile = crate::activate_profile(app, store, id, None).await?;
     Ok(json!({"profile": {"id": profile.id, "name": profile.name}}))
 }

@@ -127,18 +127,13 @@ pub(super) fn resolve_app_identifier(
         .collect();
     match crate::name_match::resolve_name(target, &items) {
         Ok(id) => Ok(id),
-        Err(crate::name_match::MatchError::NotFound { .. }) => state
+        Err(error @ crate::name_match::MatchError::NotFound { .. }) => state
             .hidden_apps
             .iter()
             .find(|app| app.identifier.eq_ignore_ascii_case(target))
             .map(|app| app.identifier.clone())
-            .ok_or_else(|| {
-                crate::name_match::MatchError::NotFound {
-                    target: target.to_string(),
-                }
-                .into_command_error()
-            }),
-        Err(error) => Err(error.into_command_error()),
+            .ok_or_else(|| error.into_command_error("app")),
+        Err(error) => Err(error.into_command_error("app")),
     }
 }
 

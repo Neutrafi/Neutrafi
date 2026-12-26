@@ -4,8 +4,6 @@
 //! case-insensitive part of a name. Duplicate matches are an error that names
 //! every candidate.
 
-use std::fmt;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MatchError {
     NotFound {
@@ -17,33 +15,27 @@ pub enum MatchError {
     },
 }
 
-impl fmt::Display for MatchError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl MatchError {
+    /// `what` was looked for: `output`, `profile` or `app`, as in the CLI.
+    pub fn into_command_error(self, what: &str) -> crate::CommandError {
         match self {
-            Self::NotFound { target } => write!(formatter, "nothing matches `{target}`"),
+            Self::NotFound { target } => crate::CommandError::new(
+                "name.not_found",
+                format!(
+                    "No {what} is called \"{target}\". `neutrafi {what} list` shows the names."
+                ),
+            ),
             Self::Ambiguous { target, matches } => {
-                write!(formatter, "`{target}` is ambiguous; matches: ")?;
-                for (index, (id, name)) in matches.iter().enumerate() {
-                    if index > 0 {
-                        formatter.write_str(", ")?;
-                    }
-                    write!(formatter, "{name} ({id})")?;
-                }
-                Ok(())
+                let matches: Vec<String> = matches
+                    .iter()
+                    .map(|(id, name)| format!("{name} ({id})"))
+                    .collect();
+                crate::CommandError::new(
+                    "name.ambiguous",
+                    format!("`{target}` is ambiguous; matches: {}", matches.join(", ")),
+                )
             }
         }
-    }
-}
-
-impl std::error::Error for MatchError {}
-
-impl MatchError {
-    pub fn into_command_error(self) -> crate::CommandError {
-        let code = match self {
-            Self::NotFound { .. } => "name.not_found",
-            Self::Ambiguous { .. } => "name.ambiguous",
-        };
-        crate::CommandError::new(code, self.to_string())
     }
 }
 
@@ -141,10 +133,18 @@ mod tests {
     #[test]
     fn ambiguous_part_lists_every_match() {
         let error = resolve_name("studio", &items()).unwrap_err();
-        let message = error.to_string();
         assert_eq!(
-            message,
+            error.into_command_error("output").message,
             "`studio` is ambiguous; matches: Studio DAC (usb-dac), Studio DAC (builtin)"
+        );
+    }
+
+    #[test]
+    fn a_missing_name_says_which_command_lists_the_names() {
+        let error = resolve_name("nope", &items()).unwrap_err();
+        assert_eq!(
+            error.into_command_error("output").message,
+            "No output is called \"nope\". `neutrafi output list` shows the names."
         );
     }
 
