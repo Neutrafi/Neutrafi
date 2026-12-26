@@ -163,11 +163,6 @@ pub(super) fn check(document: &Document) -> Result<Document, Refused> {
     text_of(document.doc.clone(), &parse(document)?).map_err(invalid)
 }
 
-/// The id of the sign-in that a `computer` document belongs to.
-pub(crate) fn device_id_of(computer: &Document) -> Option<String> {
-    parse(computer).ok()?.device_id
-}
-
 /// The system of a computer, and how many of its outputs have a sound.
 pub(crate) fn system_and_outputs(computer: &Document) -> Option<(String, usize)> {
     let computer = parse(computer).ok()?;

@@ -3372,6 +3372,7 @@ name = "neutrafi-desktop"
 version = "0.1.0"
 dependencies = [
  "ashpd",
+ "aws-lc-rs",
  "base64 0.23.1",
  "cc",
  "clap",
@@ -3381,6 +3382,7 @@ dependencies = [
  "global-hotkey",
  "gtk",
  "hound",
+ "neutrafi-sync",
  "nf-apo",
  "nf-audio-linux",
  "nf-audio-macos",
@@ -3403,6 +3405,7 @@ dependencies = [
  "nf-windows-effect",
  "notify",
  "reqwest",
+ "rusqlite",
  "rustls",
  "serde",
  "serde_json",
@@ -3413,6 +3416,7 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-dialog",
  "tauri-plugin-updater",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",

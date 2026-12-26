@@ -5,38 +5,12 @@ use super::{Files, Told};
 use crate::correction_commands::OutputSound;
 use crate::eq_library_commands::{EqLibraryDraft, EqLibraryKind};
 use crate::profile_store::FLAT_ID;
+use crate::sync::contract::{OutputOffer, SoundOffer, TakeSound};
 use crate::CommandError;
 use nf_eq::GlobalEq;
 use nf_profile::Profile;
 use nf_sync::payload::Document;
-use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
-
-/// The sounds that an output here can take.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct OutputOffer {
-    output_id: String,
-    output_name: String,
-    /// The ones with the same name first.
-    offers: Vec<Offer>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Offer {
-    id: String,
-    computer: String,
-    output_name: String,
-    same_name: bool,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct TakeSound {
-    output_id: String,
-    offer_id: String,
-}
 
 /// A sound that can be taken, with its id and the name of its computer.
 struct Found {
@@ -97,10 +71,10 @@ pub(super) fn offers_for(
     let mut all = Vec::new();
     for (output_id, output_name) in outputs {
         let now = sounds.get(output_id).cloned().unwrap_or_default();
-        let mut offers: Vec<Offer> = found
+        let mut offers: Vec<SoundOffer> = found
             .iter()
             .filter(|offer| !sounds_like(&now, &offer.sound))
-            .map(|offer| Offer {
+            .map(|offer| SoundOffer {
                 id: offer.id.clone(),
                 computer: offer.computer.clone(),
                 output_name: offer.sound.name.clone(),

@@ -43,6 +43,10 @@ Tauri commands return `{ code, message, line? }` errors. User preferences live i
 
 Updates (`rust/apps/desktop/src/updates.rs`) start in Rust, so no window may install anything or reach the network. The check reads only the version in `latest.json` on the newest GitHub release; it works for every copy, also those without a download of their own in that file. Installing goes through `tauri-plugin-updater`, which checks the signature and the signed version, after `release_audio` has done what Quit does to the sound. Only a build made with `tauri.release.conf.json` replaces itself, and only as the macOS app, the Windows installer version or the AppImage.
 
+## Sync
+
+`rust/apps/desktop/src/sync/` is the client of `docs/protocol/SYNC.md`. It gives `nf-sync` its two traits: the requests to the server and the files of this computer. One thread, `nf-sync`, runs only while the computer is signed in and owns the token, the key, the engine and the rhythm; without a sign-in there is no thread and no request. The page, the CLI and the events of the app only send it messages, and what a person asks for interrupts a running sync, which starts again afterwards. `Control` holds the one `SyncState` that every window shows, and emits `sync:changed` only when something in it changed. The token, the key and the state of the engine lie in the folder `sync` of the app data directory, which only this user can read. Every server answer has a limit in size and time, and an answer of the server never decides about the key: only the recovery key, or a number that a person compared on two computers, does.
+
 ## Phone companion
 
 `nf-remote-server` advertises over mDNS, serves WebSocket over TLS with a self-signed identity whose fingerprint travels in the pairing QR, and stores only hashes of pairing tokens. A phone that sends the typed code gets a token only after a person compared a check number on both screens. It is off by default. `nf-remote-proto` is the MIT OR Apache-2.0 message model shared with `mobile/`. The phone is a controller and a microphone: no desktop audio is streamed to it. Specification: `docs/protocol/LOCAL_PROTOCOL.md`.
