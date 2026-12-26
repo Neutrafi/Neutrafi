@@ -87,7 +87,12 @@ export function PluginPanel() {
         {status &&
           FORMATS.map((format) => {
             const found = status.installed.filter((item) => item.format === format)
-            const hidden = format === 'AU' && status.platform !== 'macos' && !isHostSimulated()
+            // AU and VST3 exist on macOS only.
+            const hidden =
+              format !== 'CLAP' &&
+              found.length === 0 &&
+              status.platform !== 'macos' &&
+              !isHostSimulated()
             if (hidden) return null
             return (
               <Row key={format} label={format}>
@@ -106,8 +111,8 @@ export function PluginPanel() {
           })}
         {status && status.installed.length === 0 && (
           <p className="mt-2 text-[12px] text-[var(--nf-color-text-secondary)]">
-            No Neutrafi plugin was found. Neutrafi cannot install it for you yet: install the plugin
-            from the Neutrafi release or build it from source, then scan again.
+            No Neutrafi plugin was found. Neutrafi cannot install it for you yet. Build it from
+            source as the guide describes, then scan again.
           </p>
         )}
         <div className="mt-3">
