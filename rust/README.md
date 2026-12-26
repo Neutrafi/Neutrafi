@@ -19,6 +19,7 @@ configuration surface, the **Profile document**, Neutrafi's authored
 | `crates/nf-devices` | Platform-neutral audio device and per-app audio plumbing |
 | `crates/nf-remote-proto` | Neutrafi Remote Protocol v1 wire types (serde only, no networking) |
 | `crates/nf-remote-server` | Neutrafi Remote Protocol v1 desktop server: mDNS, pinned TLS, pairing and survey capture |
+| `crates/nf-sync` | Neutrafi Sync v1 (`docs/protocol/SYNC.md`): message types, keys, encryption, letting a new computer in, the merge engine and the backup file (no networking, no file access) |
 | `crates/nf-test-support` | Test helpers shared by the crates (development only) |
 | `crates/nf-cli` | Offline EQ tools library used by `neutrafi tools`: response curve, WAV processing, APO↔JSON, `profile validate`, `target sample`, `headphone import` |
 | `crates/nf-plugin` | Neutrafi Monitor Correction CLAP (built on nice-plug 0.4 from crates.io): desktop-profile loading, correction, trim, preamp, dry/wet, mono and L/R solo |
