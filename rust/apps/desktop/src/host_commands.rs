@@ -145,7 +145,7 @@ pub fn default_roots(home: Option<&Path>, env: &dyn Fn(&str) -> Option<String>) 
             roots.push(root(common.join("CLAP"), "clap", "CLAP", "system"));
         }
         if let Some(local) = env("LOCALAPPDATA") {
-            let base = PathBuf::from(local).join("Programs/Common");
+            let base = PathBuf::from(local).join("Programs").join("Common");
             roots.push(root(base.join("VST3"), "vst3", "VST3", "user"));
             roots.push(root(base.join("CLAP"), "clap", "CLAP", "user"));
         }
@@ -621,8 +621,8 @@ mod tests {
     fn default_roots_cover_each_format_for_the_current_platform() {
         let home = temp("home");
         let roots = default_roots(Some(&home), &|key| match key {
-            "CommonProgramFiles" => Some("C:/Common".into()),
-            "LOCALAPPDATA" => Some("C:/Local".into()),
+            "CommonProgramFiles" => Some(r"C:\Common".into()),
+            "LOCALAPPDATA" => Some(r"C:\Local".into()),
             _ => None,
         });
         let formats: Vec<&str> = roots.iter().map(|r| r.format).collect();
@@ -632,6 +632,9 @@ mod tests {
             assert!(roots
                 .iter()
                 .any(|r| r.dir.ends_with("Library/Audio/Plug-Ins/Components")));
+        }
+        if cfg!(windows) {
+            assert!(roots.iter().all(|r| !r.dir.to_string_lossy().contains('/')));
         }
         let _ = fs::remove_dir_all(home);
     }
