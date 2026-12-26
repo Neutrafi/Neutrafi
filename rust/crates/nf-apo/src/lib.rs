@@ -60,8 +60,7 @@ pub struct ApoReport {
     /// The parsed EQ. `parametric.bands` may exceed [`MAX_PARAMETRIC_BANDS`];
     /// callers check [`ApoReport::over_budget`] before using it.
     pub eq: GlobalEq,
-    /// What the Preamp lines add up to. `eq.preamp_db` is this, held in the
-    /// range of the engine.
+    /// What the Preamp lines add up to. `eq.preamp_db` holds it in range.
     pub preamp_db: f32,
     /// Line number of the first Preamp line that counts (1 when there is none).
     pub preamp_line: usize,
@@ -126,8 +125,8 @@ fn skip_reason(command: &str) -> Option<&'static str> {
 
 /// Parse an Equalizer APO configuration into the product's global EQ model.
 ///
-/// Strict: a line [`parse_report`] would skip, or a filter past the band
-/// budget, is an error with that line's number.
+/// Strict: a line [`parse_report`] would skip, a filter past the band budget,
+/// or a preamp out of range is an error with that line's number.
 pub fn parse(input: &str) -> Result<GlobalEq, ApoError> {
     let mut report = parse_report(input)?;
     report.restore_graphic_bands();
@@ -152,6 +151,11 @@ pub fn parse(input: &str) -> Result<GlobalEq, ApoError> {
     };
     if let Some((line, message)) = first {
         return Err(ApoError::line(line, message));
+    }
+    if report.preamp_db != report.eq.preamp_db {
+        let preamp = format_number(report.preamp_db);
+        let message = format!("the preamp is {preamp} dB; the limit is ±{MAX_PREAMP_DB} dB");
+        return Err(ApoError::line(report.preamp_line, message));
     }
     report.eq.validate()?;
     Ok(report.eq)

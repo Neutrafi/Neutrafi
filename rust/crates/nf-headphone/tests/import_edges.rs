@@ -110,17 +110,18 @@ fn a_preamp_below_the_range_is_refused_for_a_correction_and_named_for_an_eq() {
         let eq = import_eq_text(&text, "loud.txt").expect("an EQ holds it at -24 dB");
         assert_eq!(eq.eq.preamp_db, -24.0);
         assert!(eq.correction.is_none());
+        assert!(eq.skipped.is_empty(), "the line is used: {text}");
         let notes: Vec<_> = eq
-            .skipped
+            .changed
             .iter()
-            .map(|skip| (skip.line, skip.command.as_str(), skip.reason.as_str()))
+            .map(|note| (note.line, note.command.as_str(), note.reason.as_str()))
             .collect();
         let reason = "-30 dB is out of range; -24 dB is used";
         assert_eq!(notes, [(bad_line, "Preamp", reason)], "{text}");
     }
     // In range, nothing is noted.
     let eq = import_eq_text(&format!("Preamp: -24 dB\n{filters}"), "a.txt").expect("eq");
-    assert!(eq.skipped.is_empty() && eq.correction.is_some());
+    assert!(eq.changed.is_empty() && eq.correction.is_some());
 }
 
 #[test]

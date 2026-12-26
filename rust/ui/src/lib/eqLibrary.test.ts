@@ -82,6 +82,7 @@ describe('import apply', () => {
     maxFilters: 16,
     overBudget: false,
     skipped: [],
+    changed: [],
     correction: null,
     correctionError: null,
   }

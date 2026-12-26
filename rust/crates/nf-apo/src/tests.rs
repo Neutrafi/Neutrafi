@@ -228,6 +228,23 @@ fn preamp_lines_sum() {
 }
 
 #[test]
+fn a_preamp_out_of_range_is_refused_and_not_held_without_a_word() {
+    for (text, message) in [
+        (
+            "# loud\nPreamp: -40 dB\n",
+            "line 2: the preamp is -40 dB; the limit is ±24 dB",
+        ),
+        (
+            "Preamp: 20 dB\nPreamp: 5 dB\n",
+            "line 1: the preamp is 25 dB; the limit is ±24 dB",
+        ),
+    ] {
+        assert_eq!(parse(text).expect_err(text).to_string(), message);
+    }
+    assert_eq!(parse("Preamp: -24 dB").expect("in range").preamp_db, -24.0);
+}
+
+#[test]
 fn off_filter_round_trips_disabled() {
     let eq = parse("Filter: OFF PK Fc 1000 Hz Gain 1 dB Q 1").expect("parse");
     assert!(!eq.parametric.bands[0].enabled);

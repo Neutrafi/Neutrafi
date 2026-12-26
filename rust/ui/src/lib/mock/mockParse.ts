@@ -1,5 +1,6 @@
 import { defaultSettings } from '../eq'
 import type {
+  EqLineNote,
   GlobalEq,
   HeadphoneCorrection,
   HeadphoneCorrectionKind,
@@ -9,19 +10,29 @@ import type {
 import { GRAPHIC_FREQUENCIES } from '../../types'
 import { mockError } from './index'
 
-export function parseMockApo(text: string): GlobalEq {
+/** Like the app, refuses a preamp out of range, or with `changed` holds it and notes that there. */
+export function parseMockApo(text: string, changed?: EqLineNote[]): GlobalEq {
   if (!text.trim()) throw new Error('APO config is empty')
   const next = defaultSettings()
   let found = false
   let graphicSection = false
-  for (const rawLine of text.split(/\r?\n/)) {
+  for (const [lineIndex, rawLine] of text.split(/\r?\n/).entries()) {
     if (rawLine.trim() === '# Graphic bands') graphicSection = true
     if (rawLine.trim() === '# Parametric bands') graphicSection = false
     const line = rawLine.replace(/#.*/, '').trim()
     if (!line) continue
     const preamp = /^preamp:\s*(-?\d+(?:\.\d+)?)/i.exec(line)
     if (preamp) {
-      next.preampDb = Math.max(-24, Math.min(24, Number(preamp[1])))
+      const asked = Number(preamp[1])
+      const held = Math.max(-24, Math.min(24, asked))
+      if (held !== asked) {
+        if (!changed) {
+          throw new Error(`line ${lineIndex + 1}: the preamp is ${asked} dB; the limit is ±24 dB`)
+        }
+        const reason = `${asked} dB is out of range; ${held} dB is used`
+        changed.push({ line: lineIndex + 1, command: 'Preamp', reason })
+      }
+      next.preampDb = held
       found = true
       continue
     }

@@ -49,6 +49,7 @@ function previewWith(overrides: Partial<EqImport>): EqImport {
     maxFilters: 16,
     overBudget: false,
     skipped: [{ line: 3, command: 'Include', reason: 'other files are not read' }],
+    changed: [],
     correction: null,
     correctionError: 'gain 24 dB is outside the headphone correction range -20..+20 dB',
     ...overrides,
@@ -80,6 +81,21 @@ describe('ImportSheet', () => {
     expect(screen.getByTestId('eq-import-skipped')).toHaveTextContent('1 line skipped')
     expect(screen.getByText('Line 3 · Include: other files are not read')).toBeInTheDocument()
     expect(api.eqImportPreview).toHaveBeenCalledWith(source.text, 'Desk speakers.txt')
+  })
+
+  it('does not call a line skipped that is used with another value', async () => {
+    vi.mocked(api.eqImportPreview).mockResolvedValue(
+      previewWith({
+        skipped: [],
+        changed: [{ line: 1, command: 'Preamp', reason: '-40 dB is out of range; -24 dB is used' }],
+      }),
+    )
+    renderSheet({ initial: source, onClose: vi.fn(), onImport: vi.fn() })
+
+    const note = await screen.findByTestId('eq-import-changed')
+    expect(note).toHaveTextContent('1 line changed')
+    expect(note).toHaveTextContent('Line 1 · Preamp: -40 dB is out of range; -24 dB is used')
+    expect(screen.queryByTestId('eq-import-skipped')).toBeNull()
   })
 
   it('offers Correction only when the file holds one, and Apply passes the chosen target', async () => {

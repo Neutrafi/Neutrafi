@@ -11,7 +11,7 @@ import { ApiError } from '@/lib/api'
 import type { ImportChoice, ImportSource, ImportTarget } from '@/lib/eqLibrary'
 import { defaultBand, formatDb, responseCurves, suggestedPreamp, usesGain } from '@/lib/eq'
 import { cn } from '@/lib/utils'
-import { FILTER_TYPES, GRAPHIC_FREQUENCIES, type EqImport } from '@/types'
+import { FILTER_TYPES, GRAPHIC_FREQUENCIES, type EqImport, type EqLineNote } from '@/types'
 import { OnlineSearch } from './OnlineSearch'
 
 interface ImportSheetProps {
@@ -64,6 +64,18 @@ function formatFrequency(hz: number): string {
 /** Typographic minus for display only. */
 function minus(text: string): string {
   return text.replace('-', '−')
+}
+
+function LineNotes({ notes }: { notes: EqLineNote[] }) {
+  return (
+    <ul className="mt-1 font-[family-name:var(--nf-font-code)] text-[11.5px] text-[var(--nf-color-text-secondary)]">
+      {notes.map((note) => (
+        <li key={note.line}>
+          Line {note.line} · {note.command}: {note.reason}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 function importLabel(preview: EqImport): string {
@@ -514,13 +526,19 @@ function PreviewBody({
               {preview.skipped.length} {preview.skipped.length === 1 ? 'line' : 'lines'} skipped,{' '}
               {filtersImported} {filtersImported === 1 ? 'filter' : 'filters'} imported
             </p>
-            <ul className="mt-1 font-[family-name:var(--nf-font-code)] text-[11.5px] text-[var(--nf-color-text-secondary)]">
-              {preview.skipped.map((skip) => (
-                <li key={skip.line}>
-                  Line {skip.line} · {skip.command}: {skip.reason}
-                </li>
-              ))}
-            </ul>
+            <LineNotes notes={preview.skipped} />
+          </div>
+        </div>
+      )}
+
+      {preview.changed.length > 0 && (
+        <div role="status" data-testid="eq-import-changed" className="nf-note" data-tone="warning">
+          <TriangleAlert aria-hidden="true" />
+          <div>
+            <p className="nf-note-title">
+              {preview.changed.length} {preview.changed.length === 1 ? 'line' : 'lines'} changed
+            </p>
+            <LineNotes notes={preview.changed} />
           </div>
         </div>
       )}

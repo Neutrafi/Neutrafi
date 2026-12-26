@@ -493,7 +493,7 @@ export interface EqLibraryDraft {
   eq: GlobalEq
 }
 
-interface EqSkippedLine {
+export interface EqLineNote {
   line: number
   command: string
   reason: string
@@ -510,7 +510,9 @@ export interface EqImport {
   pointCount: number
   maxFilters: number
   overBudget: boolean
-  skipped: EqSkippedLine[]
+  skipped: EqLineNote[]
+  /** Lines used with another value than the file gives. */
+  changed: EqLineNote[]
   correction: HeadphoneCorrection | null
   correctionError: string | null
 }

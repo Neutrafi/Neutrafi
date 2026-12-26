@@ -26,6 +26,7 @@ import type { ShortcutsState } from '../shortcutsApi'
 import type {
   CheckSettings,
   EqImport,
+  EqLineNote,
   EqLibraryDraft,
   EqLibraryEntry,
   CorrectionSettings,
@@ -488,7 +489,8 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       if (!/^\s*(Preamp:|Filter\s*\d+:)/im.test(text)) {
         mockError('eq.import.unrecognized', 'This does not look like an EQ file.')
       }
-      const eq = parseMockApo(text)
+      const changed: EqLineNote[] = []
+      const eq = parseMockApo(text, changed)
       // As in the app, only numbered filters make an AutoEQ file.
       const autoEq = !/^\s*(?!Preamp:|Filter\s+\d+:|#)\S/im.test(text)
       const stem = String(args?.fileName ?? '').replace(/\.[^.]*$/, '')
@@ -502,6 +504,7 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
         maxFilters: 16,
         overBudget: eq.parametric.bands.length > 16,
         skipped: [],
+        changed,
         correction: parseHeadphoneCorrection(text, stem || 'Imported EQ'),
         correctionError: null,
       }

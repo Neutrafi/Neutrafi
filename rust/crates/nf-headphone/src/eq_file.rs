@@ -64,6 +64,8 @@ pub struct EqImport {
     pub max_filters: usize,
     pub over_budget: bool,
     pub skipped: Vec<SkippedLine>,
+    /// Lines used with another value than the file gives.
+    pub changed: Vec<SkippedLine>,
     /// The same file as a headphone correction, when it fits the correction
     /// caps; otherwise `correction_error` says why not.
     pub correction: Option<HeadphoneCorrection>,
@@ -173,6 +175,7 @@ pub fn import_eq_text(text: &str, source: &str) -> Result<EqImport, ImportError>
         model_name
     };
 
+    let mut changed = Vec::new();
     let mut graphic_filters = 0;
     let mut format_label = format.label();
     let (eq, filter_lines, point_count, skipped, correction) = if format == EqFileFormat::Csv {
@@ -212,7 +215,7 @@ pub fn import_eq_text(text: &str, source: &str) -> Result<EqImport, ImportError>
             })
         };
         if report.preamp_db != report.eq.preamp_db {
-            report.skipped.push(SkippedLine {
+            changed.push(SkippedLine {
                 line: report.preamp_line,
                 command: "Preamp".to_string(),
                 reason: format!(
@@ -221,7 +224,6 @@ pub fn import_eq_text(text: &str, source: &str) -> Result<EqImport, ImportError>
                     format_number(report.eq.preamp_db)
                 ),
             });
-            report.skipped.sort_by_key(|skip| skip.line);
         }
         // A correction is a list of filters; an EQ has graphic bands as well.
         graphic_filters = report.restore_graphic_bands();
@@ -248,6 +250,7 @@ pub fn import_eq_text(text: &str, source: &str) -> Result<EqImport, ImportError>
         max_filters: MAX_PARAMETRIC_BANDS + graphic_filters,
         eq,
         skipped,
+        changed,
         correction,
         correction_error,
     })
