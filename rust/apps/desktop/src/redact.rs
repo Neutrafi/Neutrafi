@@ -181,8 +181,18 @@ fn is_ipv6(text: &str) -> bool {
         && (text.contains("::") || text.bytes().any(|b| b.is_ascii_alphabetic()))
 }
 
-/// Keys whose values never reach a log: pairing material and credentials.
-const SECRET_KEYS: [&str; 5] = ["pairing_code", "pairing", "token", "secret", "password"];
+/// Keys whose values never reach a log: pairing material, credentials and the
+/// key of sync.
+const SECRET_KEYS: [&str; 8] = [
+    "pairing_code",
+    "pairing",
+    "token",
+    "secret",
+    "password",
+    "recovery_key",
+    "seed",
+    "user_code",
+];
 
 /// Replace the value after `token=`, `"password": ` and similar with `<redacted>`.
 pub(crate) fn redact_secret_values(text: &str) -> String {
@@ -289,6 +299,15 @@ mod log_redaction_tests {
         assert_eq!(
             redact_secret_values(r#"auth token="x y" done"#),
             r#"auth token="<redacted>" done"#
+        );
+        // The files of sync, and what it sends.
+        assert_eq!(
+            redact_secret_values(r#"{"token": "abc", "seed": "0000-1111", "key_id": "7"}"#),
+            r#"{"token": "<redacted>", "seed": "<redacted>", "key_id": "7"}"#
+        );
+        assert_eq!(
+            redact_secret_values("recovery_key=0000-1111 user_code=ABCD-EFGH"),
+            "recovery_key=<redacted> user_code=<redacted>"
         );
     }
 

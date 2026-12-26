@@ -86,7 +86,8 @@ fn sanitiser_strips_identifiers_and_serials_at_every_depth() {
 fn report_never_contains_uids_home_or_user_names() {
     let mut check_with_uid = check("devices", "pass");
     check_with_uid.details = json!({
-        "devices": [{ "uid": "AppleUSBAudio:SECRET", "name": "alex USB", "path": "/Users/alex/x" }]
+        "devices": [{ "uid": "AppleUSBAudio:SECRET", "name": "alex USB", "path": "/Users/alex/x" }],
+        "sync": { "token": "SECRET", "seed": "SECRET", "recoveryKey": "SECRET" }
     });
     check_with_uid.summary = "Looked at /Users/alex/Music".to_string();
     let report = build_report(
@@ -99,7 +100,7 @@ fn report_never_contains_uids_home_or_user_names() {
     let json = serde_json::to_string(&report).expect("json");
     let markdown = render_markdown(&report);
     for text in [&json, &markdown] {
-        assert!(!text.contains("SECRET"), "uid leaked");
+        assert!(!text.contains("SECRET"), "a private value leaked");
         assert!(!text.contains("/Users/alex"), "home leaked");
         assert!(!text.contains("alex USB"), "user name leaked");
     }
