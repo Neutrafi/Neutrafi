@@ -76,11 +76,11 @@ pub struct EqLibraryDraft {
 pub enum LibraryError {
     #[error("invalid EQ id `{0}`")]
     InvalidId(String),
-    #[error("EQ `{0}` not found")]
+    #[error("That EQ no longer exists. Choose another one.")]
     NotFound(String),
     #[error("{0}")]
     Invalid(String),
-    #[error("I/O error: {0}")]
+    #[error("Your saved EQs cannot be read or saved: {}. Check the Neutrafi data folder.", crate::saved_files::reason(.0))]
     Io(#[from] io::Error),
     #[error("EQ library document: {0}")]
     Json(#[from] serde_json::Error),

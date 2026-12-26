@@ -42,11 +42,11 @@ pub enum StoreError {
     InvalidId(String),
     #[error("Neutrafi keeps the profile id `{0}` for itself. Give the profile another id.")]
     ReservedId(String),
-    #[error("profile `{0}` not found")]
+    #[error("That profile no longer exists. Choose another one.")]
     NotFound(String),
     #[error(transparent)]
     Profile(#[from] ProfileError),
-    #[error("I/O error: {0}")]
+    #[error("Your profiles cannot be read or saved: {}. Check the Neutrafi data folder.", crate::saved_files::reason(.0))]
     Io(#[from] io::Error),
     #[error("active profile pointer: {0}")]
     Json(#[from] serde_json::Error),

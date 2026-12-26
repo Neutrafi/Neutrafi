@@ -375,7 +375,7 @@ fn compare_pair_stores_zero_one_or_two_routes() {
 #[test]
 fn the_ab_switch_goes_to_the_other_route_and_needs_two() {
     let mut settings = DeviceSettings::default();
-    let refusal = "Select exactly two routes to enable Compare.";
+    let refusal = "Choose two routes for Compare in Outputs › Routes & Compare.";
     for pair in [&[][..], &["a"][..]] {
         settings.compare_pair = pair.iter().map(ToString::to_string).collect();
         let error = other_of_compare_pair(&settings).unwrap_err();

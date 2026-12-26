@@ -147,6 +147,16 @@ fn free_name(store: &ProfileStore, name: String) -> Result<String, RoomCommandEr
     Ok(free)
 }
 
+/// Why a room correction cannot be saved without its impulse response.
+fn no_impulse_response(analysis: &RoomAnalysis) -> RoomCommandError {
+    let message = if analysis.ir_available {
+        "This file is no longer open. Import it again."
+    } else {
+        "This REW text has no timing. Export the impulse response from REW as WAV to save a room correction."
+    };
+    RoomCommandError::new("room.save.no_ir", message)
+}
+
 pub(super) fn save_room_profile_blocking(
     app_data: PathBuf,
     store: ProfileStore,
@@ -170,7 +180,7 @@ pub(super) fn save_room_profile_blocking(
     if request.analysis.captures.len() != request.captures.len() {
         return Err(RoomCommandError::new(
             "room.save.no_ir",
-            "the survey captures are no longer in the desktop store; run the analysis again",
+            "The recordings of this measurement are gone. Measure again.",
         ));
     }
     let cached = {
@@ -178,10 +188,7 @@ pub(super) fn save_room_profile_blocking(
         guard.get(&request.analysis.analysis_id).cloned()
     };
     if request.captures.is_empty() && cached.is_none() && !request.allow_missing_ir {
-        return Err(RoomCommandError::new(
-            "room.save.no_ir",
-            "this analysis has no impulse response in the session cache; import a WAV or simulate again",
-        ));
+        return Err(no_impulse_response(&request.analysis));
     }
     let (id, replaced) = match replaced {
         Some(profile) => (profile.id.clone(), Some(profile)),
@@ -287,16 +294,7 @@ pub(super) fn save_room_profile_blocking(
                 }
             }
             _ if request.allow_missing_ir => (Vec::new(), Vec::new()),
-            _ => {
-                return Err(RoomCommandError::new(
-                    "room.save.no_ir",
-                    if request.analysis.ir_available {
-                        "this analysis has no impulse response in the session cache; import a WAV or simulate again"
-                    } else {
-                        "REW text is magnitude-only; import a mono WAV impulse response to save a room profile"
-                    },
-                ));
-            }
+            _ => return Err(no_impulse_response(&request.analysis)),
         }
     } else {
         write_capture_measurements(&ir_dir, &request.captures, calibration_applied)?

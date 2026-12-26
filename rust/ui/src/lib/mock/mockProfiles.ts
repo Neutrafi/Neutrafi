@@ -51,6 +51,6 @@ export function profileList(): ProfileList {
 
 export function findProfile(id: string): Profile {
   const profile = mockState.profiles.find((candidate) => candidate.id === id)
-  if (!profile) mockError('profile.not_found', `profile \`${id}\` not found`)
+  if (!profile) mockError('profile.not_found', 'That profile no longer exists. Choose another one.')
   return profile
 }

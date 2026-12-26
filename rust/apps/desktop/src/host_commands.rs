@@ -312,11 +312,13 @@ fn run_opener(mut command: std::process::Command, wait: Duration) -> Result<(), 
     match receiver.recv_timeout(wait) {
         Err(_) => Ok(()),
         Ok(Ok(status)) if status.success() => Ok(()),
-        Ok(Ok(status)) => Err(CommandError::new(
-            "host.open_failed",
-            format!("the system opener exited with {status}"),
-        )),
-        Ok(Err(error)) => Err(CommandError::new("host.open_failed", error.to_string())),
+        Ok(result) => {
+            tracing::warn!("the system opener failed: {result:?}");
+            Err(CommandError::new(
+                "host.open_failed",
+                "Your system could not open that page or file.",
+            ))
+        }
     }
 }
 

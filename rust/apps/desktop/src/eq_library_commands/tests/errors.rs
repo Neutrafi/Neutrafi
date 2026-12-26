@@ -42,7 +42,7 @@ fn every_library_error_keeps_its_command_code_and_message() {
         (
             LibraryError::NotFound("eq-1".to_string()),
             "eq_library.not_found",
-            "EQ `eq-1` not found",
+            "That EQ no longer exists. Choose another one.",
         ),
         (
             LibraryError::Invalid("band 2 is wrong".to_string()),
@@ -52,7 +52,7 @@ fn every_library_error_keeps_its_command_code_and_message() {
         (
             LibraryError::Io(io::Error::new(io::ErrorKind::NotFound, "gone")),
             "io",
-            "I/O error: gone",
+            "Your saved EQs cannot be read or saved: gone. Check the Neutrafi data folder.",
         ),
     ];
     for (error, code, message) in cases {

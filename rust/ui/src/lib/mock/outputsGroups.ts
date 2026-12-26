@@ -20,7 +20,7 @@ export async function switchPair(): Promise<OutputsState> {
   if (state.comparePair.length !== 2) {
     throw new OutputsApiError(
       'outputs.compare_pair_size',
-      'Select exactly two routes to enable Compare.',
+      'Choose two routes for Compare in Outputs › Routes & Compare.',
     )
   }
   const [a, b] = state.comparePair

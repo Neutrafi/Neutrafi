@@ -45,12 +45,12 @@ pub async fn outputs_set_compare_pair(
 }
 
 /// The route of the Compare pair that is not in use now, or the first one when
-/// neither is. The refusal has the words of the Switch button.
+/// neither is.
 pub(super) fn other_of_compare_pair(settings: &DeviceSettings) -> Result<String, CommandError> {
     let [first, second] = settings.compare_pair.as_slice() else {
         return Err(CommandError::new(
             "outputs.compare_pair_size",
-            "Select exactly two routes to enable Compare.",
+            "Choose two routes for Compare in Outputs › Routes & Compare.",
         ));
     };
     let first_plays = settings.active_route_id.as_ref() == Some(first);

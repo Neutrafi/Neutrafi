@@ -475,7 +475,7 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     }
     case 'eq_library_rename': {
       const row = mockState.mockEqLibrary.find((candidate) => candidate.id === args?.id)
-      if (!row) mockError('eq_library.not_found', `EQ \`${args?.id}\` not found`)
+      if (!row) mockError('eq_library.not_found', 'That EQ no longer exists. Choose another one.')
       row.name = String(args?.name ?? '').trim()
       row.updatedAtMs = Date.now()
       return clone(row) as T

@@ -72,9 +72,24 @@ fn a_magnitude_only_rew_import_cannot_be_saved_without_allowing_missing_ir() {
         request("Magnitude only", rew_analysis(), false),
     )
     .expect_err("no impulse response");
-    let (code, _) = error_pair(&error);
+    let (code, message) = error_pair(&error);
     assert_eq!(code, "room.save.no_ir");
+    assert!(
+        message.starts_with("This REW text has no timing."),
+        "{message}"
+    );
     assert!(store.list().expect("list").profiles.is_empty());
+
+    // An imported file that left the memory, not a REW text.
+    let closed = RoomAnalysis {
+        ir_available: true,
+        ..rew_analysis()
+    };
+    let error =
+        save_room_profile_blocking(temp.path.clone(), store, request("Closed", closed, false))
+            .expect_err("no impulse response");
+    let (_, message) = error_pair(&error);
+    assert_eq!(message, "This file is no longer open. Import it again.");
 }
 
 #[test]

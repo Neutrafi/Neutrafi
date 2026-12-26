@@ -287,7 +287,7 @@ pub enum ImportError {
     Line { line: usize, message: String },
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
-    #[error("WAV decode error: {0}")]
+    #[error("This WAV file cannot be read. Export it again as WAV.")]
     Wav(#[from] hound::Error),
     #[error("expected a mono WAV impulse response (got {0} channels)")]
     NotMono(u16),

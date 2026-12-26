@@ -31,7 +31,7 @@ describe('profile mock API', () => {
   it('reports a structured not-found error', async () => {
     await expect(api.profileGet('missing')).rejects.toMatchObject({
       code: 'profile.not_found',
-      message: 'profile `missing` not found',
+      message: 'That profile no longer exists. Choose another one.',
     })
   })
 })

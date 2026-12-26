@@ -201,7 +201,9 @@ describe('outputs mock', () => {
 
     const single = await setComparePair(['route-main'])
     expect(single.comparePair).toEqual(['route-main'])
-    await expect(switchPair()).rejects.toThrow('Select exactly two routes to enable Compare.')
+    await expect(switchPair()).rejects.toThrow(
+      'Choose two routes for Compare in Outputs › Routes & Compare.',
+    )
     const none = await setComparePair([])
     expect(none.comparePair).toEqual([])
     await expect(setComparePair(['route-main', 'route-near', 'route-cue'])).rejects.toThrow(

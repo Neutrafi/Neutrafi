@@ -84,7 +84,7 @@ pub(super) fn design_blocking_with(
             let cached = guard.get(&id).ok_or_else(|| {
                 RoomCommandError::new(
                     "room.design.no_analysis",
-                    format!("analysis `{id}` is not cached; import or simulate again"),
+                    "This file is no longer open. Import it again.",
                 )
             })?;
             (

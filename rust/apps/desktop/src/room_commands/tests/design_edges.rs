@@ -40,9 +40,7 @@ fn design_names_an_analysis_that_is_not_cached() {
         design_blocking_with(Some("analysis-never-cached".to_string()), None, options).unwrap_err();
     assert_eq!(error.code, "room.design.no_analysis");
     assert!(
-        error
-            .message
-            .contains("`analysis-never-cached` is not cached"),
+        error.message.contains("no longer open"),
         "{}",
         error.message
     );
