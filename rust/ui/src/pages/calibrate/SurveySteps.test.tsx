@@ -1,7 +1,7 @@
-import { LEVEL_READINGS, createMockSurveyEngine } from '@/lib/mock'
+import { LEVEL_READINGS, MOCK_INPUT_DEVICES, createMockSurveyEngine } from '@/lib/mock'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { STEP_INDEX, type SpeakerCheck } from '@/lib/survey'
+import { STEP_INDEX, type SpeakerCheck, type SurveySetup, type SurveyState } from '@/lib/survey'
 import { SurveyStepBody, filterApplied, footerNote, stepContext } from './SurveySteps'
 
 describe('survey output routing', () => {
@@ -36,6 +36,32 @@ describe('survey output routing', () => {
 })
 
 describe('survey step meta', () => {
+  it('says that the setup was found only while it is', () => {
+    const engine = createMockSurveyEngine({ persist: false })
+    const inputs = [...MOCK_INPUT_DEVICES]
+    const found = { ...engine.getState(), stepIndex: STEP_INDEX.setup, inputs }
+    const after = (patch: Partial<SurveySetup>) =>
+      stepContext({
+        ...found,
+        draft: { ...found.draft, setup: { ...found.draft.setup, ...patch } },
+      })
+    expect(after({})).toBe('Found automatically')
+    expect(after({ inputUid: 'mock-built-in' })).toBe('')
+    expect(after({ micSource: 'phone' })).toBe('')
+    expect(after({ outputPair: 2 })).toBe('')
+    expect(stepContext({ ...found, inputs: [] })).toBe('')
+  })
+
+  it('says when no more spots are needed', () => {
+    const engine = createMockSurveyEngine({ persist: false })
+    const state = { ...engine.getState(), stepIndex: STEP_INDEX.measure }
+    expect(footerNote(state)).toBe('Hold still while it measures.')
+    const points = state.draft.points.map((point, index) => ({ ...point, captured: index < 6 }))
+    const convergence = { changeDb: 0.2, settled: true, atCap: false }
+    const settled = { ...state, draft: { ...state.draft, points }, convergence }
+    expect(footerNote(settled as unknown as SurveyState)).toBe('You can stop here.')
+  })
+
   it('says that both speakers were found only when they were', () => {
     const engine = createMockSurveyEngine({ persist: false })
     engine.startSurvey()

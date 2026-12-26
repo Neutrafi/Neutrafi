@@ -13,6 +13,7 @@ import {
   type SurveyState,
 } from '@/lib/survey'
 import { LEVEL_TONE } from '@/components/calibrate/LevelMeter'
+import { bestInput } from '@/lib/deviceHints'
 import { STRENGTH_PRESETS } from '@/lib/strength'
 import { roomPresetName } from '@/lib/roomTargets'
 import { micKey } from '@/lib/survey/surveyMic'
@@ -106,8 +107,12 @@ export function footerNote(state: SurveyState): string {
   switch (state.stepIndex) {
     case STEP_INDEX.levels:
       return 'Stay at your main seat.'
-    case STEP_INDEX.measure:
-      return 'Hold still while it measures.'
+    case STEP_INDEX.measure: {
+      const { settled, atCap } = stopRule(state)
+      return (settled || atCap) && state.busy === null
+        ? 'You can stop here.'
+        : 'Hold still while it measures.'
+    }
     case STEP_INDEX.results:
       return 'Graphs show every spot the same weight.'
     case STEP_INDEX.target:
@@ -205,10 +210,21 @@ export function primaryAction(
   }
 }
 
+/** Whether Setup shows what Neutrafi found: the input it picks itself, and nothing changed. */
+function isFoundSetup({ draft, inputs }: SurveyState): boolean {
+  const { micSource, inputUid, outputPair, channelMode, timing } = draft.setup
+  const changed =
+    micSource === 'phone' ||
+    (outputPair ?? 0) !== 0 ||
+    channelMode !== 'stereo' ||
+    timing !== 'acoustic'
+  return !changed && inputUid !== '' && inputUid === bestInput(inputs)?.uid
+}
+
 export function stepContext(state: SurveyState): string {
   switch (state.stepIndex) {
     case STEP_INDEX.setup:
-      return 'Found automatically'
+      return isFoundSetup(state) ? 'Found automatically' : ''
     case STEP_INDEX.speakers:
       return { pending: 'Left, then right', found: 'Both found', skipped: 'Left and right' }[
         state.draft.speakerCheck
