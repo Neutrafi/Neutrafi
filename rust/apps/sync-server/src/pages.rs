@@ -10,7 +10,7 @@ use crate::settings::Settings;
 pub(crate) const STYLE: &str = include_str!("style.css");
 
 /// The two waves of the app mark.
-const MARK: &str = r##"<svg width="24" height="24" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M10.5 24c2.8-9.8 5.6-9.8 6.4-4.9S21.2 33.8 24 24s5.6-9.8 6.4-4.9S34.7 33.8 37.5 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>"##;
+const MARK: &str = r##"<svg width="27" height="18" viewBox="9 14 30 20" fill="none" aria-hidden="true"><path d="M10.5 24c2.8-9.8 5.6-9.8 6.4-4.9S21.2 33.8 24 24s5.6-9.8 6.4-4.9S34.7 33.8 37.5 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>"##;
 
 const TRY_AGAIN: &str = "Go back to Neutrafi to try again.";
 
