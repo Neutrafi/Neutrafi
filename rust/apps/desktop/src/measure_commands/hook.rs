@@ -27,6 +27,9 @@ static MUTED: Mutex<Weak<Muted>> = Mutex::new(Weak::new());
 
 struct DesktopLiveTapHook {
     app: AppHandle,
+    /// The output that plays the sweep.
+    #[cfg(target_os = "windows")]
+    output_uid: String,
     /// The sample rate of a sweep that checks the saved Correction, so it plays
     /// through the live chain. Empty for any other sweep.
     check_rate: Option<f64>,
@@ -194,7 +197,7 @@ impl DesktopLiveTapHook {
         let state = self.app.state::<AppState>();
         let live = state.live.lock().unwrap_or_else(PoisonError::into_inner);
         live.as_ref()
-            .is_none_or(|session| session.wait_passing(Duration::from_secs(1)))
+            .is_none_or(|session| session.wait_passing(&self.output_uid, Duration::from_secs(1)))
     }
 }
 
@@ -240,11 +243,13 @@ pub(super) fn group_obstacle(group: Option<String>) -> Result<(), CommandError> 
     })
 }
 
-/// The live chain stops for the sweep. With `check_rate`, the sample rate of
-/// the sweep, it stays: the sweep is a check of the saved Correction, so it is
-/// refused when it would not play through that Correction.
+/// The live chain stops for the sweep on `output_uid`. With `check_rate`, the
+/// sample rate of the sweep, it stays: the sweep is a check of the saved
+/// Correction, so it is refused when it would not play through that Correction.
+#[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
 pub(crate) fn build_hook(
     app: &AppHandle,
+    output_uid: &str,
     check_rate: Option<f64>,
 ) -> Result<Arc<dyn LiveTapHook>, CommandError> {
     group_obstacle(crate::device_commands::running_group_id())?;
@@ -271,6 +276,8 @@ pub(crate) fn build_hook(
     }
     Ok(Arc::new(DesktopLiveTapHook {
         app: app.clone(),
+        #[cfg(target_os = "windows")]
+        output_uid: output_uid.to_string(),
         check_rate,
         stopped: AtomicBool::new(false),
         muted: Mutex::new(None),

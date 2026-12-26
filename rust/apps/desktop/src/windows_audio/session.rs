@@ -325,10 +325,11 @@ impl WindowsLiveSession {
 
     /// Waits until every settings file asks its effect to pass sound through and
     /// each effect that plays confirms it, up to `timeout`. Returns whether that
-    /// came true. Used to suspend processing for a measurement, which may play on
-    /// any output, without polling the state into the app's model.
+    /// came true, or did for `measured` and for each output where an app plays.
+    /// Used to suspend processing for a measurement, without polling the state
+    /// into the app's model.
     #[must_use]
-    pub fn wait_passing(&self, timeout: Duration) -> bool {
+    pub fn wait_passing(&self, measured: &str, timeout: Duration) -> bool {
         let deadline = Instant::now() + timeout;
         let outputs = self
             .outputs
@@ -349,7 +350,11 @@ impl WindowsLiveSession {
                 // A crash can leave a report behind, so it counts only where an app plays.
                 let platform = self.shared.platform.as_ref();
                 return outputs.iter().all(|(output, paths)| {
-                    asked(paths) && (confirmed(paths) || !platform.audio_activity(output))
+                    if platform.audio_activity(output) {
+                        asked(paths) && confirmed(paths)
+                    } else {
+                        asked(paths) || !output.eq_ignore_ascii_case(measured)
+                    }
                 });
             }
             std::thread::sleep(Duration::from_millis(25));

@@ -316,13 +316,13 @@ pub(super) fn play_survey_sweep(
     let check_rate = ask
         .keep_live_processing
         .then_some(f64::from(settings.sample_rate_hz));
-    let hook = crate::measure_commands::build_hook(app, check_rate).map_err(|error| {
-        SurveyError::Playback {
+    let config = sweep_config(&settings, ask);
+    let hook = crate::measure_commands::build_hook(app, &config.output_uid, check_rate).map_err(
+        |error| SurveyError::Playback {
             code: error.code,
             message: error.message,
-        }
-    })?;
-    let config = sweep_config(&settings, ask);
+        },
+    )?;
     let cancel = CancelToken::new();
     let mut options = PlaybackOptions::new()
         .with_hook(hook)
@@ -474,7 +474,7 @@ pub(crate) fn start_clicks(
     train: &ClickTrainConfig,
 ) -> Result<nf_measure::ClickTrainPlayer, RemoteError> {
     let clicks_error = |message: String| RemoteError::new("remote.tracking.clicks", message);
-    let hook = crate::measure_commands::build_hook(app, None)
+    let hook = crate::measure_commands::build_hook(app, &train.output_uid, None)
         .map_err(|error| clicks_error(error.message.clone()))?;
     nf_measure::start_click_train(train, nf_measure::PlaybackOptions::new().with_hook(hook))
         .map_err(|error| clicks_error(error.to_string()))

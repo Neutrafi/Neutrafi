@@ -97,7 +97,7 @@ pub async fn measure_level_check(
         let config = request.into_config()?;
         let job = LevelJob::begin()?;
         let _pause = crate::wired_tracking::pause_for_sweep(&app, config.level_dbfs);
-        let hook = build_hook(&app, None)?;
+        let hook = build_hook(&app, &config.output_uid, None)?;
         level_check_with(
             &config,
             SessionOptions::new().with_hook(hook),
@@ -178,10 +178,11 @@ fn start_job(app: AppHandle, request: StartRequest) -> Result<StartResponse, Com
     }
     let sample_rate = f64::from(config.sample_rate);
     let level_dbfs = config.level_dbfs;
+    let output_uid = config.output_uid.clone();
     let (job, session, pause) = begin_session(config, || {
         // Wired live locating: the clicks stop for the sweep and restart after it.
         let pause = crate::wired_tracking::pause_for_sweep(&app, level_dbfs);
-        let hook = build_hook(&app, keep_processing.then_some(sample_rate))?;
+        let hook = build_hook(&app, &output_uid, keep_processing.then_some(sample_rate))?;
         let mut options = SessionOptions::new().with_hook(hook);
         if let Some(channels) = route {
             options = options.with_output_route(OutputRoute::Channels(channels));

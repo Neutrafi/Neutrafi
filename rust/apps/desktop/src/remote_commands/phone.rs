@@ -98,7 +98,7 @@ pub(super) fn phone_level_check_blocking(
         manager.level_tap.start();
         pause(&job.cancel, Duration::from_secs(1)).map_err(play_error)?;
         let noise = manager.level_tap.take();
-        let hook = crate::measure_commands::build_hook(app, None)
+        let hook = crate::measure_commands::build_hook(app, &request.output_uid, None)
             .map_err(|error| RemoteError::new(error.code, error.message))?;
         let mut options = PlaybackOptions::new()
             .with_hook(hook)

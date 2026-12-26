@@ -24,7 +24,7 @@ fn a_change_while_measurement_is_suspended_stays_off_until_restored() {
     state.correction.lock().unwrap().set_eq_of(OUT_B, eq(-4.0));
     set_measurement_suspended(true);
     state.correction.lock().unwrap().set_eq(eq(-9.0));
-    assert!(session.wait_passing(Duration::from_secs(1)));
+    assert!(session.wait_passing(OUT_A, Duration::from_secs(1)));
     for (id, preamp_db) in [(OUT_A, -9.0), (OUT_B, -4.0)] {
         let suspended = settings_of(&dir, id).expect("settings");
         assert!(!suspended.process, "a sweep can play on any output");
@@ -79,7 +79,7 @@ fn a_sweep_plays_without_routes_and_a_check_only_on_their_channels() {
     settled(OUT_B, true, rear);
 
     set_measurement_suspended(true);
-    assert!(session.wait_passing(Duration::from_secs(1)));
+    assert!(session.wait_passing(OUT_A, Duration::from_secs(1)));
     for id in [OUT_A, OUT_B] {
         assert!(!settings_of(&dir, id).expect("settings").process);
     }
@@ -150,7 +150,7 @@ fn a_measurement_waits_for_every_effect_that_plays() {
     };
     let waited = || {
         let started = Instant::now();
-        let passes = session.wait_passing(Duration::from_secs(1));
+        let passes = session.wait_passing(OUT_A, Duration::from_secs(1));
         (passes, started.elapsed())
     };
     // The effect ran before and unlocked when the last sound ended.
@@ -189,13 +189,19 @@ fn a_measurement_does_not_start_when_an_effect_was_not_asked_to_stop() {
     let _reset = ResetSuspend;
     let dir = temp("not-asked");
     let platform = Arc::new(FakePlatform::new(&dir));
+    platform.set_setup(OUT_B, SetupState::SetUp);
     let (session, _state) = session_of(&platform);
     // The settings file cannot be written any more.
     let settings = paths_for(&dir, OUT_A).settings;
     fs::remove_file(&settings).expect("remove settings");
     fs::create_dir(&settings).expect("block settings");
     set_measurement_suspended(true);
-    assert!(!session.wait_passing(Duration::from_secs(1)));
+    let passes = |measured: &str| session.wait_passing(measured, Duration::from_secs(1));
+    assert!(!passes(OUT_A));
+    // The other output can be measured while nothing plays on this one.
+    assert!(passes(OUT_B));
+    platform.activity.store(true, Ordering::SeqCst);
+    assert!(!passes(OUT_B));
     session.stop();
     let _ = fs::remove_dir_all(dir);
 }
