@@ -1,4 +1,4 @@
-import { ApiError, call, subscribe } from './api'
+import { ApiError, call, INTERNAL_ERROR, subscribe } from './api'
 import { resolvePlatform } from './platform'
 import { isTauri } from './shell'
 // eslint-disable-next-line no-restricted-imports -- browser preview measurement client
@@ -324,7 +324,9 @@ export const ROOM_MEASUREMENT_UNAVAILABLE = 'Room measurement is not available o
 /** The raw backend text behind a device error, shown under a Details disclosure. */
 export function measureErrorDetail(error: unknown): string | null {
   const { code, message } = normalizeMeasureError(error)
-  return code === 'measure.core_audio' || code === 'measure.backend' ? message : null
+  return ['measure.core_audio', 'measure.backend', 'measure.internal'].includes(code)
+    ? message
+    : null
 }
 
 /** Human copy for every measurement failure the wizard can hit. */
@@ -351,6 +353,8 @@ export function measureErrorCopy(error: unknown): string {
     case 'measure.overflow':
     case 'measure.capture_short':
       return 'The capture dropped frames. Close other audio apps and measure this spot again.'
+    case 'measure.internal':
+      return INTERNAL_ERROR
     default:
       return apiError.message
   }

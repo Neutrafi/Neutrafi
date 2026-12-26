@@ -63,11 +63,20 @@ function normalizeError(error: unknown): ApiError {
   return new ApiError({ code: 'error', message: String(error) })
 }
 
+/** Shown for every internal error: its own text, "live audio lock poisoned", helps nobody. */
+export const INTERNAL_ERROR =
+  'Neutrafi hit an internal error. Restart Neutrafi. If it comes back, export a report in Settings › Diagnostics.'
+
 export async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await transport.invoke<T>(command, args)
   } catch (error) {
-    throw normalizeError(error)
+    const known = normalizeError(error)
+    if (known.code !== 'internal') throw known
+    // The log keeps the text itself, and the exported report holds the log.
+    const report = { kind: 'error', message: `${command}: ${known.message}` }
+    void transport.invoke('log_ui_error', { report }).catch(() => undefined)
+    throw new ApiError({ code: known.code, message: INTERNAL_ERROR })
   }
 }
 

@@ -1,10 +1,40 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from './api'
 import { resetMockBackend } from './mock'
 import { presetById, targetParams, targetShape } from './target'
+import { transport } from './transport'
+import { messageOf } from './utils'
 
 beforeEach(() => {
   resetMockBackend()
+})
+
+describe('internal errors', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('say what to do, and keep their own text for the log', async () => {
+    const invoke = vi
+      .spyOn(transport, 'invoke')
+      .mockRejectedValueOnce({ code: 'internal', message: 'live audio lock poisoned' })
+      .mockResolvedValueOnce(undefined)
+    const shown = await api.call('audio_start').catch(messageOf)
+    expect(shown).toBe(
+      'Neutrafi hit an internal error. Restart Neutrafi. If it comes back, export a report in Settings › Diagnostics.',
+    )
+    expect(invoke).toHaveBeenLastCalledWith('log_ui_error', {
+      report: { kind: 'error', message: 'audio_start: live audio lock poisoned' },
+    })
+  })
+
+  it('leave every other error as the desktop worded it', async () => {
+    vi.spyOn(transport, 'invoke').mockRejectedValueOnce({
+      code: 'outputs.last_route',
+      message: 'The last route cannot be deleted.',
+    })
+    expect(await api.call('outputs_delete_route').catch(messageOf)).toBe(
+      'The last route cannot be deleted.',
+    )
+  })
 })
 
 describe('profile mock API', () => {
