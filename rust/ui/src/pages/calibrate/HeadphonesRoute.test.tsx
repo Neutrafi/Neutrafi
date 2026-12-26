@@ -109,6 +109,25 @@ describe('HeadphonesRoute headphone import', () => {
   })
 
   it.each([
+    ['Sennheiser HD 650 ParametricEQ.txt', 'Sennheiser HD 650'],
+    ['my-headphones.txt', 'my-headphones'],
+  ])('names the model of %s after the headphones', async (file, model) => {
+    render(
+      <AppearanceProvider>
+        <HeadphonesRoute
+          onBack={vi.fn()}
+          onSaveAsProfile={vi.fn()}
+          onMakeActive={vi.fn()}
+          activeProfileId={null}
+        />
+      </AppearanceProvider>,
+    )
+    upload(synthetic, file)
+    await screen.findByTestId('import-preview')
+    expect(screen.getByLabelText('Model name')).toHaveValue(model)
+  })
+
+  it.each([
     ['curve.txt', 'GraphicEQ: 31 3; 1000 0; 16000 -2'],
     ['curve.csv', '31,3\n1000,0\n16000,-2'],
   ])('says that ten bands play the curve of %s', async (name, text) => {

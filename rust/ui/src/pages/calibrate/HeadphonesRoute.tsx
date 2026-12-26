@@ -49,8 +49,9 @@ async function readFileText(file: File): Promise<string> {
   })
 }
 
-function fileStem(name: string): string {
-  return name.replace(/\.[^.]+$/, '')
+/** The model a file is for. AutoEQ ends its names with the format, "HD 650 ParametricEQ.txt". */
+function modelFromFile(name: string): string {
+  return name.replace(/\.[^.]+$/, '').replace(/ (?:Parametric|Graphic|FixedBand)EQ$/i, '')
 }
 
 /**
@@ -84,7 +85,7 @@ export function HeadphonesRoute({
     setBusy(true)
     try {
       const text = await readFileText(file)
-      const requestedName = modelName.trim() || fileStem(file.name)
+      const requestedName = modelName.trim() || modelFromFile(file.name)
       if (!modelName.trim()) setModelName(requestedName)
       const imported = await api.headphoneImportText(text, requestedName)
       setCorrection(imported)
