@@ -122,7 +122,7 @@ danger. Status badges always include text.
   device rows, the correction, target and EQ of each output, route editing,
   sample-rate dialogs and group cards.
 - `SettingsPage` — Appearance, General (including the Open at login switch),
-  Shortcuts (recorded system-wide shortcuts plus the built-in keys), HUD, Sync,
+  Sync, Shortcuts (recorded system-wide shortcuts plus the built-in keys), HUD,
   Remote devices, Plugin, Permissions, Privacy, Diagnostics and About panels, including
   the hardware check; all sections are implemented.
 - `PairingQuestion` — asks whether to let in a phone that sent the typed code. The
