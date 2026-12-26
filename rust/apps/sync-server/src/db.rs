@@ -3,16 +3,18 @@
 use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, Context, Result};
-use rusqlite::{params, Connection, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, ErrorCode, Transaction, TransactionBehavior};
 use tokio::sync::Mutex;
 
 const FILE: &str = "neutrafi-sync.db";
 /// One entry for each schema version, oldest first.
 const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
 
+/// How long to wait for another program that uses the database.
+const MAX_WAIT: Duration = Duration::from_secs(10);
 /// How long a replaced version is kept.
 const KEEP_VERSIONS_MS: i64 = 30 * DAY_MS;
 /// A computer that was not seen for this long is signed out.
@@ -73,11 +75,29 @@ pub(crate) fn open(data_dir: &Path) -> Result<Connection> {
         .with_context(|| format!("Cannot write to the data folder {}", data_dir.display()))?;
     let mut connection = Connection::open(&path)
         .with_context(|| format!("Cannot open the database {}", path.display()))?;
-    connection.busy_timeout(Duration::from_secs(10))?;
-    connection.pragma_update(None, "journal_mode", "WAL")?;
+    connection.busy_timeout(MAX_WAIT)?;
+    use_wal(&connection)?;
     connection.pragma_update(None, "foreign_keys", true)?;
     transact(&mut connection, migrate)?;
     Ok(connection)
+}
+
+/// SQLite does not wait for `busy_timeout` here when another program makes the
+/// same new database at this moment, so this waits instead.
+fn use_wal(connection: &Connection) -> Result<()> {
+    let started = Instant::now();
+    loop {
+        match connection.pragma_update(None, "journal_mode", "WAL") {
+            Err(error) if is_busy(&error) && started.elapsed() < MAX_WAIT => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            done => return Ok(done?),
+        }
+    }
+}
+
+fn is_busy(error: &rusqlite::Error) -> bool {
+    error.sqlite_error_code() == Some(ErrorCode::DatabaseBusy)
 }
 
 /// The database in `data_dir`, for commands that must not start an empty one
@@ -148,6 +168,22 @@ mod tests {
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .expect("version");
             assert_eq!(version, MIGRATIONS.len());
+        }
+    }
+
+    #[test]
+    fn the_server_and_a_command_can_make_the_database_at_the_same_moment() {
+        for _ in 0..50 {
+            let dir = tempfile::tempdir().expect("dir");
+            let start = std::sync::Barrier::new(4);
+            std::thread::scope(|scope| {
+                for _ in 0..4 {
+                    scope.spawn(|| {
+                        start.wait();
+                        open(dir.path()).expect("open");
+                    });
+                }
+            });
         }
     }
 
