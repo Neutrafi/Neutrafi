@@ -1,4 +1,5 @@
 import { call, subscribe } from './api'
+import { getConfig, setConfigSection } from './configApi'
 import type { Platform } from './platform'
 
 type AppStatus = 'active' | 'waiting' | 'excluded' | 'no-tap'
@@ -118,6 +119,20 @@ export async function setAppLevel(id: string, level: number): Promise<AppsState>
 
 export async function setAppMuted(id: string, muted: boolean): Promise<AppsState> {
   return call<AppsState>('apps_set_muted', { identifier: id, muted })
+}
+
+/** Whether the other apps are lowered while this app talks. */
+export function isCallApp(identifier: string, callApps: ReadonlyArray<string>): boolean {
+  const wanted = identifier.toLowerCase()
+  return callApps.some((entry) => entry.trim().toLowerCase() === wanted)
+}
+
+/** Add an app to the call apps of ducking or take it out. Resolves to the saved list. */
+export async function setCallApp(identifier: string, on: boolean): Promise<string[]> {
+  const { config } = await getConfig()
+  const others = config.apps.talk_apps.filter((entry) => !isCallApp(identifier, [entry]))
+  const talk_apps = on ? [...others, identifier] : others
+  return (await setConfigSection('apps', { talk_apps })).config.apps.talk_apps
 }
 
 export async function setDuckingEnabled(enabled: boolean): Promise<AppsState> {

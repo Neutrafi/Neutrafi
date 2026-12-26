@@ -28,6 +28,7 @@ function row(overrides: Partial<AppLevel> = {}, props: Record<string, unknown> =
         maxLevel={200}
         onLevelChange={vi.fn(async () => {})}
         onMutedChange={vi.fn()}
+        onToggleCallApp={vi.fn()}
         onTogglePin={vi.fn()}
         onHide={vi.fn()}
         onRemove={vi.fn()}

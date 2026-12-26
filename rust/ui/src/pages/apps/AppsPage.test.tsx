@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppLevel, AppsState } from '@/lib/appsApi'
+import { getConfig } from '@/lib/configApi'
 import { STEPPED_ASIDE_REASON } from '@/lib/appsAccess'
 import { AppsPage } from './AppsPage'
 
@@ -123,6 +124,35 @@ describe('AppsPage live reload and system mixer rows', () => {
     expect(ducking).toHaveTextContent('Neutrafi can lower other apps on macOS 14.4 or newer only.')
     expect(within(ducking).getByRole('switch', { name: 'Duck other apps' })).not.toBeChecked()
     expect(screen.queryByText(/Apps you exclude/)).not.toBeInTheDocument()
+  })
+
+  it('makes an app count as a call app where ducking exists', async () => {
+    const mac = state('mac', [chrome], false, 200)
+    const withDucking = { ...mac, capabilities: { ...mac.capabilities!, ducking: true } }
+    vi.mocked(appsApi.getAppsState).mockResolvedValue(withDucking)
+    render(<AppsPage />)
+    const openMenu = async () =>
+      fireEvent.click(await screen.findByRole('button', { name: 'More actions for Chrome' }))
+    const callApps = async () => (await getConfig()).config.apps.talk_apps
+    const before = await callApps()
+
+    await openMenu()
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Count as a call app' }))
+    expect(await screen.findByText('Chrome now counts as a call app.')).toBeInTheDocument()
+    expect(await callApps()).toEqual([...before, 'com.google.Chrome'])
+
+    await openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Stop counting as a call app' }))
+    expect(await screen.findByText('Chrome no longer counts as a call app.')).toBeInTheDocument()
+    expect(await callApps()).toEqual(before)
+  })
+
+  it('offers no call app where ducking does not exist', async () => {
+    vi.mocked(appsApi.getAppsState).mockResolvedValue(state('win', [chrome], true, 100))
+    render(<AppsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Chrome' }))
+    expect(screen.getByRole('menuitem', { name: 'Pin to the list' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /call app/ })).not.toBeInTheDocument()
   })
 
   it('shows only the error and Retry while the apps cannot be read', async () => {

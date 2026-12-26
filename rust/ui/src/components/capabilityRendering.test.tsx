@@ -81,6 +81,7 @@ describe('capability rendering', () => {
           supportsExclusions
           onLevelChange={vi.fn()}
           onMutedChange={vi.fn()}
+          onToggleCallApp={vi.fn()}
           onTogglePin={vi.fn()}
           onHide={vi.fn()}
           onRemove={vi.fn()}

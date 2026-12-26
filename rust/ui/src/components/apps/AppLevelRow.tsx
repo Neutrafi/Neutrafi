@@ -1,6 +1,8 @@
 import {
   EyeOff,
   MoreHorizontal,
+  Phone,
+  PhoneOff,
   Pin,
   PinOff,
   ShieldOff,
@@ -31,9 +33,12 @@ interface AppLevelRowProps {
   /** Hide the activity meter when the tap cannot report per-app peaks. */
   showActivity?: boolean
   maxLevel?: number
+  /** Whether ducking counts this as a call app; undefined where ducking does not exist. */
+  callApp?: boolean
   /** Resolves once the level is applied, so the slider can drop its draft. */
   onLevelChange: (level: number) => void | Promise<void>
   onMutedChange: (muted: boolean) => void
+  onToggleCallApp: () => void
   onTogglePin: () => void
   onHide: () => void
   onRemove: () => void
@@ -47,8 +52,10 @@ export function AppLevelRow({
   supportsExclusions,
   showActivity = true,
   maxLevel = 100,
+  callApp,
   onLevelChange,
   onMutedChange,
+  onToggleCallApp,
   onTogglePin,
   onHide,
   onRemove,
@@ -226,6 +233,24 @@ export function AppLevelRow({
               <ShieldOff className="h-4 w-4" aria-hidden="true" />
               {supportsExclusions ? 'Open exclusions' : "Why can't I exclude this app?"}
             </button>
+            {callApp !== undefined && (
+              <button
+                type="button"
+                role="menuitem"
+                className="nf-menu-item"
+                onClick={() => {
+                  setMenuOpen(false)
+                  onToggleCallApp()
+                }}
+              >
+                {callApp ? (
+                  <PhoneOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Phone className="h-4 w-4" aria-hidden="true" />
+                )}
+                {callApp ? 'Stop counting as a call app' : 'Count as a call app'}
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"

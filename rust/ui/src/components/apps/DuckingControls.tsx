@@ -16,8 +16,9 @@ export function DuckingControls({
   onDuckLevelChange: (level: number) => Promise<void>
 }) {
   const { level, drag } = useLevelDrag(state.duckLevel, onDuckLevelChange)
+  const supported = state.capabilities?.ducking !== false
   // The saved choice stays, but nothing is ducked where the system cannot do it.
-  const on = state.duckingEnabled && state.capabilities?.ducking !== false
+  const on = state.duckingEnabled && supported
   return (
     <div>
       <div className="flex items-start justify-between gap-3">
@@ -27,6 +28,7 @@ export function DuckingControls({
           </label>
           <p className="mt-0.5 text-[12px] text-[var(--nf-color-text-secondary)]">
             When a call app such as Zoom or FaceTime talks, everything else is lowered.
+            {supported && ' Choose your call apps in the … menu of each app.'}
           </p>
         </div>
         <Switch

@@ -10,16 +10,18 @@ import { MockPlatformSwitch } from '@/components/apps/MockPlatformSwitch'
 import { PlatformNote } from '@/components/apps/PlatformNote'
 import { EmptyState } from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
-import { subscribeConfigChanges } from '@/lib/configApi'
+import { getConfig, subscribeConfigChanges } from '@/lib/configApi'
 import { isTauri } from '@/lib/api'
 import {
   getAppsActivity,
   getAppsState,
   hideApp,
+  isCallApp,
   pinApp,
   removeApp,
   setAppLevel,
   setAppMuted,
+  setCallApp,
   setDuckLevel,
   setDuckingEnabled,
   subscribeAppsChanges,
@@ -48,6 +50,8 @@ export function AppsPage() {
   const [pickerError, setPickerError] = useState<string | null>(null)
   const [hiddenOpen, setHiddenOpen] = useState(false)
   const [pendingRemove, setPendingRemove] = useState<AppLevel | null>(null)
+  /** Null until the preferences are read. */
+  const [callApps, setCallApps] = useState<string[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [liveActivity, setLiveActivity] = useState<Record<string, number>>({})
   const activityMeter = state?.capabilities?.activityMeter === true
@@ -85,8 +89,18 @@ export function AppsPage() {
   useEffect(() => {
     let cancelled = false
     const offs: Array<() => void> = []
-    void subscribeConfigChanges(() => {
-      if (!cancelled) void refresh()
+    void getConfig().then(
+      ({ config }) => {
+        if (!cancelled) setCallApps(config.apps.talk_apps)
+      },
+      () => {
+        // Without the preferences the menu offers no call app; the page says what fails.
+      },
+    )
+    void subscribeConfigChanges(({ config }) => {
+      if (cancelled) return
+      setCallApps(config.apps.talk_apps)
+      void refresh()
     }).then((off) => {
       if (cancelled) off()
       else offs.push(off)
@@ -175,6 +189,19 @@ export function AppsPage() {
 
   const togglePin = (app: AppLevel) => {
     void run(() => (app.pinned ? unpinApp(app.id) : pinApp(app.id, app.name)))
+  }
+
+  const toggleCallApp = async (app: AppLevel, on: boolean) => {
+    try {
+      setCallApps(await setCallApp(app.identifier, on))
+      setNotice(
+        on
+          ? `${app.name} now counts as a call app.`
+          : `${app.name} no longer counts as a call app.`,
+      )
+    } catch (caught) {
+      setNotice(messageOf(caught))
+    }
   }
 
   const confirmRemove = async () => {
@@ -350,36 +377,46 @@ export function AppsPage() {
                 aria-label="Applications with their own level"
                 className="nf-card divide-y divide-[var(--nf-ink-line)] !p-0"
               >
-                {state.apps.map((app) => (
-                  <AppLevelRow
-                    key={app.id}
-                    app={{
-                      ...app,
-                      activity: liveActivity[app.identifier.toLowerCase()] ?? app.activity,
-                    }}
-                    disabled={levelsDisabled || (capability?.systemMixer === true && !app.playing)}
-                    disabledReason={
-                      levelsDisabled
-                        ? disabledReason
-                        : capability?.systemMixer === true && !app.playing
-                          ? 'Starts when this app plays.'
-                          : null
-                    }
-                    supportsExclusions={supportsExclusions(state.platform)}
-                    showActivity={
-                      isTauri
-                        ? app.identifier.toLowerCase() in liveActivity
-                        : (state.capabilities?.activityMeter ?? true)
-                    }
-                    maxLevel={maxLevel}
-                    onLevelChange={(level) => run(() => setAppLevel(app.id, level))}
-                    onMutedChange={(muted) => void run(() => setAppMuted(app.id, muted))}
-                    onTogglePin={() => togglePin(app)}
-                    onHide={() => void run(() => hideApp(app.id))}
-                    onRemove={() => setPendingRemove(app)}
-                    onOpenExclusions={() => setView('exclusions')}
-                  />
-                ))}
+                {state.apps.map((app) => {
+                  const callApp =
+                    capability?.ducking && callApps
+                      ? isCallApp(app.identifier, callApps)
+                      : undefined
+                  return (
+                    <AppLevelRow
+                      key={app.id}
+                      app={{
+                        ...app,
+                        activity: liveActivity[app.identifier.toLowerCase()] ?? app.activity,
+                      }}
+                      disabled={
+                        levelsDisabled || (capability?.systemMixer === true && !app.playing)
+                      }
+                      disabledReason={
+                        levelsDisabled
+                          ? disabledReason
+                          : capability?.systemMixer === true && !app.playing
+                            ? 'Starts when this app plays.'
+                            : null
+                      }
+                      supportsExclusions={supportsExclusions(state.platform)}
+                      showActivity={
+                        isTauri
+                          ? app.identifier.toLowerCase() in liveActivity
+                          : (state.capabilities?.activityMeter ?? true)
+                      }
+                      maxLevel={maxLevel}
+                      callApp={callApp}
+                      onLevelChange={(level) => run(() => setAppLevel(app.id, level))}
+                      onMutedChange={(muted) => void run(() => setAppMuted(app.id, muted))}
+                      onToggleCallApp={() => void toggleCallApp(app, !callApp)}
+                      onTogglePin={() => togglePin(app)}
+                      onHide={() => void run(() => hideApp(app.id))}
+                      onRemove={() => setPendingRemove(app)}
+                      onOpenExclusions={() => setView('exclusions')}
+                    />
+                  )
+                })}
               </ul>
             ) : null}
           </section>
