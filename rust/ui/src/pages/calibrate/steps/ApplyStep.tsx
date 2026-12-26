@@ -236,6 +236,11 @@ export function ApplyStep({
       }
     >
       {moved}
+      {(phase === 'marginal' || phase === 'failed') && (
+        <p className="mt-3 text-[12px] leading-[18px] text-[var(--nf-color-text-secondary)]">
+          To add spots, press Continue, then Refine.
+        </p>
+      )}
       {phase === 'worse' && (
         <div className="mt-3 space-y-2" role="radiogroup" aria-label="Which filter to keep">
           <WorseChoice

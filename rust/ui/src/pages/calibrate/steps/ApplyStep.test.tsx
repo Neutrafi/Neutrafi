@@ -417,6 +417,11 @@ describe('ApplyStep', () => {
     )
   })
 
+  it('says how to add spots after a result that is not good enough', () => {
+    renderStep({ savedProfile, verification: buildVerification('marginal') })
+    expect(screen.getByText('To add spots, press Continue, then Refine.')).toBeInTheDocument()
+  })
+
   it('reports a verified seat with before and after', () => {
     const verification = { ...buildVerification('pass'), rmsBeforeDb: 4.6, rmsAfterDb: 1.8 }
     renderStep({ savedProfile, verification })
