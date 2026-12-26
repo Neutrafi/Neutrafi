@@ -97,6 +97,24 @@ fn a_failed_restart_is_tried_again_only_on_another_output() {
 }
 
 #[test]
+fn audio_that_no_output_needed_at_launch_starts_on_one_that_needs_it() {
+    let speakers = || Some("speakers".to_string());
+    let dac = || Some("dac".to_string());
+    let waits = waits_for_another_output(true, false, false).then(speakers);
+    assert!(must_restart(None, false, waits.clone(), dac));
+    assert!(!must_restart(None, false, waits, speakers));
+    assert!(
+        !waits_for_another_output(false, false, false),
+        "not explained"
+    );
+    assert!(
+        !waits_for_another_output(true, true, false),
+        "it starts now"
+    );
+    assert!(!waits_for_another_output(true, false, true), "it runs");
+}
+
+#[test]
 fn a_restart_during_a_start_leaves_its_controls_attached() {
     let state = AppState::default();
     let mut control = state.correction.lock().unwrap();

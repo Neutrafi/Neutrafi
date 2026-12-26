@@ -6,8 +6,9 @@ use crate::correction_commands::default_output;
 use crate::tray;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// The output an automatic restart failed on. The outer `Option` is empty
-/// when nothing waits for a retry; the inner one when no output was in use.
+/// The output an automatic start failed on, or was not needed on at launch. The
+/// outer `Option` is empty when nothing waits for another output; the inner one
+/// when no output was in use.
 static RETRY_AFTER: Mutex<Option<Option<String>>> = Mutex::new(None);
 
 fn retry_after() -> MutexGuard<'static, Option<Option<String>>> {
@@ -33,6 +34,7 @@ fn must_restart(
         Some(stale) => stale,
         // A start that failed is tried again on another output only: each try
         // adds and removes a device, and that comes back as a device change.
+        // Audio that the user stopped waits for nothing.
         None => !group_plays && retry_after.is_some_and(|failed_on| failed_on != output()),
     }
 }
@@ -129,6 +131,12 @@ fn starts_by_itself(explained: bool, needed: bool, running: bool) -> bool {
     explained && needed && !running
 }
 
+/// Whether audio may start by itself later, on another output. That one can have
+/// no volume of its own, or a route that only Neutrafi can play.
+fn waits_for_another_output(explained: bool, needed: bool, running: bool) -> bool {
+    explained && !needed && !running
+}
+
 /// Start live audio unless it runs, if the sound needs it. Does nothing where
 /// live correction is not available, and nothing before first launch explained
 /// why macOS asks about system audio (`audio_explained`). Blocking.
@@ -140,12 +148,14 @@ fn start_if_needed(app: &AppHandle) {
         .live
         .lock()
         .is_ok_and(|live| live.as_ref().is_some_and(|session| !has_ended(session)));
-    let start = starts_by_itself(
-        crate::device_commands::system_audio_explained(app),
-        needs_audio(app),
-        running,
-    );
-    if start && crate::host_commands::live_correction_supported() {
+    let explained = crate::device_commands::system_audio_explained(app);
+    let needed = needs_audio(app);
+    if waits_for_another_output(explained, needed, running) {
+        *retry_after() = Some(default_output());
+    }
+    if starts_by_itself(explained, needed, running)
+        && crate::host_commands::live_correction_supported()
+    {
         start_unasked(app);
     }
 }
