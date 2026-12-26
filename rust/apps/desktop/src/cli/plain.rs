@@ -19,8 +19,28 @@ pub(super) fn plain_action_change(action: &Action, value: &Value) -> Result<Vec<
         Action::AppMuteOn { app } | Action::AppMuteOff { app } | Action::AppMuteToggle { app } => {
             plain_app_change(value, app, None)
         }
+        Action::BackupSave { path } => Ok(vec![format!("Backup saved: {path}")]),
+        Action::BackupRestore { .. } => Ok(plain_restore(value)),
         Action::WindowShow | Action::AppQuit => Ok(Vec::new()),
     }
+}
+
+fn plain_restore(value: &Value) -> Vec<String> {
+    let count = |of: &Value| of.as_u64().unwrap_or(0);
+    let restored = &value["restored"];
+    vec![
+        format!(
+            "Restored: {} profiles, {} EQs, {} microphone files, {} app settings",
+            count(&restored["profiles"]),
+            count(&restored["eqs"]),
+            count(&restored["microphones"]),
+            count(&value["settings"])
+        ),
+        format!(
+            "This computer as it was before: {}",
+            value_str(value, "before").unwrap_or("unknown")
+        ),
+    ]
 }
 
 pub(super) fn value_str<'a>(value: &'a Value, key: &str) -> Option<&'a str> {

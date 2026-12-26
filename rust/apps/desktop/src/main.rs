@@ -253,6 +253,7 @@ fn run_gui(hidden: bool) {
                 app.path().app_data_dir()?.join("eq-library"),
             ));
             app.manage(mic_library::MicStore::new(&data_dir));
+            app.manage(sync::backup::OpenedBackup::default());
 
             let control_handler =
                 Arc::new(control_actions::DesktopControl::new(app.handle().clone()));
@@ -542,6 +543,10 @@ fn run_gui(hidden: bool) {
             mic_library::mics_set_default,
             mic_library::mics_remember_input,
             mic_library::mics_import,
+            sync::backup::backup_save,
+            sync::backup::backup_open,
+            sync::backup::backup_open_dropped,
+            sync::backup::backup_restore,
             ui_errors::log_ui_error,
             updates::update_status,
             updates::update_check,

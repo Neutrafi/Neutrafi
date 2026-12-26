@@ -276,9 +276,7 @@ const handlers = registeredCommands()
  * sync that registers them takes this away again, and the stale check says so.
  */
 const COMING = [
-  ...readFileSync(join(SRC_ROOT, 'lib', 'syncApi.ts'), 'utf8').matchAll(
-    /'((?:sync|backup)_[a-z_]+)'/g,
-  ),
+  ...readFileSync(join(SRC_ROOT, 'lib', 'syncApi.ts'), 'utf8').matchAll(/'(sync_[a-z_]+)'/g),
 ].map((match) => match[1] ?? '')
 
 describe('app commands per window', () => {
@@ -330,7 +328,7 @@ describe('app commands per window', () => {
   }
 
   it('sync still waits for its desktop commands', () => {
-    expect(COMING.length).toBeGreaterThan(30)
+    expect(COMING.length).toBeGreaterThan(25)
     expect(
       COMING.filter((name) => handlers.includes(name)),
       'sync is registered now: remove COMING and what uses it',

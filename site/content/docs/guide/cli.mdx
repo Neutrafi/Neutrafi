@@ -273,6 +273,36 @@ neutrafi app mute "Spotify" off
 
 </Steps>
 
+## Save and restore a backup file
+
+A [backup file](/docs/guide/sync#move-your-sound-with-a-backup-file) holds your Profiles, EQs, microphone files and app settings. It is not encrypted.
+
+<Steps>
+
+<Step>
+
+**Save it.** An existing file with that name is replaced.
+
+```sh
+neutrafi backup save studio.neutrafi-backup
+```
+
+</Step>
+
+<Step>
+
+**Restore it on the other computer.** No sound there is replaced. The app settings of the file replace the ones there. Neutrafi saves a backup of that computer first and prints where it is.
+
+```sh
+neutrafi backup restore studio.neutrafi-backup
+```
+
+</Step>
+
+</Steps>
+
+A shortcut in `config.toml` cannot run these two commands.
+
 ## Open and quit
 
 `open` starts the app if needed and shows its window. `quit` never starts the app; it uses the same quit path as the tray. While a survey is running, the app asks first and `quit` waits for the answer: it exits `0` when the app quits. If the person keeps the app open, it prints `cancelled` to stderr and exits `1`. If nobody answers the dialog in time, it says the app is still asking and exits `1`; the dialog may still quit the app later.
@@ -399,7 +429,7 @@ neutrafi tools headphone import rust/fixtures/headphones/synthetic-parametric.tx
 | `2` | Wrong command-line usage (invalid flag, missing argument, out-of-range value) |
 | `3` | Neutrafi is not running (`status` and `quit` never start it) |
 
-Plain output is for people. `--json` on every query (`status`, `output list`, `profile list`, `app list` and `volume get`) prints one pretty-printed JSON document to stdout. Every action command (`output set`, `output next`, `output previous`, `output switch-pair`, `volume set`, `volume up`, `volume down`, `mute`, `on`, `off`, `toggle`, `profile use`, `app volume` and `app mute`) also accepts `--json` and prints the change object it made. With `--json`, a failure is printed to stdout as `{"error": {"code": "...", "message": "..."}}` and the exit code still says it failed. Without `--json`, errors and usage problems go to stderr. Usage errors (exit code `2`) are always printed as plain text to stderr, even with `--json`. Offline `tools` commands also return `1` on a failed file or validation error.
+Plain output is for people. `--json` on every query (`status`, `output list`, `profile list`, `app list` and `volume get`) prints one pretty-printed JSON document to stdout. Every action command (`output set`, `output next`, `output previous`, `output switch-pair`, `volume set`, `volume up`, `volume down`, `mute`, `on`, `off`, `toggle`, `profile use`, `app volume`, `app mute`, `backup save` and `backup restore`) also accepts `--json` and prints the change object it made. With `--json`, a failure is printed to stdout as `{"error": {"code": "...", "message": "..."}}` and the exit code still says it failed. Without `--json`, errors and usage problems go to stderr. Usage errors (exit code `2`) are always printed as plain text to stderr, even with `--json`. Offline `tools` commands also return `1` on a failed file or validation error.
 
 The query commands answer with these fields. A field in brackets can be missing or `null`.
 

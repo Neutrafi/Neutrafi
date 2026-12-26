@@ -32,7 +32,7 @@ pub(crate) fn resolve_target(path: &Path) -> PathBuf {
 pub(super) static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Replace `target` in one step, so a crash leaves the old file or the new one.
-pub(crate) fn write_atomic(target: &Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn write_atomic(target: &Path, content: impl AsRef<[u8]>) -> std::io::Result<()> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -48,7 +48,7 @@ pub(crate) fn write_atomic(target: &Path, text: &str) -> std::io::Result<()> {
     let permissions = fs::metadata(target).ok().map(|meta| meta.permissions());
     let result = (|| {
         let mut file = fs::File::create(&temporary)?;
-        file.write_all(text.as_bytes())?;
+        file.write_all(content.as_ref())?;
         if let Some(permissions) = permissions {
             fs::set_permissions(&temporary, permissions)?;
         }

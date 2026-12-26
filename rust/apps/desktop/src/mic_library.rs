@@ -307,7 +307,7 @@ impl MicStore {
         change(&mut choices);
         if choices != before {
             let text = serde_json::to_string_pretty(&choices).map_err(io::Error::from)?;
-            write_atomic(&self.choices, &format!("{text}\n"))?;
+            write_atomic(&self.choices, format!("{text}\n"))?;
         }
         Ok(())
     }
@@ -421,7 +421,7 @@ impl MicStore {
                     .collect(),
             };
             let text = serde_json::to_string_pretty(&choices).map_err(io::Error::from)?;
-            write_atomic(&self.choices, &format!("{text}\n"))?;
+            write_atomic(&self.choices, format!("{text}\n"))?;
         }
         Ok(left)
     }
