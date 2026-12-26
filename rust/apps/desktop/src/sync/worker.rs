@@ -6,7 +6,7 @@ use super::documents::Documents;
 use super::folder::{Account, Folder, Page};
 use super::http::{Failure, Http, Interrupt};
 use super::joining::{Asked, Asking};
-use super::schedule::{Due, Schedule, POLL};
+use super::schedule::{Due, Schedule, POLL, WATCH};
 use super::view::{self, Outcome};
 use super::{notices, now_ms, Control, Message, Signal};
 use nf_sync::engine::{self, Engine, LocalStore, SyncError, ThisComputer};
@@ -49,6 +49,8 @@ pub(super) struct Worker {
     trouble: Option<Trouble>,
     pub(super) schedule: Schedule,
     poll: Option<Instant>,
+    /// Whether `poll` belongs to an open request.
+    follows: bool,
     /// Keep the page as it is until the first sync says what comes next.
     quiet: bool,
     /// Signed out here, so this thread ends.
@@ -113,6 +115,7 @@ impl Worker {
             trouble: None,
             schedule: Schedule::new(Instant::now()),
             poll: None,
+            follows: false,
             quiet: fresh,
             over: false,
             control,
@@ -140,9 +143,14 @@ impl Worker {
         }
         while !self.over {
             self.publish();
-            let polls = self.asking.as_ref().is_some_and(Asking::is_open) || self.asked.any_open();
             let now = Instant::now();
-            self.poll = polls.then(|| self.poll.unwrap_or(now + POLL));
+            let open = self.a_request_is_open();
+            if open != self.follows {
+                (self.follows, self.poll) = (open, None);
+            }
+            let polls = open || (self.fits && self.trouble.is_none());
+            let wait = if open { POLL } else { WATCH };
+            self.poll = polls.then(|| self.poll.unwrap_or(now + wait));
             let next = self.schedule.next().into_iter().chain(self.poll).min();
             let message = match next {
                 Some(next) => messages.recv_timeout(next.saturating_duration_since(now)),
@@ -423,7 +431,12 @@ impl Worker {
         Ok(())
     }
 
-    /// Every two seconds while a request is open and a window shows it.
+    fn a_request_is_open(&self) -> bool {
+        self.asking.as_ref().is_some_and(Asking::is_open) || self.asked.any_open()
+    }
+
+    /// While a window is open: every two seconds if there is a request, else
+    /// often enough that a person with both computers in front of them sees it.
     fn look_at_requests(&mut self) {
         self.poll = None;
         self.asked.check_time();
@@ -436,8 +449,10 @@ impl Worker {
         let joins = block_on(self.patient.joins()).map_err(Stop::Server);
         match joins.and_then(|joins| self.take_joins(&joins)) {
             Ok(()) => {}
-            Err(Stop::Server(failure)) if failure.is_signed_out() => self.failed(&failure),
             Err(Stop::Server(failure)) => {
+                if failure.is_signed_out() || !self.a_request_is_open() {
+                    self.failed(&failure);
+                }
                 let wait = failure.retry_after().map(|wait| Instant::now() + wait);
                 self.poll = wait;
             }

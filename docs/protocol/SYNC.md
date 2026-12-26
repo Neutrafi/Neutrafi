@@ -324,8 +324,10 @@ restored from a backup needs no special case.
 | `PUT /v1/joins/{id}/answer`, `/reveal`, `/grant` `{message}` | `204`. Once each, in this order, `reveal` only from N, the others never from N. Otherwise `409 join_state` |
 | `DELETE /v1/joins/{id}` | `204`, from either side |
 
-A client asks every 2 seconds while one of its windows shows a request, and at
-its usual pace otherwise.
+A client asks every 2 seconds while one of its windows shows a request. While a
+window is open on a computer that has the key, it asks every 20 seconds, so that
+a person with both computers in front of them does not wait. Otherwise it asks
+only with every sync.
 
 "Not mine" ends the request and signs the computer with that `device_id` out.
 
