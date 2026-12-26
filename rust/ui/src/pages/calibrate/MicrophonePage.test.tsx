@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppearanceProvider } from '@/components/AppearanceProvider'
+import { loadMicLibrary } from '@/lib/micLibrary'
 import { MicrophonePage } from './MicrophonePage'
 
 const VALID = `# UMIK-1 serial 7012345, 90 degrees
@@ -43,6 +44,27 @@ describe('MicrophonePage saved mics', () => {
     expect(screen.getByTestId('mic-row-curve')).toBeInTheDocument()
     expect(screen.getByText(/umik-1_90deg\.txt · SHA-256 [0-9a-f]{4}/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Default' })).toBeInTheDocument()
+  })
+
+  it('asks before it deletes a file', async () => {
+    renderPage()
+    fireEvent.change(screen.getByTestId('mic-file-input'), {
+      target: { files: [new File([VALID], 'umik-1_90deg.txt', { type: 'text/plain' })] },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save microphone' }))
+    const bin = await screen.findByRole('button', { name: 'Delete UMIK-1' })
+
+    fireEvent.click(bin)
+    const question = screen.getByRole('dialog', { name: 'Delete this calibration file?' })
+    expect(question).toHaveTextContent('Rooms you measured keep their own copy.')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(loadMicLibrary().mics).toHaveLength(1)
+
+    fireEvent.click(bin)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(loadMicLibrary().mics).toHaveLength(0)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Imported calibration files' })).toHaveFocus()
   })
 
   it('still reads an older saved mic without a hash', async () => {

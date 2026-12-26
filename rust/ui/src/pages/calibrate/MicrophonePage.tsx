@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { AlertTriangle, ArrowLeft, Check, FileText, Mic, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AccessibleDialog } from '@/components/apps/AccessibleDialog'
 import { ResponseCurve } from '@/components/ResponseCurve'
 import {
   micFileSha256,
@@ -26,6 +27,16 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
   const [orientation, setOrientation] = useState<MicOrientation>(0)
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  /** The file the person is asked about before it is deleted. */
+  const [deleting, setDeleting] = useState<SavedMic | null>(null)
+  const listTitleRef = useRef<HTMLHeadingElement>(null)
+
+  const deleteMic = (mic: SavedMic) => {
+    setLibrary(removeMic(mic.id))
+    setDeleting(null)
+    // The bin button goes away with the file.
+    listTitleRef.current?.focus()
+  }
 
   const curve = useMemo(
     () => (calibration ? calibration.points.map((point) => ({ hz: point.hz, db: point.db })) : []),
@@ -315,7 +326,12 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <p className="nf-eyebrow">My files</p>
-            <h2 id="mic-list-title" className="mt-1 text-[15px] font-semibold">
+            <h2
+              id="mic-list-title"
+              ref={listTitleRef}
+              tabIndex={-1}
+              className="mt-1 text-[15px] font-semibold focus:outline-none"
+            >
               Imported calibration files
             </h2>
           </div>
@@ -367,7 +383,7 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Delete ${mic.model}`}
-                  onClick={() => setLibrary(removeMic(mic.id))}
+                  onClick={() => setDeleting(mic)}
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
@@ -380,6 +396,25 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
           the default does not rewrite them.
         </p>
       </section>
+
+      {deleting && (
+        <AccessibleDialog
+          title="Delete this calibration file?"
+          description={`${deleting.fileName} leaves this list. Rooms you measured keep their own copy.`}
+          onClose={() => setDeleting(null)}
+          widthClass="max-w-[460px]"
+          footer={
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setDeleting(null)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => deleteMic(deleting)}>
+                Delete
+              </Button>
+            </>
+          }
+        />
+      )}
     </div>
   )
 }
