@@ -38,6 +38,23 @@ describe('PairingSheet', () => {
     expect(await screen.findByText('Pixel 8 connected')).toBeInTheDocument()
   })
 
+  it('says that the phone still has to join the measurement', async () => {
+    const status = { ...(await api.remoteSurveyStatus()), phoneConnected: false }
+    const remote = { ...status.remote, connectedPhones: 1 }
+    vi.spyOn(api, 'remoteSurveyStatus').mockResolvedValue({ ...status, remote })
+    const { unmount } = render(<PairingSheet variant="survey" onClose={() => {}} />)
+    expect(
+      await screen.findByText('One step left: on the phone, open Calibrate and press Join survey.'),
+    ).toBeVisible()
+    expect(screen.getByText('On the phone, open Calibrate and press Join survey')).toBeVisible()
+    unmount()
+
+    // Settings pairs a phone without a measurement, so there is nothing to join.
+    render(<PairingSheet variant="pair" onClose={() => {}} />)
+    await screen.findByText(/^(Phone connected|Waiting for your phone…)$/)
+    expect(screen.queryByText(/Join survey/)).not.toBeInTheDocument()
+  })
+
   it('keeps the focus inside when the pressed button goes away', async () => {
     const user = userEvent.setup()
     render(

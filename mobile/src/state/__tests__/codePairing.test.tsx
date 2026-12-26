@@ -139,4 +139,20 @@ describe('pairing with the typed code', () => {
     expect(phone.result()).toBe('refused')
     act(() => phone.root.unmount())
   })
+
+  test.each([
+    ['Calibrate when the desktop waits for this phone', true, 'calibrate'],
+    ['Home otherwise', false, 'home'],
+  ])('opens %s', async (_name, waits, tab) => {
+    const phone = await typedCode()
+    phone.desktop.survey = waits
+      ? { surveyId: 'srv_1', pointIndex: 1, pointCount: 15, role: 'phone_mic' }
+      : undefined
+    act(() => phone.app.setTab('settings'))
+    await phone.answer(true)
+    await phone.allow()
+    expect(phone.result()).toBe('paired')
+    expect(phone.app.tab).toBe(tab)
+    act(() => phone.root.unmount())
+  })
 })

@@ -216,12 +216,12 @@ export function PairingSheet({
         spin: true,
       }
     }
-    if (phoneConnected) {
+    if (surveyMode && phoneConnected) {
       return {
         icon: Loader2,
         color: 'var(--nf-accent-ink)',
         title: isTauri ? 'Phone connected' : 'Pixel 8 connected',
-        copy: 'The phone is connected to this computer and waiting to join the measurement.',
+        copy: 'One step left: on the phone, open Calibrate and press Join survey.',
         label: 'Connected',
         spin: true,
       }
@@ -430,7 +430,7 @@ export function PairingSheet({
                 'Open Neutrafi Remote on the phone',
                 'Type the code or scan the QR',
                 surveyMode
-                  ? 'Hold the phone at ear height; this computer leads each capture'
+                  ? 'On the phone, open Calibrate and press Join survey'
                   : 'The phone appears under Paired phones',
               ].map((step, index) => (
                 <li key={step} className="flex items-center gap-2.5 text-[12px] leading-4">

@@ -85,6 +85,8 @@ export function AppStateProvider({
   const droppedRef = useRef(false)
   // Set when that drop ended this phone's part in a survey, to say so once it is back.
   const leftByDropRef = useRef(false)
+  // Set while pairing: the desktop's first state decides which tab opens.
+  const justPairedRef = useRef(false)
   const [retryAt, setRetryAt] = useState<number | null>(null)
   const [reconnector] = useState(
     // eslint-disable-next-line react-hooks/refs -- Reconnector invokes attempt from events, not during render
@@ -242,6 +244,10 @@ export function AppStateProvider({
           if (event.payload.seq < stateSeq.current) return
           stateSeq.current = event.payload.seq
           setSnapshot(event.payload)
+          if (justPairedRef.current) {
+            justPairedRef.current = false
+            setTabState(event.payload.survey ? 'calibrate' : 'home')
+          }
           return
         case 'position_guidance':
           setGuidance(event.payload)
@@ -459,6 +465,7 @@ export function AppStateProvider({
       // The desktop asks for the number only after it has accepted the code.
       let codeUsed = false
       cancelledRef.current = false
+      justPairedRef.current = true
       try {
         const info = await session.connect({
           ...options,
@@ -480,11 +487,11 @@ export function AppStateProvider({
         setNotice(null)
         setPhase('ready')
         setShowPair(false)
-        setTabState('home')
         void logEvent('info', 'pair.succeeded')
         return 'paired'
       } catch (caught) {
         if (generation !== pairingGenerationRef.current) return 'failed'
+        justPairedRef.current = false
         const error = cancelledRef.current ? new PairingStoppedError('cancelled') : caught
         markOnline(false)
         // The desktop this phone was paired with stays paired: go back to it.

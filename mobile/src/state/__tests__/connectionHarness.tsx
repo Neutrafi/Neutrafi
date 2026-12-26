@@ -6,7 +6,7 @@ import type { ClientTransport } from '../../protocol/client'
 import * as audio from '../../protocol/audio'
 import { encodeMessage, makeMessage, parseMessage } from '../../protocol/messages'
 import { NetworkSession } from '../../protocol/session'
-import type { ErrorCode, Message } from '../../protocol/types'
+import type { ErrorCode, Message, State } from '../../protocol/types'
 import { codeStep, PHONE_NONCE } from '../../protocol/__tests__/codeDesktop'
 import { joinAnswer } from '../../protocol/__tests__/surveyDesktop'
 import { AppStateProvider, useApp } from '../AppState'
@@ -24,6 +24,8 @@ export interface Behavior {
 export class FakeTransport implements ClientTransport {
   sent: Message[] = []
   closed = false
+  /** The survey that the desktop's state names. */
+  survey?: State['survey']
   private messageHandlers = new Set<(text: string) => void>()
   private closeHandlers = new Set<(reason: string) => void>()
   private resolveOpen: (() => void) | null = null
@@ -113,6 +115,7 @@ export class FakeTransport implements ClientTransport {
         plays: 'Original sound',
         profiles: [],
         headroomDb: 4.5,
+        ...(this.survey ? { survey: this.survey } : {}),
       }),
     )
   }
