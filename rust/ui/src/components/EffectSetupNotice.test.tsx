@@ -36,6 +36,8 @@ describe('EffectSetupNotice', () => {
     const dialog = await screen.findByTestId('effect-setup-dialog')
     expect(dialog).toHaveTextContent('Windows will ask for an administrator')
     expect(dialog).toHaveTextContent('Sound stops for a moment')
+    expect(dialog).toHaveTextContent('Dolby, Waves or Realtek, stop on this output')
+    expect(dialog).toHaveTextContent('bring the maker’s effects back, run neutrafi effect remove')
     fireEvent.click(screen.getByTestId('effect-setup-cancel'))
     expect(screen.queryByTestId('effect-setup-dialog')).not.toBeInTheDocument()
   })

@@ -74,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File rust\scripts\build-windows-installer.ps
 
 <Step>
 
-**Run it.** Open the `.exe` in `rust\target\release\bundle\nsis` and allow administrator rights. The build is not code-signed, so SmartScreen warns the first time. The sound stops for a moment while the installer sets up your outputs.
+**Run it.** Open the `.exe` in `rust\target\release\bundle\nsis` and allow administrator rights. The build is not code-signed, so SmartScreen warns the first time. The sound stops for a moment while the installer sets up your outputs. Effects of the maker, such as Dolby, Waves or Realtek, stop on these outputs. They come back when you uninstall Neutrafi or run `neutrafi effect remove`.
 
 </Step>
 

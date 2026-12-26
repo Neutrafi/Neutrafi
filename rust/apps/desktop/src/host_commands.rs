@@ -374,7 +374,7 @@ pub(crate) fn prompt_effect_setup(app: &AppHandle, output_id: &str, output_name:
     let title_name = name.clone();
     app.dialog()
         .message(format!(
-            "Windows will ask for an administrator and sound stops for a moment while Neutrafi sets up the effect on {title_name}."
+            "Windows will ask for an administrator and sound stops for a moment while Neutrafi sets up the effect on {title_name}. Effects of the maker, such as Dolby, Waves or Realtek, stop on this output. To bring them back, run: neutrafi effect remove"
         ))
         .title(format!("Set up Neutrafi on {title_name}?"))
         .kind(tauri_plugin_dialog::MessageDialogKind::Info)

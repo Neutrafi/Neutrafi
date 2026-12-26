@@ -114,7 +114,7 @@ export function EffectSetupNotice({ missed = '' }: { missed?: string }) {
       {open && (
         <AccessibleDialog
           title={`Set up Neutrafi on ${name}?`}
-          description="Windows will ask for an administrator. Sound stops for a moment while Neutrafi sets up the effect. Nothing else changes."
+          description="Windows will ask for an administrator. Sound stops for a moment while Neutrafi sets up the effect. Effects of the maker, such as Dolby, Waves or Realtek, stop on this output."
           onClose={() => {
             if (!busy) setOpen(false)
           }}
@@ -143,8 +143,8 @@ export function EffectSetupNotice({ missed = '' }: { missed?: string }) {
           }
         >
           <p className="text-[12px] leading-5 text-[var(--nf-color-text-secondary)]">
-            The effect runs inside the Windows audio service. You can remove it from every output
-            later with <code>neutrafi effect remove</code>.
+            The effect runs inside the Windows audio service. To remove it from every output and
+            bring the maker’s effects back, run <code>neutrafi effect remove</code>.
           </p>
         </AccessibleDialog>
       )}
