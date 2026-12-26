@@ -113,6 +113,7 @@ export function EqWorkspace({
   const [importOpen, setImportOpen] = useState<{ source: ImportSource | null } | null>(null)
   const [dropping, setDropping] = useState(false)
   const [selection, dispatchSelection] = useReducer(selectionReducer, { selected: null })
+  const nameRef = useRef<HTMLHeadingElement>(null)
   const graphRef = useRef<HTMLDivElement>(null)
 
   const selected: EqLibraryEntry | null =
@@ -241,6 +242,8 @@ export function EqWorkspace({
       const saved = await library.save(draft)
       await onEntry(saved.id)
       endCompare()
+      // Save is disabled now and would drop the focus; the name says what was saved.
+      nameRef.current?.focus({ preventScroll: true })
     } catch (error) {
       setNotice(messageOf(error))
     }
@@ -351,7 +354,11 @@ export function EqWorkspace({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="nf-eyebrow">EQ</p>
-            <h2 className="mt-0.5 truncate text-[20px] font-semibold leading-7 tracking-[-0.02em]">
+            <h2
+              ref={nameRef}
+              tabIndex={-1}
+              className="mt-0.5 truncate text-[20px] font-semibold leading-7 tracking-[-0.02em] focus:outline-none"
+            >
               {selected?.name ?? 'Untitled EQ'}
             </h2>
             <p className="text-[12.5px] text-[var(--nf-color-text-secondary)]">

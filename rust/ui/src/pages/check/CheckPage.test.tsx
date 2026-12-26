@@ -41,6 +41,13 @@ describe('Check tab wiring', () => {
     expect((await backendCheck()).device).toBeNull()
   })
 
+  it('moves the focus to the heading of the page that opens', async () => {
+    await openCheck('Open Compare')
+    expect(await screen.findByRole('heading', { name: 'Compare', level: 1 })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    expect(await screen.findByRole('heading', { name: 'Check', level: 1 })).toHaveFocus()
+  })
+
   it('Compare drives mono and solo on the stage and the header says so', async () => {
     await openCheck('Open Compare')
     fireEvent.click(await screen.findByRole('switch', { name: 'Mono' }))

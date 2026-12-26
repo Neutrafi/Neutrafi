@@ -183,6 +183,15 @@ describe('EqWorkspace library state', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
+  it('moves the focus to the name of the EQ after Save, which is disabled then', async () => {
+    const user = userEvent.setup()
+    renderWorkspace(vi.fn(), {
+      snapshot: { ...defaultUiState(), settings: withBand(-3) },
+    })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Untitled EQ' })).toHaveFocus())
+  })
+
   it('suggests and sets the preamp that the backend works out from every layer', async () => {
     const onPreamp = vi.fn()
     // A flat EQ: the boost is in the correction or the target.

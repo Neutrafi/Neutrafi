@@ -150,7 +150,10 @@ export function TranslationCheck({ onExit }: { onExit: () => void }) {
         </div>
       </div>
 
-      <h1 className="mt-2 text-[28px] font-semibold leading-9 tracking-[-0.03em]">
+      <h1
+        tabIndex={-1}
+        className="mt-2 text-[28px] font-semibold leading-9 tracking-[-0.03em] focus:outline-none"
+      >
         Translation Check
       </h1>
       <p className="mt-1 max-w-[72ch] text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">

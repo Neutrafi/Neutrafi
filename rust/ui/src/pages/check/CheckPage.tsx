@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { subscribe } from '@/lib/api'
 import { useCheck } from '@/hooks/useCheck'
 import { CheckOverview } from '@/pages/check/CheckOverview'
@@ -14,6 +14,15 @@ export function CheckPage() {
 
   // Every Check override ends when its screen closes or the tab is left.
   useEffect(() => () => void clear(), [clear, view])
+
+  // The button that opened a view goes with the old one, so its heading takes the focus.
+  const pageRef = useRef<HTMLDivElement>(null)
+  const shownRef = useRef(view)
+  useEffect(() => {
+    if (shownRef.current === view) return
+    shownRef.current = view
+    pageRef.current?.querySelector('h1')?.focus()
+  }, [view])
 
   // The desktop ends the override when the window closes or the output
   // changes; return to the overview so no screen claims a check still plays.
@@ -32,12 +41,16 @@ export function CheckPage() {
     }
   }, [])
 
-  if (view === 'translation') return <TranslationCheck onExit={() => setView('overview')} />
-  if (view === 'compare') return <ComparePage onBack={() => setView('overview')} />
   return (
-    <CheckOverview
-      onTranslation={() => setView('translation')}
-      onCompare={() => setView('compare')}
-    />
+    <div ref={pageRef} className="contents">
+      {view === 'translation' && <TranslationCheck onExit={() => setView('overview')} />}
+      {view === 'compare' && <ComparePage onBack={() => setView('overview')} />}
+      {view === 'overview' && (
+        <CheckOverview
+          onTranslation={() => setView('translation')}
+          onCompare={() => setView('compare')}
+        />
+      )}
+    </div>
   )
 }

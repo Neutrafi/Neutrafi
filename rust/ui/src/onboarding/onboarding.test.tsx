@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -201,6 +201,7 @@ describe('onboarding', () => {
     expect(
       screen.queryByRole('button', { name: 'Not now: Set up the plugin' }),
     ).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('checklist-plugin')).getByRole('button')).toHaveFocus()
 
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByTestId('setup-checklist')).not.toBeInTheDocument()

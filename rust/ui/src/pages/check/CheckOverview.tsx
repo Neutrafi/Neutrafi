@@ -11,7 +11,12 @@ export function CheckOverview({
 }) {
   return (
     <div className="nf-page">
-      <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.03em]">Check</h1>
+      <h1
+        tabIndex={-1}
+        className="text-[28px] font-semibold leading-9 tracking-[-0.03em] focus:outline-none"
+      >
+        Check
+      </h1>
       <p className="mt-1 max-w-[72ch] text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">
         Audition the mix through other playback systems, then compare mono, solo, reference level
         and Correction compare. Checks are temporary and never change the saved profile.

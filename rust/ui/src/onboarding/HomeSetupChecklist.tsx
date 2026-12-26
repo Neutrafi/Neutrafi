@@ -244,7 +244,11 @@ export function HomeSetupChecklist() {
               {item.skip && state !== 'done' && (
                 <button
                   type="button"
-                  onClick={item.skip}
+                  onClick={(event) => {
+                    // This button goes; the tile stays and says that the step is done.
+                    event.currentTarget.parentElement?.querySelector('button')?.focus()
+                    item.skip?.()
+                  }}
                   aria-label={`Not now: ${item.label}`}
                   className="absolute bottom-2 right-2 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--nf-color-text-secondary)] opacity-0 transition-opacity hover:bg-[var(--nf-color-action-ghost-bg-hover)] hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
                 >
