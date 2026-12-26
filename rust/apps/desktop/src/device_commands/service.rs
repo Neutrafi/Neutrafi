@@ -58,10 +58,37 @@ pub(super) fn settings_guard() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// What the user reads instead of the system's own words.
+const REFUSED: &str = if cfg!(windows) {
+    "Windows refused the audio device. Unplug it and plug it in again, or choose another output."
+} else {
+    "macOS refused the audio device. Unplug it and plug it in again, or choose another output."
+};
+
 impl From<DeviceError> for CommandError {
     fn from(error: DeviceError) -> Self {
-        CommandError::new(error.code(), error.to_string())
+        let message = if matches!(error, DeviceError::CoreAudio(_)) {
+            tracing::warn!("{error}");
+            REFUSED.to_string()
+        } else {
+            error.to_string()
+        };
+        CommandError::new(error.code(), message)
     }
+}
+
+/// A failed read of the outputs or the apps, for the UI and the CLI. The sound
+/// system's own words are for the log. Any other error already says what to do.
+pub(crate) fn unreadable(what: &str, error: DeviceError) -> CommandError {
+    let message = match &error {
+        DeviceError::NoServer => format!("The {what} cannot be read now. {error}"),
+        error if error.is_unreadable() => {
+            tracing::warn!("Could not read the {what}: {error}");
+            format!("The {what} cannot be read now. Try again in a moment.")
+        }
+        _ => return error.into(),
+    };
+    CommandError::new("devices.unreadable", message)
 }
 
 // ---------------------------------------------------------------------------

@@ -70,7 +70,7 @@ export async function setDeviceVolume(id: string, percent: number): Promise<Outp
     throw new OutputsApiError(
       'outputs.volume_unsupported',
       device.volume === 'none'
-        ? `${device.name} exposes no volume control.`
+        ? `${device.name} has no volume control of its own.`
         : `${device.name} reports its volume read-only.`,
     )
   }

@@ -44,7 +44,7 @@ fn volume_on_a_device_without_a_control_is_unsupported() {
     let backend = FakeBackend::with_devices(vec![without_controls("bare")]);
     let error = backend.set_volume("bare", 0.5).unwrap_err();
     assert!(error.is_unsupported());
-    assert_eq!(error.to_string(), "`bare` exposes no volume control");
+    assert_eq!(error.to_string(), "Bare has no volume control of its own.");
     assert_eq!(backend.get_volume("bare").unwrap(), None);
 }
 

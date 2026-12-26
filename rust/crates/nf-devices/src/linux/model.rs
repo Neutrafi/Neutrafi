@@ -113,15 +113,20 @@ impl Sink {
         }
     }
 
+    /// The name the user sees.
+    pub(super) fn display_name(&self) -> &str {
+        if self.description.is_empty() {
+            super::pw_format::base_name(&self.name)
+        } else {
+            &self.description
+        }
+    }
+
     pub(super) fn into_device(self, default: Option<&str>) -> AudioDevice {
         let (channels, rate) = parse_sample_spec(&self.sample_specification);
         AudioDevice {
             uid: super::pw_format::base_name(&self.name).to_string(),
-            name: if self.description.is_empty() {
-                super::pw_format::base_name(&self.name).to_string()
-            } else {
-                self.description.clone()
-            },
+            name: self.display_name().to_string(),
             kind: DeviceKind::Output,
             transport: self.transport(),
             // A sink always plays something; an unreadable spec still counts as an output.

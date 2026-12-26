@@ -95,10 +95,12 @@ struct Active {
     mute: Option<DeviceMute>,
     /// The live engine or a playing group applies the software level and mute.
     processing: bool,
+    /// Why the output could not be read. Then nobody knows which volume it has.
+    unreadable: Option<DeviceError>,
 }
 
 impl Active {
-    /// A backend error (no device, unsupported platform) falls back to software.
+    /// No output, and a platform without device control, fall back to software.
     fn read(backend: &dyn DeviceBackend, processing: bool) -> Self {
         let software = Self {
             processing,
@@ -108,8 +110,15 @@ impl Active {
         if crate::device_commands::running_group_id().is_some() {
             return software;
         }
-        let Ok(Some(uid)) = backend.default_output_uid() else {
-            return software;
+        let uid = match backend.default_output_uid() {
+            Ok(Some(uid)) => uid,
+            Err(error) if error.is_unreadable() => {
+                return Self {
+                    unreadable: Some(error),
+                    ..software
+                };
+            }
+            _ => return software,
         };
         let name = backend
             .list_devices()
@@ -126,6 +135,7 @@ impl Active {
             uid: Some(uid),
             name,
             processing,
+            unreadable: None,
         }
     }
 
@@ -164,8 +174,8 @@ impl Active {
             path,
             device_name: self.name.clone(),
             device_id: self.uid.clone(),
-            adjustable: !refuses_volume_change(self.hardware_volume().is_some(), self.processing),
-            mutable: !refuses_mute_change(self.hardware_mute().is_some(), self.processing),
+            adjustable: refuse_volume(self).is_ok(),
+            mutable: refuse_mute(self).is_ok(),
             level_unknown: self.level_unknown && self.hardware_volume().is_some(),
         }
     }
@@ -183,9 +193,21 @@ pub(crate) fn refuses_mute_change(has_hardware_mute: bool, processing: bool) -> 
     !has_hardware_mute && !processing
 }
 
+/// "No volume control" would blame the output for a sound system that is away.
+fn refuse_unread(active: &Active) -> Result<(), DeviceError> {
+    match &active.unreadable {
+        Some(error) => {
+            let error = crate::device_commands::unreadable("outputs", error.clone());
+            Err(DeviceError::Unsupported(error.message))
+        }
+        None => Ok(()),
+    }
+}
+
 /// Refuse before any write, so a refused key press changes neither the device
 /// nor the saved software level.
 fn refuse_volume(active: &Active) -> Result<(), DeviceError> {
+    refuse_unread(active)?;
     if refuses_volume_change(active.hardware_volume().is_some(), active.processing) {
         return Err(DeviceError::Unsupported(NO_VOLUME_WHILE_ASIDE.to_string()));
     }
@@ -193,6 +215,7 @@ fn refuse_volume(active: &Active) -> Result<(), DeviceError> {
 }
 
 fn refuse_mute(active: &Active) -> Result<(), DeviceError> {
+    refuse_unread(active)?;
     if refuses_mute_change(active.hardware_mute().is_some(), active.processing) {
         return Err(DeviceError::Unsupported(NO_MUTE_WHILE_ASIDE.to_string()));
     }

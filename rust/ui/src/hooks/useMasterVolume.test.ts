@@ -213,6 +213,14 @@ describe('useMasterVolume', () => {
     expect(result.current.writable).toBe(true)
   })
 
+  it('does not blame the output while the outputs cannot be read', async () => {
+    vi.mocked(getVolume).mockResolvedValue(change({ adjustable: false }))
+    vi.mocked(getOutputsState).mockRejectedValue(new Error('The outputs cannot be read now.'))
+    const { result } = renderHook(() => useMasterVolume())
+
+    await waitFor(() => expect(result.current.reason).toBe('The outputs cannot be read now.'))
+  })
+
   it('keeps the knob usable when the volume cannot be read', async () => {
     vi.mocked(getOutputsState).mockResolvedValue(outputs(output({ volumeWritable: false })))
     vi.mocked(getVolume).mockRejectedValue(new Error('unavailable'))

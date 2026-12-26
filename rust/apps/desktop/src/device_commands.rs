@@ -238,6 +238,7 @@ use service::activity_percent;
 use service::activity_supported;
 pub(crate) use service::service;
 use service::settings_guard;
+pub(crate) use service::unreadable;
 use service::volume_coalescer;
 pub use service::AppActivity;
 use service::BackendVolumeSink;

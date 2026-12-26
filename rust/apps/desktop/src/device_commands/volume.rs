@@ -110,6 +110,18 @@ pub(crate) fn save_launch_at_login_applied(
     Ok(())
 }
 
+/// Why the output with this uid does not take a level.
+pub(super) fn volume_refusal(service: &DeviceService, uid: &str, readable: bool) -> DeviceError {
+    let devices = service.backend().list_devices().unwrap_or_default();
+    let device = devices.iter().find(|device| device.uid == uid);
+    let name = device.map_or("This output", |device| &device.name);
+    if readable {
+        DeviceError::fixed_volume(name)
+    } else {
+        DeviceError::no_volume(name)
+    }
+}
+
 /// Set the device's own master volume.
 ///
 /// Drags can produce dozens of input events per second. The command validates
@@ -131,20 +143,9 @@ pub async fn outputs_set_device_volume(
                 "Volume must be between 0 and 100 percent.",
             ));
         }
-        match service.backend().get_volume(&device_id)? {
-            Some(volume) if volume.writable => {}
-            Some(_) => {
-                return Err(CommandError::new(
-                    "devices.unsupported",
-                    format!("`{device_id}` reports its volume read-only."),
-                ));
-            }
-            None => {
-                return Err(CommandError::new(
-                    "devices.unsupported",
-                    format!("`{device_id}` exposes no volume control."),
-                ));
-            }
+        let volume = service.backend().get_volume(&device_id)?;
+        if !volume.as_ref().is_some_and(|volume| volume.writable) {
+            return Err(volume_refusal(service, &device_id, volume.is_some()).into());
         }
         volume_coalescer().submit(device_id.clone(), percent / 100.0);
         // The coalescer has not written yet, so report the requested level.

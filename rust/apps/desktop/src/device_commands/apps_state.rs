@@ -40,7 +40,7 @@ pub(super) fn build_apps_state(
                 capability = ProcessAudioCapability::unsupported(error.to_string());
                 Vec::new()
             }
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(unreadable("apps", error)),
         }
     } else {
         Vec::new()

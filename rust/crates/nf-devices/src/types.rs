@@ -331,18 +331,23 @@ pub enum DeviceEvent {
     Volume,
 }
 
-/// Every failure a backend can report. The UI shows `to_string()` and the
-/// command layer keeps `code()` for structured handling.
+/// Every failure a backend can report. The command layer keeps `code()` for
+/// structured handling and shows `to_string()`, except for the sound system's
+/// own words in `CoreAudio`.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum DeviceError {
     #[error("{0}")]
     Unsupported(String),
-    #[error("audio device `{0}` was not found")]
+    #[error("That output is not connected.")]
     NotFound(String),
     #[error("app `{0}` is not playing")]
     AppNotFound(String),
+    /// The words of Core Audio, or of Windows. For the log.
     #[error("Core Audio: {0}")]
     CoreAudio(String),
+    /// Linux: PipeWire is down or hangs.
+    #[error("The sound server (PipeWire) does not answer. Try again in a moment.")]
+    NoServer,
     #[error("invalid request: {0}")]
     Invalid(String),
     #[error("I/O error: {0}")]
@@ -358,12 +363,27 @@ impl DeviceError {
         ))
     }
 
+    /// `name` is the name the user sees, not the uid.
+    pub fn no_volume(name: &str) -> Self {
+        Self::Unsupported(format!("{name} has no volume control of its own."))
+    }
+
+    pub fn fixed_volume(name: &str) -> Self {
+        Self::Unsupported(format!("{name} does not let apps change its volume."))
+    }
+
+    /// The sound system did not answer, so nothing is known about the devices.
+    pub fn is_unreadable(&self) -> bool {
+        matches!(self, Self::CoreAudio(_) | Self::NoServer | Self::Io(_))
+    }
+
     pub fn code(&self) -> &'static str {
         match self {
             Self::Unsupported(_) => "devices.unsupported",
             Self::NotFound(_) => "devices.not_found",
             Self::AppNotFound(_) => "apps.not_found",
             Self::CoreAudio(_) => "devices.core_audio",
+            Self::NoServer => "devices.no_server",
             Self::Invalid(_) => "devices.invalid",
             Self::Io(_) => "devices.io",
         }

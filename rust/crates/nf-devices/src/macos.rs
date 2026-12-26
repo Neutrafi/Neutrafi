@@ -434,7 +434,11 @@ impl DeviceBackend for MacOsBackend {
         if code != 0 {
             return Err(mapped_error(code, last_error(&err), Some(uid)));
         }
-        let missing = || DeviceError::Unsupported(format!("`{uid}` exposes no volume control"));
+        let missing = || {
+            let devices = self.hal_devices().unwrap_or_default();
+            let device = devices.iter().find(|device| device.uid == uid);
+            DeviceError::no_volume(device.map_or("This output", |device| &device.name))
+        };
         let taken = self.get_volume(uid)?.ok_or_else(missing)?;
         let unmoved = hal.is_some_and(|before| before.level == taken.level);
         if unmoved && taken.level != level {

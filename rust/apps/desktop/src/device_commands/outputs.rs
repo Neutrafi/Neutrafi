@@ -9,8 +9,9 @@ pub(super) fn build_outputs_state(
     outputs_config: &crate::config::OutputsConfig,
 ) -> Result<OutputsState, CommandError> {
     let backend = service.backend();
-    let devices = backend.list_devices()?;
-    let mut default_output = backend.default_output_uid()?;
+    let unreadable = |error| unreadable("outputs", error);
+    let devices = backend.list_devices().map_err(unreadable)?;
+    let mut default_output = backend.default_output_uid().map_err(unreadable)?;
     let first_output = devices
         .iter()
         .find(|device| device.is_output() && device.alive)

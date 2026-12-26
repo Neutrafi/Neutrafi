@@ -15,12 +15,23 @@ fn unexpected_spawn_failures_keep_the_os_message() {
 }
 
 #[test]
+fn a_sound_server_that_hangs_does_not_answer() {
+    let error = spawn_error(io::Error::new(io::ErrorKind::TimedOut, "no answer in 5 s"));
+    assert!(matches!(error, DeviceError::NoServer));
+}
+
+#[test]
 fn pactl_failures_map_by_their_stderr_text() {
     let table = [
         ("", "I/O error: `pactl` failed without a message", false),
         (
-            "Connection refused",
-            "I/O error: `pactl`: Connection refused",
+            "Connection failure: Connection refused\npa_context_connect() failed: Connection refused",
+            "The sound server (PipeWire) does not answer. Try again in a moment.",
+            false,
+        ),
+        (
+            "Failure: No such entity",
+            "I/O error: `pactl`: Failure: No such entity",
             false,
         ),
         ("Invalid option --format", "", true),

@@ -206,7 +206,7 @@ fn missing_or_old_pactl_is_an_actionable_unsupported_error() {
 
     let down = command_error("Connection failure: Connection refused");
     assert!(!down.is_unsupported());
-    assert!(down.to_string().contains("Connection refused"));
+    assert!(matches!(down, DeviceError::NoServer));
 }
 
 /// Shape of `pactl -f json list sink-inputs` from pipewire-pulse.

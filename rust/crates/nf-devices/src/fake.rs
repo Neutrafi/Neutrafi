@@ -20,6 +20,17 @@ struct FakeState {
     formats: HashMap<String, OutputFormat>,
     /// Devices whose level nobody wrote yet, see `volume_known`.
     never_written: HashSet<String>,
+    /// The sound system does not answer, see `set_away`.
+    away: bool,
+}
+
+impl FakeState {
+    fn answer<T>(&self, value: T) -> Result<T, DeviceError> {
+        if self.away {
+            return Err(DeviceError::NoServer);
+        }
+        Ok(value)
+    }
 }
 
 /// The format a fake device reports until a test sets one: a 256-frame buffer
@@ -121,6 +132,15 @@ impl FakeBackend {
         state.devices.retain(|device| device.uid != uid);
     }
 
+    /// Make every read of the outputs fail, as when PipeWire is down.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the fake's state lock was poisoned by an earlier panic.
+    pub fn set_away(&self, away: bool) {
+        self.state.lock().expect("fake state").away = away;
+    }
+
     /// Push a device event to every live monitor. Used by tests.
     ///
     /// # Panics
@@ -192,11 +212,11 @@ impl DeviceBackend for FakeBackend {
     }
 
     fn list_devices(&self) -> Result<Vec<AudioDevice>, DeviceError> {
-        Ok(self.with_state(|state| state.devices.clone()))
+        self.with_state(|state| state.answer(state.devices.clone()))
     }
 
     fn default_output_uid(&self) -> Result<Option<String>, DeviceError> {
-        Ok(self.with_state(|state| state.default_output.clone()))
+        self.with_state(|state| state.answer(state.default_output.clone()))
     }
 
     fn set_default_output(&self, uid: &str) -> Result<(), DeviceError> {
@@ -238,15 +258,11 @@ impl DeviceBackend for FakeBackend {
                 volume.level = level;
                 Ok(())
             }
-            Some(_) => Err(DeviceError::Unsupported(format!(
-                "`{uid}` reports volume read-only"
-            ))),
-            None => Err(DeviceError::Unsupported(format!(
-                "`{uid}` exposes no volume control"
-            ))),
+            Some(_) => Err(DeviceError::fixed_volume(&device.name)),
+            None => Err(DeviceError::no_volume(&device.name)),
         })?
         .volume
-        .ok_or_else(|| DeviceError::Unsupported(format!("`{uid}` exposes no volume control")))
+        .ok_or_else(|| DeviceError::no_volume(uid))
     }
 
     fn get_mute(&self, uid: &str) -> Result<Option<DeviceMute>, DeviceError> {
@@ -521,7 +537,10 @@ mod tests {
         let backend = FakeBackend::with_devices(vec![device]);
         let error = backend.set_volume("ro", 0.2).unwrap_err();
         assert!(error.is_unsupported());
-        assert!(error.to_string().contains("read-only"));
+        assert_eq!(
+            error.to_string(),
+            "Read only does not let apps change its volume."
+        );
     }
 }
 

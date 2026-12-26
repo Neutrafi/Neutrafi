@@ -217,3 +217,59 @@ fn an_output_without_a_route_leaves_no_route_in_use() {
     assert_eq!(state.active_output_id.as_deref(), Some("dev-new"));
     assert_eq!(state.active_route_id, None);
 }
+
+/// Core Audio's own words, and the uid of an output, are not for the user.
+#[test]
+fn outputs_that_cannot_be_read_are_said_in_plain_words() {
+    let backend = FakeBackend::with_devices(vec![sample_output("dac", "Desk DAC")]);
+    backend.set_away(true);
+    let service = DeviceService::new(Box::new(backend));
+    let error = build_outputs_state(
+        &service,
+        &mut DeviceSettings::default(),
+        &crate::config::OutputsConfig::default(),
+    )
+    .expect_err("no outputs");
+    assert_eq!(error.code, "devices.unreadable");
+    assert_eq!(
+        error.message,
+        "The outputs cannot be read now. The sound server (PipeWire) does not answer. \
+         Try again in a moment."
+    );
+    let raw = || DeviceError::CoreAudio("error -10851".to_string());
+    assert_eq!(
+        unreadable("apps", raw()).message,
+        "The apps cannot be read now. Try again in a moment."
+    );
+    let refused = CommandError::from(raw());
+    assert_eq!(refused.code, "devices.core_audio");
+    assert!(
+        refused.message.contains("Unplug it") && !refused.message.contains("10851"),
+        "{}",
+        refused.message
+    );
+    let missing = DeviceError::Unsupported("Install `pulseaudio-utils`.".to_string());
+    assert_eq!(
+        unreadable("outputs", missing).message,
+        "Install `pulseaudio-utils`."
+    );
+}
+
+#[test]
+fn a_volume_refusal_names_the_output() {
+    let service = DeviceService::new(Box::new(FakeBackend::with_devices(vec![sample_output(
+        "dac", "Desk DAC",
+    )])));
+    for (uid, readable, want) in [
+        ("dac", true, "Desk DAC does not let apps change its volume."),
+        ("dac", false, "Desk DAC has no volume control of its own."),
+        (
+            "gone",
+            false,
+            "This output has no volume control of its own.",
+        ),
+    ] {
+        let refusal = volume::volume_refusal(&service, uid, readable);
+        assert_eq!(refusal.to_string(), want);
+    }
+}

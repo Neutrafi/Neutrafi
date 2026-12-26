@@ -291,7 +291,7 @@ export function AppsPage() {
                     ? state.apps.length === 1
                       ? '1 app'
                       : `${state.apps.length} apps`
-                    : 'Loading…'}
+                    : loading && 'Loading…'}
                 </span>
                 {state && (state.hiddenApps?.length ?? 0) > 0 && (
                   <Button

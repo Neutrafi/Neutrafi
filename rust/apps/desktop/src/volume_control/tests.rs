@@ -314,6 +314,31 @@ fn refusal_table_covers_hardware_engine_aside_and_group() {
 }
 
 #[test]
+fn outputs_that_cannot_be_read_are_not_called_outputs_without_a_volume() {
+    let backend = output(hardware(0.5), mute(false, true));
+    backend.set_away(true);
+    let want = "The outputs cannot be read now. The sound server (PipeWire) does not answer. \
+                Try again in a moment.";
+    // Out of the audio path a change would bring Neutrafi back, so `true` counts too.
+    for processing in [false, true] {
+        let sw = software(0.5);
+        let refused = [
+            step(&backend, &sw, STEP, processing),
+            set_level(&backend, &sw, 0.4, None, processing),
+            toggle_mute(&backend, &sw, processing),
+            set_muted(&backend, &sw, true, processing),
+        ];
+        for result in refused {
+            assert_eq!(result.unwrap_err().to_string(), want, "{processing}");
+        }
+        assert!(close(lock(&sw).software_volume(), 0.5));
+        assert!(!lock(&sw).software_muted());
+        let now = current(&backend, &sw, processing);
+        assert!(!now.adjustable && !now.mutable, "{processing}");
+    }
+}
+
+#[test]
 fn a_device_mute_works_without_a_volume_control_when_off() {
     let backend = output(None, mute(false, true));
     let sw = software(0.5);

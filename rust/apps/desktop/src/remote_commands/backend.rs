@@ -128,7 +128,10 @@ impl DesktopRemoteBackend {
         result: Result<VolumeChange, DeviceError>,
     ) -> Result<(), BackendError> {
         let change = result.map_err(|error| {
-            BackendError::not_available(format!("The desktop could not change the volume: {error}"))
+            let reason = crate::CommandError::from(error).message;
+            BackendError::not_available(format!(
+                "The desktop could not change the volume: {reason}"
+            ))
         })?;
         if let Some(events) = &self.volume_events {
             events(&change);

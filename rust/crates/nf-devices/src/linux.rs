@@ -64,6 +64,8 @@ fn spawn_error(error: io::Error) -> DeviceError {
         DeviceError::platform_unsupported(
             "`pactl` was not found. Install `pulseaudio-utils` (Debian, Ubuntu, Fedora) or `libpulse` (Arch) so Neutrafi can control PipeWire or PulseAudio outputs.".to_string(),
         )
+    } else if error.kind() == io::ErrorKind::TimedOut {
+        DeviceError::NoServer
     } else {
         DeviceError::Io(format!("could not run `pactl`: {error}"))
     }
@@ -74,6 +76,8 @@ fn command_error(stderr: &str) -> DeviceError {
         DeviceError::platform_unsupported(format!(
             "this `pactl` cannot print JSON ({stderr}). Neutrafi needs `pactl` from PulseAudio 16 or newer."
         ))
+    } else if stderr.contains("Connection") {
+        DeviceError::NoServer
     } else if stderr.is_empty() {
         DeviceError::Io("`pactl` failed without a message".to_string())
     } else {
@@ -285,7 +289,7 @@ impl DeviceBackend for LinuxBackend {
         args.extend(values.iter().map(String::as_str));
         self.pactl.run(&args)?;
         self.get_volume(uid)?
-            .ok_or_else(|| DeviceError::Unsupported(format!("`{uid}` exposes no volume control")))
+            .ok_or_else(|| DeviceError::no_volume(sink.display_name()))
     }
 
     fn get_mute(&self, uid: &str) -> Result<Option<DeviceMute>, DeviceError> {

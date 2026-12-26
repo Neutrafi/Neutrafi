@@ -205,7 +205,7 @@ export function useMasterVolume(): MasterVolume {
   let reason: string | null = null
   if (!loaded) reason = 'Reading the output volume…'
   else if (!volume && outputError) reason = `Couldn't load outputs. ${outputError}`
-  else if (!adjustable) reason = SOFTWARE_INACTIVE_REASON
+  else if (!adjustable) reason = outputError ?? SOFTWARE_INACTIVE_REASON
 
   return {
     value: draft ?? (level === null ? null : percentOf(level)),

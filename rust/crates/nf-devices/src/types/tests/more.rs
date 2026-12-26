@@ -51,7 +51,7 @@ fn every_error_variant_has_a_code_and_a_readable_message() {
         (
             DeviceError::NotFound("out".into()),
             "devices.not_found",
-            "audio device `out` was not found",
+            "That output is not connected.",
             false,
         ),
         (
@@ -64,6 +64,12 @@ fn every_error_variant_has_a_code_and_a_readable_message() {
             DeviceError::CoreAudio("-10851".into()),
             "devices.core_audio",
             "Core Audio: -10851",
+            false,
+        ),
+        (
+            DeviceError::NoServer,
+            "devices.no_server",
+            "The sound server (PipeWire) does not answer. Try again in a moment.",
             false,
         ),
         (

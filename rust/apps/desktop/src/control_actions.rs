@@ -256,23 +256,8 @@ impl OutputsStatus {
     }
 }
 
-/// The sound system's own words are for the log. Any other error already says
-/// what to do.
-fn unreadable(what: &str, error: CommandError) -> CommandError {
-    if !matches!(error.code.as_str(), "devices.io" | "devices.core_audio") {
-        return error;
-    }
-    tracing::warn!("Could not read the {what}: {}", error.message);
-    CommandError::new(
-        "devices.unreadable",
-        format!("The {what} cannot be read now. Try again in a moment."),
-    )
-}
-
 async fn read_outputs(app: &AppHandle) -> Result<device_commands::OutputsState, CommandError> {
-    device_commands::outputs_state_for(app.clone())
-        .await
-        .map_err(|error| unreadable("outputs", error))
+    device_commands::outputs_state_for(app.clone()).await
 }
 
 async fn outputs_status(app: &AppHandle) -> OutputsStatus {
@@ -460,9 +445,7 @@ pub async fn execute_query(app: &AppHandle, query: Query) -> Result<Value, Comma
             to_value(&list)
         }
         Query::AppList => {
-            let state = device_commands::apps_state_for(app.clone())
-                .await
-                .map_err(|error| unreadable("apps", error))?;
+            let state = device_commands::apps_state_for(app.clone()).await?;
             let (per_app_volume, per_app_mute, detail) = state.capability_summary();
             let apps = state
                 .saved_apps()
