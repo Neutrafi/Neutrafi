@@ -56,8 +56,7 @@ Filter: ON PK Fc 1000 Hz Gain 4 dB Q 1.0`
   await page.getByLabel('Equalizer APO configuration').fill(config)
   await page.getByRole('button', { name: 'Apply APO' }).click()
   await expect(page.getByTestId('toast')).toContainText('Equalizer APO config applied')
-  // The APO panel's own Export, not the editor's Export menu.
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('button', { name: 'Fill in current EQ' }).click()
   await expect(page.getByLabel('Equalizer APO configuration')).toHaveValue(/Preamp: -4.0 dB/)
   await expect(page.getByLabel('Equalizer APO configuration')).toHaveValue(/Filter: ON PK/)
 })

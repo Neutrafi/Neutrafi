@@ -61,7 +61,7 @@ export function ApoPanel({ onApply, onExport }: ApoPanelProps) {
           Apply APO
         </Button>
         <Button variant="secondary" size="sm" onClick={exportConfig} disabled={working}>
-          Export
+          Fill in current EQ
         </Button>
       </div>
 
