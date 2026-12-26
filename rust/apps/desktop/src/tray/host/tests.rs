@@ -64,3 +64,12 @@ fn a_tray_is_there_only_while_its_name_has_an_owner() {
     let _ = daemon.wait();
     let _ = std::fs::remove_dir_all(folder);
 }
+
+#[test]
+fn a_missing_icon_library_is_noticed_before_the_tray_is_made() {
+    assert!(!one_loads(&[c"libneutrafi-not-installed.so.1"]));
+    assert!(one_loads(&[
+        c"libneutrafi-not-installed.so.1",
+        c"libc.so.6"
+    ]));
+}

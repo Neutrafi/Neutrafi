@@ -291,7 +291,11 @@ fn run_gui(hidden: bool) {
                     tracing::error!("Neutrafi plugin IPC endpoint is unavailable: {error}");
                 }
             }
-            // A missing tray (for example Linux without an AppIndicator host)
+            // Audio follows the output in use, with or without a tray.
+            if let Err(error) = device_commands::devices_watch_start(app.handle().clone()) {
+                tracing::warn!("Neutrafi device watch is unavailable: {}", error.message);
+            }
+            // A missing tray (for example Linux without the AppIndicator library)
             // must not stop the app; the main window still works.
             if let Err(error) = tray::install(app) {
                 tracing::warn!("Neutrafi tray icon is unavailable: {error}");

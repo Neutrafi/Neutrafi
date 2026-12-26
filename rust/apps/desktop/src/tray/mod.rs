@@ -89,6 +89,12 @@ struct Navigate {
 }
 
 pub fn install(app: &App) -> tauri::Result<()> {
+    // Making the icon would panic without the library.
+    #[cfg(target_os = "linux")]
+    if !one_loads(&ICON_LIBRARIES) {
+        let missing = "libayatana-appindicator3 is not installed";
+        return Err(std::io::Error::new(std::io::ErrorKind::NotFound, missing).into());
+    }
     let handle = app.handle();
     let initial = TrayState::default();
     let menu = build_menu(handle, &menu_entries(&initial))?;
@@ -132,12 +138,6 @@ pub fn install(app: &App) -> tauri::Result<()> {
     }
 
     // Device add/remove/default/mute changes rebuild the Output submenu.
-    if let Err(error) = device_commands::devices_watch_start(handle.clone()) {
-        tracing::warn!(
-            "Neutrafi tray device watch is unavailable: {}",
-            error.message
-        );
-    }
     let listener = handle.clone();
     handle.listen_any(DEVICE_EVENT, move |_| refresh(&listener));
     // Only the mute item shows volume state; a drag sends 30 levels a second.
