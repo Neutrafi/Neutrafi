@@ -138,6 +138,8 @@ stable id used by the CLI and by system-wide shortcuts.
 | `app.mute.on` | `app`: app name or identifier | same |
 | `app.mute.off` | `app`: app name or identifier | same |
 | `app.mute.toggle` | `app`: app name or identifier | same |
+| `backup.save` | `path`: absolute path of the new file | `{ "file": string, "missing": [string] }`: one sentence in `missing` for each file of this computer that is not in the backup |
+| `backup.restore` | `path`: absolute path of a backup file | `{ "restored": { "profiles": number, "eqs": number, "microphones": number }, "settings": number, "problems": [string], "before": string }`: one sentence in `problems` for each thing that stayed out. `before` is the backup of this computer that was saved first |
 | `sync.now` | none | `null`, before the sync ends; `sync.status` shows how it went. Error `sync.off` without a sign-in |
 | `sync.sign_in` | `address`: address of the sync server | `{ "userCode": string, "address": string, "expiresIn": number }`: the page and the code to enter there, for `expiresIn` seconds. The app waits for the person by itself |
 | `sync.sign_out` | none | `null`. Error `sync.off` without a sign-in |
