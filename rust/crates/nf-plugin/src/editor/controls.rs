@@ -233,6 +233,24 @@ pub(super) fn draw_target_column(
     changed
 }
 
+/// Names a mono check or solo that is on. Only the host has controls for them,
+/// so a stray automation would otherwise stay unseen.
+fn host_check_note(mono: bool, solo: SoloModeParam) -> Option<String> {
+    let solo = match solo {
+        SoloModeParam::Off => None,
+        SoloModeParam::Left => Some("Solo left"),
+        SoloModeParam::Right => Some("Solo right"),
+    };
+    match (mono, solo) {
+        (false, None) => None,
+        (true, None) => Some("Mono check is on. Turn it off in your DAW.".to_string()),
+        (false, Some(solo)) => Some(format!("{solo} is on. Turn it off in your DAW.")),
+        (true, Some(solo)) => Some(format!(
+            "Mono check and {solo} are on. Turn them off in your DAW."
+        )),
+    }
+}
+
 pub(super) fn draw_monitor_column(
     ui: &mut egui::Ui,
     state: &mut EditorState,
@@ -248,6 +266,9 @@ pub(super) fn draw_monitor_column(
         0.0..=100.0,
         " %",
     );
+    if let Some(note) = host_check_note(state.params.mono.value(), state.params.solo.value()) {
+        ui.label(RichText::new(note).size(10.5).color(theme.warning));
+    }
     ui.add_space(3.0);
     overline(ui, "LATENCY", theme);
     ui.horizontal(|ui| {

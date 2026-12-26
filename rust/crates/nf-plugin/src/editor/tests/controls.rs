@@ -7,7 +7,7 @@ use nice_plug::prelude::{BoolParam, EnumParam};
 
 use super::draw::drawn_texts;
 use super::*;
-use crate::params::LatencyMode;
+use crate::params::{LatencyMode, SoloModeParam};
 use crate::target::TargetMode;
 
 const PREFERENCE_NOTE: &str = "Using the target stored in the desktop profile.";
@@ -245,5 +245,35 @@ fn the_output_knob_turns_from_lower_left_over_the_top_to_lower_right() {
             (actual - expected).length() < 1e-4,
             "{normalized}: {actual:?}"
         );
+    }
+}
+
+#[test]
+fn a_mono_check_or_solo_from_the_host_is_named() {
+    let cases = [
+        (false, SoloModeParam::Off, None),
+        (true, SoloModeParam::Off, Some("Mono check is on.")),
+        (false, SoloModeParam::Left, Some("Solo left is on.")),
+        (
+            true,
+            SoloModeParam::Right,
+            Some("Mono check and Solo right are on."),
+        ),
+    ];
+    for (mono, solo, expected) in cases {
+        let (mut state, _commands) = test_state();
+        let params = Arc::get_mut(&mut state.params).expect("unique params");
+        params.mono = BoolParam::new("Mono check", mono);
+        params.solo = EnumParam::new("Solo", solo);
+        let setter = ParamSetter::new(&DummyGui);
+        let theme = Theme::resolve(state.appearance);
+        let texts = drawn_texts(220.0, 200.0, |ui| {
+            draw_monitor_column(ui, &mut state, &setter, &theme);
+        });
+        let note = texts.iter().find(|text| text.contains("in your DAW."));
+        assert_eq!(note.is_some(), expected.is_some(), "{texts:?}");
+        if let (Some(note), Some(expected)) = (note, expected) {
+            assert!(note.starts_with(expected), "{note}");
+        }
     }
 }

@@ -26,7 +26,7 @@ use nice_plug_egui::{
 };
 
 use crate::ipc::IpcClient;
-use crate::params::{LatencyMode, PluginParams};
+use crate::params::{LatencyMode, PluginParams, SoloModeParam};
 use crate::processor::MeterState;
 use crate::profile::{ProfileMode, ProfileRuntimeState, ProfileSelection, ProfileUpdateHandle};
 use crate::snapshot::EditorSnapshot;
