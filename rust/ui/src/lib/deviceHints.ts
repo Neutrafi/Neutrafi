@@ -22,6 +22,10 @@ const KNOWN_USB_MICS: ReadonlyArray<KnownMic & { pattern: RegExp }> = [
   { id: 'umm-6', label: 'Dayton Audio UMM-6', pattern: /\bumm[-\s]?6\b/i },
 ]
 
+const MINIDSP_MICS = new Set(['umik-1', 'umik-2'])
+/** Only miniDSP writes a `Sens Factor`. It names its files by serial number, without the model. */
+const isMiniDspFile = (mic: SavedMic) => /\bsens\s*factor\b/i.test(mic.calibrationText)
+
 const AVOID_TRANSPORTS = new Set([
   'bluetooth',
   'airPlay',
@@ -101,7 +105,11 @@ export function guessSetup(
   const knownMic = knownMicFromName(device.name)
   if (knownMic) {
     const madeFor = (mic: SavedMic) => knownMicFromName(mic.model)?.id
-    const fits = library.mics.filter((mic) => madeFor(mic) === knownMic.id)
+    const named = library.mics.filter((mic) => madeFor(mic) === knownMic.id)
+    const fits =
+      named.length > 0 || !MINIDSP_MICS.has(knownMic.id)
+        ? named
+        : library.mics.filter((mic) => !madeFor(mic) && isMiniDspFile(mic))
     // Makers name files by serial number, so a remembered file may name no model.
     const savedMic =
       rememberedMic && (madeFor(rememberedMic) ?? knownMic.id) === knownMic.id
@@ -144,7 +152,9 @@ export function calibrationFileFor(
   if (!file || isPhoneCalibration(file.calibrationText)) return null
   const madeFor = knownMicFromName(file.model)?.id
   const belongs =
-    guess.kind === 'interface' ? !madeFor : madeFor !== undefined && madeFor === guess.knownMic?.id
+    guess.kind === 'interface'
+      ? !madeFor && !isMiniDspFile(file)
+      : madeFor !== undefined && madeFor === guess.knownMic?.id
   return belongs ? file : null
 }
 

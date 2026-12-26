@@ -181,6 +181,22 @@ describe('calibrationFileFor', () => {
     expect(calibrationFileFor(UMIK2, library(FILE_A), {})).toBeNull()
   })
 
+  it('gives a miniDSP file without a model name to a UMIK, never to an interface', () => {
+    const miniDsp = (serial: string) => ({
+      ...saved(serial, serial, serial),
+      calibrationText: `"Sens Factor =-1.2dB, SERNO: ${serial}"\n20 -0.5\n20000 -1\n`,
+    })
+    const one = library(miniDsp('7001234'))
+    expect(calibrationFileFor(UMIK1, one, {})?.id).toBe('7001234')
+    expect(calibrationFileFor(UMIK2, one, {})?.id).toBe('7001234')
+    expect(calibrationFileFor(SCARLETT, one, {})).toBeNull()
+    expect(calibrationFileFor(device({ name: 'UMM-6' }), one, {})).toBeNull()
+    // Two of them could each belong to it, and one that names the mic comes first.
+    const two = library(miniDsp('7001234'), miniDsp('7005678'))
+    expect(calibrationFileFor(UMIK1, two, {})).toBeNull()
+    expect(calibrationFileFor(UMIK1, library(...two.mics, FILE_A), {})?.id).toBe('umik-a')
+  })
+
   it('gives other mics only a file that was used with them', () => {
     expect(calibrationFileFor(MACBOOK, library(FILE_XLR), {})).toBeNull()
     expect(calibrationFileFor(YETI, library(FILE_XLR), {})).toBeNull()
