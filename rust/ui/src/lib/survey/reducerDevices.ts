@@ -1,3 +1,4 @@
+import { bestInput } from '@/lib/deviceHints'
 import type { SurveyDraft, SurveyState } from './types'
 import { STEP_INDEX } from './flow'
 import { type ActionGroup, type ActionOf, OUTPUT_CHANGED, jumpTo } from './reducerShared'
@@ -21,7 +22,7 @@ function devicesLoaded(state: SurveyState, action: ActionOf<'devicesLoaded'>): S
   const verify = state.verify
   const current = devices.find((device) => device.uid === state.draft.setup.inputUid)
   // Undefined on a computer without a microphone, where a phone can still measure.
-  const selected = current ?? devices.find((device) => device.isDefault) ?? devices.at(0)
+  const selected = current ?? bestInput(devices)
   const phone = state.draft.setup.micSource === 'phone'
   // Mid-survey, a chosen mic that vanished waits for the person; it is never swapped silently.
   // A phone survey does not use the inputs of this computer.

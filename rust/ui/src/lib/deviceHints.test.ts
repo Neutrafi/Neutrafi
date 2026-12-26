@@ -79,6 +79,11 @@ describe('knownMicFromName', () => {
     expect(knownMicFromName('UMM-6')?.id).toBe('umm-6')
   })
 
+  it('reads the name Linux gives a device', () => {
+    expect(knownMicFromName('UMIK-1__Gain:_18dB')?.id).toBe('umik-1')
+    expect(knownMicFromName('miniDSP_UMIK-2')?.id).toBe('umik-2')
+  })
+
   it('ignores other names', () => {
     expect(knownMicFromName('MacBook Pro Microphone')).toBeNull()
     expect(knownMicFromName('UMIK-10')).toBeNull()

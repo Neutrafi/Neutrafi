@@ -41,7 +41,9 @@ const RANK: Record<InputKind, number> = {
 
 /** The USB measurement mic a device or file name refers to, if any. */
 export function knownMicFromName(name: string): KnownMic | null {
-  const match = KNOWN_USB_MICS.find((mic) => mic.pattern.test(name))
+  // Linux names a device "UMIK-1__Gain:_18dB"; an underscore is no word boundary.
+  const words = name.replaceAll('_', ' ')
+  const match = KNOWN_USB_MICS.find((mic) => mic.pattern.test(words))
   return match ? { id: match.id, label: match.label } : null
 }
 
@@ -51,6 +53,16 @@ export function classifyInput(device: MeasureInputDevice): InputKind {
   if (AVOID_TRANSPORTS.has(device.transport)) return 'avoid'
   if (device.inputChannels >= 2 && INTERFACE_TRANSPORTS.has(device.transport)) return 'interface'
   return 'other'
+}
+
+/** The input to measure with: a measurement mic before any other, and the system default among equals. */
+export function bestInput(inputs: MeasureInputDevice[]): MeasureInputDevice | null {
+  return (
+    inputs.toSorted(
+      (a, b) =>
+        RANK[classifyInput(a)] - RANK[classifyInput(b)] || Number(b.isDefault) - Number(a.isDefault),
+    )[0] ?? null
+  )
 }
 
 export interface SetupGuess {
@@ -81,16 +93,9 @@ export function guessSetup(
   library: MicLibrary,
   remembered: Record<string, string> = loadMicByDevice(),
 ): SetupGuess {
-  const best = inputs
-    .map((device, index) => ({ device, index, kind: classifyInput(device) }))
-    .toSorted(
-      (a, b) =>
-        RANK[a.kind] - RANK[b.kind] ||
-        Number(b.device.isDefault) - Number(a.device.isDefault) ||
-        a.index - b.index,
-    )[0]
-  if (!best) return NO_GUESS
-  const { device, kind } = best
+  const device = bestInput(inputs)
+  if (!device) return NO_GUESS
+  const kind = classifyInput(device)
   if (kind === 'builtIn' || kind === 'avoid') return { ...NO_GUESS, input: device, kind }
   const rememberedMic = library.mics.find((mic) => mic.id === remembered[device.uid]) ?? null
   const knownMic = knownMicFromName(device.name)

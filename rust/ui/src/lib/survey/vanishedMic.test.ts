@@ -27,6 +27,24 @@ function surveyAt(stepIndex: number, chosen: MeasureInputDevice) {
   return { ...base, draft, stepIndex }
 }
 
+describe('the mic a survey starts with', () => {
+  const laptop = { ...device('laptop', 'Laptop microphone', true), transport: 'builtIn' }
+  const umik = device('umik', 'UMIK-1')
+  const load = (chosen: MeasureInputDevice) =>
+    surveyReducer(surveyAt(STEP_INDEX.setup, chosen), {
+      type: 'devicesLoaded',
+      devices: [laptop, umik],
+    }).draft.setup.inputUid
+
+  it('is the measurement mic, also when the computer uses its own mic', () => {
+    expect(load(device('', ''))).toBe('umik')
+  })
+
+  it('stays the one the person chose', () => {
+    expect(load(laptop)).toBe('laptop')
+  })
+})
+
 describe('a chosen mic that vanishes', () => {
   const umik = device('umik', 'UMIK-1')
   const builtIn = device('builtin', 'Built-in Microphone', true)
