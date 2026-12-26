@@ -495,14 +495,13 @@ export function SetupStep({
                         : 'Allow microphone asks macOS for permission now. Without it Neutrafi cannot measure.'}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {host?.platform !== 'windows' && (
+                  {host?.platform !== 'windows' && !authorized && (
                     <Button
                       size="sm"
                       onClick={() =>
                         denied ? void engine.loadDevices() : void engine.requestPermission()
                       }
-                      disabled={checking || authorized}
-                      title={authorized ? 'Neutrafi can already use the microphone.' : undefined}
+                      disabled={checking}
                       data-testid="permission-request"
                     >
                       {denied ? 'Check again' : 'Allow microphone'}

@@ -109,6 +109,16 @@ describe('Confirm your setup', () => {
     host.mockRestore()
   })
 
+  it('offers to allow the microphone only until it is allowed', () => {
+    const allow = () => screen.queryByRole('button', { name: 'Allow microphone' })
+    renderSetup({ ...setupState(), permission: 'notDetermined' })
+    expect(allow()).toBeEnabled()
+    cleanup()
+    renderSetup({ ...setupState(), permission: 'authorized' })
+    expect(allow()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Refresh devices' })).toBeEnabled()
+  })
+
   it('names the found calibration for a known USB mic with a saved file', () => {
     renderSetup(setupState({ micId: 'imported', importedMic, orientation: 90 }))
 
