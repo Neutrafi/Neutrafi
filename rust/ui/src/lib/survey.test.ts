@@ -18,10 +18,13 @@ import {
   channelDelayFor,
   createDraft,
   createInitialState,
+  makePoints,
+  nextSpotText,
   spotSpread,
   suggestedPoint,
   surveyReducer,
   type SurveyAction,
+  type SurveyArea,
   type SurveyState,
 } from '@/lib/survey'
 
@@ -157,6 +160,24 @@ describe('survey state machine', () => {
     // Once a spot is measured the layout stays, so recordings keep their spot.
     const measured = surveyReducer(sofa, { type: 'captureDone' })
     expect(surveyReducer(measured, { type: 'setArea', area: 'seat' }).draft.area).toBe('sofa')
+  })
+
+  it('says where the next spot is, seen from the seat', () => {
+    const textFor = (area: SurveyArea, captured: number) => {
+      const state = createInitialState(createDraft({ area, points: makePoints(area) }))
+      state.draft.points.forEach((point, index) => (point.captured = index < captured))
+      return nextSpotText(state)
+    }
+    expect(textFor('seat', 0)).toBe('Sit at your main seat and hold the mic at ear height.')
+    const places = [2, 3, 4, 5].map((captured) => textFor('seat', captured).split(', ')[1])
+    expect(places).toEqual([
+      '40 cm right of your seat',
+      '30 cm in front of your seat',
+      '30 cm behind your seat',
+      '30 cm left and 30 cm in front of your seat',
+    ])
+    expect(textFor('sofa', 5)).toContain('80 cm left and 65 cm behind your seat')
+    expect(textFor('seat', 15)).toBe('')
   })
 
   it('refuses to stop below five spots', () => {

@@ -149,6 +149,23 @@ export function suggestedPoint(state: SurveyState): SurveyPoint | null {
   return state.draft.points.find((point) => !point.captured && !point.skipped) ?? null
 }
 
+/** Where the next spot lies, seen from the seat with the speakers in front; empty without one. */
+export function nextSpotText(state: SurveyState): string {
+  const [seat] = state.draft.points
+  const spot = suggestedPoint(state)
+  if (!spot) return ''
+  if (spot === seat) return 'Sit at your main seat and hold the mic at ear height.'
+  // To the nearest 5 cm: nobody places a mic more exactly by eye.
+  const across = Math.round((spot.x - seat.x) * 20) * 5
+  const back = Math.round((spot.y - seat.y) * 20) * 5
+  const parts = [
+    across !== 0 && `${Math.abs(across)} cm ${across < 0 ? 'left' : 'right'}`,
+    back !== 0 && `${Math.abs(back)} cm ${back < 0 ? 'in front' : 'behind'}`,
+  ].filter(Boolean)
+  const place = `${parts.join(' and ')}${back > 0 ? '' : ' of'} your seat`
+  return `Go to spot ${spot.label}, ${place}, and hold the mic at ear height.`
+}
+
 /** Captured spots against the planned layout. */
 export function spotProgress(state: SurveyState): {
   captured: number

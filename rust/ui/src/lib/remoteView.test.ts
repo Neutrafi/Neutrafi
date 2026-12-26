@@ -108,7 +108,9 @@ describe('surveyRemoteView', () => {
   it('offers tap capture without live locating and Stop here after the minimum', () => {
     const early = surveyRemoteView(withCaptured(stateAt(STEP_INDEX.measure), 2), null, null)
     expect(early?.actions).toEqual(['start_capture', 'skip'])
-    expect(early?.data.body).toBe(NOT_LOCATING)
+    expect(early?.data.body).toBe(
+      `Go to spot 3, 40 cm right of your seat, and hold the mic at ear height. ${NOT_LOCATING}`,
+    )
     expect(early?.data.spots).toEqual({ captured: 2, min: 5, max: 15 })
     const rings = early?.data.rings as Array<{ state: string }>
     expect(rings.filter((ring) => ring.state === 'done')).toHaveLength(2)

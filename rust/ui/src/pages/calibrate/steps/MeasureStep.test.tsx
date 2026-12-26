@@ -230,12 +230,19 @@ describe('MeasureStep without live locating', () => {
     render(<Harness engine={engine} live={null} />)
     expect(screen.getByText(NOT_LOCATING)).toBeInTheDocument()
     expect(screen.getByTestId('measure-status')).toHaveTextContent(
-      'Go to spot 1 and hold the mic at ear height.',
+      'Sit at your main seat and hold the mic at ear height.',
     )
     expect(screen.queryByTestId('skip-spot')).not.toBeInTheDocument()
     expect(screen.getByTestId('stop-note')).toHaveTextContent('Stop here appears after 5 spots.')
     await userEvent.click(screen.getByTestId('capture-now'))
     expect(capture).toHaveBeenCalledTimes(1)
+  })
+
+  it('says where the next numbered spot is', () => {
+    render(<Harness engine={measuringEngine({ seatDone: true })} live={null} />)
+    expect(screen.getByTestId('measure-status')).toHaveTextContent(
+      'Go to spot 2, 40 cm left of your seat, and hold the mic at ear height.',
+    )
   })
 
   it('shows the settled notice and offers Continue', () => {

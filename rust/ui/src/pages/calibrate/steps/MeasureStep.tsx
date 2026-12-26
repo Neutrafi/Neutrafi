@@ -28,6 +28,7 @@ import {
   MAX_SPOTS,
   MIN_SPOTS,
   capturedPoints,
+  nextSpotText,
   pointChannelState,
   rejectedTwice,
   replacedDeviceHold,
@@ -326,7 +327,7 @@ export function MeasureStep({
                     }
                   : {
                       tone: 'neutral',
-                      title: `Go to spot ${spot} and hold the mic at ear height.`,
+                      title: nextSpotText(state),
                       sub: refineSub ?? 'Then select Capture.',
                     }
 
@@ -467,7 +468,7 @@ export function MeasureStep({
     panel = (
       <div>
         <p className="text-[12.5px] leading-[18px] text-[var(--nf-color-text-secondary)]">
-          Go to the numbered spot, hold still, then select Capture.
+          Hold still at the spot, then select Capture.
         </p>
         {!live && (
           <p className="nf-notice mt-3 flex items-center gap-2 px-3 py-2.5 text-[12px]">

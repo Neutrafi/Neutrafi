@@ -88,7 +88,9 @@ test('resumes a measurement with restored recordings', async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Measure' })).toBeVisible()
   await expect(page.getByTestId('spots-measured')).toHaveText('1')
-  await expect(page.getByTestId('measure-status')).toContainText('Go to spot 2')
+  await expect(page.getByTestId('measure-status')).toContainText(
+    'Go to spot 2, 40 cm left of your seat',
+  )
 })
 
 test('a too-quiet level check explains the fix and goes on only through Keep going', async ({
@@ -121,7 +123,7 @@ test('cancelling a sweep reports it honestly and allows a retry', async ({ page 
   await page.getByTestId('stop-sweep').click()
   await expect(page.getByRole('alert')).toContainText('Measurement cancelled')
   await expect(page.getByTestId('spots-measured')).toHaveText('0')
-  await expect(page.getByTestId('measure-status')).toContainText('Go to spot 1')
+  await expect(page.getByTestId('measure-status')).toContainText('Sit at your main seat')
 
   // The cancelled sweep stored nothing; the same position can be retried.
   await page.getByTestId('capture-now').click()

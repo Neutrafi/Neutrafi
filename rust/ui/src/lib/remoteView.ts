@@ -19,6 +19,7 @@ import {
   STEP_INDEX,
   canContinue,
   capturedPoints,
+  nextSpotText,
   rejectedTwice,
   replacedDeviceHold,
   spotProgress,
@@ -475,7 +476,7 @@ function measureView(state: SurveyState, tracking: LiveTracking | null): RemoteV
               ? dot?.tracking === 'lost' || dot?.tracking === 'searching'
                 ? "Can't hear the clicks — move closer to the seat."
                 : 'Hold still inside the ring to measure.'
-              : 'Go to the glowing ring and hold the mic at ear height.'
+              : 'Hold still at the spot, then press Measure.'
   const actions: RemoteActionId[] = []
   const canSkip = next !== null && next.id !== state.draft.points[0]?.id
   if (asking) {
@@ -496,7 +497,7 @@ function measureView(state: SurveyState, tracking: LiveTracking | null): RemoteV
           ? rejectedTwice(state, retry)
           : live
             ? 'Move to a glowing ring. Hold still inside it to measure.'
-            : NOT_LOCATING,
+            : `${stop.settled ? '' : nextSpotText(state)} ${NOT_LOCATING}`.trim(),
       status,
       spots: { captured: progress.captured, min: MIN_SPOTS, max: MAX_SPOTS },
       settled: stop.settled,
