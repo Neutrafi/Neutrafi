@@ -155,6 +155,25 @@ fn closing_the_window_ends_a_hold_that_is_still_open() {
 }
 
 #[test]
+fn a_press_ends_a_bypass_that_the_host_turned_on() {
+    use HostEdit::{Begin, End, Set};
+
+    let (mut state, _commands) = test_state();
+    Arc::get_mut(&mut state.params)
+        .expect("unique params")
+        .bypass = nice_plug::prelude::BoolParam::new("Bypass", true);
+    let host = RecordingGui::default();
+    let setter = ParamSetter::new(&host);
+    let on = Pos2::new(20.0, 10.0);
+    Pointer::new().drag(on, on, |ui| {
+        let hold = ui.button("Hold to bypass");
+        drive_hold_bypass(ui, &mut state, &setter, &hold);
+    });
+    assert_eq!(host.edits(), [Begin, Set(0.0), End]);
+    assert!(!state.held_bypass);
+}
+
+#[test]
 fn opening_the_profile_picker_asks_for_a_fresh_profile_list() {
     let (mut state, commands) = test_state();
     let snapshot = EditorSnapshot::for_sample_rate(48_000);

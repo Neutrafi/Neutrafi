@@ -1,6 +1,8 @@
 //! Editor state and the host-facing `NiceEguiApp` glue.
 #![allow(clippy::wildcard_imports)]
 
+use std::sync::atomic::AtomicBool;
+
 use super::*;
 
 pub struct EditorState {
@@ -19,11 +21,10 @@ pub struct EditorState {
     pub(super) meter_l: f32,
     pub(super) meter_r: f32,
     pub(super) held_bypass: bool,
-    pub(super) previous_bypass: bool,
     pub(super) bypass_hold: HoldBypass,
-    /// The bypass value to go back to if the window closes now, while a hold is
-    /// open. Shared with the guard that the window owns.
-    pub(super) open_hold: Arc<Mutex<Option<bool>>>,
+    /// Whether a hold is open that must end if the window closes now. Shared
+    /// with the guard that the window owns.
+    pub(super) open_hold: Arc<AtomicBool>,
     /// Whether the profile picker was open on the last frame.
     pub(super) picker_open: bool,
     pub(super) show_appearance: bool,

@@ -1,11 +1,12 @@
 //! Hold-to-bypass: a press engages the host `bypass` parameter, a release
-//! restores it, and a hold past 600 ms latches it until the next press. Space
-//! or Enter on the focused control counts as a press. Mirrors the desktop's
+//! ends it, and a hold past 600 ms latches it until the next press. A press
+//! also ends a bypass that the host or the saved project turned on. Space or
+//! Enter on the focused control counts as a press. Mirrors the desktop's
 //! Correction bypass (rust/ui/src/hooks/useCorrection.tsx).
 #![allow(clippy::wildcard_imports)]
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::MutexGuard;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use super::*;
@@ -25,9 +26,9 @@ pub(super) struct HoldBypass {
 /// What the caller must do after one frame of the hold control.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum HoldAction {
-    /// Save the current bypass value and turn the bypass on.
+    /// Turn the bypass on, or end the one the host turned on.
     Engage,
-    /// Restore the saved bypass value.
+    /// Turn the bypass off.
     Release,
     /// Still inside the hold; repaint when it can latch.
     Wait,
@@ -86,17 +87,12 @@ pub(super) fn drive_hold_bypass(
     let pressed = hold.is_pointer_button_down_on() || (hold.has_focus() && key_down);
     match step(&mut state.bypass_hold, state.held_bypass, pressed, now) {
         HoldAction::Engage => {
-            state.held_bypass = true;
-            state.previous_bypass = state.params.bypass.value();
-            setter.begin_set_parameter(&state.params.bypass);
-            setter.set_parameter(&state.params.bypass, true);
-            setter.end_set_parameter(&state.params.bypass);
+            state.held_bypass = !state.params.bypass.value();
+            set_bypass(setter, &state.params, state.held_bypass);
         }
         HoldAction::Release => {
-            setter.begin_set_parameter(&state.params.bypass);
-            setter.set_parameter(&state.params.bypass, state.previous_bypass);
-            setter.end_set_parameter(&state.params.bypass);
             state.held_bypass = false;
+            set_bypass(setter, &state.params, false);
         }
         HoldAction::Wait => {
             ui.ctx()
@@ -106,36 +102,33 @@ pub(super) fn drive_hold_bypass(
     }
     // A hold that latched goes on without the window.
     let ends_with_window = state.held_bypass && !state.bypass_hold.latched;
-    *lock(&state.open_hold) = ends_with_window.then_some(state.previous_bypass);
+    state.open_hold.store(ends_with_window, Ordering::Release);
 }
 
-fn lock(open_hold: &Mutex<Option<bool>>) -> MutexGuard<'_, Option<bool>> {
-    open_hold
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+fn set_bypass(setter: &ParamSetter, params: &PluginParams, on: bool) {
+    setter.begin_set_parameter(&params.bypass);
+    setter.set_parameter(&params.bypass, on);
+    setter.end_set_parameter(&params.bypass);
 }
 
 /// Ends a hold whose window closes before the button is released. The window
 /// takes its egui context with it, and the context takes this guard:
 /// nice-plug-egui 0.6.0 never calls `editor_closed`.
 struct HoldGuard {
-    open_hold: Arc<Mutex<Option<bool>>>,
+    open_hold: Arc<AtomicBool>,
     params: Arc<PluginParams>,
     gui_context: GuiContext,
 }
 
 impl Drop for HoldGuard {
     fn drop(&mut self) {
-        let Some(previous) = lock(&self.open_hold).take() else {
+        if !self.open_hold.swap(false, Ordering::AcqRel) {
             return;
-        };
+        }
         // nice-plug panics when the instance is gone already. Then there is no
         // bypass left to end, and a panic must not reach the host.
         let _ = catch_unwind(AssertUnwindSafe(|| {
-            let setter = self.gui_context.param_setter();
-            setter.begin_set_parameter(&self.params.bypass);
-            setter.set_parameter(&self.params.bypass, previous);
-            setter.end_set_parameter(&self.params.bypass);
+            set_bypass(&self.gui_context.param_setter(), &self.params, false);
         }));
     }
 }

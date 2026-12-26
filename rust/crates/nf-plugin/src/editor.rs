@@ -76,7 +76,6 @@ pub fn create_editor(
         meter_l: 0.0,
         meter_r: 0.0,
         held_bypass: false,
-        previous_bypass: false,
         bypass_hold: HoldBypass::default(),
         open_hold: Arc::default(),
         picker_open: false,

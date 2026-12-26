@@ -368,7 +368,8 @@ pub(super) fn draw_header(
                     state.bypass_hold.latched = false;
                     state.held_bypass = false;
                 }
-                let held = state.held_bypass;
+                // Also a bypass that the host turned on: a press here ends it.
+                let held = state.held_bypass || state.params.bypass.value();
                 let glow = ui.painter().add(egui::Shape::Noop);
                 let hold = ui.add(
                     egui::Button::new(
@@ -394,7 +395,11 @@ pub(super) fn draw_header(
                         glow_shape(hold.rect, 255.0, theme.warning, theme.glow),
                     );
                 }
-                let hold = hold.on_hover_text("Hold to hear the original sound");
+                let hold = hold.on_hover_text(if held {
+                    "Press to end the bypass"
+                } else {
+                    "Hold to hear the original sound"
+                });
                 drive_hold_bypass(ui, state, setter, &hold);
             });
         },
