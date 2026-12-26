@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  chromeStateForConfig,
   headerInsets,
   layoutFor,
   parseGtkDecorationLayout,
@@ -127,11 +126,5 @@ describe('header and preview helpers', () => {
     expect(
       previewChromeState('?frame=win', { title_bar: 'neutrafi', buttons: 'left' })?.left,
     ).toEqual(['close', 'minimize', 'maximize'])
-    expect(chromeStateForConfig({ title_bar: 'system', buttons: 'left' }, 'win')).toEqual({
-      title_bar: 'system',
-      policy: 'left',
-      left: [],
-      right: [],
-    })
   })
 })

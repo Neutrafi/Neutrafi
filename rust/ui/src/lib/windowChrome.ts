@@ -118,15 +118,3 @@ export function headerInsets(
   }
   return { left: reserve(left.length, 'left'), right: reserve(right.length, 'right') }
 }
-
-export function chromeStateForConfig(
-  config: WindowConfig,
-  frame: WindowChromeFrame,
-  gtkLayout?: string | null,
-): WindowChromeState {
-  if (config.title_bar === 'system') {
-    return { title_bar: 'system', policy: config.buttons, left: [], right: [] }
-  }
-  const { left, right } = layoutFor(frame, config.buttons, gtkLayout)
-  return { title_bar: 'neutrafi', policy: config.buttons, left, right }
-}

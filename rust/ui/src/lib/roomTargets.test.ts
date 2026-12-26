@@ -7,7 +7,6 @@ import {
   buildRoomTarget,
   clampFineTune,
   comparePreset,
-  defaultRoomPreset,
   isPersonalised,
   normalizeRoomTarget,
   predictTowardTarget,
@@ -64,10 +63,8 @@ describe('room target cards', () => {
     expect(groups[1].cards.map((entry) => entry.id)).toEqual(['studioFlat', 'cinemaLarge'])
   })
 
-  it('lists add-ons as chips and picks the catalog default', () => {
+  it('lists add-ons as chips', () => {
     expect(roomAddOns(catalog).map((entry) => entry.id)).toEqual(['night', 'dialogue'])
-    expect(defaultRoomPreset(catalog)).toBe('livingRoomWarm')
-    expect(defaultRoomPreset([])).toBe('livingRoomWarm')
   })
 })
 

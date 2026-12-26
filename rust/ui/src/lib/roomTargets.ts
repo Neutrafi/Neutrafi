@@ -87,12 +87,6 @@ export function roomAddOns(catalog: RoomCurveInfo[]): RoomCurveInfo[] {
   return catalog.filter((card) => card.group === 'addOn')
 }
 
-/** The catalog's default card, or Living-room warm. */
-export function defaultRoomPreset(catalog: RoomCurveInfo[]): RoomTargetPreset {
-  const card = catalog.find((entry) => entry.default && isRoomPreset(entry.id))
-  return card && isRoomPreset(card.id) ? card.id : DEFAULT_ROOM_PRESET
-}
-
 /** A fine-tune value inside the validated range, on 0.1 dB; non-finite reads as 0. */
 export function clampFineTune(db: number): number {
   if (!Number.isFinite(db)) return 0

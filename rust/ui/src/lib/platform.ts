@@ -67,10 +67,6 @@ export function resolvePlatform(search?: string): Platform {
   return parsePlatform(new URLSearchParams(query).get(PLATFORM_QUERY)) ?? 'mac'
 }
 
-export function platformLabel(platform: Platform): string {
-  return PLATFORMS.find((entry) => entry.id === platform)?.label ?? 'macOS'
-}
-
 /** DAW bypass needs a private process tap, which is macOS-only in v1. */
 export function supportsExclusions(platform: Platform): boolean {
   return platform === 'mac'

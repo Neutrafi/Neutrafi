@@ -6,7 +6,6 @@ import {
   parsePlatform,
   perAppCaptureSummary,
   perAppNote,
-  platformLabel,
   resolvePlatform,
   resolvePreviewFrame,
   sampleRateNote,
@@ -83,7 +82,5 @@ describe('platform gating', () => {
     expect(sampleRateNote('mac')).toMatch(/affects every app/)
     expect(sampleRateNote('win')).toMatch(/OS sound settings/)
     expect(sampleRateNote('linux')).toMatch(/does not report the rates/)
-    expect(platformLabel('mac')).toBe('macOS')
-    expect(platformLabel('linux')).toBe('Linux')
   })
 })
