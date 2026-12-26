@@ -4,6 +4,8 @@
 
 use crate::CommandError;
 use serde::Serialize;
+#[cfg(any(target_os = "linux", test))]
+use std::path::Path;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
@@ -38,16 +40,36 @@ fn current_value(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
+/// The login item of a Linux desktop. The plug-in always writes to `~/.config`,
+/// but the desktop reads the config folder that `XDG_CONFIG_HOME` names.
+#[cfg(target_os = "linux")]
+struct LinuxItem {
+    written: std::path::PathBuf,
+    read: std::path::PathBuf,
+}
+
+#[cfg(target_os = "linux")]
+impl LinuxItem {
+    fn of(app: &AppHandle) -> Option<Self> {
+        let file = format!("autostart/{}.desktop", app.package_info().name);
+        Some(Self {
+            written: crate::host_commands::home_dir()?
+                .join(".config")
+                .join(&file),
+            read: app.path().config_dir().ok()?.join(&file),
+        })
+    }
+}
+
 /// Whether the system starts Neutrafi at login, or `None` when it does not say.
 fn item_is_on(app: &AppHandle) -> Option<bool> {
-    let on = app.autolaunch().is_enabled().ok()?;
     #[cfg(target_os = "linux")]
-    if let Some(home) = crate::host_commands::home_dir() {
-        let file = format!(".config/autostart/{}.desktop", app.package_info().name);
-        let text = std::fs::read_to_string(home.join(file)).unwrap_or_default();
-        return Some(on && !switched_off(&text));
+    {
+        let entry = std::fs::read_to_string(LinuxItem::of(app)?.read);
+        Some(entry.is_ok_and(|text| !switched_off(&text)))
     }
-    Some(on)
+    #[cfg(not(target_os = "linux"))]
+    app.autolaunch().is_enabled().ok()
 }
 
 /// Some desktops keep the file of a login item that the user switches off, and
@@ -99,11 +121,37 @@ fn should_apply(value: bool, last_applied: Option<bool>, moved: bool) -> bool {
 
 fn set_login_item(app: &AppHandle, enabled: bool) -> Result<(), String> {
     if enabled {
-        app.autolaunch().enable().map_err(|error| error.to_string())
+        app.autolaunch()
+            .enable()
+            .map_err(|error| error.to_string())?;
     } else {
         app.autolaunch()
             .disable()
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(LinuxItem { written, read }) = LinuxItem::of(app) {
+        settle_item(&written, &read, enabled).map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+/// Bring the item that the plug-in wrote or removed to the file the desktop reads.
+#[cfg(any(target_os = "linux", test))]
+fn settle_item(written: &Path, read: &Path, enabled: bool) -> std::io::Result<()> {
+    if written == read {
+        return Ok(());
+    }
+    if enabled {
+        if let Some(folder) = read.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        std::fs::copy(written, read)?;
+        std::fs::remove_file(written)
+    } else if read.exists() {
+        std::fs::remove_file(read)
+    } else {
+        Ok(())
     }
 }
 
@@ -181,7 +229,8 @@ pub fn launch_at_login_set(
 
 #[cfg(test)]
 mod tests {
-    use super::{should_apply, switched_off};
+    use super::{settle_item, should_apply, switched_off};
+    use std::fs;
 
     #[test]
     fn applies_only_when_value_differs_from_last_applied() {
@@ -206,6 +255,30 @@ mod tests {
         assert!(!switched_off(&format!(
             "{entry}Hidden=false\nX-GNOME-Autostart-enabled=true\n"
         )));
+    }
+
+    #[test]
+    fn the_login_item_is_in_the_config_folder_the_desktop_reads() {
+        let base = std::env::temp_dir().join(format!("nf-login-{}", std::process::id()));
+        let written = base.join("home/.config/autostart/Neutrafi.desktop");
+        let read = base.join("xdg/autostart/Neutrafi.desktop");
+        fs::create_dir_all(written.parent().unwrap()).unwrap();
+
+        fs::write(&written, "new").unwrap();
+        settle_item(&written, &read, true).unwrap();
+        assert_eq!(fs::read_to_string(&read).unwrap(), "new");
+        assert!(!written.exists(), "no second item");
+
+        // The plug-in removes only its own file.
+        settle_item(&written, &read, false).unwrap();
+        assert!(!read.exists());
+        settle_item(&written, &read, false).unwrap();
+
+        // Without `XDG_CONFIG_HOME` both are one file, and it stays.
+        fs::write(&written, "new").unwrap();
+        settle_item(&written, &written, true).unwrap();
+        assert!(written.exists());
+        let _ = fs::remove_dir_all(base);
     }
 
     #[test]
