@@ -66,6 +66,7 @@ fn a_wrong_setting_stops_the_start_with_one_sentence() {
             "PUBLIC_URL must start with https://",
         ),
         (vec![url], "Set DATA_DIR"),
+        (vec![url, ("DATA_DIR", "")], "Set DATA_DIR"),
         (
             vec![url, data, ("LISTEN", "8080")],
             "LISTEN must be an address and a port",
@@ -118,6 +119,17 @@ fn a_wrong_setting_stops_the_start_with_one_sentence() {
     }
     let help = works(&run(&[secret], &["serve", "--help"]));
     assert!(help.contains("OIDC_CLIENT_SECRET") && !help.contains("hidden"));
+}
+
+/// compose.yaml passes every setting on, also those that `.env` does not have.
+#[test]
+fn an_empty_setting_counts_as_not_set() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut settings = SETTINGS.map(|name| (name, ""));
+    settings[0].1 = "https://sync.example.com";
+    settings[2].1 = dir.path().to_str().expect("path");
+    let shown = works(&run(&settings, &["invite", "mira"]));
+    assert!(shown.contains("https://sync.example.com/"), "{shown}");
 }
 
 /// The commands work on the database while a server uses it.
