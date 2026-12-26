@@ -323,4 +323,14 @@ describe('app commands per window', () => {
     // Tauri's own handler is on by default and keeps the drop event from the page.
     expect(app.windows.find(({ label }) => label === 'main')?.dragDropEnabled).toBe(false)
   })
+
+  it('the main window fits a small laptop screen', () => {
+    const { app } = JSON.parse(readFileSync(join(DESKTOP_ROOT, 'tauri.conf.json'), 'utf8')) as {
+      app: { windows: { label: string; minHeight: number; preventOverflow?: { height: number } }[] }
+    }
+    const main = app.windows.find(({ label }) => label === 'main')
+    // A Windows laptop left 672 px above its taskbar at 150 %.
+    expect(main?.minHeight).toBeLessThanOrEqual(672 - 48)
+    expect(main?.preventOverflow?.height).toBeGreaterThan(0)
+  })
 })
