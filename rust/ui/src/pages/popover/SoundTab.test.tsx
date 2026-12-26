@@ -72,7 +72,7 @@ describe('Sound tab', () => {
     const profile = { id: 'hd650', name: 'HD 650', meta: 'Headphones', kind: 'headphone' as const }
     const list = vi
       .spyOn(api, 'profileList')
-      .mockResolvedValue({ profiles: [profile], activeId: 'hd650' })
+      .mockResolvedValue({ profiles: [profile], activeId: 'hd650', unreadable: 0 })
     render(tab({}))
     await waitFor(() => expect(screen.getByTestId('profile-chip')).toHaveTextContent('HD 650'))
     expect(screen.queryByRole('button', { name: 'Measure' })).not.toBeInTheDocument()
