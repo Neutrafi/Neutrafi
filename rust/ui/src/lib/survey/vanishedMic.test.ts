@@ -99,6 +99,29 @@ describe('a chosen mic that vanishes', () => {
   })
 })
 
+describe('the name of a new room', () => {
+  const load = (state: ReturnType<typeof surveyAt>, outputUid: string, outputName: string) =>
+    surveyReducer(state, {
+      ...{ type: 'devicesLoaded', devices: [device('umik', 'UMIK-1')] },
+      ...{ outputUid, outputName, outputChannels: 2 },
+    })
+  const fresh = () => surveyAt(STEP_INDEX.setup, device('umik', 'UMIK-1'))
+
+  it('is the name of its output, also after a change of output', () => {
+    const tv = load(fresh(), 'tv', 'LG TV')
+    expect(tv.draft.name).toBe('LG TV')
+    expect(load(tv, 'desk', 'Desk speakers').draft.name).toBe('Desk speakers')
+  })
+
+  it('stays what the person typed, and what a measured room had', () => {
+    const typed = surveyReducer(fresh(), { type: 'setSetup', patch: { name: 'Den' } })
+    expect(load(typed, 'tv', 'LG TV').draft.name).toBe('Den')
+    const measured = fresh()
+    measured.draft.points[0].captured = true
+    expect(load(measured, 'tv', 'LG TV').draft.name).toBe('Studio room')
+  })
+})
+
 describe('a chosen output that vanishes', () => {
   const speakers = device('spk', 'MacBook Speakers', true)
   const headphones = device('hp', 'USB Headphones')
@@ -186,6 +209,7 @@ describe('a chosen output that vanishes', () => {
     expect(state.draft.setup).toMatchObject({ outputUid: 'hdmi', outputSwapped: false })
     expect(state.stepIndex).toBe(STEP_INDEX.setup)
     expect(state.draft.speakerCheck).toBe('skipped')
+    expect(state.draft.name).toBe('LG TV')
     expect(state.error).toBe(OUTPUT_CHANGED)
   })
 

@@ -127,6 +127,9 @@ export function strengthCorrection(
   }
 }
 
+/** The name of a room while the system names no output. */
+export const DEFAULT_ROOM_NAME = 'Studio room'
+
 export function createDraft(overrides: Partial<SurveyDraft> = {}): SurveyDraft {
   const now = Date.now()
   const live = isLiveMeasurementAvailable()
@@ -135,7 +138,7 @@ export function createDraft(overrides: Partial<SurveyDraft> = {}): SurveyDraft {
     id: makeId(),
     startedAt: now,
     updatedAt: now,
-    name: 'Studio room',
+    name: DEFAULT_ROOM_NAME,
     seat: 'Main seat',
     area: 'seat',
     micId: 'native',

@@ -2,7 +2,7 @@ import { ApiError } from '@/lib/api'
 import { measureErrorCopy } from '@/lib/measureApi'
 import type { SurveyAction } from './reducer'
 import { normalizePermission } from './reducer'
-import { pointChannelDone, requiredChannels } from './selectors'
+import { pointChannelDone, requiredChannels, roomName } from './selectors'
 import { withInput } from './surveyMic'
 import type { SurveyCapture, SurveyChannel, SurveyState } from './types'
 import type { SurveyProviders } from './engineTypes'
@@ -119,6 +119,7 @@ export function createDeviceSwaps(deps: Pick<CaptureTaskDeps, 'getState' | 'comm
       commit({
         type: 'setSetup',
         patch: {
+          name: roomName(getState(), next.name),
           output: next.name,
           outputUid: next.uid,
           outputChannels: next.outputChannels,

@@ -15,6 +15,7 @@ import type {
 } from './types'
 import {
   MAX_SPOTS,
+  DEFAULT_ROOM_NAME,
   MIN_POINTS,
   MIN_SPOTS,
   PREVIEW_INPUT_DEVICES,
@@ -126,6 +127,14 @@ export function isDemoSurvey(state: SurveyState): boolean {
 
 export function capturedPoints(state: SurveyState): SurveyPoint[] {
   return state.draft.points.filter((point) => point.captured)
+}
+
+/** A new room has the name of its output, until the person names it or measures a spot. */
+export function roomName(state: SurveyState, output: string | undefined): string {
+  const { name, setup } = state.draft
+  const named = name !== DEFAULT_ROOM_NAME && name !== setup.output
+  const kept = state.verify || state.refine || capturedPoints(state).length > 0
+  return output && !named && !kept ? output : name
 }
 
 export function activePoints(state: SurveyState): SurveyPoint[] {

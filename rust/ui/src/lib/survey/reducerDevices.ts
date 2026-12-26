@@ -2,6 +2,7 @@ import { bestInput } from '@/lib/deviceHints'
 import type { SurveyDraft, SurveyState } from './types'
 import { STEP_INDEX } from './flow'
 import { type ActionGroup, type ActionOf, OUTPUT_CHANGED, jumpTo } from './reducerShared'
+import { roomName } from './selectors'
 import { keptLevel, withInput, withSetup } from './surveyMic'
 
 /** Microphone inputs, the output device and the OS permission. */
@@ -105,7 +106,10 @@ function devicesLoaded(state: SurveyState, action: ActionOf<'devicesLoaded'>): S
         : state.pendingOutput,
     permission:
       action.permission ?? (state.permission === 'unknown' ? 'authorized' : state.permission),
-    draft: withSetup(state.draft, outputSetup),
+    draft: withSetup(
+      { ...state.draft, name: outputVanished ? state.draft.name : roomName(state, outputName) },
+      outputSetup,
+    ),
   }
 }
 
