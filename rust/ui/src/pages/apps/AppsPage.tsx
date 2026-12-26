@@ -256,7 +256,7 @@ export function AppsPage() {
         </div>
       )}
 
-      {view === 'exclusions' && state ? (
+      {error && !state ? null : view === 'exclusions' && state ? (
         <ExclusionsPanel state={state} onState={update} onToast={setNotice} />
       ) : (
         <>

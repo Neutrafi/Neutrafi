@@ -121,6 +121,19 @@ describe('AppsPage live reload and system mixer rows', () => {
     expect(screen.getByText(/needs to know how loud each app plays/)).toBeInTheDocument()
   })
 
+  it('shows only the error and Retry while the apps cannot be read', async () => {
+    vi.mocked(appsApi.getAppsState).mockRejectedValue(new Error('The sound server is down.'))
+    render(<AppsPage />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The sound server is down.')
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add app' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Core Audio/)).not.toBeInTheDocument()
+
+    vi.mocked(appsApi.getAppsState).mockResolvedValue(state('mac', [chrome], false, 200))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('slider', { name: 'Chrome level' })).toBeInTheDocument()
+  })
+
   it('shows why the running-app list could not refresh inside the picker', async () => {
     const snapshot = state('mac', [chrome], false, 200)
     vi.mocked(appsApi.getAppsState).mockResolvedValue(snapshot)
