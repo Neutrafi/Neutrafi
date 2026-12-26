@@ -330,6 +330,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Imported curves play at their own level, and lines for one side no longer change both.
 - Rooms corrected separately left and right are no longer turned down too much.
 - The Home chart draws shelves correctly and no longer adds left and right together.
+- The volume on Home stands in the middle under the knob.
 - The window and the tray window show why turning Neutrafi or Bypass on or off failed.
 - A crash while saving no longer damages a profile.
 - On Linux, a mono output plays both sides of the sound instead of only the left one.

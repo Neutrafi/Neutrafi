@@ -25,6 +25,16 @@ describe('VolumeKnob', () => {
     expect(screen.getByRole('textbox', { name: 'Master volume value' })).toHaveValue('68')
   })
 
+  it('is as wide as its number, and a click beside it still edits it', async () => {
+    render(<Harness initial={68} />)
+    const field = screen.getByRole('textbox', { name: 'Master volume value' })
+    expect(field.style.width).toContain('2ch')
+    await userEvent.click(screen.getByText('%'))
+    expect(field).toHaveFocus()
+    await userEvent.keyboard('7')
+    expect(field.style.width).toContain('1ch')
+  })
+
   it('steps with arrows, pages and Home/End', () => {
     render(<Harness initial={50} />)
     const slider = screen.getByRole('slider', { name: 'Master volume' })

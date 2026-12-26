@@ -352,7 +352,8 @@ export function VolumeKnob({
 
       {label && <span className="nf-eyebrow mt-2 text-center">{label}</span>}
 
-      <div
+      {/* A label: a click beside the narrow number still puts the cursor in it. */}
+      <label
         className={cn(
           'mt-1 flex items-baseline justify-center gap-1 rounded-field border px-2 font-light tracking-[-0.03em]',
           READOUT_CLASS[size],
@@ -392,10 +393,14 @@ export function VolumeKnob({
             }
           }}
           className={cn(
-            'min-w-0 flex-1 border-0 bg-transparent p-0 text-right tabular-nums text-foreground outline-none',
+            'min-w-0 flex-none border-0 bg-transparent p-0 text-center tabular-nums text-foreground outline-none',
             'text-[length:inherit] leading-none',
           )}
-          style={{ fontSize: 'inherit' }}
+          // As wide as its digits, so the number and its unit sit in the middle.
+          style={{
+            fontSize: 'inherit',
+            width: `calc(${Math.max(1, readoutValue.length)}ch + 0.1em)`,
+          }}
         />
         {unit && (
           <span
@@ -404,7 +409,7 @@ export function VolumeKnob({
             {unit}
           </span>
         )}
-      </div>
+      </label>
 
       {hint && (
         <p className="mt-1.5 max-w-[220px] text-center font-mono text-[10px] leading-4 text-[var(--nf-color-text-tertiary)]">
