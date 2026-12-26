@@ -205,6 +205,27 @@ fn a_server_cannot_pass_one_document_off_as_another() {
     assert_eq!(cloud.borrow().puts, puts);
 }
 
+/// Only somebody with the keys can make this, such as a faulty client.
+#[test]
+fn a_document_under_the_id_of_another_one_is_refused() {
+    let ([mac, mut pc], cloud) = in_sync();
+    let (a, b) = (mac.engine().id_of(&eq("a")), mac.engine().id_of(&eq("b")));
+    {
+        let keys = mac.seed.keys().expect("keys");
+        let documents = &mut cloud.borrow_mut().account.documents;
+        let from = &documents[&b];
+        let json = keys.open(&b, from.version, &from.envelope).expect("open");
+        let to = documents.get_mut(&a).expect("a");
+        to.version += 1;
+        to.envelope = keys.seal(&a, to.version, &json).expect("seal");
+    }
+    let report = pc.sync();
+    assert!(
+        matches!(&report.problems[..], [Problem::Damaged { doc: Some(doc), .. }] if *doc == eq("a"))
+    );
+    assert_eq!(report.changes, []);
+}
+
 #[test]
 fn a_list_that_makes_no_sense_changes_nothing() {
     let ([mut mac, _], cloud) = in_sync();
@@ -251,6 +272,24 @@ fn versions_that_repeat_after_a_restored_backup_hide_nothing() {
     }
 }
 
+/// The computer that wrote it may never come back to save it.
+#[test]
+fn a_lower_version_after_a_restored_backup_is_read_and_not_replaced() {
+    let ([mut mac, mut pc], cloud) = in_sync();
+    let backup = cloud.borrow().account.clone();
+    for text in ["mac 1", "mac 2"] {
+        mac.save(&eq("a"), "Name a", text);
+        mac.sync();
+    }
+    cloud.borrow_mut().account = backup;
+    pc.save(&eq("a"), "Name a", "pc");
+    pc.sync();
+    mac.sync();
+    let texts: Vec<String> = mac.texts().into_values().map(|(_, text)| text).collect();
+    assert!(texts.contains(&"mac 2".to_owned()), "{texts:?}");
+    assert!(texts.contains(&"pc".to_owned()), "{texts:?}");
+}
+
 /// Two computers that both had the lost version make one copy together.
 #[test]
 fn a_restored_backup_makes_one_copy_and_not_one_for_each_computer() {
@@ -289,6 +328,25 @@ fn an_old_copy_of_the_state_does_not_hide_a_change() {
     let texts: Vec<String> = pc.texts().into_values().map(|(_, text)| text).collect();
     assert!(texts.contains(&"twin".to_owned()), "{texts:?}");
     assert!(texts.contains(&"twin 2".to_owned()), "{texts:?}");
+}
+
+/// As after a backup of the whole computer was restored.
+#[test]
+fn a_computer_that_went_back_in_time_can_still_change_something() {
+    let ([mut mac, mut pc], cloud) = in_sync();
+    let (state, files) = (mac.files.state.clone(), mac.files.files.clone());
+    for text in ["two", "three", "four"] {
+        mac.save(&eq("a"), "Name a", text);
+        mac.sync();
+    }
+    pc.sync();
+    (mac.files.state, mac.files.files) = (state, files);
+    mac.sync();
+    assert_eq!(mac.text(&eq("a")).as_deref(), Some("four"));
+    mac.save(&eq("a"), "Name a", "five");
+    mac.sync();
+    assert_same(&mut [&mut mac, &mut pc], &cloud);
+    assert_eq!(pc.text(&eq("a")).as_deref(), Some("five"));
 }
 
 #[test]
