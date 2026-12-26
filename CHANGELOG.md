@@ -106,6 +106,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Share phone log is on the Pair screen too, for a phone that cannot pair.
 - Neutrafi says when saved sound or output settings are damaged, and when settings cannot be saved, for example on a full disk.
 - Manage profiles, the EQ library and `neutrafi profile list` say how many saved files could not be read.
+- Apps: "Count as a call app" in the "…" menu of an app chooses which apps lower the others (macOS).
+- Settings › About links the guide and the place for questions.
+- "You are editing …" offers Listen here.
 
 ### Changed
 
@@ -229,6 +232,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `neutrafi --help` says how to open the app and describes every argument.
 - `neutrafi tools ... --json` prints a failure as JSON too.
 - `neutrafi status` shows no sample rate or latency for an engine that is stopped.
+- Setup on Linux skips the step that asks for access, because Linux asks for none.
+- Internal errors say what to do, and their own text goes to the log.
+- Home, EQ, Check, Setup and Diagnostics use plainer words.
+- EQ, Text view: the button that fills in the text is now "Fill in current EQ".
 
 ### Fixed
 
@@ -671,3 +678,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Comments and unknown keys inside the lists of `config.toml` stay when the app adds, removes or moves an entry.
 - The EQ import lists a preamp past ±24 dB as changed, not as skipped.
 - Many error messages say what happened and what to do next.
+- The main window says Output missing when no output is connected, not On.
+- The top bar shows short output names and the whole status at the default window size.
+- A blocked microphone names the settings of Windows or Linux there, not those of macOS.
+- Home and the tray ask for no room measurement while a headphone correction is in use.
+- The Graphic view says when parametric bands play too.
+- An import as Correction says what it did, and warns when the EQ holds the same filters.
+- Check and Settings offer to start system audio where they say that it is stopped.
+- Apps shows only the error when the apps cannot be read.
+- On Windows and Linux, ducking looks off and Groups are explained once, because both exist only on macOS.
+- Menus close when Tab leaves them, and the "…" button of an app closes its menu.
+- The keyboard focus stays on the page after Check, Not now and Save, and screen readers hear that audio could not start.
+- A new route asks for a name only after an edit.
