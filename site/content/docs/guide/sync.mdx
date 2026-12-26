@@ -1,0 +1,135 @@
+---
+title: Sync between computers
+description: Keep profiles, EQs, microphone files and settings the same on all your computers through your own server, or move them with a backup file.
+---
+
+Sync keeps your sound the same on every computer that runs Neutrafi. It is off until you sign in, and Neutrafi works the same without it. If you only want to move to another computer once, a [backup file](#move-your-sound-with-a-backup-file) is enough and needs no account.
+
+<Callout type="warn" title="Alpha software">
+Sync is new, and nobody outside the project has reviewed its encryption yet. It needs [a server that you or somebody you trust runs](/docs/guide/sync-server). Neutrafi does not offer one yet.
+</Callout>
+
+## What syncs
+
+| | What | Where it goes |
+| --- | --- | --- |
+| <Ui>Your sound</Ui> | Profiles with their targets, your EQs, microphone files, and the sound of each output to take over on another computer | All your computers |
+| <Ui>App settings</Ui> | Appearance, reminders and the volume display | All your computers |
+| <Ui>App settings</Ui> | Shortcuts and app lists | Only computers with the same system |
+| Nothing | Volume, routes and format, recordings, paired phones and permissions | They stay on this computer |
+
+Each computer encrypts everything before it sends it. The server never gets the key. [Privacy](/docs/guide/privacy#sync-between-your-computers-off) says what it can still see.
+
+## Turn sync on
+
+Do this on the computer that has the sound you want to keep.
+
+<Steps>
+
+<Step>
+
+**Enter the address of the server.** Open <Ui>Settings</Ui> › <Ui>Sync</Ui> and press <Ui>Use your own server…</Ui>. Type the address and press <Ui>Check</Ui>. Neutrafi shows the name of the server.
+
+</Step>
+
+<Step>
+
+**Sign in.** Press <Ui>Sign in</Ui>. Your browser opens the sign-in page of the server. When you are done there, Neutrafi goes on by itself.
+
+</Step>
+
+<Step>
+
+**Save your recovery key.** Press <Ui>Show the key</Ui>, then <Ui>Copy</Ui> or <Ui>Save to a file…</Ui>, and keep it in a safe place, such as a password manager. You need it when no other computer of yours can let a new one in. Nobody can look it up for you.
+
+</Step>
+
+</Steps>
+
+## Add another computer
+
+<Steps>
+
+<Step>
+
+**Sign in on the new computer.** Use the same server and account. During first launch, press <Ui>Sign in…</Ui> next to <Ui>Already use Neutrafi on another computer?</Ui>. Later, it is in <Ui>Settings</Ui> › <Ui>Sync</Ui>.
+
+</Step>
+
+<Step>
+
+**Open Neutrafi on a computer that already syncs.** It says that another computer asks to be let in. Press <Ui>Look…</Ui>. If you did not start this, press <Ui>Not mine</Ui>.
+
+</Step>
+
+<Step>
+
+**Compare the number.** Both computers show six digits. If they are the same, press <Ui>It is the same</Ui> on the new computer and <Ui>Same number, let it in</Ui> on the other one. If they differ, press <Ui>No, stop</Ui> and <Ui>No</Ui>: somebody may sit in between.
+
+</Step>
+
+<Step>
+
+**Bring your sound.** The new computer shows what is in the account and what is here. Both are kept. Choose whether it takes the app settings of the account, then press <Ui>Start sync</Ui>.
+
+</Step>
+
+<Step>
+
+**Choose a sound for each output.** <Ui>Which sound for which output?</Ui> offers the ones from your other computers. An output with the same name is already chosen. You can do the same later with <Ui>Copy from…</Ui> on the Outputs page.
+
+</Step>
+
+</Steps>
+
+If no other computer is at hand, press <Ui>Use the recovery key…</Ui> on the new one.
+
+## When two computers change the same thing
+
+- **A profile, EQ or microphone file:** both versions are kept. The one from this computer gets the name of the computer, such as "Studio room (from MacBook Air)", and keeps playing. Delete the one you do not want.
+- **App settings:** the last change wins.
+- **Deleted on one, changed on the other:** the change wins, and it stays.
+- **Deleted on another computer while you use it here:** Neutrafi asks <Ui>Keep</Ui> or <Ui>Delete here too</Ui>, and goes on playing until you choose.
+- **Many deleted at once:** Neutrafi asks before it deletes them on the other side.
+
+<Ui>Recently deleted</Ui> in <Ui>Settings</Ui> › <Ui>Sync</Ui> brings back what was deleted in the last 30 days.
+
+Sync waits while a measurement or a test plays.
+
+## Stop sync, or lose a computer
+
+- **Pause it here:** switch <Ui>Your sound</Ui> or <Ui>App settings</Ui> off under <Ui>Sync on this computer</Ui>.
+- **Leave:** <Ui>Sign out</Ui> stops sync on this computer. Everything stays here and in the account.
+- **A lost or sold computer:** press <Ui>Sign out</Ui> next to its name under <Ui>Computers</Ui>. It gets nothing new, but it keeps what it has.
+- **A stolen computer, or a key that somebody else may know:** sign that computer out, then press <Ui>Start with a new key…</Ui>. This empties the account and fills it again from this computer. Your other computers keep everything and must be let in again.
+- **End it for good:** <Ui>Delete…</Ui> next to <Ui>Delete account</Ui> removes everything from the server at once. Your computers keep their copies.
+
+## Move your sound with a backup file
+
+A backup file holds everything that syncs. It needs no account and no server.
+
+<Callout type="warn" title="Not encrypted">
+Anyone who has the file can open it. Keep it in a safe place.
+</Callout>
+
+<Steps>
+
+<Step>
+
+**Save it.** Press <Ui>Back up…</Ui> in <Ui>Settings</Ui> › <Ui>Sync</Ui> and choose a place.
+
+</Step>
+
+<Step>
+
+**Open it on the other computer.** Press <Ui>Restore…</Ui> there, or drop the file on the window. During first launch, press <Ui>Backup file…</Ui>.
+
+</Step>
+
+<Step>
+
+**Choose what comes in.** Your sound adds to what is here and replaces nothing. A profile with the same name but other content comes in under a new name. App settings replace the ones here. Neutrafi saves a backup of this computer first.
+
+</Step>
+
+</Steps>

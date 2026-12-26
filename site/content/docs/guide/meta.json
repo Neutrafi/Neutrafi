@@ -18,6 +18,8 @@
     "tray",
     "shortcuts",
     "settings",
+    "sync",
+    "sync-server",
     "---Phone and DAW---",
     "phone",
     "plugin",
