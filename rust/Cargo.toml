@@ -12,6 +12,7 @@ members = [
     "crates/nf-remote-server",
     "crates/nf-test-support",
     "crates/nf-room",
+    "crates/nf-sync",
     "crates/nf-measure",
     "crates/nf-plugin",
     "xtask",
@@ -58,6 +59,7 @@ nf-correction = { path = "crates/nf-correction" }
 nf-live = { path = "crates/nf-live" }
 nf-headphone = { path = "crates/nf-headphone" }
 nf-room = { path = "crates/nf-room" }
+nf-sync = { path = "crates/nf-sync" }
 nf-test-support = { path = "crates/nf-test-support" }
 
 [workspace.lints.rust]

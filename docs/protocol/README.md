@@ -15,6 +15,8 @@
 * [`PLUGIN_IPC.md`](PLUGIN_IPC.md) — separate local-only, Unix-socket control
   protocol between the desktop app and the DAW plugin (status + "Disable
   systemwide"); not part of NFRP and not reachable over the network.
+* [`SYNC.md`](SYNC.md) — the protocol between the desktop app and a sync server,
+  with the encryption. Not part of NFRP; the phone app does not use it.
 
 **Licensing.** Prose is CC-BY-4.0. The schema, examples and reference code are
 `MIT OR Apache-2.0`. The protocol is documented so the permissively licensed
