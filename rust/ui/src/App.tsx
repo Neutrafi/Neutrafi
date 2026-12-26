@@ -41,6 +41,8 @@ import { PopoverPage } from '@/pages/PopoverPage'
 import { SettingsPage, type SettingsSection } from '@/pages/SettingsPage'
 import { WindowControls } from '@/components/WindowControls'
 import { PairingQuestion } from '@/components/remote/PairingQuestion'
+import { SyncHost } from '@/components/sync/SyncHost'
+import { SyncNotices } from '@/components/sync/SyncNotices'
 import { OnboardingHost } from '@/onboarding/OnboardingHost'
 import { NAVIGATE_EVENT, navigateTo, type NavigateDetail } from '@/onboarding/navigation'
 import { isPopoverRoute, onTrayEvent, TRAY_EVENTS } from '@/popover/trayApi'
@@ -88,6 +90,7 @@ function MainWindow() {
     setOutputNotice(null)
   }
   const notice = outputNotice ?? toast
+  const say = useCallback((text: string) => setOutputNotice({ text, tone: 'muted' }), [])
   const [activeTab, setActiveTab] = useState<AppTabId>(initialTab)
   const [soundView, setSoundView] = useState<'eq' | 'target'>('eq')
   const [profiles, setProfiles] = useState<ProfileSummary[]>([])
@@ -117,7 +120,7 @@ function MainWindow() {
     let cancelled = false
     let unlisten: (() => void) | undefined
     void subscribeOutputNotices((message) => {
-      if (!cancelled) setOutputNotice({ text: message, tone: 'muted' })
+      if (!cancelled) say(message)
     }).then((off) => {
       if (cancelled) off()
       else unlisten = off
@@ -126,7 +129,7 @@ function MainWindow() {
       cancelled = true
       unlisten?.()
     }
-  }, [])
+  }, [say])
 
   useEffect(() => {
     // Room save commands persist through the profile store; this event asks the
@@ -261,6 +264,7 @@ function MainWindow() {
           onActivate={activate}
           eq={eq}
           notice={notice}
+          onMessage={say}
         />
         <WindowControls />
         <PairingQuestion />
@@ -292,6 +296,7 @@ function MainShell({
   onActivate,
   eq,
   notice,
+  onMessage,
 }: {
   activeTab: AppTabId
   onTabChange: (tab: AppTabId) => void
@@ -321,6 +326,7 @@ function MainShell({
   onActivate: (profileId: string) => Promise<Profile>
   eq: EqController
   notice: DockMessage
+  onMessage: (text: string) => void
 }) {
   const stage = useCorrection()
   const audio = useSystemAudio()
@@ -393,6 +399,7 @@ function MainShell({
       {(activeTab === 'home' ||
         activeTab === 'sound' ||
         (activeTab === 'calibrate' && !calibrateImmersive)) && <ViewedOutputNotice />}
+      <SyncNotices home={activeTab === 'home'} />
       {profileError && (
         <div
           role="alert"
@@ -475,6 +482,7 @@ function MainShell({
         <SettingsPage key={settingsTarget.nonce} initialSection={settingsTarget.section} />
       )}
       <OnboardingHost />
+      <SyncHost quiet={activeTab === 'calibrate' && calibrateImmersive} onMessage={onMessage} />
     </AppShell>
   )
 }

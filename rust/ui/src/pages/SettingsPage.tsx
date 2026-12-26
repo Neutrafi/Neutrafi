@@ -25,6 +25,7 @@ import { Row } from '@/pages/settings/SettingsParts'
 import { PluginPanel } from '@/pages/settings/PluginPanel'
 import { PrivacyPanel } from '@/pages/settings/PrivacyPanel'
 import { ShortcutsPanel } from '@/pages/settings/ShortcutsPanel'
+import { SyncPanel } from '@/pages/settings/SyncPanel'
 import {
   NAVIGATE_EVENT,
   type NavigateDetail,
@@ -36,6 +37,7 @@ export type SettingsSection = SettingsSectionId
 const SECTIONS: ReadonlyArray<{ id: SettingsSection; label: string }> = [
   { id: 'appearance', label: 'Appearance' },
   { id: 'general', label: 'General' },
+  { id: 'sync', label: 'Sync' },
   { id: 'shortcuts', label: 'Shortcuts' },
   { id: 'hud', label: 'HUD' },
   { id: 'remote', label: 'Remote devices' },
@@ -101,6 +103,7 @@ export function SettingsPage({
         <div className="min-w-0">
           {section === 'appearance' && <AppearancePanel />}
           {section === 'general' && <GeneralPanel />}
+          {section === 'sync' && <SyncPanel />}
           {section === 'shortcuts' && <ShortcutsPanel />}
           {section === 'hud' && <HudPanel />}
           {section === 'remote' && <RemoteDevices />}
