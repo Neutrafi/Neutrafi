@@ -100,6 +100,12 @@ describe('classifyInput', () => {
     expect(classifyInput(BLACKHOLE)).toBe('avoid')
     expect(classifyInput(YETI)).toBe('other')
   })
+
+  it('tells a USB webcam or headset from an interface by its name', () => {
+    const usb = (name: string) => device({ name, inputChannels: 2, outputChannels: 2 })
+    expect(classifyInput(usb('HD_Pro_Webcam_C920'))).toBe('avoid')
+    expect(classifyInput(usb('Jabra Evolve Headset'))).toBe('avoid')
+  })
 })
 
 describe('guessSetup', () => {

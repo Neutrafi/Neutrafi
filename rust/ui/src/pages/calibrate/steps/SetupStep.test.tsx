@@ -1,4 +1,4 @@
-import { createMockSurveyEngine } from '@/lib/mock'
+import { MOCK_INPUT_DEVICES, createMockSurveyEngine } from '@/lib/mock'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -144,6 +144,23 @@ describe('Confirm your setup', () => {
     expect(screen.queryByRole('button', { name: 'Continue uncalibrated' })).not.toBeInTheDocument()
   })
 
+  it('warns about a built-in mic, also once it is used without a file', () => {
+    const builtIn = { input: 'Built-in microphone', inputUid: 'mock-built-in' }
+    const inputs = [...MOCK_INPUT_DEVICES]
+    renderSetup({ ...setupState({}, builtIn), inputs })
+    const mic = () => screen.getByTestId('setup-row-microphone')
+    expect(mic()).toHaveTextContent('Not a measurement mic')
+    expect(screen.getByRole('button', { name: 'Upload calibration file' })).toBeEnabled()
+
+    cleanup()
+    renderSetup({ ...setupState({}, { ...builtIn, flatMicFor: 'mock-built-in' }), inputs })
+    expect(mic()).toHaveTextContent(
+      'Correction covers the bass, 20–350 Hz. You can choose full range later.',
+    )
+    expect(mic()).not.toHaveTextContent('Flat mic assumed')
+    expect(screen.queryByRole('button', { name: 'Continue uncalibrated' })).toBeNull()
+  })
+
   it('shows the uncalibrated phone variant for a phone microphone', () => {
     renderSetup(setupState({}, { micSource: 'phone' }))
 
@@ -196,6 +213,7 @@ describe('micRow', () => {
     micSource: 'phone' as const,
     deviceName: null,
     knownMic: null,
+    bassOnly: false,
     activeFile: null,
     phoneName: 'iPhone 15 Pro',
   }
@@ -221,6 +239,7 @@ describe('micRow', () => {
       micSource: 'device',
       deviceName: 'UMIK-1',
       knownMic: { id: 'umik-1', label: 'miniDSP UMIK-1' },
+      bassOnly: false,
       activeFile: { serial: null },
       phoneName: null,
       phoneApproved: false,
@@ -235,6 +254,7 @@ describe('micRow', () => {
       micSource: 'device',
       deviceName: 'UMIK-1',
       knownMic: { id: 'umik-1', label: 'miniDSP UMIK-1' },
+      bassOnly: false,
       activeFile: null,
       phoneName: null,
       phoneApproved: false,

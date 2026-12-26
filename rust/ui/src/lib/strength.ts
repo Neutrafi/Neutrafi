@@ -1,10 +1,10 @@
-import { phoneWithoutFile } from '@/lib/survey/surveyMic'
+import { bassMicWithoutFile } from '@/lib/survey/surveyMic'
 import type { SurveyDraft, SurveyRoomCaps } from '@/lib/survey/types'
 
 /** How strongly the room correction follows the target. */
 export type StrengthPreset = 'gentle' | 'normal' | 'strong'
 
-/** Which frequency range the mic can be trusted for. */
+/** Which frequency range the mic can be trusted for; `phoneBass` also holds a built-in, webcam or headset mic. */
 export type MicRange = 'calibrated' | 'phoneBass'
 
 export const DEFAULT_STRENGTH: StrengthPreset = 'normal'
@@ -110,10 +110,11 @@ export function correctionRange(draft: SurveyDraft): CorrectionRange {
 }
 
 /**
- * Which range a survey designs over: a phone without a calibration file is
- * trusted only in the bass region unless the person switched to full range.
- * One spot of such a phone is enough, whatever measured the others.
+ * Which range a survey designs over: a phone, or an input that is no measurement
+ * mic, is trusted only in the bass region without a calibration file, unless the
+ * person switched to full range. One spot of such a mic is enough, whatever
+ * measured the others.
  */
 export function micRangeFor(draft: SurveyDraft): MicRange {
-  return phoneWithoutFile(draft) && !draft.correction.fullRange ? 'phoneBass' : 'calibrated'
+  return bassMicWithoutFile(draft) && !draft.correction.fullRange ? 'phoneBass' : 'calibrated'
 }

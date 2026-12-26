@@ -93,6 +93,8 @@ export interface SurveySetup {
   phoneId?: string
   /** The mic (`micKey`) the person measures without a calibration file, by choice. */
   flatMicFor?: string
+  /** The inputs of this survey that are no measurement mic (`isBassOnlyInput`), by uid. */
+  bassInputs?: string[]
   /** Another microphone was replaced by this one, whose calibration file is not known yet. */
   askMicFile?: boolean
   /**

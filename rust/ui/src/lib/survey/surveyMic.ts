@@ -1,3 +1,4 @@
+import { isBassOnlyInput } from '@/lib/deviceHints'
 import type { MeasureInputDevice } from '@/lib/measureApi'
 import type { ImportedMicInfo, SurveyDraft, SurveySetup, SurveyState } from './types'
 
@@ -20,10 +21,12 @@ const PHONE_SAMPLE_RATE = 48_000
 
 /** The setup with `device` as its input. Spots at two rates cannot be averaged, so the first one sets it. */
 export function withInput(draft: SurveyDraft, device: MeasureInputDevice): SurveySetup {
+  const others = (draft.setup.bassInputs ?? []).filter((uid) => uid !== device.uid)
   return {
     ...draft.setup,
     input: device.name,
     inputUid: device.uid,
+    bassInputs: isBassOnlyInput(device) ? [...others, device.uid] : others,
     inputChannels: device.inputChannels,
     sampleRate: isMeasured(draft) ? draft.setup.sampleRate : Math.round(device.nominalSampleRate),
   }
@@ -49,13 +52,18 @@ export function micFileOfSpot(draft: SurveyDraft, pointId: string): ImportedMicI
     : (draft.earlierMics?.[mic] ?? null)
 }
 
-/** Whether a phone without a calibration file measures now, or measured a spot in use. */
-export function phoneWithoutFile(draft: SurveyDraft): boolean {
-  if (isPhone(micKey(draft.setup)) && !currentMicFile(draft)) return true
-  return draft.points.some(
+/**
+ * Whether a phone, or an input that is no measurement mic, takes part without a
+ * calibration file: it measures `now`, or it measured a spot in use `earlier`.
+ */
+export function bassMicWithoutFile(draft: SurveyDraft): 'now' | 'earlier' | null {
+  const isBassMic = (mic: string) => isPhone(mic) || draft.setup.bassInputs?.includes(mic) === true
+  if (isBassMic(micKey(draft.setup)) && !currentMicFile(draft)) return 'now'
+  const earlier = draft.points.some(
     ({ id, captured, active, mic }) =>
-      captured && active && mic !== undefined && isPhone(mic) && !micFileOfSpot(draft, id),
+      captured && active && mic !== undefined && isBassMic(mic) && !micFileOfSpot(draft, id),
   )
+  return earlier ? 'earlier' : null
 }
 
 /** `draft` with `phone` in place of the phone that had not given its id. */

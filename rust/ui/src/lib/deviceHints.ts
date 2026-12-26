@@ -34,6 +34,8 @@ const AVOID_TRANSPORTS = new Set([
   'hdmi',
   'displayPort',
 ])
+/** A USB webcam or headset has the transport of an interface, so its name has to tell. */
+const AVOID_NAMES = /webcam|camera|headset|headphone|earbud|airpods/i
 const INTERFACE_TRANSPORTS = new Set(['usb', 'thunderbolt', 'fireWire', 'pci'])
 const RANK: Record<InputKind, number> = {
   measurementMic: 0,
@@ -54,9 +56,15 @@ export function knownMicFromName(name: string): KnownMic | null {
 export function classifyInput(device: MeasureInputDevice): InputKind {
   if (knownMicFromName(device.name)) return 'measurementMic'
   if (device.transport === 'builtIn') return 'builtIn'
-  if (AVOID_TRANSPORTS.has(device.transport)) return 'avoid'
+  if (AVOID_TRANSPORTS.has(device.transport) || AVOID_NAMES.test(device.name)) return 'avoid'
   if (device.inputChannels >= 2 && INTERFACE_TRANSPORTS.has(device.transport)) return 'interface'
   return 'other'
+}
+
+/** A built-in, webcam or headset mic. Without a calibration file only its bass is trusted. */
+export function isBassOnlyInput(device: MeasureInputDevice): boolean {
+  const kind = classifyInput(device)
+  return kind === 'builtIn' || kind === 'avoid'
 }
 
 /** The input to measure with: a measurement mic before any other, and the system default among equals. */
@@ -64,7 +72,8 @@ export function bestInput(inputs: MeasureInputDevice[]): MeasureInputDevice | nu
   return (
     inputs.toSorted(
       (a, b) =>
-        RANK[classifyInput(a)] - RANK[classifyInput(b)] || Number(b.isDefault) - Number(a.isDefault),
+        RANK[classifyInput(a)] - RANK[classifyInput(b)] ||
+        Number(b.isDefault) - Number(a.isDefault),
     )[0] ?? null
   )
 }
@@ -100,7 +109,7 @@ export function guessSetup(
   const device = bestInput(inputs)
   if (!device) return NO_GUESS
   const kind = classifyInput(device)
-  if (kind === 'builtIn' || kind === 'avoid') return { ...NO_GUESS, input: device, kind }
+  if (isBassOnlyInput(device)) return { ...NO_GUESS, input: device, kind }
   const rememberedMic = library.mics.find((mic) => mic.id === remembered[device.uid]) ?? null
   const knownMic = knownMicFromName(device.name)
   if (knownMic) {

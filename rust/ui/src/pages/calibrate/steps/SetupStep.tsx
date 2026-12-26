@@ -11,7 +11,12 @@ import {
 } from 'lucide-react'
 import { Panel, Hint, Details, Segmented, type StepProps } from './shared'
 import { Button } from '@/components/ui/button'
-import { knownMicFromName, rememberMicForDevice, type KnownMic } from '@/lib/deviceHints'
+import {
+  isBassOnlyInput,
+  knownMicFromName,
+  rememberMicForDevice,
+  type KnownMic,
+} from '@/lib/deviceHints'
 import { isTauri } from '@/lib/api'
 import { phoneCalibrationFor } from '@/lib/phoneCalibration'
 import { MIC_FILES, timingInUse, type MicSource, type TimingReference } from '@/lib/survey'
@@ -39,6 +44,8 @@ export interface MicRowModel {
   offersUpload: boolean
 }
 
+const BASS_ONLY_BODY = 'Correction covers the bass, 20–350 Hz. You can choose full range later.'
+
 /**
  * The microphone row of the setup card, one variant per mic kind (the board's
  * "Confirm your setup · Other mics"). `phoneApproved` is the W16 phone-model
@@ -49,12 +56,14 @@ export function micRow(input: {
   micSource: MicSource
   deviceName: string | null
   knownMic: KnownMic | null
+  /** A built-in, webcam or headset mic. */
+  bassOnly: boolean
   /** The calibration file in use, when one is active. */
   activeFile: { serial: string | null } | null
   phoneName: string | null
   phoneApproved: boolean
 }): MicRowModel {
-  const { micSource, deviceName, knownMic, activeFile, phoneName, phoneApproved } = input
+  const { micSource, deviceName, knownMic, bassOnly, activeFile, phoneName, phoneApproved } = input
   const name = micSource === 'phone' ? (phoneName ?? 'Your phone') : deviceName || 'No input'
   if (activeFile) {
     return {
@@ -80,9 +89,18 @@ export function micRow(input: {
           name,
           detail: 'Uncalibrated phone',
           tone: 'warn',
-          body: 'Correction covers the bass, 20–350 Hz. You can choose full range later.',
+          body: BASS_ONLY_BODY,
           offersUpload: false,
         }
+  }
+  if (bassOnly) {
+    return {
+      name,
+      detail: 'Not a measurement mic',
+      tone: 'warn',
+      body: BASS_ONLY_BODY,
+      offersUpload: true,
+    }
   }
   return {
     name,
@@ -213,10 +231,12 @@ export function SetupStep({
   const selectedDevice = state.inputs.find((device) => device.uid === draft.setup.inputUid) ?? null
   const imported = draft.importedMic ?? null
   const importedActive = draft.micId === 'imported' && imported !== null
+  const bassOnly = !phoneMic && selectedDevice !== null && isBassOnlyInput(selectedDevice)
   const row = micRow({
     micSource: draft.setup.micSource ?? 'device',
     deviceName: selectedDevice?.name || draft.setup.input || null,
     knownMic: selectedDevice ? knownMicFromName(selectedDevice.name) : null,
+    bassOnly,
     activeFile: importedActive ? imported : null,
     phoneName,
     // The shipped phone-model table is empty; no approved model is listed.
@@ -224,6 +244,8 @@ export function SetupStep({
   })
   const flat =
     !phoneMic && draft.micId === 'native' && draft.setup.flatMicFor === draft.setup.inputUid
+  // A mic that is trusted in the bass only keeps its warning after that choice.
+  const plainFlat = flat && !bassOnly
   const flatNote = MIC_FILES[0].note
   const fileOrientation = importedActive ? (imported?.orientation ?? 0) : 0
   const mismatch = importedActive && fileOrientation !== draft.orientation
@@ -263,11 +285,11 @@ export function SetupStep({
             icon={<Mic className="h-4 w-4" />}
             label="Microphone"
             value={row.name}
-            detail={flat ? flatNote : row.detail}
-            tone={flat ? null : row.tone}
+            detail={plainFlat ? flatNote : row.detail}
+            tone={plainFlat ? null : row.tone}
             testId="setup-row-microphone"
           >
-            {!flat && row.body && (
+            {!plainFlat && row.body && (
               <p className="mt-1 text-[12px] leading-[18px] text-[var(--nf-color-text-secondary)]">
                 {row.body}
               </p>

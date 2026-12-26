@@ -8,7 +8,7 @@ import { NumberInput } from '@/components/ui/number-input'
 import { Slider } from '@/components/ui/slider'
 import { ResponseCurve } from '@/components/ResponseCurve'
 import { channelDelayFor, curveSummary, micName, strengthCorrection } from '@/lib/survey'
-import { phoneWithoutFile } from '@/lib/survey/surveyMic'
+import { bassMicWithoutFile } from '@/lib/survey/surveyMic'
 import {
   MIC_RANGE_HZ,
   MIN_AMOUNT,
@@ -205,7 +205,7 @@ export function DesignStep({ state, engine }: StepProps) {
             <KV label="Mic" value={micValue} />
           </dl>
           <RangeLine
-            phoneWithoutFile={phoneWithoutFile(state.draft)}
+            bassMic={bassMicWithoutFile(state.draft)}
             phoneMic={state.draft.setup.micSource === 'phone'}
             calibrated={state.draft.importedMic != null}
             fullRange={correction.fullRange === true}
@@ -522,14 +522,14 @@ function rangeText({ minHz, maxHz }: { minHz: number; maxHz: number }) {
 
 /** The range the correction covers, set by the mics that measured (plan W11). */
 function RangeLine({
-  phoneWithoutFile,
+  bassMic,
   phoneMic,
   calibrated,
   fullRange,
   range,
   onFullRange,
 }: {
-  phoneWithoutFile: boolean
+  bassMic: ReturnType<typeof bassMicWithoutFile>
   phoneMic: boolean
   calibrated: boolean
   fullRange: boolean
@@ -542,15 +542,17 @@ function RangeLine({
         className="mt-2 text-[11px] leading-4 text-[var(--nf-color-text-secondary)]"
         data-testid="strength-range"
       >
-        {phoneWithoutFile && !fullRange
-          ? phoneMic && !calibrated
-            ? 'Phone mic without a calibration file: correction stays in the bass.'
-            : 'A phone without a calibration file measured some spots: correction stays in the bass.'
-          : calibrated && !phoneWithoutFile
+        {bassMic && !fullRange
+          ? bassMic === 'earlier'
+            ? 'A mic without a calibration file measured some spots: correction stays in the bass.'
+            : phoneMic
+              ? 'Phone mic without a calibration file: correction stays in the bass.'
+              : 'Not a measurement mic, and no calibration file: correction stays in the bass.'
+          : calibrated && !bassMic
             ? 'Your mic has a calibration file, so correction covers the full range.'
-            : `Without a calibration file, correction covers ${rangeText(range)}.`}
+            : `Correction covers ${rangeText(range)}. Without a calibration file the treble can be wrong.`}
       </p>
-      {phoneWithoutFile && (
+      {bassMic && (
         <>
           <div className="mt-2 flex items-start gap-2">
             <Checkbox
@@ -569,7 +571,7 @@ function RangeLine({
           >
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <p className="text-[11px] leading-4">
-              Phone mics vary above 350 Hz. Full range can make the sound worse.
+              Phone, laptop and headset mics vary above 350 Hz. Full range can make the sound worse.
             </p>
           </div>
         </>

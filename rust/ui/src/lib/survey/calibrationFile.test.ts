@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { micRangeFor } from '@/lib/strength'
+import type { MeasureInputDevice } from '@/lib/measureApi'
+import { correctionRange, micRangeFor } from '@/lib/strength'
 import { createDraft, normalizeDraft } from './draft'
 import { surveyReducer } from './reducer'
 import { createInitialState } from './selectors'
-import { withSetup } from './surveyMic'
+import { withInput, withSetup } from './surveyMic'
 import type { ImportedMicInfo, SurveyDraft, SurveySetup } from './types'
 
 const UMIK: ImportedMicInfo = {
@@ -42,6 +43,47 @@ describe('a calibration file the survey no longer uses', () => {
   it('is dropped from a draft that was saved with it', () => {
     expect(micRangeFor(normalizeDraft(phoneDraft('native')))).toBe('phoneBass')
     expect(normalizeDraft(phoneDraft('imported')).importedMic).toEqual(UMIK)
+  })
+})
+
+describe('the range of an input without a calibration file', () => {
+  const input = (uid: string, name: string, transport: string): MeasureInputDevice => ({
+    uid,
+    name,
+    transport,
+    inputChannels: 2,
+    outputChannels: 0,
+    nominalSampleRate: 48_000,
+    availableSampleRates: [48_000],
+    isDefault: false,
+  })
+  const laptop = input('laptop', 'Laptop microphone', 'builtIn')
+  const unknown = input('unknown', 'USB Audio Device', 'usb')
+  const measuredWith = (draft: SurveyDraft, device: MeasureInputDevice) =>
+    withSetup(draft, withInput(draft, device))
+
+  it.each([
+    laptop,
+    input('cam', 'HD Pro Webcam C920', 'usb'),
+    input('headset', 'WH-1000XM5', 'bluetooth'),
+  ])('is the bass for $name', (device) => {
+    const draft = measuredWith(createDraft(), device)
+    expect(correctionRange(draft)).toEqual({ minHz: 20, maxHz: 350 })
+    const chosen = { ...draft, correction: { ...draft.correction, fullRange: true } }
+    expect(correctionRange(chosen).maxHz).toBe(10_000)
+    const withFile = { ...draft, micId: 'imported', importedMic: UMIK }
+    expect(correctionRange(withFile).maxHz).toBe(10_000)
+  })
+
+  it('is full for an unknown USB microphone', () => {
+    expect(correctionRange(measuredWith(createDraft(), unknown)).maxHz).toBe(10_000)
+  })
+
+  it('stays the bass when another input takes over after a spot', () => {
+    const draft = measuredWith(createDraft(), laptop)
+    const points = draft.points.map((point, index) => ({ ...point, captured: index === 0 }))
+    const taken = measuredWith({ ...draft, points }, unknown)
+    expect(correctionRange(taken).maxHz).toBe(350)
   })
 })
 

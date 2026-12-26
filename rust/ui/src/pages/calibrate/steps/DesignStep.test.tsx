@@ -83,7 +83,9 @@ describe('DesignStep', () => {
       'Phone mic without a calibration file: correction stays in the bass.',
     )
     expect(
-      screen.getByText('Phone mics vary above 350 Hz. Full range can make the sound worse.'),
+      screen.getByText(
+        'Phone, laptop and headset mics vary above 350 Hz. Full range can make the sound worse.',
+      ),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('checkbox', { name: 'Use full range' }))
@@ -94,7 +96,7 @@ describe('DesignStep', () => {
       </AppearanceProvider>,
     )
     expect(screen.getByTestId('strength-range')).toHaveTextContent(
-      'Without a calibration file, correction covers 20 Hz–10 kHz.',
+      'Correction covers 20 Hz–10 kHz. Without a calibration file the treble can be wrong.',
     )
   })
 
@@ -110,7 +112,22 @@ describe('DesignStep', () => {
     })
     renderStep(engine)
     expect(screen.getByTestId('strength-range')).toHaveTextContent(
-      'A phone without a calibration file measured some spots: correction stays in the bass.',
+      'A mic without a calibration file measured some spots: correction stays in the bass.',
+    )
+    expect(screen.getByRole('checkbox', { name: 'Use full range' })).not.toBeChecked()
+  })
+
+  it('stays in the bass for a built-in mic without a file, with the same switch', () => {
+    const base = createDraft()
+    const engine = createMockSurveyEngine({
+      persist: false,
+      initialDraft: createDraft({
+        setup: { ...base.setup, inputUid: 'laptop', bassInputs: ['laptop'] },
+      }),
+    })
+    renderStep(engine)
+    expect(screen.getByTestId('strength-range')).toHaveTextContent(
+      'Not a measurement mic, and no calibration file: correction stays in the bass.',
     )
     expect(screen.getByRole('checkbox', { name: 'Use full range' })).not.toBeChecked()
   })
