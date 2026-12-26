@@ -3397,6 +3397,7 @@ dependencies = [
  "nf-remote-proto",
  "nf-remote-server",
  "nf-room",
+ "nf-sync",
  "nf-target",
  "nf-test-support",
  "nf-windows-effect",

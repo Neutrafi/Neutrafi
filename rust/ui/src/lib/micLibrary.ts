@@ -1,11 +1,17 @@
+import { call, subscribe } from './api'
+import { isTauri } from './shell'
+
 /**
- * The microphone calibration library: imported files live in `localStorage`
- * so every screen (Microphones, the survey, the hub) sees the same list and
- * the raw file text can be re-imported without picking the file again.
+ * The microphone calibration library, the same for every screen (Microphones,
+ * the survey, the hub). It keeps the raw file text, so a file can be used again
+ * without picking it again.
+ *
+ * The desktop app keeps the files on disk and this module holds a copy, so the
+ * screens read it at once and see each change at once. The browser preview keeps
+ * them in `localStorage`, where older versions of the app had them too.
  */
 
 export interface SavedMic {
-  /** `${model}-${Date.now()}` */
   id: string
   model: string
   serial: string | null
@@ -27,9 +33,15 @@ export interface SavedMic {
 export interface MicLibrary {
   mics: SavedMic[]
   defaultId: string | null
+  /** Names of the files on disk that could not be read. */
+  unreadable?: string[]
 }
 
 export const MIC_LIBRARY_KEY = 'neutrafi.mics.v1'
+export const MIC_BY_DEVICE_KEY = 'neutrafi.micByDevice.v1'
+
+/** The copy of what the app has on disk; null before its first answer. */
+let held: (MicLibrary & { byInput: Record<string, string> }) | null = null
 
 /** First line of every file `room_phone_transfer` writes. */
 export const PHONE_FILE_HEADER = '* Neutrafi phone mic calibration'
@@ -49,8 +61,12 @@ function isSavedMic(value: unknown): value is SavedMic {
   )
 }
 
-/** Never throws: a disabled or corrupt store reads as an empty library. */
 export function loadMicLibrary(): MicLibrary {
+  return held ?? browserLibrary()
+}
+
+/** Never throws: a disabled or corrupt store reads as an empty library. */
+function browserLibrary(): MicLibrary {
   try {
     const raw = window.localStorage.getItem(MIC_LIBRARY_KEY)
     const parsed = raw ? (JSON.parse(raw) as Partial<MicLibrary>) : null
@@ -68,8 +84,14 @@ export function loadMicLibrary(): MicLibrary {
   }
 }
 
-/** Never throws: a full store must not break the screen that saves to it. */
+/** Shows the library to every screen. Never throws: a full store breaks no screen. */
 export function saveMicLibrary(library: MicLibrary): void {
+  if (isTauri) held = { byInput: loadMicByDevice(), ...held, ...library }
+  else saveInBrowser(library)
+  window.dispatchEvent(new Event('neutrafi:mics-changed'))
+}
+
+function saveInBrowser(library: MicLibrary): void {
   try {
     window.localStorage.setItem(MIC_LIBRARY_KEY, JSON.stringify(library))
   } catch {
@@ -77,53 +99,92 @@ export function saveMicLibrary(library: MicLibrary): void {
   }
 }
 
-function notifyChanged(): void {
-  try {
-    window.dispatchEvent(new Event('neutrafi:mics-changed'))
-  } catch {
-    /* ignore */
+let queue: Promise<void> = Promise.resolve()
+let queued = 0
+
+/**
+ * The app runs commands side by side, so each one here waits for the one before.
+ * The app itself tells the person of a failed change, and the list that follows
+ * takes it back.
+ */
+function inOrder(work: () => Promise<unknown>): void {
+  if (!isTauri) return
+  queued += 1
+  const done = () => {
+    queued -= 1
   }
+  queue = queue.then(work).then(done, done)
+}
+
+function refresh(): void {
+  inOrder(async () => {
+    const list = await call<NonNullable<typeof held>>('mics_list')
+    // A change that waits is on the screen already, and a new list follows it.
+    if (queued > 1) return
+    const isHere = (id: string) => list.mics.some((mic) => mic.id === id)
+    const left = browserLibrary().mics.filter((mic) => !isHere(mic.id))
+    saveMicLibrary({ ...list, mics: [...list.mics, ...left] })
+  })
+}
+
+/** Moves what an older version kept in the browser; what cannot be written stays there. */
+async function moveToDisk(): Promise<void> {
+  const old = browserLibrary()
+  if (old.mics.length === 0) return
+  const byInput = browserMicByDevice()
+  const left = await call<string[]>('mics_import', { old: { ...old, byInput } })
+  const mics = old.mics.filter((mic) => left.includes(mic.id))
+  if (mics.length > 0) return saveInBrowser({ ...old, mics })
+  window.localStorage.removeItem(MIC_LIBRARY_KEY)
+  window.localStorage.removeItem(MIC_BY_DEVICE_KEY)
+}
+
+/** The main window calls this once. Returns how to stop. */
+export function startMicLibrary(): () => void {
+  inOrder(moveToDisk)
+  refresh()
+  const listening = subscribe('mics://changed', refresh)
+  return () => void listening.then((stop) => stop())
 }
 
 /** Appends the mic, makes it default, saves and returns the new library. */
 export function addMic(mic: Omit<SavedMic, 'id' | 'addedAt'>): MicLibrary {
   const library = loadMicLibrary()
   const existing = library.mics.find((item) => item.calibrationText === mic.calibrationText)
-  if (existing) {
-    const next: MicLibrary = { mics: library.mics, defaultId: existing.id }
-    saveMicLibrary(next)
-    notifyChanged()
-    return next
-  }
+  if (existing) return setDefaultMic(existing.id)
   const saved: SavedMic = {
     ...mic,
-    id: `${mic.model}-${Date.now()}`,
+    id: `mic-${crypto.randomUUID()}`,
     addedAt: new Date().toISOString(),
   }
-  const next: MicLibrary = { mics: [...library.mics, saved], defaultId: saved.id }
-  saveMicLibrary(next)
-  notifyChanged()
-  return next
+  saveMicLibrary({ ...library, mics: [...library.mics, saved] })
+  inOrder(() => call('mics_save', { mic: saved }))
+  return setDefaultMic(saved.id)
 }
 
 /** Removes the mic; a removed default falls to the first remaining mic. */
 export function removeMic(id: string): MicLibrary {
   const library = loadMicLibrary()
+  const old = browserLibrary()
   const mics = library.mics.filter((mic) => mic.id !== id)
   const defaultId =
     library.defaultId === id || !mics.some((mic) => mic.id === library.defaultId)
       ? (mics[0]?.id ?? null)
       : library.defaultId
-  const next: MicLibrary = { mics, defaultId }
+  const next: MicLibrary = { ...library, mics, defaultId }
   saveMicLibrary(next)
-  notifyChanged()
+  if (isTauri && old.mics.some((mic) => mic.id === id)) {
+    saveInBrowser({ ...old, mics: old.mics.filter((mic) => mic.id !== id) })
+  } else {
+    inOrder(() => call('mics_delete', { id }))
+  }
   return next
 }
 
 export function setDefaultMic(id: string | null): MicLibrary {
   const library = loadMicLibrary()
   const next: MicLibrary = {
-    mics: library.mics,
+    ...library,
     defaultId:
       id === null
         ? null
@@ -132,8 +193,46 @@ export function setDefaultMic(id: string | null): MicLibrary {
           : (library.mics[0]?.id ?? null),
   }
   saveMicLibrary(next)
-  notifyChanged()
+  inOrder(() => call('mics_set_default', { id: next.defaultId }))
   return next
+}
+
+/** Which file belongs to which input of this computer. */
+export function loadMicByDevice(): Record<string, string> {
+  return { ...(held?.byInput ?? browserMicByDevice()) }
+}
+
+/** Never throws: a disabled or corrupt store reads as no memory. */
+function browserMicByDevice(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(MIC_BY_DEVICE_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      ),
+    )
+  } catch {
+    return {}
+  }
+}
+
+/** Remember the user's "Which mic?" answer for an input; `null` forgets it. */
+export function rememberMicForDevice(deviceUid: string, micId: string | null): void {
+  const byInput = loadMicByDevice()
+  if (micId) byInput[deviceUid] = micId
+  else delete byInput[deviceUid]
+  if (isTauri) {
+    held = { ...loadMicLibrary(), byInput }
+    inOrder(() => call('mics_remember_input', { input: deviceUid, id: micId }))
+    return
+  }
+  try {
+    window.localStorage.setItem(MIC_BY_DEVICE_KEY, JSON.stringify(byInput))
+  } catch {
+    /* a disabled store never breaks the setup step */
+  }
 }
 
 export function defaultMic(library?: MicLibrary): SavedMic | null {

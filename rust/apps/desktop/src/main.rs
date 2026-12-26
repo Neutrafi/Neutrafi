@@ -33,6 +33,7 @@ mod local_ipc;
 mod logging;
 mod measure_commands;
 mod media_keys;
+mod mic_library;
 mod name_match;
 mod osd;
 mod output_fallback;
@@ -250,6 +251,7 @@ fn run_gui(hidden: bool) {
             app.manage(eq_library_commands::EqLibraryStore::new(
                 app.path().app_data_dir()?.join("eq-library"),
             ));
+            app.manage(mic_library::MicStore::new(&data_dir));
 
             let control_handler =
                 Arc::new(control_actions::DesktopControl::new(app.handle().clone()));
@@ -533,6 +535,12 @@ fn run_gui(hidden: bool) {
             eq_library_commands::eq_export,
             eq_library_commands::eq_export_file,
             eq_library_commands::target_export_file,
+            mic_library::mics_list,
+            mic_library::mics_save,
+            mic_library::mics_delete,
+            mic_library::mics_set_default,
+            mic_library::mics_remember_input,
+            mic_library::mics_import,
             ui_errors::log_ui_error,
             updates::update_status,
             updates::update_check,

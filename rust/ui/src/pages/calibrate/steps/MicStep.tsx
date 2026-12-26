@@ -4,13 +4,8 @@ import type { StepProps } from './shared'
 import { calibrationFileFor, rememberMicForDevice } from '@/lib/deviceHints'
 import { micFileErrorCopy } from '@/lib/measureApi'
 import { readTextFile } from '@/lib/micFile'
-import {
-  addMic,
-  loadMicLibrary,
-  savedMicFor,
-  type MicLibrary,
-  type SavedMic,
-} from '@/lib/micLibrary'
+import { useMicLibrary } from '@/hooks/useMicLibrary'
+import { addMic, savedMicFor, type MicLibrary, type SavedMic } from '@/lib/micLibrary'
 import { roomMicImport } from '@/lib/roomApi'
 import { importedMicFrom } from '@/lib/roomApiSurvey'
 
@@ -42,18 +37,12 @@ export interface MicImport {
 
 /** `auto` starts a survey without a file from the saved one that belongs to its mic. */
 export function useMicImport(state: SurveyState, engine: SurveyEngine, auto = true): MicImport {
-  const [library, setLibrary] = useState(loadMicLibrary)
+  const library = useMicLibrary()
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const chooseRef = useRef<((mic: SavedMic) => void) | undefined>(undefined)
   const autoImported = useRef(false)
-
-  useEffect(() => {
-    const refresh = () => setLibrary(loadMicLibrary())
-    window.addEventListener('neutrafi:mics-changed', refresh)
-    return () => window.removeEventListener('neutrafi:mics-changed', refresh)
-  }, [])
 
   /** One path for a picked file and for a saved mic, so both keep the same state. */
   const importText = useCallback(
@@ -119,7 +108,6 @@ export function useMicImport(state: SurveyState, engine: SurveyEngine, auto = tr
       calibrationText: text,
       sensitivityDb: null,
     })
-    setLibrary(next)
     const saved = savedMicFor(next, { fileName: info.fileName, calibrationText: text })
     if (!saved) return
     if (choose) choose(saved)

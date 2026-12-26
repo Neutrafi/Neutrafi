@@ -17,6 +17,12 @@ const EXEMPT: Record<string, string> = {
   tray_close_notice_seen: 'desktop tray notice; the browser preview has no tray',
   tray_close_notice_accept: 'desktop tray notice; the browser preview has no tray',
   tray_shows_icon: 'desktop tray; the browser preview has none',
+  mics_list: 'files on disk; the browser preview keeps them in localStorage',
+  mics_save: 'files on disk; the browser preview keeps them in localStorage',
+  mics_delete: 'files on disk; the browser preview keeps them in localStorage',
+  mics_set_default: 'files on disk; the browser preview keeps them in localStorage',
+  mics_remember_input: 'files on disk; the browser preview keeps them in localStorage',
+  mics_import: 'files on disk; the browser preview keeps them in localStorage',
 }
 
 /** Command names in `generate_handler![...]`, last path segment only. */

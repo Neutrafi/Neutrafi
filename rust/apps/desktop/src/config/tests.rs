@@ -7,11 +7,11 @@ use std::sync::mpsc;
 pub(crate) static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) struct TempDir {
-    pub(super) path: PathBuf,
+    pub(crate) path: PathBuf,
 }
 
 impl TempDir {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .expect("clock")

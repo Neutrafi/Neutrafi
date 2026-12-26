@@ -11,14 +11,17 @@ import {
   type MicOrientation,
   type MicParseError,
 } from '@/lib/micFile'
-import { addMic, loadMicLibrary, removeMic, setDefaultMic, type SavedMic } from '@/lib/micLibrary'
+import { addMic, removeMic, setDefaultMic, type SavedMic } from '@/lib/micLibrary'
 import { micCalibrationFromSummary, roomMicImport } from '@/lib/roomApi'
 import { ApiError, isTauri } from '@/lib/api'
+import { unreadableNote } from '@/lib/utils'
+import { useMicLibrary } from '@/hooks/useMicLibrary'
 
 const ORIENTATIONS: ReadonlyArray<MicOrientation> = [0, 30, 90]
 
 export function MicrophonePage({ onBack }: { onBack: () => void }) {
-  const [library, setLibrary] = useState(loadMicLibrary)
+  const library = useMicLibrary()
+  const unreadable = library.unreadable ?? []
   const [calibration, setCalibration] = useState<MicCalibration | null>(null)
   const [rawText, setRawText] = useState('')
   const [sha256, setSha256] = useState<string | null>(null)
@@ -32,7 +35,7 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
   const listTitleRef = useRef<HTMLHeadingElement>(null)
 
   const deleteMic = (mic: SavedMic) => {
-    setLibrary(removeMic(mic.id))
+    removeMic(mic.id)
     setDeleting(null)
     // The bin button goes away with the file.
     listTitleRef.current?.focus()
@@ -102,19 +105,17 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
 
   const save = () => {
     if (!calibration) return
-    setLibrary(
-      addMic({
-        model: calibration.model,
-        serial: calibration.serial,
-        orientation,
-        sensitivityDb: calibration.sensitivityDb,
-        range: calibration.rangeLabel,
-        points: calibration.pointCount,
-        fileName: calibration.fileName,
-        calibrationText: rawText,
-        sha256: sha256 ?? undefined,
-      }),
-    )
+    addMic({
+      model: calibration.model,
+      serial: calibration.serial,
+      orientation,
+      sensitivityDb: calibration.sensitivityDb,
+      range: calibration.rangeLabel,
+      points: calibration.pointCount,
+      fileName: calibration.fileName,
+      calibrationText: rawText,
+      sha256: sha256 ?? undefined,
+    })
     setCalibration(null)
     setFileName('')
     setRawText('')
@@ -374,7 +375,7 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
                 <Button
                   variant="secondary"
                   size="xs"
-                  onClick={() => setLibrary(setDefaultMic(mic.id))}
+                  onClick={() => setDefaultMic(mic.id)}
                   disabled={isDefault}
                 >
                   {isDefault ? 'Default' : 'Use by default'}
@@ -391,6 +392,11 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
             )
           })}
         </ul>
+        {unreadable.length > 0 && (
+          <p className="mt-2 text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
+            {unreadableNote(unreadable.length, 'microphone file')} {unreadable.join(', ')}
+          </p>
+        )}
         <p className="mt-2 text-[11px] leading-4 text-[var(--nf-color-text-tertiary)]">
           Only one default at a time. Saved profiles keep their own microphone hash, so switching
           the default does not rewrite them.
