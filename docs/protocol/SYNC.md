@@ -114,7 +114,7 @@ The payload is UTF-8 JSON:
 * A reader that meets a higher `format`, an unknown `kind`, an unknown `settings`
   id, a part that the table does not list, or a part with a schema version newer
   than its own MUST NOT apply or replace the document. It tells the person that a
-  newer Neutrafi saved it.
+  newer Neutrafi saved it. A part without a schema version counts as version 1.
 * A local id is a file name on other computers: 1 to 64 ASCII letters, digits,
   `-` and `_`. A reader MUST refuse any other one.
 * Every part passes the same validation as an import of that file. A document
@@ -128,8 +128,38 @@ The payload is UTF-8 JSON:
 | `settings` | `appearance`, `reminders`, `hud`, `apps-<os>`, `shortcuts-<os>` | `settings.json`. `<os>` is `macos`, `windows` or `linux` |
 | `computer` | Random id of this installation | `computer.json`: name, system, app version, `device_id`, and for each output its name and sound |
 
+`profile.json`, `room/profile.json`, `room/design-input.json`, `eq.json` and
+`microphone.json` are the files of the app. Every client writes the same text for
+the same content.
+
+`settings.json` holds the keys of one section of `config.toml` with their names
+there: `[appearance]`, `[hud]`, `[apps]`, `[shortcuts]`, and for `reminders` only
+`reminder_months` of `[general]`. A key that a reader does not know is one of a
+newer Neutrafi.
+
 A computer writes only its own `computer` document. The others offer the sounds
-in it for outputs with the same name.
+in it, the one of an output with the same name first. `outputs` is by the id that
+the output has on that computer. `correction` is the id of a profile and
+`eq_entry` the id of a library EQ, or `null`; `target` and `eq` are written as in
+`profile.json` and `eq.json`:
+
+```json
+{
+  "name": "Studio PC",
+  "system": "windows",
+  "app_version": "0.1.0",
+  "device_id": "4f0c…",
+  "outputs": {
+    "usb-dac": {
+      "name": "Topping E30",
+      "correction": "room-studio-room",
+      "eq_entry": null,
+      "target": { … },
+      "eq": { … }
+    }
+  }
+}
+```
 
 **Never synced:** volume and mute, routes, groups, output priority, sample rate
 and bit depth, impulse responses and recordings, paired phones, permissions,
