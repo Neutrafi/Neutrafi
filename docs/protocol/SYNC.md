@@ -94,6 +94,7 @@ The payload is UTF-8 JSON:
   "saved_at_ms": 1798286000000,
   "saved_by": "MacBook Air",
   "deleted": false,
+  "seen": { "9f3c21d07be4a856": 12 },
   "parts": { "profile.json": "{…}", "room/profile.json": "{…}" }
 }
 ```
@@ -102,6 +103,12 @@ The payload is UTF-8 JSON:
 * `parts` maps a part name to text. A deletion has `"deleted": true` and no
   parts; it keeps `name` for the list of deleted items.
 * `saved_at_ms` and `saved_by` are for display. No rule depends on a clock.
+* `seen` says which writes this content takes into account: for each writer the
+  number of its newest one, this write included. A writer is what a client
+  remembers for one `key_id` (section 7); it has 8 random bytes as a name, in
+  hex, and numbers its writes with a counter that never goes back. A content
+  *covers* another one if none of its numbers is lower and none is missing. A
+  payload in an account MUST have it; one in a backup file has none.
 * A reader that meets a higher `format`, an unknown `kind`, or a part with a
   schema version newer than its own MUST NOT apply or replace the document. It
   tells the person that a newer Neutrafi saved it.
@@ -302,8 +309,25 @@ passwords a minute for a name.
 ## 7. What a client does
 
 For each document the client remembers the server version it last read or wrote,
-and a hash of its own content right after that. *Changed here* means that the
-hash differs now. *Changed there* means that the server version differs.
+with its `saved_at` and `seen`, and a hash of its own content right after that.
+*Changed here* means that the hash differs now.
+
+If `version` or `saved_at` differ, the client reads the document and compares
+`seen` with what it remembers:
+
+* the same: not changed there;
+* theirs covers ours: *changed there*;
+* ours covers theirs: *older than before*;
+* neither: *changed there*, and what is here counts as changed too.
+
+The version alone cannot tell this. A server that was restored from a backup
+gives the same versions out again, so another content can have the version that
+this client remembers, or a higher one, and be made without knowing ours.
+
+A write covers everything it replaces: its `seen` is the higher number of both
+sides for each writer, plus its own. The client saves the number and the hash
+before it sends a write. If the answer is lost and the account then covers that
+number, the write arrived and is not a change of another computer.
 
 | Here | There | Result |
 |---|---|---|
