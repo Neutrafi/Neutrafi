@@ -197,9 +197,12 @@ fn footer_draws_the_format_line_the_status_and_the_latency() {
     let texts = drawn_texts(760.0, 40.0, |ui| {
         draw_footer(ui, &state, &snapshot, false, &theme);
     });
-    assert!(texts
-        .iter()
-        .any(|text| text == "CLAP \u{00B7} VST3 \u{00B7} AU"));
+    let formats = if cfg!(target_os = "macos") {
+        "CLAP \u{00B7} VST3 \u{00B7} AU"
+    } else {
+        "CLAP"
+    };
+    assert!(texts.iter().any(|text| text == formats));
     assert!(texts
         .iter()
         .any(|text| text == "44.1 kHz \u{00B7} AGPL-3.0 \u{00B7} local only"));
