@@ -29,6 +29,17 @@ fn counts_what_the_person_changed_since_the_last_sync() {
 }
 
 #[test]
+fn an_account_with_something_in_it_is_met_after_the_answer_of_the_person() {
+    let ([mut mac, mut pc], _) = super::computers(["Mac", "PC"]);
+    mac.sync();
+    assert!(mac.engine().has_met(), "the account was empty");
+    pc.preview();
+    assert!(!pc.engine().has_met());
+    pc.choose(true, true);
+    assert!(pc.engine().has_met());
+}
+
+#[test]
 fn a_deleted_document_can_be_brought_back() {
     let ([mut mac, mut pc], cloud) = in_sync();
     let id = |doc| mac.engine().id_of(&doc);
