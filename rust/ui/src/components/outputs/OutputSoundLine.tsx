@@ -7,6 +7,7 @@ import { useOutputView } from '@/hooks/useOutputView'
 import { unsavedDraft } from '@/lib/eqLibrary'
 import { correctionLabel, eqLabel, targetLabel, type OutputEntry } from '@/lib/outputView'
 import { copyOutputSound } from '@/lib/soundsApi'
+import { syncTakeOutputSounds, type OutputOffer } from '@/lib/syncApi'
 import { navigateTo } from '@/onboarding/navigation'
 import type { ProfileSummary } from '@/types'
 import { messageOf } from '@/lib/utils'
@@ -16,11 +17,14 @@ export function OutputSoundLine({
   id,
   profiles,
   library,
+  offers = [],
   onNotice,
 }: {
   id: string
   profiles: ReadonlyArray<ProfileSummary>
   library: Pick<ReturnType<typeof useEqLibrary>, 'entries' | 'save'>
+  /** Sounds that other computers, or a restored backup, have for this output. */
+  offers?: OutputOffer['offers']
   onNotice: (message: string) => void
 }) {
   const { outputs, view, adopt } = useOutputView()
@@ -42,6 +46,19 @@ export function OutputSoundLine({
       )
     } catch (error) {
       onNotice(`Could not copy from ${source.name}: ${messageOf(error)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** The app keeps an unsaved EQ of this output in the library by itself here. */
+  const takeOffer = async (offer: OutputOffer['offers'][number]) => {
+    setBusy(true)
+    try {
+      await syncTakeOutputSounds([{ outputId: output.id, offerId: offer.id }])
+      onNotice(`${output.name} now has the sound of ${offer.outputName} on ${offer.computer}.`)
+    } catch (error) {
+      onNotice(`Could not copy from ${offer.computer}: ${messageOf(error)}`)
     } finally {
       setBusy(false)
     }
@@ -81,16 +98,26 @@ export function OutputSoundLine({
         >
           Edit sound
         </Button>
-        {others.length > 0 && (
+        {others.length + offers.length > 0 && (
           <MenuButton
-            label={`Copy from another output: target and EQ for ${output.name}`}
+            label={
+              offers.length > 0
+                ? `Copy from another output or computer: sound for ${output.name}`
+                : `Copy from another output: target and EQ for ${output.name}`
+            }
             align="left"
             variant="ghost"
             disabled={busy}
-            items={others.map((source) => ({
-              label: source.name,
-              onSelect: () => void copyFrom(source),
-            }))}
+            items={[
+              ...others.map((source) => ({
+                label: source.name,
+                onSelect: () => void copyFrom(source),
+              })),
+              ...offers.map((offer) => ({
+                label: `${offer.outputName} on ${offer.computer}`,
+                onSelect: () => void takeOffer(offer),
+              })),
+            ]}
           >
             Copy from…
           </MenuButton>
