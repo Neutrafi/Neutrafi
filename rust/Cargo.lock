@@ -3539,6 +3539,8 @@ version = "0.1.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
+ "nf-test-support",
+ "proptest",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

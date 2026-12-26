@@ -109,4 +109,5 @@ fn secrets_have_no_debug_output() {
     <crate::join::NewComputerConfirmed as NoDebug<_>>::check();
     <crate::join::OtherComputer as NoDebug<_>>::check();
     <crate::join::OtherComputerNumber as NoDebug<_>>::check();
+    <crate::payload::Payload as NoDebug<_>>::check();
 }
