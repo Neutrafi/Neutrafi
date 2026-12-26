@@ -104,6 +104,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - When the left and right speakers are swapped, the phone shows Swap channels, so you do not have to go back to the computer.
 - The phone has Stop test and Stop sweep while a sound plays. The spot is not measured, the phone stays in the survey, and you can measure the spot again.
 - Share phone log is on the Pair screen too, for a phone that cannot pair.
+- Neutrafi says when saved sound or output settings are damaged, and when settings cannot be saved, for example on a full disk.
+- Manage profiles, the EQ library and `neutrafi profile list` say how many saved files could not be read.
 
 ### Changed
 
@@ -223,6 +225,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The plugin editor says to turn the plugin off before an export, and the guide explains why and how.
 - A new plugin instance says "No Profile selected" instead of showing a flat curve that looks like a correction.
 - A Profile made at another sample rate is no longer shown as a fault in the plugin. The plugin fits it to the project, and says so.
+- Apply APO, a file for the device check and `neutrafi tools apo-to-json` refuse a preamp past ±24 dB and name the line. Before, they used ±24 dB without a word.
+- `neutrafi --help` says how to open the app and describes every argument.
+- `neutrafi tools ... --json` prints a failure as JSON too.
+- `neutrafi status` shows no sample rate or latency for an engine that is stopped.
 
 ### Fixed
 
@@ -655,3 +661,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - In a narrow plugin window the switch says "Neutrafi on" or "Neutrafi off", and two notices show when the window is high enough.
 - On macOS, the Mac can go to sleep by itself again while Neutrafi is on: after a minute without input and without a playing app, Neutrafi lets it. It goes on when an app plays or you are back. A playing group still keeps the Mac awake.
 - The plugin window names only the plugin formats that exist on your system.
+- On macOS, an output without its own volume control no longer plays at full level after a restart with Neutrafi off and the volume below 100 %.
+- With Neutrafi off, audio also starts when you change to an output that needs Neutrafi for its volume or route.
+- The Outputs page works when its settings cannot be written, and a new output gets its own sound.
+- The volume says that the outputs cannot be read, instead of blaming the output.
+- On Linux, errors of the sound server say what to do.
+- On Linux, a room measurement no longer waits for ever when PipeWire hangs.
+- On Windows, one output with a broken settings file no longer blocks the measurement of the others.
+- Comments and unknown keys inside the lists of `config.toml` stay when the app adds, removes or moves an entry.
+- The EQ import lists a preamp past ±24 dB as changed, not as skipped.
+- Many error messages say what happened and what to do next.
