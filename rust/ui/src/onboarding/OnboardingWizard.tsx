@@ -7,8 +7,6 @@ import {
   hostRequestMicrophone,
   isHostSimulated,
   SOUND_UNAVAILABLE,
-  NO_MIC_PROMPT_LINUX,
-  NO_SYSTEM_AUDIO_PROMPT_LINUX,
   WINDOWS_MIC_PRIVACY,
   permissionLabel,
   type HostPermissions,
@@ -63,10 +61,13 @@ export function OnboardingWizard() {
   const [choice, setChoice] = useState<CorrectionChoice>('measure')
   const host = useHostPermissions()
   const { status: keys } = useMediaKeysStatus()
+  // Linux asks for no permission, so it has nothing to allow.
   // The volume-keys step is only for macOS, which asks for a permission.
   // Granted access only changes its text, so the step list never shifts mid-wizard.
   const steps = STEPS.filter(
-    (name) => name !== 'Volume keys' || resumed || host?.platform === 'macos',
+    (name) =>
+      (name !== 'Permissions' || host?.platform !== 'linux') &&
+      (name !== 'Volume keys' || resumed || host?.platform === 'macos'),
   )
   const current = steps[step]
   const canMeasure = host?.roomMeasurement !== false
@@ -125,7 +126,7 @@ export function OnboardingWizard() {
     <AccessibleDialog
       title={TITLES[current]}
       eyebrow={`Step ${step + 1} of ${steps.length} · ${current}`}
-      description="Everything stays on this computer. You can change any of this later in Settings."
+      description="Everything stays on this computer. You can change all of this later."
       onClose={skipAll}
       closeLabel="Skip setup"
       closeOnOutsideClick={false}
@@ -221,7 +222,7 @@ function OutputStep() {
       {devices?.length === 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <p className="mr-auto text-[12px]">
-            No connected output found. Plug one in, then reopen.
+            No connected output found. Plug one in, then press Scan again.
           </p>
           <Button variant="secondary" size="sm" disabled={scanning} onClick={scan}>
             Scan again
@@ -319,11 +320,9 @@ function PermissionsStep() {
               data-testid="wizard-mic-status"
             >
               {perms
-                ? perms.platform === 'linux'
-                  ? NO_MIC_PROMPT_LINUX
-                  : perms.platform === 'windows'
-                    ? `${permissionLabel(perms.microphone)} · ${WINDOWS_MIC_PRIVACY}`
-                    : permissionLabel(perms.microphone)
+                ? perms.platform === 'windows'
+                  ? `${permissionLabel(perms.microphone)} · ${WINDOWS_MIC_PRIVACY}`
+                  : permissionLabel(perms.microphone)
                 : 'Checking…'}
             </p>
           </div>
@@ -350,11 +349,9 @@ function PermissionsStep() {
             <p className="text-[11px] text-[var(--nf-color-text-secondary)]">
               {perms?.liveCorrection === false
                 ? SOUND_UNAVAILABLE
-                : perms?.platform === 'linux'
-                  ? NO_SYSTEM_AUDIO_PROMPT_LINUX
-                  : perms?.platform === 'windows'
-                    ? 'Windows loads the Neutrafi effect in its audio service. There is no system audio permission prompt.'
-                    : 'Your system asks when Neutrafi first starts correcting, right after this setup. It cannot be checked before that.'}
+                : perms?.platform === 'windows'
+                  ? 'Windows loads the Neutrafi effect in its audio service. There is no system audio permission prompt.'
+                  : 'Your system asks when Neutrafi first starts correcting, right after this setup. It cannot be checked before that.'}
             </p>
           </div>
           {perms?.canOpenSettings && perms?.platform !== 'windows' && (

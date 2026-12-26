@@ -50,9 +50,11 @@ describe('audio starts by itself only after setup explained it', () => {
 
   it('on Linux, which asks nothing, audio may start once setup is over', async () => {
     window.history.replaceState({}, '', '/?platform=linux')
-    const user = await toPermissions()
+    render(<OnboardingHost />)
+    openWizard()
+    await screen.findByTestId('onboarding-wizard')
     expect(explained).not.toHaveBeenCalled()
-    await user.click(screen.getByTestId('wizard-skip'))
+    await userEvent.click(screen.getByTestId('wizard-skip'))
     await waitFor(() => expect(explained).toHaveBeenCalledTimes(1))
   })
 })

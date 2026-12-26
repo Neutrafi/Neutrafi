@@ -131,18 +131,13 @@ describe('onboarding', () => {
     status.mockRestore()
   })
 
-  it('on Linux the wizard offers room measurement and says there is no microphone prompt', async () => {
+  it('on Linux the wizard has no permission step and offers room measurement', async () => {
     window.history.replaceState({}, '', '/?platform=linux')
     const user = userEvent.setup()
     render(<OnboardingHost />)
     openWizard()
     await user.click(await screen.findByRole('radio', { name: /Main Output/ }))
-    await user.click(screen.getByTestId('wizard-next'))
-    expect(await screen.findByTestId('wizard-step-permissions')).toBeInTheDocument()
-    expect(screen.getByTestId('wizard-step-permissions')).toHaveTextContent(
-      'Linux does not ask for microphone access.',
-    )
-    expect(screen.queryByRole('button', { name: 'Allow microphone' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Step 1 of 3/)).toBeInTheDocument()
     await user.click(screen.getByTestId('wizard-next'))
     await screen.findByTestId('wizard-step-correction')
     const choices = screen.getAllByRole('radio')
