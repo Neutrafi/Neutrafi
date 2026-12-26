@@ -72,7 +72,10 @@ function Confirm({
   )
 }
 
-export function SignOutDialog({ unsynced, onClose }: { unsynced: number; onClose: () => void }) {
+export function SignOutDialog({ state, onClose }: { state: SyncState; onClose: () => void }) {
+  const { phase, unsynced } = state
+  const word = computerWord(useHostPermissions()?.platform)
+  const away = phase.kind === 'on' && ['offline', 'server_unreachable'].includes(phase.status.kind)
   return (
     <Confirm
       title="Sign out on this computer?"
@@ -92,6 +95,12 @@ export function SignOutDialog({ unsynced, onClose }: { unsynced: number; onClose
             ? '1 change has not been synced yet. It stays here.'
             : `${unsynced} changes have not been synced yet. They stay here.`}
         </p>
+      )}
+      {away && (
+        <Text>
+          The server cannot hear of it now and keeps this {word} in its list. Sign it out there from
+          another computer.
+        </Text>
       )}
     </Confirm>
   )

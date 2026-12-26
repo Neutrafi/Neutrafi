@@ -117,11 +117,19 @@ describe('Settings › Sync, on', () => {
     await user.click(await button('Sign out'))
     const dialog = await screen.findByRole('dialog', { name: 'Sign out on this computer?' })
     expect(dialog).toHaveTextContent('2 changes have not been synced yet.')
+    expect(dialog).not.toHaveTextContent('The server cannot hear of it now')
     commands.fail('sync_sign_out', 'Could not sign out.')
     await user.click(within(dialog).getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out.')
     await user.click(within(dialog).getByRole('button', { name: 'Sign out' }))
     expect(await button('Use your own server…')).toBeInTheDocument()
+  })
+
+  it('says that a server that is away keeps this computer in its list', async () => {
+    const { user } = await openSyncSettings('unreachable')
+    await user.click(await button('Sign out'))
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out on this computer?' })
+    expect(dialog).toHaveTextContent('The server cannot hear of it now')
   })
 
   it('shows what could not sync', async () => {

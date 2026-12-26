@@ -246,9 +246,7 @@ export function AccountCard({ state }: { state: SyncState }) {
           </Row>
         </>
       )}
-      {leaving === 'sign_out' && (
-        <SignOutDialog unsynced={state.unsynced} onClose={() => setLeaving(null)} />
-      )}
+      {leaving === 'sign_out' && <SignOutDialog state={state} onClose={() => setLeaving(null)} />}
       {leaving === 'delete' && (
         <DeleteAccountDialog state={state} onClose={() => setLeaving(null)} />
       )}
