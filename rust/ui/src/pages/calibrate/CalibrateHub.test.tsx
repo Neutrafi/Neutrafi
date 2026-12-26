@@ -46,6 +46,7 @@ describe('Calibrate start', () => {
     ).toBeInTheDocument()
 
     const card = screen.getByTestId('hub-room')
+    expect(document.querySelectorAll('#hub-room-title')).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Calibrate speakers' })).toBeInTheDocument()
     expect(card).toHaveTextContent(
       'Hold the mic at each speaker, set your level, then measure a few spots around your seat.',

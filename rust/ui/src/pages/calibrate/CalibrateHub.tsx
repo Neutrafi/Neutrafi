@@ -209,10 +209,7 @@ export function CalibrateHub({
                 >
                   <Speaker className="h-5 w-5" />
                 </span>
-                <h2
-                  id="hub-room-title"
-                  className="mt-4 text-[24px] font-semibold leading-8 tracking-[-0.02em]"
-                >
+                <h2 className="mt-4 text-[24px] font-semibold leading-8 tracking-[-0.02em]">
                   Calibrate speakers
                 </h2>
                 <p className="mt-2 max-w-[560px] text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">
