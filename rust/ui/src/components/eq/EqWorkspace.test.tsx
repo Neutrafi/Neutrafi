@@ -5,7 +5,7 @@ import { EqWorkspace, type EqWorkspaceProps } from './EqWorkspace'
 import { AppearanceProvider } from '@/components/AppearanceProvider'
 import * as api from '@/lib/api'
 import { defaultBand, defaultSettings, defaultUiState } from '@/lib/eq'
-import type { EqLibraryEntry, GlobalEq } from '@/types'
+import type { EqImport, EqLibraryEntry, GlobalEq } from '@/types'
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
@@ -181,6 +181,44 @@ describe('EqWorkspace library state', () => {
     await screen.findByRole('heading', { name: 'Bright night' })
     expect(screen.getByText(/unsaved edits$/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('says what an import as Correction did, and when it doubles the EQ', async () => {
+    const eq = withBand(-3)
+    vi.spyOn(api, 'eqImportPreview').mockResolvedValue({
+      format: 'apo',
+      formatLabel: 'Equalizer APO config',
+      eq,
+      filterCount: 1,
+      pointCount: 0,
+      maxFilters: 16,
+      sha256: 'a'.repeat(64),
+      skipped: [],
+      overBudget: false,
+      correction: {
+        modelName: 'mine',
+        source: 'AutoEQ',
+        fileSha256: 'a'.repeat(64),
+        kind: 'parametric',
+        bands: eq.parametric.bands,
+        points: [],
+        preampDb: 0,
+      },
+    } as unknown as EqImport)
+    const user = userEvent.setup()
+    const importAsCorrection = async (settings: GlobalEq) => {
+      renderWorkspace(vi.fn(), { snapshot: { ...defaultUiState(), settings } })
+      const files = [new File(['Preamp: -3 dB'], 'mine.txt')]
+      fireEvent.drop(screen.getByTestId('eq-workspace'), {
+        dataTransfer: { types: ['Files'], files },
+      })
+      await user.click(await screen.findByRole('radio', { name: /Correction for this output/ }))
+      await user.click(screen.getByRole('button', { name: 'Import 1 filter' }))
+      return screen.findByText(/Set as the correction of this output\./)
+    }
+    expect(await importAsCorrection(eq)).toHaveTextContent('The same filters also play as your EQ.')
+    cleanup()
+    expect(await importAsCorrection(withBand(2))).not.toHaveTextContent('The same filters')
   })
 
   it('says on Graphic that parametric bands play too', async () => {

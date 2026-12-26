@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
-import { CircleAlert, RotateCcw } from 'lucide-react'
+import { CircleAlert, CircleCheck, RotateCcw } from 'lucide-react'
 import { ApoPanel } from '@/components/ApoPanel'
 import { PlatformNote } from '@/components/apps/PlatformNote'
 import { BandStrip } from '@/components/eq/BandStrip'
@@ -105,11 +105,13 @@ export function EqWorkspace({
   onTarget,
 }: EqWorkspaceProps) {
   const { settings, entryId } = snapshot
-  const { live, playing } = useOutputView()
+  const { live, playing, shown } = useOutputView()
   const library = useEqLibrary()
   const [mode, setMode] = useState<EditorMode>('parametric')
   const [compare, setCompare] = useState<Compare>('B')
   const [notice, setNotice] = useState('')
+  /** The last import as Correction: for which output, and its filters. */
+  const [corrected, setCorrected] = useState<{ output?: string; filters: string } | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [importOpen, setImportOpen] = useState<{ source: ImportSource | null } | null>(null)
   const [dropping, setDropping] = useState(false)
@@ -270,6 +272,11 @@ export function EqWorkspace({
     })
     setImportOpen(null)
     endCompare()
+    setCorrected(
+      choice.target === 'eq'
+        ? null
+        : { output: shown?.id, filters: JSON.stringify(heardBands(choice.preview.eq)) },
+    )
   }
 
   const addBand = (band = defaultBand()) => {
@@ -407,6 +414,18 @@ export function EqWorkspace({
           <p role="alert" className="nf-note mt-3" data-tone="danger">
             <CircleAlert aria-hidden="true" />
             {notice}
+          </p>
+        )}
+
+        {corrected && corrected.output === shown?.id && (
+          <p role="status" className="nf-note mt-3">
+            <CircleCheck aria-hidden="true" />
+            <span>
+              Set as the correction of {shown?.name ?? 'this output'}.
+              {parametricCount > 0 &&
+                corrected.filters === JSON.stringify(heardBands(settings)) &&
+                ' The same filters also play as your EQ.'}
+            </span>
           </p>
         )}
 
