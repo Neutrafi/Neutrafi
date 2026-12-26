@@ -19,6 +19,17 @@ pub struct Deleted {
 }
 
 impl Engine {
+    /// The key that this engine encrypts with.
+    pub fn key_id(&self) -> &str {
+        self.keys.key_id()
+    }
+
+    /// Whether the first contact is over, so that nothing is left to ask before
+    /// a sync changes something.
+    pub fn has_met(&self) -> bool {
+        self.state.met
+    }
+
     /// How many documents the person changed here since the account last got
     /// them, deletions included.
     pub fn unsynced(&self, here: &LocalDocuments) -> usize {
