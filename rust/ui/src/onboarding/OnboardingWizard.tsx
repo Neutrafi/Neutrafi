@@ -17,7 +17,8 @@ import { useMediaKeysStatus } from '@/hooks/useMediaKeysStatus'
 import { radioKeys } from '@/lib/radioKeys'
 import { connectionPrefix, getOutputsState, selectOutput, type AudioDevice } from '@/lib/outputsApi'
 import { HEADPHONES_PATH, navigateTo } from './navigation'
-import { closeWizard, getOnboarding, updateOnboarding } from './onboardingStore'
+import { AlreadyUse } from './AlreadyUse'
+import { closeWizard, getOnboarding, updateOnboarding, useOnboarding } from './onboardingStore'
 import { VolumeKeysStep } from './VolumeKeysStep'
 import { messageOf } from '@/lib/utils'
 
@@ -44,17 +45,21 @@ export function OnboardingWizard() {
   const [choice, setChoice] = useState<CorrectionChoice>('measure')
   const host = useHostPermissions()
   const { status: keys } = useMediaKeysStatus()
+  const { brought } = useOnboarding().state
+  // A profile that came along already corrects the sound, so setup does not ask how.
+  const corrected = (brought?.profiles ?? 0) > 0
   // Linux asks for no permission, so it has nothing to allow.
   // The volume-keys step is only for macOS, which asks for a permission.
   // Granted access only changes its text, so the step list never shifts mid-wizard.
   const steps = STEPS.filter(
     (name) =>
+      (name !== 'Correction' || !corrected) &&
       (name !== 'Permissions' || host?.platform !== 'linux') &&
       (name !== 'Volume keys' || resumed || host?.platform === 'macos'),
   )
   const current = steps[step]
   const canMeasure = host?.roomMeasurement !== false
-  const effectiveChoice = !canMeasure && choice === 'measure' ? 'skip' : choice
+  const effectiveChoice = corrected || (!canMeasure && choice === 'measure') ? 'skip' : choice
 
   const finish = (after?: () => void) => {
     closeWizard()
@@ -112,7 +117,7 @@ export function OnboardingWizard() {
     <AccessibleDialog
       title={TITLES[current]}
       eyebrow={`Step ${step + 1} of ${steps.length} · ${current}`}
-      description="Everything stays on this computer. You can change all of this later."
+      description="Neutrafi needs no account. You can change all of this later."
       onClose={skipAll}
       closeLabel="Skip setup"
       closeOnOutsideClick={false}
@@ -132,7 +137,12 @@ export function OnboardingWizard() {
           </li>
         ))}
       </ol>
-      {current === 'Output' && <OutputStep />}
+      {current === 'Output' && (
+        <>
+          <OutputStep />
+          <AlreadyUse />
+        </>
+      )}
       {current === 'Permissions' && <PermissionsStep />}
       {current === 'Volume keys' && (
         <VolumeKeysStep
@@ -145,7 +155,12 @@ export function OnboardingWizard() {
         <CorrectionStep choice={effectiveChoice} onChoice={setChoice} canMeasure={canMeasure} />
       )}
       {current === 'Finish' && (
-        <FinishStep choice={effectiveChoice} canMeasure={canMeasure} onFinish={finish} />
+        <FinishStep
+          choice={effectiveChoice}
+          canMeasure={canMeasure}
+          corrected={corrected}
+          onFinish={finish}
+        />
       )}
     </AccessibleDialog>
   )
@@ -420,10 +435,12 @@ function CorrectionStep({
 function FinishStep({
   choice,
   canMeasure,
+  corrected,
   onFinish,
 }: {
   choice: CorrectionChoice
   canMeasure: boolean
+  corrected: boolean
   onFinish: (after?: () => void) => void
 }) {
   return (
@@ -431,7 +448,10 @@ function FinishStep({
       <p className="text-[12px] leading-[18px] text-[var(--nf-color-text-secondary)]">
         {choice === 'measure' && 'Next: Calibrate, where you can start a room measurement.'}
         {choice === 'headphones' && 'Next: Calibrate, where you can import a headphone profile.'}
+        {corrected &&
+          'Your profiles came along. Choose one for each output on Home, or measure again in Calibrate.'}
         {choice === 'skip' &&
+          !corrected &&
           (canMeasure
             ? 'Nothing else is needed. Correction can be added any time from Calibrate.'
             : 'Nothing else is needed. You can try the demo room in Calibrate.')}
