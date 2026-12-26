@@ -13,6 +13,7 @@ thiserror.workspace = true
 aws-lc-rs = "1"
 base64 = "0.23"
 zeroize = "1"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 nf-test-support.workspace = true
