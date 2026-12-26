@@ -6,10 +6,12 @@
 //! block. A sync may end anywhere, also in the middle of a call: the next one
 //! goes on, and nothing is lost.
 
+mod account;
 mod copies;
 mod pass;
 mod state;
 
+pub use account::Deleted;
 pub(crate) use copies::save_copy;
 pub use state::{Choices, SyncState};
 
@@ -311,6 +313,8 @@ pub struct Engine {
     this: ThisComputer,
     state: SyncState,
     cache: BTreeMap<String, Cached>,
+    /// See [`Self::take_unreported`].
+    unreported: Vec<Change>,
 }
 
 impl Engine {
@@ -327,6 +331,7 @@ impl Engine {
             this,
             state,
             cache: BTreeMap::new(),
+            unreported: Vec::new(),
         })
     }
 
@@ -378,13 +383,29 @@ impl Engine {
     }
 
     /// Exchange everything that changed. What was done before an error stays
-    /// done.
+    /// done, and [`Self::take_unreported`] names it.
     pub fn sync(
         &mut self,
         store: &mut dyn LocalStore,
         server: &mut dyn Server,
     ) -> Result<Outcome, SyncError> {
         let mut report = Report::default();
+        match self.sync_into(store, server, &mut report) {
+            Ok(Some(preview)) => Ok(Outcome::FirstContact(preview)),
+            Ok(None) => Ok(Outcome::Synced(report)),
+            Err(error) => {
+                self.unreported.append(&mut report.changes);
+                Err(error)
+            }
+        }
+    }
+
+    fn sync_into(
+        &mut self,
+        store: &mut dyn LocalStore,
+        server: &mut dyn Server,
+        report: &mut Report,
+    ) -> Result<Option<Preview>, SyncError> {
         // Uploads of this sync. The list that follows names their time.
         let mut uploads = BTreeMap::new();
         for _ in 0..MAX_PASSES {
@@ -394,27 +415,19 @@ impl Engine {
             if !self.state.met {
                 if !listed.is_empty() {
                     match self.preview(here, &listed, server)? {
-                        Some(preview) => return Ok(Outcome::FirstContact(preview)),
+                        Some(preview) => return Ok(Some(preview)),
                         None => continue,
                     }
                 }
                 self.state.met = true;
                 self.save(store)?;
             }
-            if pass::run(
-                self,
-                store,
-                server,
-                here,
-                &listed,
-                &mut uploads,
-                &mut report,
-            )? {
+            if pass::run(self, store, server, here, &listed, &mut uploads, report)? {
                 report.complete = true;
                 break;
             }
         }
-        Ok(Outcome::Synced(report))
+        Ok(None)
     }
 
     fn save(&self, store: &mut dyn LocalStore) -> Result<(), SyncError> {

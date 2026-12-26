@@ -1,3 +1,4 @@
+mod account;
 pub(crate) mod memory;
 mod rules;
 mod safety;

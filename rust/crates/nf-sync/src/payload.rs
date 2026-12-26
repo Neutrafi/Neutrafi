@@ -141,7 +141,7 @@ impl Document {
     }
 
     /// A name for this content. Two contents with the same one are the same.
-    pub(crate) fn hash(&self) -> String {
+    pub fn hash(&self) -> String {
         let mut all = Vec::new();
         for text in std::iter::once(&self.name).chain(self.parts.iter().flat_map(|(k, v)| [k, v])) {
             all.extend((text.len() as u64).to_be_bytes());
