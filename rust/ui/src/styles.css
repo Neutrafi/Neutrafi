@@ -1002,8 +1002,9 @@ html {
 }
 
 @media (max-width: 1279px) {
+  /* Fits "On · Nothing to change", the longest fixed text. */
   .nf-titlebar .nf-switch-badge {
-    max-width: 160px;
+    max-width: 172px;
   }
 
   /* Our own window buttons take room from the tabs. */

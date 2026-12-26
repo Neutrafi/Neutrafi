@@ -113,6 +113,17 @@ for (const frame of ['win', 'linux'] as const) {
 }
 
 for (const frame of ['mac', 'win', 'linux'] as const) {
+  test(`${frame} shows the whole status text at the default window size`, async ({ page }) => {
+    await page.setViewportSize({ width: 1180, height: 760 })
+    await page.goto(frame === 'mac' ? '/' : `/?frame=${frame}`)
+    const text = page.getByTestId('status-badge').locator('> :last-child')
+    const cut = await text.evaluate((label) => {
+      label.textContent = 'On · Nothing to change'
+      return label.scrollWidth - label.clientWidth
+    })
+    expect(cut).toBeLessThanOrEqual(0)
+  })
+
   test(`${frame} keeps every tab whole beside long names`, async ({ page }) => {
     await page.goto(frame === 'mac' ? '/' : `/?frame=${frame}`)
     await expect(page.getByTestId('app-shell')).toBeVisible()
