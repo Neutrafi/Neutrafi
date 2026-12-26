@@ -85,6 +85,9 @@ pub(super) fn plain_status(value: &Value) -> Result<Vec<String>, String> {
             if engine.get("starting").and_then(Value::as_bool) == Some(true) {
                 return format!("starting - {message}");
             }
+            if !engine_running {
+                return format!("stopped - {message}");
+            }
             let latency_ms = engine
                 .get("latencyMs")
                 .and_then(Value::as_f64)
@@ -94,10 +97,7 @@ pub(super) fn plain_status(value: &Value) -> Result<Vec<String>, String> {
             } else {
                 String::new()
             };
-            format!(
-                "{} - {rate:.0} Hz, {frames} frames{latency} - {message}",
-                if engine_running { "running" } else { "stopped" }
-            )
+            format!("running - {rate:.0} Hz, {frames} frames{latency} - {message}")
         })
         .unwrap_or_else(|| "unknown".to_string());
     Ok(vec![

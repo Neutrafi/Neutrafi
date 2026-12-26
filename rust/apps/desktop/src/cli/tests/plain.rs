@@ -146,15 +146,15 @@ fn plain_status_reports_every_field_of_a_running_engine() {
 fn plain_status_marks_a_stopped_engine_and_missing_sections() {
     let stopped = json!({
         "neutrafi": {"enabled": true, "bypassed": false, "status": "Not running"},
-        "engine": {"running": false, "sampleRate": 0.0, "bufferFrames": 0,
-                   "latencyMs": 0.0, "message": "idle"}
+        "engine": {"running": false, "sampleRate": 48000.0, "bufferFrames": 2048,
+                   "latencyMs": 1.5, "message": "System audio is not running."}
     });
     let lines = plain_status(&stopped).unwrap();
     assert_eq!(lines[0], "Neutrafi unknown");
     assert_eq!(lines[1], "Output: none");
     assert_eq!(lines[3], "Mute: off");
     assert_eq!(lines[4], "Neutrafi: Not running");
-    assert_eq!(lines[6], "Engine: stopped - 0 Hz, 0 frames - idle");
+    assert_eq!(lines[6], "Engine: stopped - System audio is not running.");
 
     let empty = plain_status(&json!({})).unwrap();
     assert_eq!(empty[4], "Neutrafi: unknown");

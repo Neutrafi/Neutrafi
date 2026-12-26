@@ -313,7 +313,12 @@ pub(super) fn live_audio_status(state: &AppState) -> Result<AudioStatus, Command
         Some(session) => {
             let info = session.info();
             let (latency_samples, latency_ms) = latency_of(info.sample_rate);
-            let message = live_message(&info);
+            // An engine that died has no say about the sound. The Windows text knows it.
+            let message = if session.is_running() || cfg!(target_os = "windows") {
+                live_message(&info)
+            } else {
+                crate::audio_start::NOT_RUNNING.to_string()
+            };
             #[cfg(target_os = "windows")]
             let (effect_state, setup_output_id, setup_output_name) = {
                 let state = info.state.code().to_string();
