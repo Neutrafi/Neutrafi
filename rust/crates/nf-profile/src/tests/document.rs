@@ -46,6 +46,10 @@ fn newer_schema_is_rejected() {
             supported: 1
         }
     ));
+    assert_eq!(
+        error.to_string(),
+        "This Profile was made by a newer Neutrafi. Update Neutrafi to use it."
+    );
 }
 
 #[test]

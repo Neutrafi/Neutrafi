@@ -9,7 +9,7 @@ use nf_target::TargetError;
 /// Errors from profile validation, loading, migration, or saving.
 #[derive(Debug, thiserror::Error)]
 pub enum ProfileError {
-    #[error("unsupported schema version {found}; this build supports {supported}")]
+    #[error("This Profile was made by a newer Neutrafi. Update Neutrafi to use it.")]
     UnsupportedSchemaVersion { found: u32, supported: u32 },
     #[error("missing `schemaVersion` field")]
     MissingSchemaVersion,
