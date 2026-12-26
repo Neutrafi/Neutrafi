@@ -9,7 +9,7 @@ export const DROPOUT_POLL_MS = 3000
 const KINDS: ReadonlyArray<{ key: keyof DropoutCount; label: string }> = [
   { key: 'overloads', label: 'Overloads' },
   { key: 'underruns', label: 'Underruns' },
-  { key: 'panics', label: 'Panics' },
+  { key: 'panics', label: 'Failures' },
 ]
 
 function launchedText(launchedAt: string): string {
@@ -85,8 +85,8 @@ export function DropoutsCard() {
         </h3>
         <p className="mt-0.5 text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
           {countsOverloads && 'Overloads: Core Audio missed a processing deadline. '}Underruns: the
-          audio callback ran short of input and played silence. Panics: an audio callback failed and
-          you heard the original sound. A line is written to the log once a minute when a count
+          audio callback ran short of input and played silence. Failures: an audio callback failed
+          and you heard the original sound. A line is written to the log once a minute when a count
           changes.
           {status ? launchedText(status.launchedAt) : ''}
         </p>

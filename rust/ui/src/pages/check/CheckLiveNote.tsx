@@ -14,7 +14,7 @@ export function CheckLiveNote({ live, active }: { live: boolean; active: boolean
       data-testid="check-live-note"
     >
       <Volume2 aria-hidden="true" />
-      {active ? 'Check active · you are hearing the override' : 'No check active'}
+      {active ? 'Check active · you hear the simulated sound' : 'No check active'}
       {!view.live && view.playing && ` · Checks are for ${view.playing.name}, which plays`}
     </p>
   )

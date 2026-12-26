@@ -54,7 +54,7 @@ describe('translation device selection', () => {
 
   it('keeps built-in provenance as an original approximation', () => {
     for (const device of TRANSLATION_DEVICES.filter((d) => d.kind === 'built-in')) {
-      expect(device.detail).toBe('Original parametric approximation · not a measured device.')
+      expect(device.detail).toBe('Our own approximation, not a measured device.')
     }
   })
 })

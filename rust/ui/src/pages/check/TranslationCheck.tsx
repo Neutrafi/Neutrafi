@@ -157,8 +157,8 @@ export function TranslationCheck({ onExit }: { onExit: () => void }) {
         Translation Check
       </h1>
       <p className="mt-1 max-w-[72ch] text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">
-        Pick up to {MAX_TRANSLATION_DEVICES} playback systems. Cards state provenance: built-in
-        models are original parametric approximations, not measured devices. Your files stay local.
+        Pick up to {MAX_TRANSLATION_DEVICES} playback systems. Built-in models are our own
+        approximations, not measured devices. Your files stay on this computer.
       </p>
       <CheckLiveNote live={live} active={checkActive} />
 
@@ -315,13 +315,13 @@ export function TranslationCheck({ onExit }: { onExit: () => void }) {
             </section>
 
             <section className="nf-card p-5" aria-labelledby="translation-provenance-title">
-              <p className="nf-eyebrow">Provenance</p>
+              <p className="nf-eyebrow">Where this model comes from</p>
               <h2 id="translation-provenance-title" className="mt-1 text-[17px] font-semibold">
                 {active?.provenance === 'your-file' ? 'Your file' : 'Built-in model'}
               </h2>
               <p className="mt-1.5 text-[12px] leading-[17px] text-[var(--nf-color-text-secondary)]">
                 {active?.detail ??
-                  'Built-ins are original parametric approximations, not vendor curves. No third-party data is bundled.'}
+                  'Built-in models are our own approximations, not measured devices. No third-party data is bundled.'}
               </p>
               <dl className="nf-well mt-4 px-3 py-1">
                 {selection.map((id) => {
@@ -343,7 +343,7 @@ export function TranslationCheck({ onExit }: { onExit: () => void }) {
                 })}
               </dl>
               <p className="nf-meta mt-3 leading-4">
-                Leaving this screen fades back to the plain path. Nothing here is saved to the
+                Leaving this screen brings your normal sound back. Nothing here is saved to the
                 profile.
               </p>
             </section>

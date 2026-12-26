@@ -52,7 +52,7 @@ export function SoundPage({
         <div>
           <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.03em]">EQ</h1>
           <p className="mt-1 max-w-[72ch] text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">
-            One signal path · correction, target and EQ share one switch
+            The Neutrafi switch turns correction, target and EQ on and off together.
           </p>
         </div>
         <div className="flex items-center gap-3 pt-1">
@@ -184,13 +184,11 @@ export function SoundPage({
               />
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="nf-meta">
-                0 dB at 1 kHz · client-computed from Neutrafi coefficients
-              </span>
+              <span className="nf-meta">0 dB at 1 kHz</span>
               <span className="nf-meta">
                 {targetValues.earGainDb > 0
                   ? `Ear gain +${targetValues.earGainDb.toFixed(1)} dB @ 3 kHz`
-                  : 'No ear-gain bell'}
+                  : 'No ear gain'}
               </span>
             </div>
           </section>

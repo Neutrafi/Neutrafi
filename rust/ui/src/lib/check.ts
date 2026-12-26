@@ -23,7 +23,7 @@ export const MAX_TRANSLATION_DEVICES = 4
 /** The id of the card that plays the user's own filter file. */
 export const USER_FILE_DEVICE_ID = 'my-file'
 
-const BUILT_IN_DETAIL = 'Original parametric approximation · not a measured device.'
+const BUILT_IN_DETAIL = 'Our own approximation, not a measured device.'
 
 /** Built-in ids match `BUILT_IN_DEVICES` in check_commands.rs. */
 export const TRANSLATION_DEVICES: ReadonlyArray<TranslationDevice> = [

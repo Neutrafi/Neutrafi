@@ -211,11 +211,14 @@ export function HomePage({
                   {profileName}
                 </h2>
                 <p className="mt-1 text-[12.5px] leading-4 text-[var(--nf-color-text-secondary)]">
-                  {profileMeta} ·{' '}
-                  {audio.running && live && !notApplied
-                    ? 'applied filters'
-                    : 'filters, not applied now'}
-                  , not a room measurement
+                  {profileMeta}
+                  {correction &&
+                    correction.settings.source !== 'none' &&
+                    ` · ${
+                      audio.running && live && !notApplied
+                        ? 'applied filters'
+                        : 'filters, not applied now'
+                    }, not a room measurement`}
                 </p>
                 {/* The dashed curve's values; opens EQ to fine tune them. */}
                 <button

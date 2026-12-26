@@ -32,8 +32,7 @@ export function CheckOverview({
           </h2>
           <p className="mt-1 flex-1 text-[12.5px] leading-5 text-[var(--nf-color-text-secondary)]">
             Hear your mix on laptop, phone, earbuds, car, club and TV. Levels are matched without
-            boosting past +6 dB; built-ins are original parametric approximations, not vendor
-            curves.
+            boosting past +6 dB; built-in models are our own approximations, not measured devices.
           </p>
           <p className="nf-meta mt-2">Up to 4 devices at once · Built-in model / Your file</p>
           <Button className="mt-4 self-start" onClick={onTranslation}>

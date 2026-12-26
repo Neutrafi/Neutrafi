@@ -123,9 +123,7 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
                     onCheckedChange={(value) => update({ mono: value, solo: 'both' })}
                   />
                 </div>
-                <p className="nf-meta mt-1.5 leading-4">
-                  Temporary; not saved. A profile-level mono stays separate.
-                </p>
+                <p className="nf-meta mt-1.5 leading-4">Temporary; not saved.</p>
               </div>
             </div>
 
