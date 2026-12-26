@@ -8,7 +8,8 @@ export interface CheckQuestion {
   confirmed: boolean
 }
 
-export function useCheckNumber() {
+/** `cancelPairing` ends the wait for the computer after a yes here. */
+export function useCheckNumber(cancelPairing: () => void) {
   const [checkQuestion, setCheckQuestion] = useState<CheckQuestion | null>(null)
   const answer = useRef<((same: boolean) => void) | null>(null)
 
@@ -21,10 +22,17 @@ export function useCheckNumber() {
     [],
   )
 
-  const answerCheck = useCallback((same: boolean) => {
-    answer.current?.(same)
-    setCheckQuestion((question) => question && { ...question, confirmed: same })
-  }, [])
+  const answerCheck = useCallback(
+    (same: boolean) => {
+      answer.current?.(same)
+      if (!same) return
+      answer.current = (stillSame) => {
+        if (!stillSame) cancelPairing()
+      }
+      setCheckQuestion((question) => question && { ...question, confirmed: true })
+    },
+    [cancelPairing],
+  )
 
   const endCheck = useCallback(() => {
     answer.current = null

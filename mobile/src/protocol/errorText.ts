@@ -7,6 +7,7 @@ import { RemoteProtocolError, RequestTimeoutError } from './client'
 const PLAIN_BY_CODE: Record<string, string> = {
   numbers_differ:
     'Pairing stopped. The numbers were not the same, so this may be another computer. Get a new code and try again.',
+  cancelled: 'You cancelled the pairing. Get a new code on your desktop to pair.',
   commitment_mismatch:
     'Pairing stopped. The computer did not pass the security check, so this may be another computer. Get a new code and try again.',
   pairing_invalid:

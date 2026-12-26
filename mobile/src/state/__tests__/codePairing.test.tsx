@@ -123,4 +123,20 @@ describe('pairing with the typed code', () => {
     expect(phone.result()).toBe('refused')
     act(() => phone.root.unmount())
   })
+
+  test('Cancel after a yes ends the wait for the computer', async () => {
+    const phone = await typedCode()
+    await phone.answer(true)
+    expect(phone.app.checkQuestion?.confirmed).toBe(true)
+    await phone.answer(false)
+    phone.knowsNothing()
+    expect(phone.desktop.closed).toBe(true)
+    expect(phone.app.checkQuestion).toBeNull()
+    expect(phone.app.pairingError).toBe(
+      'You cancelled the pairing. Get a new code on your desktop to pair.',
+    )
+    expect(phone.app.phase).toBe('pair')
+    expect(phone.result()).toBe('refused')
+    act(() => phone.root.unmount())
+  })
 })

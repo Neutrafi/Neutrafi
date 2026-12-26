@@ -53,6 +53,7 @@ export interface AppContextValue {
   pairAgain: boolean
   /** The check number to compare with the computer, or null (protocol §6.1). */
   checkQuestion: CheckQuestion | null
+  /** After a yes, false cancels the pairing while the computer is still asked. */
   answerCheck: (same: boolean) => void
   forget: () => Promise<void>
   /** Reconnect with the saved pairing; fall back to pairing if none or refused. */

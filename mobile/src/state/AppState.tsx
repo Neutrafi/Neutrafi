@@ -104,7 +104,12 @@ export function AppStateProvider({
   const [pairingError, setPairingError] = useState<string | null>(null)
   /** Why the saved pairing cannot connect; trying again does not change it. */
   const [blocked, setBlocked] = useState<'pin_mismatch' | 'unsupported_version' | null>(null)
-  const { checkQuestion, confirmNumber, answerCheck, endCheck } = useCheckNumber()
+  const cancelledRef = useRef(false)
+  const cancelPairing = useCallback(() => {
+    cancelledRef.current = true
+    session.disconnect()
+  }, [session])
+  const { checkQuestion, confirmNumber, answerCheck, endCheck } = useCheckNumber(cancelPairing)
   const [notice, setNotice] = useState<string | null>(null)
 
   const [surveyView, setSurveyView] = useState<SurveyView>('idle')
@@ -453,6 +458,7 @@ export function AppStateProvider({
       markOnline(false)
       // The desktop asks for the number only after it has accepted the code.
       let codeUsed = false
+      cancelledRef.current = false
       try {
         const info = await session.connect({
           ...options,
@@ -463,6 +469,7 @@ export function AppStateProvider({
           },
           deviceName: phoneName(),
         })
+        endCheck()
         if (generation !== pairingGenerationRef.current) {
           session.disconnect()
           return 'failed'
@@ -476,8 +483,9 @@ export function AppStateProvider({
         setTabState('home')
         void logEvent('info', 'pair.succeeded')
         return 'paired'
-      } catch (error) {
+      } catch (caught) {
         if (generation !== pairingGenerationRef.current) return 'failed'
+        const error = cancelledRef.current ? new PairingStoppedError('cancelled') : caught
         markOnline(false)
         // The desktop this phone was paired with stays paired: go back to it.
         setPhase(wasPaired ? 'ready' : 'pair')

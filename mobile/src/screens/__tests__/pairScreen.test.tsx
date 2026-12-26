@@ -217,12 +217,12 @@ describe('PairScreen pairing with the code', () => {
   })
 
   test('asks whether the computer shows the same number, and waits for it after yes', async () => {
-    const { root, screen } = await typeCodeInto(
-      sessionThat(async (options) => {
-        await options.confirmNumber!('204871')
-        return new Promise(() => undefined)
-      }),
-    )
+    const session = sessionThat(async (options) => {
+      await options.confirmNumber!('204871')
+      return new Promise(() => undefined)
+    })
+    const { root, screen } = await typeCodeInto(session)
+    const disconnect = jest.spyOn(session, 'disconnect')
     const button = (label: string) =>
       screen.snapshot().find((node) => node.props.accessibilityLabel === label)
     const shows = (text: string) => screen.snapshot().some((node) => node.props.children === text)
@@ -236,6 +236,9 @@ describe('PairScreen pairing with the code', () => {
     expect(shows('204 871')).toBe(true)
     expect(button('Yes, same number')).toBeUndefined()
     expect(button('No')).toBeUndefined()
+    pressNode(button('Cancel')!)
+    await settle()
+    expect(disconnect).toHaveBeenCalled()
     act(() => root.unmount())
   })
 

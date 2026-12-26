@@ -20,6 +20,7 @@ export interface CodeCheck {
 
 const PAIRING_STOPPED = {
   numbers_differ: 'The person did not see the same number on the computer.',
+  cancelled: 'The person stopped waiting for the computer.',
   commitment_mismatch: 'The desktop did not reveal the nonce it had promised.',
 }
 

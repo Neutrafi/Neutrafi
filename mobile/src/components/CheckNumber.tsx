@@ -11,6 +11,7 @@ export function CheckNumber({
   onAnswer,
 }: {
   question: CheckQuestion
+  /** After a yes, false stops waiting for the computer. */
   onAnswer: (same: boolean) => void
 }) {
   const { theme } = useTheme()
@@ -40,7 +41,15 @@ export function CheckNumber({
       <Body live style={{ textAlign: 'center' }}>
         {text}
       </Body>
-      {confirmed ? null : (
+      {confirmed ? (
+        <Button
+          label="Cancel"
+          variant="secondary"
+          height={52}
+          onPress={() => onAnswer(false)}
+          testID="pair-check-cancel"
+        />
+      ) : (
         <>
           <Button
             label="Yes, same number"
