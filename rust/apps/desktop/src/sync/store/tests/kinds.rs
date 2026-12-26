@@ -243,3 +243,27 @@ fn the_copy_of_a_profile_has_its_own_room() {
     );
     assert_eq!(mac.document(&room), pc.document(&room));
 }
+
+#[test]
+fn the_same_edit_on_two_computers_makes_no_copy() {
+    let (mut pc, mut mac) = two();
+    let bass = pc.save_eq(None, "Bass", 3.0);
+    pc.sync();
+    mac.sync();
+    for side in [&pc, &mac] {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        side.save_eq(Some(bass.id()), "Bass", 5.0);
+    }
+    assert_ne!(pc.document(&bass), mac.document(&bass), "two times");
+    pc.sync();
+    for side in [&mut mac, &mut pc] {
+        assert!(side.sync().changes.is_empty());
+    }
+
+    // The next edit still goes over.
+    mac.save_eq(Some(bass.id()), "Bass", 6.0);
+    mac.sync();
+    let report = pc.sync();
+    assert!(matches!(&report.changes[..], [Change::Taken { .. }]));
+    assert_eq!(pc.document(&bass), mac.document(&bass));
+}

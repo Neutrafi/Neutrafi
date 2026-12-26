@@ -48,6 +48,14 @@ pub(super) fn check(checked: &Document) -> Result<Document, Refused> {
     document(&parse(checked)?)
 }
 
+/// The time of the last change is no content: the same edit on two computers
+/// would else make a copy.
+pub(super) fn without_time(of: &Document) -> Result<Document, Refused> {
+    let mut entry = parse(of)?;
+    entry.updated_at_ms = entry.created_at_ms;
+    document(&entry)
+}
+
 pub(super) fn renamed(of: &Document, id: &DocRef, name: &str) -> Result<Document, Refused> {
     let mut entry = parse(of)?;
     id.id().clone_into(&mut entry.id);

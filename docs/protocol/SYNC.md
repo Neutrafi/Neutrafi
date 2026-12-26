@@ -409,7 +409,8 @@ More rules:
   only when it changed here or the account lost it. Two installations with the
   same id would otherwise write it in turns.
 * Two contents are the same if this computer would store them the same way. An app
-  of another version may write the same content in another way.
+  of another version may write the same content in another way. The time of the
+  last change in `eq.json` does not count.
 * A document that is damaged or not valid in the account is neither applied nor
   replaced.
 * Only a file that is gone counts as deleted. One that cannot be read is left

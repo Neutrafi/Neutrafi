@@ -341,9 +341,7 @@ impl Pass<'_> {
         let Some(ours) = ours else {
             return self.take(&there, &theirs, None);
         };
-        // Both as this computer writes them: another version of the app may
-        // write the same content in another way.
-        if self.store.check(&ours).is_ok_and(|ours| ours == theirs) {
+        if self.store.same(&ours, &theirs) {
             self.note_theirs(&there, Some(ours.hash()));
             return Ok(());
         }

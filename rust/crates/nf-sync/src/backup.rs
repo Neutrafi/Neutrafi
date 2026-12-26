@@ -215,7 +215,7 @@ impl Backup {
             };
             let ours = here.documents.iter().find(|ours| ours.doc == *doc);
             if let Some(ours) = ours {
-                if store.check(ours).is_ok_and(|ours| ours == theirs) {
+                if store.same(ours, &theirs) {
                     continue;
                 }
             }
