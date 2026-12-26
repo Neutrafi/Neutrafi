@@ -147,6 +147,10 @@ pub(super) fn footer_status(
         ("No desktop profile", FooterTone::Idle)
     } else if snapshot.status.state == ProfileRuntimeState::Loading {
         ("Loading profile…", FooterTone::Idle)
+    } else if snapshot.status.state == ProfileRuntimeState::StoredCorrection
+        && !snapshot.changes_the_sound()
+    {
+        ("On · Choose a Profile", FooterTone::Idle)
     } else {
         let plays = if !snapshot.changes_the_sound() {
             "Nothing to change"

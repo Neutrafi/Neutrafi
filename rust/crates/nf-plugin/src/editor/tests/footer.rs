@@ -62,8 +62,8 @@ fn footer_status_names_the_first_condition_that_applies() {
             false,
             false,
             false,
-            "On \u{00B7} Nothing to change",
-            FooterTone::Active,
+            "On \u{00B7} Choose a Profile",
+            FooterTone::Idle,
         ),
         (
             ProfileRuntimeState::Loaded,

@@ -3,7 +3,7 @@
 
 use super::draw::drawn_texts;
 use super::*;
-use crate::profile::{ProfileMode, ProfileRuntimeState, ProfileSelection};
+use crate::profile::{ProfileMode, ProfileRuntime, ProfileRuntimeState, ProfileSelection};
 
 const SYSTEMWIDE_TITLE: &str = "Systemwide correction is also active";
 const MISMATCH_TITLE: &str = "Sample-rate mismatch";
@@ -233,6 +233,22 @@ fn follow_desktop_label_says_desktop_active_only_while_connected() {
         };
     });
     assert_eq!(current_profile_label(&state, &snapshot), "Desktop active");
+}
+
+#[test]
+fn a_new_instance_asks_for_a_profile() {
+    let (mut state, _commands) = test_state();
+    let target = state.params.target_settings();
+    let mut runtime = ProfileRuntime::new(state.params.profile_selection());
+    let stored = state.params.correction_json_string();
+    assert!(runtime
+        .refresh_with_target(48_000, &stored, None, target)
+        .is_some());
+    let snapshot = runtime.editor_snapshot(48_000, Vec::new(), target);
+    let texts = panel_texts(&mut state, &snapshot, 760.0, 480.0, false);
+    for expected in ["No Profile selected", "On \u{00B7} Choose a Profile"] {
+        assert!(texts.iter().any(|text| text == expected), "{texts:?}");
+    }
 }
 
 #[test]

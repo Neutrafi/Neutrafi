@@ -101,10 +101,10 @@ impl EditorSnapshot {
         }
     }
 
-    /// Whether the graph has a loaded correction to draw.
+    /// Whether the graph has a correction to draw. A new instance has none: its
+    /// stored correction is empty.
     pub fn has_curve_data(&self) -> bool {
-        self.status.profile_id.is_some()
-            || self.status.state == crate::profile::ProfileRuntimeState::StoredCorrection
+        self.status.profile_id.is_some() || self.changes_the_sound()
     }
 
     /// Whether the banks that play change the sound at all.

@@ -267,10 +267,10 @@ fn tolerance_band_paints_one_shape_only_when_it_has_a_mesh() {
 #[test]
 fn graph_without_a_profile_shows_the_empty_card_and_no_legend() {
     let labels = rendered_labels(&EditorSnapshot::default(), false);
-    assert!(labels.iter().any(|label| label == "No profile selected"));
+    assert!(labels.iter().any(|label| label == "No Profile selected"));
     assert!(labels
         .iter()
-        .any(|label| label.starts_with("Choose a desktop profile")));
+        .any(|label| label.starts_with("Choose a Profile above.")));
     assert!(!labels.iter().any(|label| label == "Result"));
     // The grid and axes are drawn even with no curve.
     assert!(labels.iter().any(|label| label == "\u{2212}18"));
@@ -288,7 +288,7 @@ fn graph_with_a_profile_draws_legend_and_target_label() {
     ] {
         assert!(labels.iter().any(|label| label == expected), "{expected}");
     }
-    assert!(!labels.iter().any(|label| label == "No profile selected"));
+    assert!(!labels.iter().any(|label| label == "No Profile selected"));
 }
 
 #[test]

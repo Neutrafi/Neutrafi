@@ -111,7 +111,7 @@ pub(super) fn draw_graph(
         );
     }
 
-    if !snapshot.has_curve_data() && snapshot.result_db.iter().all(|value| *value == 0.0) {
+    if !snapshot.has_curve_data() {
         let card = Rect::from_center_size(
             plot.center(),
             Vec2::new((plot.width() - 40.0).min(380.0), 76.0),
@@ -127,14 +127,14 @@ pub(super) fn draw_graph(
         painter.text(
             Pos2::new(card.left() + 16.0, card.top() + 16.0),
             Align2::LEFT_TOP,
-            "No profile selected",
+            "No Profile selected",
             FontId::new(12.5, FontFamily::Proportional),
             theme.text,
         );
         painter.text(
             Pos2::new(card.left() + 16.0, card.top() + 38.0),
             Align2::LEFT_TOP,
-            "Choose a desktop profile above, or keep the stored correction.",
+            "Choose a Profile above. Until then, no correction plays.",
             FontId::new(9.5, FontFamily::Proportional),
             theme.text_secondary,
         );
