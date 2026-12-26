@@ -3534,6 +3534,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nf-sync"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nf-target"
 version = "0.1.0"
 dependencies = [
