@@ -459,6 +459,12 @@ pub(super) fn keyed_trim(value: f32, direction: f32) -> f32 {
     (value + direction * KNOB_KEY_STEP_DB).clamp(-24.0, 12.0)
 }
 
+/// Where the output knob points for 0 to 1 of its range: from half past seven
+/// over the top to half past four. egui counts angles from three o'clock.
+pub(super) fn knob_direction(normalized: f32) -> Vec2 {
+    Vec2::angled((normalized * 270.0 - 225.0).to_radians())
+}
+
 pub(super) fn output_knob(
     ui: &mut egui::Ui,
     state: &EditorState,
@@ -504,13 +510,11 @@ pub(super) fn output_knob(
     painter.circle_filled(center, radius, theme.sunken);
     painter.circle_stroke(center, radius, Stroke::new(1.0_f32, theme.border_strong));
     let normalized = ((value + 24.0) / 36.0).clamp(0.0, 1.0);
-    let angle = (-135.0 + normalized * 270.0).to_radians();
-    let pointer_end = center + Vec2::angled(angle) * (radius - 4.0);
+    let pointer_end = center + knob_direction(normalized) * (radius - 4.0);
     painter.line_segment([center, pointer_end], Stroke::new(2.0_f32, theme.accent));
     let mut arc = Vec::new();
     for step in 0..=24 {
-        let angle = (-135.0 + (normalized * 270.0) * step as f32 / 24.0).to_radians();
-        arc.push(center + Vec2::angled(angle) * (radius + 2.0));
+        arc.push(center + knob_direction(normalized * step as f32 / 24.0) * (radius + 2.0));
     }
     if arc.len() > 1 {
         painter.add(egui::Shape::line(

@@ -230,3 +230,20 @@ fn arrow_keys_step_the_output_trim_within_its_range() {
     assert_eq!(keyed_trim(-23.9, -1.0), -24.0);
     assert_eq!(keyed_trim(3.0, 0.0), 3.0);
 }
+
+#[test]
+fn the_output_knob_turns_from_lower_left_over_the_top_to_lower_right() {
+    let side = 0.5_f32.sqrt();
+    let cases = [
+        (0.0, Vec2::new(-side, side)),
+        (0.5, Vec2::new(0.0, -1.0)),
+        (1.0, Vec2::new(side, side)),
+    ];
+    for (normalized, expected) in cases {
+        let actual = knob_direction(normalized);
+        assert!(
+            (actual - expected).length() < 1e-4,
+            "{normalized}: {actual:?}"
+        );
+    }
+}
