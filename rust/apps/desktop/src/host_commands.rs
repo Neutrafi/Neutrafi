@@ -124,7 +124,8 @@ pub fn scan_plugins(roots: &[ScanRoot]) -> Vec<PluginInstall> {
     found
 }
 
-/// Platform plugin folders. `home` and the env lookup are injected for tests.
+/// Folders of the formats that the plugin has on this platform: AU and VST3
+/// exist on macOS only. `home` and the env lookup are injected for tests.
 pub fn default_roots(home: Option<&Path>, env: &dyn Fn(&str) -> Option<String>) -> Vec<ScanRoot> {
     let mut roots = Vec::new();
     if cfg!(target_os = "macos") {
@@ -141,19 +142,15 @@ pub fn default_roots(home: Option<&Path>, env: &dyn Fn(&str) -> Option<String>) 
     } else if cfg!(windows) {
         if let Some(common) = env("CommonProgramFiles") {
             let common = PathBuf::from(common);
-            roots.push(root(common.join("VST3"), "vst3", "VST3", "system"));
             roots.push(root(common.join("CLAP"), "clap", "CLAP", "system"));
         }
         if let Some(local) = env("LOCALAPPDATA") {
             let base = PathBuf::from(local).join("Programs").join("Common");
-            roots.push(root(base.join("VST3"), "vst3", "VST3", "user"));
             roots.push(root(base.join("CLAP"), "clap", "CLAP", "user"));
         }
     } else {
-        roots.push(root("/usr/lib/vst3".into(), "vst3", "VST3", "system"));
         roots.push(root("/usr/lib/clap".into(), "clap", "CLAP", "system"));
         if let Some(home) = home {
-            roots.push(root(home.join(".vst3"), "vst3", "VST3", "user"));
             roots.push(root(home.join(".clap"), "clap", "CLAP", "user"));
         }
     }
@@ -618,7 +615,7 @@ mod tests {
     }
 
     #[test]
-    fn default_roots_cover_each_format_for_the_current_platform() {
+    fn default_roots_cover_the_formats_of_the_current_platform() {
         let home = temp("home");
         let roots = default_roots(Some(&home), &|key| match key {
             "CommonProgramFiles" => Some(r"C:\Common".into()),
@@ -626,9 +623,11 @@ mod tests {
             _ => None,
         });
         let formats: Vec<&str> = roots.iter().map(|r| r.format).collect();
-        assert!(formats.contains(&"VST3") && formats.contains(&"CLAP"));
+        assert!(formats.contains(&"CLAP"));
+        for format in ["AU", "VST3"] {
+            assert_eq!(formats.contains(&format), cfg!(target_os = "macos"));
+        }
         if cfg!(target_os = "macos") {
-            assert!(formats.contains(&"AU"));
             assert!(roots
                 .iter()
                 .any(|r| r.dir.ends_with("Library/Audio/Plug-Ins/Components")));
