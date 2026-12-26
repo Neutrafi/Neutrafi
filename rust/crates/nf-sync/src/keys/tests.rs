@@ -104,4 +104,9 @@ fn secrets_have_no_debug_output() {
     impl<T: ?Sized + Debug> NoDebug<HasDebug> for T {}
     <Seed as NoDebug<_>>::check();
     <Keys as NoDebug<_>>::check();
+    <crate::join::NewComputer as NoDebug<_>>::check();
+    <crate::join::NewComputerNumber as NoDebug<_>>::check();
+    <crate::join::NewComputerConfirmed as NoDebug<_>>::check();
+    <crate::join::OtherComputer as NoDebug<_>>::check();
+    <crate::join::OtherComputerNumber as NoDebug<_>>::check();
 }
