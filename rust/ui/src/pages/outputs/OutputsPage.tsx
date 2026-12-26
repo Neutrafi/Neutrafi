@@ -26,6 +26,7 @@ import {
   type OutputsState,
 } from '@/lib/outputsApi'
 import { listMixers, type MixerUnit } from '@/lib/mixerApi'
+import { syncOutputOffers, type OutputOffer } from '@/lib/syncApi'
 import { resolvePlatform } from '@/lib/platform'
 import { subscribeConfigChanges } from '@/lib/configApi'
 import { subscribeVolumeChanges, type VolumeChange } from '@/lib/volumeApi'
@@ -73,10 +74,22 @@ export function OutputsPage({ profiles = [] }: { profiles?: ReadonlyArray<Profil
       .catch(() => setMixers([]))
   }, [deviceIds])
   const library = useEqLibrary()
+  const [offers, setOffers] = useState<OutputOffer[]>([])
   const platform = state?.platform ?? resolvePlatform()
   const sound = (id: string) => (
-    <OutputSoundLine id={id} profiles={profiles} library={library} onNotice={setNotice} />
+    <OutputSoundLine
+      id={id}
+      profiles={profiles}
+      library={library}
+      offers={offers.find((entry) => entry.outputId === id)?.offers}
+      onNotice={setNotice}
+    />
   )
+
+  useEffect(() => {
+    // Without them the menus still have the outputs of this computer.
+    syncOutputOffers().then(setOffers, () => {})
+  }, [])
 
   /** Resolves to false when the outputs could not be read; `error` says why. */
   const load = useCallback(async () => {

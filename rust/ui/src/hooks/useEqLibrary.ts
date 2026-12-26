@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import * as api from '../lib/api'
 import { upsertEntry } from '../lib/eqLibrary'
+import { onTrayEvent, TRAY_EVENTS } from '../popover/trayApi'
 import type { EqLibraryDraft, EqLibraryEntry } from '../types'
 import { messageOf } from '../lib/utils'
 
@@ -34,9 +35,12 @@ export function useEqLibrary() {
       if ((event as CustomEvent<string>).detail !== self) void load()
     }
     window.addEventListener(CHANGED_EVENT, onChanged)
+    // Sync and a restored backup add entries while the page is open.
+    const off = onTrayEvent(TRAY_EVENTS.profileChanged, () => void load())
     return () => {
       cancelled = true
       window.removeEventListener(CHANGED_EVENT, onChanged)
+      void off.then((unlisten) => unlisten())
     }
   }, [self])
 
