@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { patchMockSync, setMockSync } from '@/lib/mock'
 import { openWizard } from '@/onboarding/onboardingStore'
-import { openApp, resetSync } from '@/test/sync'
+import { holdSteps, openApp, resetSync } from '@/test/sync'
 
 beforeEach(resetSync)
 afterEach(resetSync)
@@ -175,9 +175,12 @@ describe('notices on Home', () => {
 
   it('signs in again without asking for the address', async () => {
     const { user, commands } = openApp('signed-out')
+    const endStep = holdSteps()
     await user.click(await screen.findByRole('button', { name: 'Sign in…' }))
     expect(commands.calls('sync_sign_in')).toEqual([{ address: 'https://sync.mira.home' }])
     await screen.findByRole('dialog', { name: 'Finish in your browser' })
+    endStep()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await noNotice()
     expect(screen.queryByText('Save your recovery key')).not.toBeInTheDocument()
   })

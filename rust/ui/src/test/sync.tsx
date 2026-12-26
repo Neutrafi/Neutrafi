@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { act } from 'react'
 import { vi } from 'vitest'
 import App from '@/App'
 import { closeSyncDialog, putOffStep } from '@/components/sync/syncUi'
 import {
+  endMockSyncStep,
   mockInvoke,
   resetMockBackend,
   resetSyncMock,
@@ -50,6 +52,12 @@ export function openApp(state: StateName, prepare?: (commands: Commands) => void
   prepare?.(commands)
   render(<App />)
   return { user: userEvent.setup(), commands }
+}
+
+/** Steps wait for the returned function, so a page of one step stays until the test has seen it. */
+export function holdSteps() {
+  setMockSyncWait(60_000)
+  return () => act(endMockSyncStep)
 }
 
 export async function openSyncSettings(state: StateName, prepare?: (commands: Commands) => void) {

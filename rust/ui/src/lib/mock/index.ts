@@ -58,6 +58,7 @@ export {
 } from './curves'
 export { createMockSurveyEngine } from './engine'
 export {
+  endMockSyncStep,
   MOCK_RECOVERY_KEY,
   patchMockSync,
   resetSyncMock,
