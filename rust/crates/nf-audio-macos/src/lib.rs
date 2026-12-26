@@ -39,6 +39,7 @@ mod group;
 pub mod measurement;
 mod mute;
 mod output_channels;
+mod rest;
 mod shim;
 mod tap;
 mod watcher;

@@ -18,6 +18,7 @@ fn main() {
         .compile("nf_live");
     link_clang_runtime();
     println!("cargo:rustc-link-lib=framework=CoreAudio");
+    println!("cargo:rustc-link-lib=framework=CoreGraphics");
     println!("cargo:rustc-link-lib=framework=Foundation");
     println!("cargo:rustc-link-lib=framework=AVFoundation");
     println!("cargo:rerun-if-changed=src/aggregate.m");

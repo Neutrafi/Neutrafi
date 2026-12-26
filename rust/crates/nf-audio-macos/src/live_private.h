@@ -2,6 +2,7 @@
 #pragma once
 
 #import <CoreAudio/CoreAudio.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 

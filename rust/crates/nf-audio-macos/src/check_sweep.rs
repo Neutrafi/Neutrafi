@@ -3,15 +3,20 @@
 //! Correction. The live callback takes the sweep as its input instead, and the
 //! callback of the measurement stays silent and only marks the start.
 
+use crate::rest::end_rest;
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
 use std::time::Duration;
 
 pub(crate) static CHECK: CheckSweep = CheckSweep::new();
 
-/// Whether the sweeps from here on check the live Correction.
+/// Whether the sweeps from here on check the live Correction. A tap that rests
+/// runs again on return.
 pub fn play_sweeps_through_live(on: bool) {
-    CHECK.wanted.store(on, Ordering::Release);
+    CHECK.wanted.store(on, Ordering::SeqCst);
+    if on {
+        end_rest();
+    }
 }
 
 pub(crate) struct CheckSweep {
@@ -38,6 +43,10 @@ impl CheckSweep {
             position: AtomicUsize::new(0),
             reading: AtomicBool::new(false),
         }
+    }
+
+    pub(crate) fn wanted(&self) -> bool {
+        self.wanted.load(Ordering::SeqCst)
     }
 
     /// Give the sweep to live audio when it is a check. It then starts with the

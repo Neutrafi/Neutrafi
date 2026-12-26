@@ -505,6 +505,23 @@ void nf_live_stop(void) {
     }
 }
 
+// Stop the IOProc and keep the tap, the aggregate and g_running: the session
+// goes on, it only does not keep the Mac awake. Nothing reads the tap then, so
+// the caller holds a mute tap (mute.m), as for a rebuild.
+int nf_live_pause(void) {
+    if (!g_running || !g_proc) return -1;
+    return (int)AudioDeviceStop(g_aggregate, g_proc);
+}
+
+// Returns when the IOProc reads the tap again.
+int nf_live_resume(void) {
+    if (!g_running || !g_proc) return -1;
+    atomic_store(&g_called, false);
+    OSStatus status = AudioDeviceStart(g_aggregate, g_proc);
+    if (status == noErr) nf_wait_for_call(&g_called);
+    return (int)status;
+}
+
 bool nf_live_is_running(void) {
     return g_running;
 }

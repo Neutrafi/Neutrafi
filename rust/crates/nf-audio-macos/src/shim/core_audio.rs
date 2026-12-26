@@ -24,6 +24,12 @@ unsafe extern "C" {
         err_len: usize,
     ) -> i32;
     pub(crate) fn nf_live_stop();
+    pub(crate) fn nf_live_pause() -> i32;
+    pub(crate) fn nf_live_resume() -> i32;
+    pub(crate) fn nf_live_seconds_without_input() -> f64;
+    pub(crate) fn nf_live_others_play() -> bool;
+    pub(crate) fn nf_live_listen_for_play();
+    pub(crate) fn nf_live_stop_listening_for_play();
     pub(crate) fn nf_live_is_running() -> bool;
     pub(crate) fn nf_live_output_changed(rate: f64) -> bool;
     pub(crate) fn nf_live_follow_buffer() -> u32;

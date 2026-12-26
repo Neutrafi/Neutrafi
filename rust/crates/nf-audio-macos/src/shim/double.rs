@@ -19,6 +19,11 @@ pub(crate) struct Mac {
     pub(crate) rate_in_rebuild: Option<f64>,
     /// The processes the last mute tap left audible.
     pub(crate) audible: Vec<u32>,
+    pub(crate) seconds_without_input: f64,
+    /// An app other than Neutrafi plays.
+    pub(crate) others_play: bool,
+    /// An app starts to play when the next listener is in place.
+    pub(crate) plays_once_listened_to: bool,
     running: bool,
     group_outputs: u32,
     /// The buffer size of the aggregate: its own until it follows the output.
@@ -34,6 +39,9 @@ const NEW: Mac = Mac {
     },
     rate_in_rebuild: None,
     audible: Vec::new(),
+    seconds_without_input: 0.0,
+    others_play: false,
+    plays_once_listened_to: false,
     running: false,
     group_outputs: 0,
     group_frames: 0,
@@ -136,6 +144,32 @@ pub(crate) unsafe fn nf_live_stop() {
     let mut mac = mac();
     mac.call("stop");
     mac.running = false;
+}
+
+pub(crate) unsafe fn nf_live_pause() -> i32 {
+    mac().call("pause")
+}
+
+pub(crate) unsafe fn nf_live_resume() -> i32 {
+    mac().call("resume")
+}
+
+pub(crate) unsafe fn nf_live_seconds_without_input() -> f64 {
+    mac().seconds_without_input
+}
+
+pub(crate) unsafe fn nf_live_others_play() -> bool {
+    mac().others_play
+}
+
+pub(crate) unsafe fn nf_live_listen_for_play() {
+    let mut mac = mac();
+    mac.others_play |= std::mem::take(&mut mac.plays_once_listened_to);
+    mac.call("listen");
+}
+
+pub(crate) unsafe fn nf_live_stop_listening_for_play() {
+    mac().call("stop listening");
 }
 
 pub(crate) unsafe fn nf_live_is_running() -> bool {

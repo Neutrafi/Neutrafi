@@ -5,6 +5,7 @@ use crate::app_taps::TapPlan;
 use crate::audio_callback::AudioCallbackGuard;
 use crate::exclusions::{current_plan, excluded_bundles, note_applied, stage};
 use crate::mute::MuteGuard;
+use crate::rest::Rest;
 use crate::shim::nf_live_rebuild;
 use crate::{last_error, lock, output_changed, LiveInfo};
 
@@ -14,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 static WATCHER_WAKE: Mutex<Option<Sender<()>>> = Mutex::new(None);
 const WATCHER_DEBOUNCE: Duration = Duration::from_millis(120);
@@ -53,18 +54,31 @@ pub(crate) fn spawn_watcher(
         .name("nf-tap-exclusions".to_string())
         .spawn(move || {
             let mut last = initial;
+            let mut rest = Rest::default();
             loop {
-                match receiver.recv_timeout(Duration::from_millis(500)) {
-                    Ok(()) => {}
-                    Err(RecvTimeoutError::Timeout) => continue,
+                let woken = match receiver.recv_timeout(Duration::from_millis(500)) {
+                    Ok(()) => true,
+                    Err(RecvTimeoutError::Timeout) => false,
                     Err(RecvTimeoutError::Disconnected) => break,
-                }
+                };
                 if stop.load(Ordering::SeqCst) {
                     break;
                 }
-                // Launching a DAW creates several process objects in a burst.
-                thread::sleep(WATCHER_DEBOUNCE);
-                while receiver.try_recv().is_ok() {}
+                // First: an app that starts to play waits for it in silence.
+                let mut runs = rest.follow(&rebuild_lock, &last.excluded, woken);
+                if runs && !woken {
+                    continue;
+                }
+                // Launching a DAW creates several process objects in a burst. An
+                // app that is new also plays a moment after the list changed.
+                let burst = Instant::now() + WATCHER_DEBOUNCE;
+                while receiver
+                    .recv_timeout(burst.saturating_duration_since(Instant::now()))
+                    .is_ok()
+                    && !stop.load(Ordering::SeqCst)
+                {
+                    runs = rest.follow(&rebuild_lock, &last.excluded, true);
+                }
                 if stop.load(Ordering::SeqCst) {
                     break;
                 }
@@ -76,7 +90,7 @@ pub(crate) fn spawn_watcher(
                         continue;
                     }
                 };
-                if plan == last {
+                if runs && plan == last {
                     continue;
                 }
 
@@ -132,6 +146,8 @@ pub(crate) fn spawn_watcher(
                     }
                 }
                 note_applied(&plan, &last);
+                // The rebuild started the IOProc.
+                rest = Rest::default();
             }
         })
         .expect("spawn tap exclusion watcher")

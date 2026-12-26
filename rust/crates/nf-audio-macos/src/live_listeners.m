@@ -4,7 +4,11 @@
 
 #import <Foundation/Foundation.h>
 #import <CoreAudio/CoreAudio.h>
+#import <CoreGraphics/CoreGraphics.h>
 #include <stddef.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include "aggregate.h"
 #include "live_private.h"
 
 extern void nf_dropout_note_overload(void);
@@ -85,6 +89,90 @@ int nf_live_process_listener_start(NFLiveProcessListFn callback,
     }
     nf_live_set_error(err, err_len, "process changes require macOS 14.4 or newer");
     return -2;
+}
+
+static const AudioObjectPropertyAddress g_plays_address = {
+    kAudioProcessPropertyIsRunningOutput,
+    kAudioObjectPropertyScopeGlobal,
+    kAudioObjectPropertyElementMain
+};
+
+// macOS 27 never reports a change of IsRunningOutput, only of IsRunning and of
+// the devices of the process, so listen for every change.
+static const AudioObjectPropertyAddress g_any_change_address = {
+    kAudioObjectPropertySelectorWildcard,
+    kAudioObjectPropertyScopeWildcard,
+    kAudioObjectPropertyElementWildcard
+};
+
+// The processes with a listener. Only the watcher thread touches them.
+static AudioObjectID *g_listened = NULL;
+static UInt32 g_listened_count = 0;
+
+// Every process that Core Audio knows, without this one. The caller frees it.
+static AudioObjectID *copy_other_processes(UInt32 *count) {
+    *count = 0;
+    UInt32 size = 0;
+    if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &nf_live_process_list_address, 0, NULL,
+                                       &size) != noErr || size == 0) {
+        return NULL;
+    }
+    AudioObjectID *processes = malloc(size);
+    if (!processes) return NULL;
+    if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &nf_live_process_list_address, 0, NULL, &size,
+                                   processes) != noErr) {
+        free(processes);
+        return NULL;
+    }
+    for (UInt32 index = 0; index < size / sizeof(AudioObjectID); index++) {
+        UInt32 pid = 0;
+        if (nf_process_pid(processes[index], &pid) == noErr && (pid_t)pid != getpid()) {
+            processes[(*count)++] = processes[index];
+        }
+    }
+    return processes;
+}
+
+// True while another process has a running output, also a silent one: that one
+// keeps the Mac awake by itself.
+bool nf_live_others_play(void) {
+    UInt32 count = 0;
+    AudioObjectID *processes = copy_other_processes(&count);
+    bool plays = false;
+    for (UInt32 index = 0; index < count && !plays; index++) {
+        UInt32 running = 0;
+        UInt32 size = sizeof(running);
+        plays = AudioObjectGetPropertyData(processes[index], &g_plays_address, 0, NULL, &size, &running) ==
+                    noErr && running != 0;
+    }
+    free(processes);
+    return plays;
+}
+
+void nf_live_stop_listening_for_play(void) {
+    for (UInt32 index = 0; index < g_listened_count; index++) {
+        // Fails for a process that has ended, which took its listener along.
+        AudioObjectRemovePropertyListener(g_listened[index], &g_any_change_address, process_list_listener, NULL);
+    }
+    free(g_listened);
+    g_listened = NULL;
+    g_listened_count = 0;
+}
+
+// Call the process-list callback when a process that runs now starts or ends its
+// output. Call it again when the process list changed.
+void nf_live_listen_for_play(void) {
+    nf_live_stop_listening_for_play();
+    g_listened = copy_other_processes(&g_listened_count);
+    for (UInt32 index = 0; index < g_listened_count; index++) {
+        AudioObjectAddPropertyListener(g_listened[index], &g_any_change_address, process_list_listener, NULL);
+    }
+}
+
+// Seconds since the last key, click or movement, also from a remote session.
+double nf_live_seconds_without_input(void) {
+    return CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateCombinedSessionState,
+                                                  kCGAnyInputEventType);
 }
 
 void nf_live_process_listener_stop(void) {
