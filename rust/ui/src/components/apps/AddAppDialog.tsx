@@ -11,10 +11,7 @@ import {
   type AppsState,
   type RunningApp,
 } from '@/lib/appsApi'
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+import { messageOf } from '@/lib/utils'
 
 export function AddAppDialog({
   state,

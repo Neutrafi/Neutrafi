@@ -17,6 +17,7 @@ import {
   type ClickOutput,
   type WiredMic,
 } from '@/lib/trackingApi'
+import { messageOf } from '@/lib/utils'
 
 /** What the survey screens know about live locating (positions guide only). */
 export interface LiveTracking {
@@ -55,8 +56,6 @@ const IDLE: TrackingState = {
   ended: null,
   error: null,
 }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** Fold one desktop notice into the screen state. */
 export function applyTrackingNotice(state: TrackingState, notice: TrackingNotice): TrackingState {
@@ -131,7 +130,7 @@ export function useLiveTrackingSession(
         restarted.current(true)
       } catch (error) {
         if (cancelled) return
-        setState({ ...IDLE, error: message(error) })
+        setState({ ...IDLE, error: messageOf(error) })
         restarted.current(false)
       }
     })()
@@ -145,7 +144,7 @@ export function useLiveTrackingSession(
 
   const hold = useCallback((speaker: 0 | 1) => {
     void trackingHold(speaker).catch((error: unknown) =>
-      setState((current) => ({ ...current, error: message(error) })),
+      setState((current) => ({ ...current, error: messageOf(error) })),
     )
   }, [])
   const restart = useCallback(

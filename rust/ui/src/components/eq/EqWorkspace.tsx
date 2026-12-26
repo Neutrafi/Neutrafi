@@ -26,7 +26,7 @@ import {
   type ImportSource,
 } from '@/lib/eqLibrary'
 import type { TargetPresetId } from '@/lib/target'
-import { cn } from '@/lib/utils'
+import { cn, messageOf } from '@/lib/utils'
 import type {
   EqExportFormat,
   EqLibraryDraft,
@@ -72,10 +72,6 @@ export interface EqWorkspaceProps {
   targetPreset: TargetPresetId
   /** Picking a target in the rail opens the Target view with that preset. Absent, the rail has none. */
   onTarget?: (id: TargetPresetId) => void
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 function isEditable(target: EventTarget | null): boolean {
@@ -208,7 +204,7 @@ export function EqWorkspace({
     try {
       await keepUnsaved()
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = messageOf(error)
       setNotice(`Your unsaved EQ could not be saved, so nothing was replaced: ${message}`)
       return
     }
@@ -246,7 +242,7 @@ export function EqWorkspace({
       await onEntry(saved.id)
       endCompare()
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error))
+      setNotice(messageOf(error))
     }
   }
 
@@ -255,7 +251,7 @@ export function EqWorkspace({
     try {
       await exportEq(eq, format, name)
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error))
+      setNotice(messageOf(error))
     }
   }
 

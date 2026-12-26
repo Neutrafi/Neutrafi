@@ -17,10 +17,7 @@ import {
   type OutputsState,
 } from '@/lib/outputsApi'
 import { groupsNote, supportsGroups } from '@/lib/platform'
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+import { messageOf } from '@/lib/utils'
 
 function CreateGroupDialog({
   state,

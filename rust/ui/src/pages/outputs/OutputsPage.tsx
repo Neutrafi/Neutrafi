@@ -19,6 +19,7 @@ import { resolvePlatform } from '@/lib/platform'
 import { subscribeConfigChanges } from '@/lib/configApi'
 import { subscribeVolumeChanges, type VolumeChange } from '@/lib/volumeApi'
 import type { ProfileSummary } from '@/types'
+import { messageOf } from '@/lib/utils'
 
 type OutputsView = 'devices' | 'routes' | 'groups'
 
@@ -31,10 +32,6 @@ const VIEWS: ReadonlyArray<{
   { id: 'routes', label: 'Routes & Compare', icon: Cable },
   { id: 'groups', label: 'Groups', icon: FlaskConical },
 ]
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /** A row shows the device's own volume and mute, never Neutrafi's software ones. */
 function withOwnVolume(device: AudioDevice, change: VolumeChange): AudioDevice {

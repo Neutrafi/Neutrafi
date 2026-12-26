@@ -15,10 +15,7 @@ import { bufferText } from '@/pages/outputs/formatModel'
 import { openMain } from '@/popover/trayApi'
 import type { AudioStatus } from '@/types'
 import { Unplug } from 'lucide-react'
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+import { messageOf } from '@/lib/utils'
 
 /** The live format in words, e.g. "48 kHz · buffer 256 frames (5.3 ms)", without empty parts. */
 export function formatLine(

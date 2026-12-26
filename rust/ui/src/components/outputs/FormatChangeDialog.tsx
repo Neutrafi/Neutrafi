@@ -4,12 +4,9 @@ import { AccessibleDialog } from '@/components/apps/AccessibleDialog'
 import { Button } from '@/components/ui/button'
 import { SAMPLE_RATES, SYSTEM_DEFAULT, type AudioDevice } from '@/lib/outputsApi'
 import type { Platform } from '@/lib/platform'
+import { messageOf } from '@/lib/utils'
 
 export type FormatChangeKind = 'rate' | 'bitDepth' | 'buffer'
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /** The rates the dialog offers: the device's own list, or the standard rates. */
 export function rateOptions(device: AudioDevice): number[] {

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import * as diag from '@/lib/diagnosticsApi'
 import { readPref, writePref } from '@/lib/uiPrefs'
 import { saveReportBundle } from '@/lib/reportBundle'
+import { messageOf } from '@/lib/utils'
 
 /** The newest crash file the person has dealt with (saved, reported or dismissed). */
 export const CRASH_OFFER_KEY = 'neutrafi.crashOffer.v1'
@@ -46,7 +47,7 @@ export function CrashReportBanner() {
     try {
       await action()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(messageOf(caught))
     } finally {
       setBusy(false)
     }

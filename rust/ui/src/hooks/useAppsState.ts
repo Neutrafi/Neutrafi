@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getAppsState, subscribeAppsChanges, type AppsState } from '../lib/appsApi'
+import { messageOf } from '../lib/utils'
 
 /** The app list, read on mount and again on every apps change, from wherever it came. */
 export function useAppsState() {
@@ -17,7 +18,7 @@ export function useAppsState() {
           setError(null)
         },
         (caught: unknown) => {
-          if (!cancelled) setError(caught instanceof Error ? caught.message : String(caught))
+          if (!cancelled) setError(messageOf(caught))
         },
       )
     }

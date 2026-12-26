@@ -19,6 +19,7 @@ import {
 import { newSound, outputEntries, type OutputEntry } from '@/lib/outputView'
 import { outputSounds } from '@/lib/soundsApi'
 import type { OutputSounds } from '@/types'
+import { messageOf } from '@/lib/utils'
 
 /** Which output the window shows. Playing and viewing are two things. */
 export interface OutputView {
@@ -68,10 +69,6 @@ export function OutputViewProvider({
 /** Without a provider the window follows the output that plays. */
 export function useOutputView(): OutputView {
   return useContext(OutputViewContext)
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** The state behind the provider; one per window. */

@@ -5,10 +5,7 @@ import { Switch } from '@/components/ui/switch'
 import { PairingSheet } from '@/components/remote/PairingSheet'
 import * as api from '@/lib/api'
 import type { RemoteDevice, RemoteStatus } from '@/types'
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+import { messageOf } from '@/lib/utils'
 
 function formatWhen(value: string | undefined): string {
   if (!value) return 'Never'
@@ -47,7 +44,7 @@ export function RemoteDevices() {
           setDevices(nextDevices.devices)
         })
         .catch((loadError: unknown) => {
-          if (!cancelled) setError(errorMessage(loadError))
+          if (!cancelled) setError(messageOf(loadError))
         })
     }
     load()
@@ -80,7 +77,7 @@ export function RemoteDevices() {
         // A failed start is shown by the status card beside the switch.
         setStatus(await api.remoteStatus().catch(() => status))
       } else {
-        setError(errorMessage(toggleError))
+        setError(messageOf(toggleError))
       }
     } finally {
       setBusy(false)
@@ -99,7 +96,7 @@ export function RemoteDevices() {
       const nextDevices = await api.remoteDevicesRevoke(id)
       setDevices(nextDevices.devices)
     } catch (revokeError) {
-      setError(errorMessage(revokeError))
+      setError(messageOf(revokeError))
     } finally {
       setBusy(false)
     }

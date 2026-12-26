@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { roomTargetCatalog, roomTargetCurve, type RoomCurveInfo } from '@/lib/roomApi'
 import type { ResponsePoint, RoomTarget } from '@/types'
+import { messageOf } from '@/lib/utils'
 
 /** The room target library from `room_target_catalog`; `null` while loading. */
 export function useRoomTargetCatalog(): { catalog: RoomCurveInfo[] | null; error: string | null } {
@@ -13,7 +14,7 @@ export function useRoomTargetCatalog(): { catalog: RoomCurveInfo[] | null; error
         if (!cancelled) setCatalog(entries)
       },
       (reason: unknown) => {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason))
+        if (!cancelled) setError(messageOf(reason))
       },
     )
     return () => {

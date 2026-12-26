@@ -18,10 +18,7 @@ import {
   type OutputsState,
   type RouteDraft,
 } from '@/lib/outputsApi'
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+import { messageOf } from '@/lib/utils'
 
 export function RoutesView({
   state,

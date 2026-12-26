@@ -13,6 +13,7 @@ import {
   type VolumeChange,
 } from '@/lib/volumeApi'
 import { VolumeThrottle } from '@/lib/volumeThrottle'
+import { messageOf } from '@/lib/utils'
 
 type MasterVolumeMode = 'hardware' | 'software'
 
@@ -56,7 +57,7 @@ function percentOf(level: number): number {
 }
 
 function failure(what: string, cause: unknown): string {
-  return `Couldn't change ${what}. ${cause instanceof Error ? cause.message : String(cause)}`
+  return `Couldn't change ${what}. ${messageOf(cause)}`
 }
 
 /**
@@ -101,7 +102,7 @@ export function useMasterVolume(): MasterVolume {
     } catch (cause) {
       // Keep the last known output when the list cannot be read.
       if (load === loadRef.current) {
-        setOutputError(cause instanceof Error ? cause.message : String(cause))
+        setOutputError(messageOf(cause))
       }
     }
   }, [])

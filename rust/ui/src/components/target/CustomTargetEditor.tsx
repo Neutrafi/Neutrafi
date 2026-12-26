@@ -37,14 +37,11 @@ import {
 } from '@/lib/roomTargets'
 import type { RoomTarget } from '@/types'
 import { useRoomTargetCurve } from './useRoomTargetCatalog'
+import { messageOf } from '@/lib/utils'
 
 const GRAPH_HEIGHT = 262
 /** Used until the overlay is measured (and in tests, where layout is empty). */
 const FALLBACK_SIZE: Size = { width: 640, height: GRAPH_HEIGHT }
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /** What is typed and drawn in the editor and not saved yet. */
 export interface CustomTargetDraft {
@@ -181,7 +178,7 @@ export function CustomTargetEditor({
       if (!name.trim())
         setName(file.name.replace(/\.[^.]+$/, '').slice(0, MAX_SAVED_TARGET_NAME_CHARS))
     } catch (error) {
-      setImportError(message(error))
+      setImportError(messageOf(error))
     }
   }
 
@@ -192,7 +189,7 @@ export function CustomTargetEditor({
     try {
       await exportTarget(stored, name.trim() || 'Custom target')
     } catch (error) {
-      setExportError(message(error))
+      setExportError(messageOf(error))
     }
   }
 
@@ -204,7 +201,7 @@ export function CustomTargetEditor({
     try {
       await onSave(name, { ...normalizeRoomTarget(base), custom: stored })
     } catch (error) {
-      setSaveError(message(error))
+      setSaveError(messageOf(error))
     } finally {
       setSaving(false)
     }

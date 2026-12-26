@@ -18,6 +18,7 @@ import {
   type OnlineHit,
   type OnlineSource,
 } from '@/lib/eqOnlineApi'
+import { messageOf } from '@/lib/utils'
 
 interface OnlineSearchProps {
   /** Hands the fetched file to the import sheet's preview, the same path as a file. */
@@ -25,7 +26,7 @@ interface OnlineSearchProps {
 }
 
 function sentence(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error)
+  const message = messageOf(error)
   return message.charAt(0).toUpperCase() + message.slice(1)
 }
 

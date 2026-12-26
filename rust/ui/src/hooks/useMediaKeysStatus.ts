@@ -4,10 +4,7 @@ import {
   subscribeMediaKeysChanges,
   type MediaKeysStatus,
 } from '@/lib/volumeApi'
-
-function errorText(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
+import { messageOf } from '@/lib/utils'
 
 /**
  * The volume-key status, kept current from `media-keys://changed` and on
@@ -22,7 +19,7 @@ export function useMediaKeysStatus() {
       setStatus(await getMediaKeysStatus())
       setError(null)
     } catch (cause) {
-      setError(errorText(cause))
+      setError(messageOf(cause))
     }
   }, [])
 
@@ -34,7 +31,7 @@ export function useMediaKeysStatus() {
         if (!cancelled) setStatus(next)
       },
       (cause: unknown) => {
-        if (!cancelled) setError(errorText(cause))
+        if (!cancelled) setError(messageOf(cause))
       },
     )
     void subscribeMediaKeysChanges((next) => {

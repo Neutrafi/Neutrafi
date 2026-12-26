@@ -2,10 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../lib/api'
 import { upsertEntry } from '../lib/eqLibrary'
 import type { EqLibraryDraft, EqLibraryEntry } from '../types'
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+import { messageOf } from '../lib/utils'
 
 /** The EQ tab's saved and imported EQs. Mutations rethrow after showing `error`. */
 export function useEqLibrary() {
@@ -25,7 +22,7 @@ export function useEqLibrary() {
         setLoaded(true)
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(message(caught))
+        if (!cancelled) setError(messageOf(caught))
       })
     return () => {
       cancelled = true
@@ -38,7 +35,7 @@ export function useEqLibrary() {
       setError(null)
       return result
     } catch (caught) {
-      setError(message(caught))
+      setError(messageOf(caught))
       throw caught
     }
   }, [])

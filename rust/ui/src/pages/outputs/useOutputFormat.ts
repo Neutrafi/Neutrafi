@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getOutputFormat, type OutputFormat } from '@/lib/outputsApi'
+import { messageOf } from '@/lib/utils'
 
 export interface OutputFormatModel {
   format: OutputFormat | null
@@ -7,10 +8,6 @@ export interface OutputFormatModel {
   error: string | null
   /** Run a format write; the result replaces the format, a failure becomes `error`. */
   apply: (change: Promise<OutputFormat>) => Promise<void>
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 interface Read {

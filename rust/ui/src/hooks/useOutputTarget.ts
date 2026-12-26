@@ -4,6 +4,7 @@ import { targetPresetId, targetRef, targetValues } from '@/lib/profiles'
 import { setOutputTarget } from '@/lib/soundsApi'
 import { presetById, type TargetPresetId, type TargetValues } from '@/lib/target'
 import type { TargetRef } from '@/types'
+import { messageOf } from '@/lib/utils'
 
 const SAVE_DELAY_MS = 140
 const FLAT: TargetRef = { preset: 'flat' }
@@ -38,7 +39,7 @@ export function useOutputTarget({ shown, adopt }: OutputView) {
     } catch (caught) {
       setFailure({
         output: next.output,
-        message: caught instanceof Error ? caught.message : String(caught),
+        message: messageOf(caught),
       })
     }
     // Shows the saved target again, unless a newer edit waits.

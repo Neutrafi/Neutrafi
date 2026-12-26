@@ -4,7 +4,7 @@ import { useEqLibrary } from '@/hooks/useEqLibrary'
 import { useOutputView } from '@/hooks/useOutputView'
 import { correctionLabel, eqLabel } from '@/lib/outputView'
 import type { ProfileSummary } from '@/types'
-import { cn } from '@/lib/utils'
+import { cn, messageOf } from '@/lib/utils'
 
 /**
  * The outputs in the menu of the top bar. Choosing a row shows that output in
@@ -27,7 +27,7 @@ export function OutputMenuRows({
       await listen(id)
       onDone()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(messageOf(caught))
     }
   }
 

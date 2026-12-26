@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import * as api from '../lib/api'
 import type { AudioStatus } from '../types'
+import { messageOf } from '../lib/utils'
 
 /**
  * Shared system-audio path state. The path is part of the main
@@ -40,7 +41,7 @@ async function run(action: () => Promise<AudioStatus>): Promise<void> {
   try {
     publish({ audio: await action() })
   } catch (cause) {
-    publish({ error: cause instanceof Error ? cause.message : String(cause) })
+    publish({ error: messageOf(cause) })
   } finally {
     publish({ busy: false })
   }

@@ -20,6 +20,7 @@ import { connectionPrefix, getOutputsState, selectOutput, type AudioDevice } fro
 import { navigateTo } from './navigation'
 import { closeWizard, getOnboarding, updateOnboarding } from './onboardingStore'
 import { VolumeKeysStep } from './VolumeKeysStep'
+import { messageOf } from '@/lib/utils'
 
 export type CorrectionChoice = 'measure' | 'headphones' | 'skip'
 
@@ -32,10 +33,6 @@ const TITLES: Record<StepName, string> = {
   'Volume keys': 'Allow the volume keys',
   Correction: 'Correct your sound',
   Finish: 'You are set',
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** One Tab stop per group; the arrow keys move to an option and choose it. */

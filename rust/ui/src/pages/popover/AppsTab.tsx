@@ -6,6 +6,7 @@ import type { MasterVolume } from '@/hooks/useMasterVolume'
 import { perAppAccess } from '@/lib/appsAccess'
 import { setAppLevel, setAppMuted, type AppLevel, type AppsState } from '@/lib/appsApi'
 import { useLevelDrag } from '@/hooks/useLevelDrag'
+import { messageOf } from '@/lib/utils'
 
 const NO_OUTPUT = 'No output · choose one in Outputs'
 const HELP_NOTE =
@@ -44,7 +45,7 @@ export function AppsTab({
         setNotice(null)
         onState(next)
       },
-      (caught: unknown) => setNotice(caught instanceof Error ? caught.message : String(caught)),
+      (caught: unknown) => setNotice(messageOf(caught)),
     )
 
   if (!state) {

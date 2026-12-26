@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { getConfig, setConfigSection, subscribeConfigChanges } from '@/lib/configApi'
 import { readPref, writePref } from '@/lib/uiPrefs'
 import type { Profile } from '@/types'
+import { messageOf } from './utils'
 
 /** Months between re-measure reminders; 0 turns reminders off. */
 export type ReminderMonths = 0 | 1 | 3 | 6
@@ -139,7 +140,7 @@ export function useReminderMonths(): [
       setMonths(next)
       setError(null)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(messageOf(caught))
     }
   }, [])
   return [months, update, error]

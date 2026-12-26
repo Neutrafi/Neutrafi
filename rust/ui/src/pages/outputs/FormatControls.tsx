@@ -21,7 +21,7 @@ import {
   supportsSampleRateChange,
   type Platform,
 } from '@/lib/platform'
-import { cn } from '@/lib/utils'
+import { cn, messageOf } from '@/lib/utils'
 import {
   bufferChoices,
   bufferMs,
@@ -35,10 +35,6 @@ import {
   type Choice,
 } from './formatModel'
 import { useOutputFormat, type OutputFormatModel } from './useOutputFormat'
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 interface ChoicesProps {
   label: string

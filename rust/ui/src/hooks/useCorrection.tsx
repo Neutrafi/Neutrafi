@@ -11,6 +11,7 @@ import {
 } from 'react'
 import type { CorrectionSnapshot } from '../types'
 import * as api from '../lib/api'
+import { messageOf } from '../lib/utils'
 
 export interface CorrectionContextValue {
   enabled: boolean
@@ -334,7 +335,7 @@ export function useCorrectionStage() {
       const next = await api.getCorrection()
       if (request === generation.current) adopt(next)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setError(messageOf(cause))
     }
   }, [adopt])
 
@@ -344,7 +345,7 @@ export function useCorrectionStage() {
       (next) => {
         if (request === generation.current) adopt(next)
       },
-      (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
+      (cause: unknown) => setError(messageOf(cause)),
     )
   }, [adopt])
 
@@ -383,7 +384,7 @@ export function useCorrectionStage() {
   const fail = useCallback(
     async (cause: unknown) => {
       await load()
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setError(messageOf(cause))
     },
     [load],
   )

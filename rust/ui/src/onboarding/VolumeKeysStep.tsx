@@ -7,10 +7,7 @@ import {
   type VolumeKeysPermission,
 } from '@/lib/volumeApi'
 import { updateOnboarding } from './onboardingStore'
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+import { messageOf } from '@/lib/utils'
 
 /**
  * macOS only: explains the permission that the volume keys need. It stays open

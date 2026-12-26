@@ -4,15 +4,12 @@ import { defaultBand, defaultUiState, responseCurves } from '../lib/eq'
 import { clampBand, EQ_LIMITS } from '../lib/eqGraph'
 import { EqHistory, type EqEdit } from '../lib/eqHistory'
 import * as api from '../lib/api'
+import { messageOf } from '../lib/utils'
 
 const LOADING: ToastMessage = { text: 'Loading…', tone: 'muted' }
 const READY: ToastMessage = {
   text: api.isTauri ? 'EQ engine ready' : 'Preview mode — open the desktop app',
   tone: 'muted',
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** An edit the backend does not have yet, with the output it was made for. */

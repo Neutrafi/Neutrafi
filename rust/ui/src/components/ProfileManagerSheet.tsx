@@ -19,12 +19,9 @@ import { outputSounds } from '@/lib/soundsApi'
 import { unreadableNote } from '@/lib/utils'
 import { isPopoverRoute, openMain } from '@/popover/trayApi'
 import type { ProfileList } from '@/types'
+import { messageOf } from '@/lib/utils'
 
 const PROFILE_FILTERS = [{ name: 'Neutrafi profile', extensions: ['json'] }]
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /** Tell the shell to re-read the profile list (it listens for this event). */
 function announceChange() {

@@ -14,6 +14,7 @@ import {
 } from '@/lib/appsApi'
 import { STEPPED_ASIDE_REASON } from '@/lib/appsAccess'
 import { exclusionsNote, supportsExclusions } from '@/lib/platform'
+import { messageOf } from '@/lib/utils'
 
 const QUICK_ADD: ReadonlyArray<{ name: string; identifier: string }> = [
   { name: 'Logic Pro', identifier: 'com.apple.logic10' },
@@ -36,10 +37,6 @@ const STATUS_COPY: Record<ExclusionStatus, { label: string; detail: string; tone
     detail: 'This build cannot bypass apps',
     tone: 'measuring',
   },
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export function ExclusionsPanel({

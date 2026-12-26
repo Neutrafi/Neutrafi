@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useSystemAudio } from '@/hooks/useSystemAudio'
 import * as api from '@/lib/api'
 import { needsSetup } from '@/lib/switchStatus'
+import { messageOf } from '@/lib/utils'
 
 interface Outcome {
   tone: 'success' | 'cancelled' | 'error'
@@ -59,7 +60,7 @@ export function EffectSetupNotice({ missed = '' }: { missed?: string }) {
       } else {
         setOutcome({
           tone: 'error',
-          message: cause instanceof Error ? cause.message : String(cause),
+          message: messageOf(cause),
         })
       }
       setOpen(false)

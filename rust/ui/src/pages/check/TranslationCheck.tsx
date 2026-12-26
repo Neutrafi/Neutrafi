@@ -21,6 +21,7 @@ import {
   translationCheckSettings,
 } from '@/lib/check'
 import { CheckLiveNote } from '@/pages/check/CheckLiveNote'
+import { messageOf } from '@/lib/utils'
 
 interface UserFile {
   name: string
@@ -31,7 +32,7 @@ function errorText(cause: unknown): string {
   if (cause instanceof ApiError && cause.line !== undefined) {
     return `Line ${cause.line}: ${cause.message}`
   }
-  return cause instanceof Error ? cause.message : String(cause)
+  return messageOf(cause)
 }
 
 function formatDb(db: number): string {

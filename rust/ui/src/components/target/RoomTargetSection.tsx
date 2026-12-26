@@ -9,14 +9,10 @@ import {
   saveRoomTargetAs,
 } from '@/lib/roomTargets'
 import type { Profile, RoomTarget } from '@/types'
-import { cn } from '@/lib/utils'
+import { cn, messageOf } from '@/lib/utils'
 import { CustomTargetEditor, type CustomTargetDraft } from './CustomTargetEditor'
 import { TargetLibrary } from './TargetLibrary'
 import { useRoomTargetCatalog } from './useRoomTargetCatalog'
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /**
  * Custom targets that are not saved yet, by profile: another tab closes this
@@ -73,7 +69,7 @@ export function RoomTargetSection({
         setPreviewError(null)
       },
       (error: unknown) => {
-        if (!cancelled) setPreviewError(message(error))
+        if (!cancelled) setPreviewError(messageOf(error))
       },
     )
     return () => {
@@ -89,7 +85,7 @@ export function RoomTargetSection({
       setApplyState('applied')
     } catch (error) {
       setApplyState('error')
-      setApplyError(message(error))
+      setApplyError(messageOf(error))
     }
   }
 

@@ -14,6 +14,11 @@ export function unreadableNote(count: number, kind: 'profile' | 'EQ'): string | 
     : `${count} ${kind}s could not be read. They are damaged or from a newer Neutrafi.`
 }
 
+/** The text of anything that was thrown. `call` in `api.ts` words the internal errors. */
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }

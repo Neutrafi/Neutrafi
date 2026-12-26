@@ -11,7 +11,7 @@ import {
   matchesQuery,
 } from '@/lib/eqLibrary'
 import { TARGET_PRESETS, type TargetPresetId } from '@/lib/target'
-import { cn, unreadableNote } from '@/lib/utils'
+import { cn, messageOf, unreadableNote } from '@/lib/utils'
 import type { EqExportFormat, EqLibraryEntry } from '@/types'
 
 interface LibraryRailProps {
@@ -208,7 +208,7 @@ function EntryRow({
       await action()
       setMode('view')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
+      setError(messageOf(caught))
     }
   }
 

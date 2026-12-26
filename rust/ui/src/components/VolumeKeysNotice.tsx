@@ -4,6 +4,7 @@ import { VolumeKeysAccess } from '@/components/VolumeKeysAccess'
 import { useMediaKeysStatus } from '@/hooks/useMediaKeysStatus'
 import { requestVolumeKeys, VOLUME_KEYS_PERMISSION } from '@/lib/volumeApi'
 import { useOnboarding } from '@/onboarding/onboardingStore'
+import { messageOf } from '@/lib/utils'
 
 const DISMISSED_KEY = 'neutrafi.volumeKeysNotice.dismissed.v1'
 
@@ -52,7 +53,7 @@ export function VolumeKeysNotice({ ownVolume }: { ownVolume: boolean }) {
       setStatus(await requestVolumeKeys())
       setError(null)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setError(messageOf(cause))
     }
   }
 

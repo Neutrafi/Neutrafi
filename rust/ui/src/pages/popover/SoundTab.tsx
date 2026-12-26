@@ -19,7 +19,7 @@ import { openMain, onTrayEvent, applyProfile, TRAY_EVENTS } from '@/popover/tray
 import { calibrateActionPath } from '@/onboarding/navigation'
 import { SOUND_UNAVAILABLE } from '@/lib/hostApi'
 import type { ProfileList, ProfileSummary } from '@/types'
-import { cn } from '@/lib/utils'
+import { cn, messageOf } from '@/lib/utils'
 
 /** Output line under the profile capsule, e.g. "Audient iD14 · USB volume". */
 export function outputLine(name: string, path: string): string {
@@ -62,9 +62,7 @@ function useProfiles() {
       try {
         await applyProfile(profile.id)
       } catch (cause) {
-        setError(
-          `Couldn't switch profile. ${cause instanceof Error ? cause.message : String(cause)}`,
-        )
+        setError(`Couldn't switch profile. ${messageOf(cause)}`)
       } finally {
         void load()
       }

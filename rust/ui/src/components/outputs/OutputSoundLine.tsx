@@ -9,6 +9,7 @@ import { correctionLabel, eqLabel, targetLabel, type OutputEntry } from '@/lib/o
 import { copyOutputSound } from '@/lib/soundsApi'
 import { navigateTo } from '@/onboarding/navigation'
 import type { ProfileSummary } from '@/types'
+import { messageOf } from '@/lib/utils'
 
 /** Correction, Target and EQ of one output, with the ways to change them. */
 export function OutputSoundLine({
@@ -40,9 +41,7 @@ export function OutputSoundLine({
           (kept ? ` Its old EQ is saved as ${kept.name}.` : ''),
       )
     } catch (error) {
-      onNotice(
-        `Could not copy from ${source.name}: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      onNotice(`Could not copy from ${source.name}: ${messageOf(error)}`)
     } finally {
       setBusy(false)
     }

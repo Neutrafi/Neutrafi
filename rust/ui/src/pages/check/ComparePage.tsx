@@ -16,7 +16,7 @@ import {
 } from '@/lib/check'
 import { CheckLiveNote } from '@/pages/check/CheckLiveNote'
 import { readPref, writePref } from '@/lib/uiPrefs'
-import { cn } from '@/lib/utils'
+import { cn, messageOf } from '@/lib/utils'
 
 /** The compare note survives leaving the screen; it is never sent or saved in a profile. */
 export const COMPARE_NOTE_KEY = 'neutrafi.check.compareNote.v1'
@@ -47,7 +47,7 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
     setReport(null)
     check.set(compareCheckSettings({ ...settings, ...patch })).then(
       () => setError(null),
-      (cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)),
+      (cause: unknown) => setError(messageOf(cause)),
     )
   }
 

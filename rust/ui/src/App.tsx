@@ -46,6 +46,7 @@ import { NAVIGATE_EVENT, navigateTo, type NavigateDetail } from '@/onboarding/na
 import { isPopoverRoute, onTrayEvent, TRAY_EVENTS } from '@/popover/trayApi'
 import { SoundPage } from '@/pages/SoundPage'
 import type { CorrectionSnapshot, HeadphoneCorrection, Profile, ProfileSummary } from '@/types'
+import { messageOf } from '@/lib/utils'
 
 function initialTab(): AppTabId {
   if (typeof window === 'undefined') return 'home'
@@ -65,10 +66,6 @@ function mergeProfileSummary(profiles: ProfileSummary[], profile: Profile): Prof
   return next.toSorted((left, right) =>
     left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }),
   )
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export default function App() {
@@ -170,7 +167,7 @@ function MainWindow() {
         setProfileError(null)
         await refreshCorrection()
       } catch (error) {
-        if (!cancelled) setProfileError(errorMessage(error))
+        if (!cancelled) setProfileError(messageOf(error))
       }
     })()
     return () => {
@@ -194,7 +191,7 @@ function MainWindow() {
       try {
         await activate(profile.id)
       } catch (error) {
-        setProfileError(errorMessage(error))
+        setProfileError(messageOf(error))
       }
     },
     [activate],

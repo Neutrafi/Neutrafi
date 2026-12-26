@@ -13,13 +13,10 @@ import {
   type RouteMode,
 } from '@/lib/outputsApi'
 import type { Platform } from '@/lib/platform'
+import { messageOf } from '@/lib/utils'
 
 /** `CORRECTED_CHANNELS` in `nf-audio-windows`: the effect passes wider formats on as they are. */
 const WINDOWS_MAX_CHANNELS = 8
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 function initialDraft(
   route: OutputRoute | null,

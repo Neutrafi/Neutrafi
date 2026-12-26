@@ -6,6 +6,7 @@ import { unsavedDraft } from '@/lib/eqLibrary'
 import { isNewSound, type OutputEntry } from '@/lib/outputView'
 import { forgetOutputSound } from '@/lib/soundsApi'
 import type { EqLibraryEntry } from '@/types'
+import { messageOf } from '@/lib/utils'
 
 /** Removes what was set for an output, after asking. Nothing for an output with nothing set. */
 export function ForgetOutput({
@@ -35,9 +36,7 @@ export function ForgetOutput({
       onNotice(`${name} is forgotten. It plays with a flat sound, like a new output.`)
       adopt(sounds)
     } catch (error) {
-      onNotice(
-        `Could not forget ${name}: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      onNotice(`Could not forget ${name}: ${messageOf(error)}`)
     } finally {
       setBusy(false)
       setAsking(false)

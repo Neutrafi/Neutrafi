@@ -29,6 +29,7 @@ import {
   type WindowButtonsValue,
   type WindowConfig,
 } from '@/lib/configTypes'
+import { messageOf } from '@/lib/utils'
 
 export interface AppearanceSaveError {
   field: string
@@ -55,10 +56,6 @@ const SAVE_DELAY_MS = 250
 function systemPrefersDark(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
   return window.matchMedia('(prefers-color-scheme: dark)').matches
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {

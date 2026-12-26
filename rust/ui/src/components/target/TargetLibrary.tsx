@@ -35,6 +35,7 @@ import {
 } from '@/lib/roomTargets'
 import type { ResponsePoint, RoomTarget } from '@/types'
 import { useRoomTargetCurve } from './useRoomTargetCatalog'
+import { messageOf } from '@/lib/utils'
 
 export interface TargetLibraryProps {
   catalog: RoomCurveInfo[] | null
@@ -344,7 +345,7 @@ function SavedTargets({
       await onDelete?.(entry)
       setDeleting(null)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(messageOf(reason))
     }
   }
 
@@ -358,7 +359,7 @@ function SavedTargets({
       setNaming(false)
       setName('')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(messageOf(reason))
     } finally {
       setSaving(false)
     }

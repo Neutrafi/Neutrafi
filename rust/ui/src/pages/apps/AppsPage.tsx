@@ -35,12 +35,9 @@ import {
   resolvePlatform,
   supportsExclusions,
 } from '@/lib/platform'
+import { messageOf } from '@/lib/utils'
 
 type AppsView = 'levels' | 'exclusions'
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 export function AppsPage() {
   const [state, setState] = useState<AppsState | null>(null)

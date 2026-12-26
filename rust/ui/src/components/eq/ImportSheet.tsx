@@ -10,7 +10,7 @@ import * as api from '@/lib/api'
 import { ApiError } from '@/lib/api'
 import type { ImportChoice, ImportSource, ImportTarget } from '@/lib/eqLibrary'
 import { defaultBand, formatDb, responseCurves, suggestedPreamp, usesGain } from '@/lib/eq'
-import { cn } from '@/lib/utils'
+import { cn, messageOf } from '@/lib/utils'
 import { FILTER_TYPES, GRAPHIC_FREQUENCIES, type EqImport, type EqLineNote } from '@/types'
 import { OnlineSearch } from './OnlineSearch'
 
@@ -110,7 +110,7 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
     } catch (error) {
       setStatus({
         kind: 'error',
-        message: sentence(error instanceof Error ? error.message : String(error)),
+        message: sentence(messageOf(error)),
         line: error instanceof ApiError ? error.line : undefined,
       })
     }
@@ -153,7 +153,7 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
     try {
       await onImport({ target, preview: ready, autoPreamp, source })
     } catch (error) {
-      setImportError(sentence(error instanceof Error ? error.message : String(error)))
+      setImportError(sentence(messageOf(error)))
     } finally {
       setImporting(false)
     }
