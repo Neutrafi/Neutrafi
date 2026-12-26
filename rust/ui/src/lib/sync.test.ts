@@ -116,6 +116,12 @@ describe('statusView', () => {
     expect(view?.action?.do).toBe(action)
   })
 
+  it('shows no number while the account is read', async () => {
+    const state = await stateOf('syncing')
+    state.phase = { kind: 'on', status: { kind: 'syncing', done: 0, total: 0 } }
+    expect(statusView(state, 'Mac')?.title).toBe('Syncing…')
+  })
+
   it('says how many changes wait while offline', async () => {
     const state = await stateOf('offline')
     expect(statusView(state, 'Mac')?.text).toBe(
