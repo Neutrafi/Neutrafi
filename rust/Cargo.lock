@@ -3537,8 +3537,11 @@ dependencies = [
 name = "nf-sync"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
+ "zeroize",
 ]
 
 [[package]]

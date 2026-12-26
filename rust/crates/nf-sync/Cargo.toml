@@ -9,6 +9,9 @@ description = "Neutrafi Sync v1: messages, encryption and merging (no networking
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
+aws-lc-rs = "1"
+zeroize = "1"
 
 [lints]
 workspace = true
