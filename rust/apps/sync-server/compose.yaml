@@ -1,0 +1,45 @@
+# Neutrafi Sync with HTTPS from Caddy, which gets its certificate by itself.
+# The address must lead to this computer, and ports 80 and 443 must be open.
+# Write it to a file called .env in this folder:
+#   DOMAIN=sync.example.com
+# The settings with ":-" below are optional and go there too, each on a line of
+# its own. Put a secret in single quotes. Then:
+#   docker compose up -d
+#   docker compose exec sync neutrafi-sync invite mira
+services:
+  sync:
+    build:
+      context: ../..
+      dockerfile: apps/sync-server/Dockerfile
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?Write DOMAIN=sync.example.com with the address of your server to the file .env}
+      SERVER_NAME: ${SERVER_NAME:-}
+      SIGN_UP: ${SIGN_UP:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_NAME: ${OIDC_NAME:-}
+      MAX_BYTES: ${MAX_BYTES:-}
+      MAX_DOCUMENTS: ${MAX_DOCUMENTS:-}
+      MAX_COMPUTERS: ${MAX_COMPUTERS:-}
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN} --to sync:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+    depends_on: [sync]
+
+volumes:
+  data:
+  certificates:

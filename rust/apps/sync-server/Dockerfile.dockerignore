@@ -1,0 +1,4 @@
+target
+ui
+apps/sync-server/.env
+apps/sync-server/*.db

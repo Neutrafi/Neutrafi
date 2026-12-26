@@ -8,3 +8,6 @@
 /ui/test-results/
 /ui/playwright-report/
 /ui/blob-report/
+# Settings and backups of a sync server that runs from this checkout. They hold secrets.
+/apps/sync-server/.env
+/apps/sync-server/*.db
