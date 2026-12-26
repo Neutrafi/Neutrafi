@@ -496,11 +496,12 @@ fn run_effect_setup(_app: &AppHandle, output_id: &str) -> Result<(), CommandErro
     if code == 0 {
         Ok(())
     } else {
+        tracing::warn!(
+            "Windows effect setup failed (exit code {code}). See C:\\ProgramData\\Neutrafi\\effect\\logs\\setup.log."
+        );
         Err(CommandError::new(
             "effect.setup_failed",
-            format!(
-                "Windows effect setup failed (exit code {code}). See C:\\ProgramData\\Neutrafi\\effect\\logs\\setup.log."
-            ),
+            "Setup did not finish. Press Set up again. If it fails again, export a report in Settings › Diagnostics.",
         ))
     }
 }
