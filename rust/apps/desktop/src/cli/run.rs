@@ -181,7 +181,8 @@ impl Command {
             Command::Profile { command } => command.json(),
             Command::App { command } => command.json(),
             Command::Effect { command } => command.json(),
-            Command::Open | Command::Quit | Command::Tools { .. } => false,
+            Command::Tools { command } => command.json(),
+            Command::Open | Command::Quit => false,
         }
     }
 
@@ -251,7 +252,10 @@ impl Cli {
             } => emit_query(Query::AppList, json, true, plain_app_list),
             Command::Tools { command } => match command.run() {
                 Ok(()) => 0,
-                Err(error) => fail(format!("{error:#}")),
+                Err(error) => {
+                    let message = nf_cli::error_message(&error);
+                    emit_error(&CliError::new("tools_failed", message), json)
+                }
             },
             Command::Effect { command } => match command.run() {
                 Ok(()) => 0,

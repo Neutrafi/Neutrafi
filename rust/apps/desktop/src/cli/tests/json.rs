@@ -22,6 +22,14 @@ fn action_commands_accept_json_and_keep_the_action() {
         assert!(cli.command.json(), "{args:?}");
         assert!(cli.command.into_action().is_ok(), "{args:?}");
     }
+    // A failure of these tools is JSON too.
+    for args in [
+        vec!["neutrafi", "tools", "profile", "validate", "x", "--json"],
+        vec!["neutrafi", "tools", "response", "--json"],
+        vec!["neutrafi", "tools", "target", "sample", "--json"],
+    ] {
+        assert!(parse(&args).unwrap().command.json(), "{args:?}");
+    }
     // Without the flag the command stays plain text.
     assert!(!parse(&["neutrafi", "mute", "on"]).unwrap().command.json());
     // `open` and `quit` have no change object, so they refuse the flag.

@@ -208,7 +208,35 @@ impl ToolsCommand {
                 let eq = load_config(config.as_deref())?;
                 let engine = EqEngine::new(sample_rate, 2, eq)?;
                 let frequencies = response_frequencies(20.0, 20_000.0, points.max(2));
+/// The text of `error` with its causes, each once: many errors already end
+/// with the words of their cause.
+pub fn error_message(error: &anyhow::Error) -> String {
+    let mut text = String::new();
+    for cause in error.chain().map(ToString::to_string) {
+        if text.is_empty() {
+            text = cause;
+        } else if !text.ends_with(&cause) {
+            text = format!("{text}: {cause}");
+        }
+    }
+    text
+}
+
                 let values = engine.response_curve(&frequencies);
+    /// Whether `--json` was given.
+    pub fn json(&self) -> bool {
+        match self {
+            Self::Response { json, .. }
+            | Self::Profile {
+                command: ProfileCommand::Validate { json, .. },
+            }
+            | Self::Target {
+                command: TargetCommand::Sample { json, .. },
+            } => *json,
+            _ => false,
+        }
+    }
+
                 if json {
                     let document = ResponseDocument {
                         sample_rate,

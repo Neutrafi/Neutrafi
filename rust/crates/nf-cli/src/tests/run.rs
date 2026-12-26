@@ -281,3 +281,19 @@ fn a_reader_that_went_away_is_no_failure_and_a_full_disk_is() {
     assert_eq!(unread_exit_code(&io::ErrorKind::BrokenPipe.into()), 0);
     assert_eq!(unread_exit_code(&io::ErrorKind::StorageFull.into()), 1);
 }
+
+#[test]
+fn a_failure_names_its_cause_once() {
+    let missing = temp_dir().join("missing.json");
+    let error = ToolsCommand::Profile {
+        command: ProfileCommand::Validate {
+            file: missing,
+            json: true,
+        },
+    }
+    .run()
+    .expect_err("missing file");
+    let text = error_message(&error);
+    assert!(text.starts_with("validating "), "{text}");
+    assert_eq!(text.matches("os error").count(), 1, "{text}");
+}
