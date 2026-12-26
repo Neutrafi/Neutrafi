@@ -3,6 +3,13 @@
 
 use super::*;
 
+/// The formats that are built for this system.
+const FORMATS: &str = if cfg!(target_os = "macos") {
+    "CLAP · VST3 · AU"
+} else {
+    "CLAP"
+};
+
 pub(super) fn draw_footer(
     ui: &mut egui::Ui,
     state: &EditorState,
@@ -28,7 +35,7 @@ pub(super) fn draw_footer(
                     |ui| {
                         ui.set_min_width(available * 0.52);
                         ui.label(
-                            RichText::new("CLAP · VST3 · AU")
+                            RichText::new(FORMATS)
                                 .monospace()
                                 .size(10.5)
                                 .strong()
