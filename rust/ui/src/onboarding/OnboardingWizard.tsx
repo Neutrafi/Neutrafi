@@ -83,12 +83,6 @@ export function OnboardingWizard() {
 
   const last = step === steps.length - 1
   const next = () => {
-    // Next on the output step accepts the output already in use.
-    if (current === 'Output') {
-      void getOutputsState()
-        .then((state) => state.activeOutputId && updateOnboarding({ outputConfirmed: true }))
-        .catch(() => {})
-    }
     if (current === 'Permissions') updateOnboarding({ permissionsSeen: true })
     setStep(step + 1)
   }
@@ -379,7 +373,7 @@ const CHOICES: ReadonlyArray<{ id: CorrectionChoice; label: string; hint: string
   {
     id: 'skip',
     label: 'Skip for now',
-    hint: 'Keep the sound as it is. The Home checklist will remind you.',
+    hint: 'Keep the sound as it is. Home then offers a correction and an EQ.',
   },
 ]
 

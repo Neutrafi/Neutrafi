@@ -60,7 +60,7 @@ export function SettingsPage({
   }, [section])
 
   useEffect(() => {
-    // Deep links from the wizard, the Home checklist and General.
+    // Deep links from the wizard, Home and General.
     const onNavigate = (event: Event) => {
       const detail = (event as CustomEvent<NavigateDetail>).detail
       if (detail.tab === 'settings' && detail.section) setSection(detail.section)

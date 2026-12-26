@@ -69,6 +69,23 @@ function baseProfile(
   }
 }
 
+/** Profiles every install starts with; anything else was made by the user. */
+const STARTER_PROFILE_IDS: ReadonlySet<string> = new Set([DEFAULT_PROFILE_ID, FLAT_PROFILE_ID])
+
+export function hasOwnProfile(profiles: ReadonlyArray<ProfileSummary>): boolean {
+  return profiles.some(({ id }) => !STARTER_PROFILE_IDS.has(id))
+}
+
+/** The profiles to choose from. Without a correction a profile changes nothing; Flat stands for all of those. */
+export function pickableProfiles(
+  profiles: ReadonlyArray<ProfileSummary>,
+  activeId: string,
+): ProfileSummary[] {
+  return profiles.filter(
+    ({ id, kind }) => kind !== 'flat' || id === FLAT_PROFILE_ID || id === activeId,
+  )
+}
+
 /** Starter documents used on a fresh install and by the browser mock. */
 export function seedProfiles(): Profile[] {
   const studio = baseProfile(

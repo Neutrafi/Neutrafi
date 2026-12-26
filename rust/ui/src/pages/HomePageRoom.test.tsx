@@ -1,17 +1,17 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import type { ComponentProps } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppearanceProvider } from '@/components/AppearanceProvider'
 import { CorrectionProvider } from '@/hooks/useCorrection'
 import { OutputViewProvider, type OutputView } from '@/hooks/useOutputView'
-import { defaultSettings } from '@/lib/eq'
 import { resetMockBackend } from '@/lib/mock'
 import { newSound } from '@/lib/outputView'
 import { seedProfiles } from '@/lib/profiles'
 import { saveRoomProfile, type SavedRoomProfile } from '@/lib/survey'
-import { DEFAULT_TARGET_VALUES } from '@/lib/target'
 import type { Profile } from '@/types'
 import { HomePage } from './HomePage'
+import { FLAT_SUMMARY, homeProps, ROOM_SUMMARY } from '@/test/homeProps'
 
 const room: SavedRoomProfile = {
   version: 1,
@@ -50,29 +50,23 @@ function showing(id: string, correction: string | null): OutputView {
   }
 }
 
-function renderHome(view: OutputView, profile: Profile | null = null) {
+function renderHome(view: OutputView, over: Partial<ComponentProps<typeof HomePage>> = {}) {
+  const props = homeProps(over)
   render(
     <AppearanceProvider>
       <CorrectionProvider enabled onEnabledChange={() => {}}>
         <OutputViewProvider value={view}>
-          <HomePage
-            settings={defaultSettings()}
-            correction={null}
-            targetValues={DEFAULT_TARGET_VALUES}
-            targetPoints={[]}
-            targetPreset="preference"
-            profileName="Room"
-            profileMeta="Speaker & room"
-            profile={profile}
-            onTabChange={() => {}}
-          />
+          <HomePage {...props} />
         </OutputViewProvider>
       </CorrectionProvider>
     </AppearanceProvider>,
   )
+  return props
 }
 
-describe('Home room strip with two measured outputs', () => {
+const half = () => screen.getByTestId('home-correction')
+
+describe('the correction on Home', () => {
   beforeEach(() => {
     resetMockBackend()
     window.localStorage.clear()
@@ -83,23 +77,59 @@ describe('Home room strip with two measured outputs', () => {
 
   it('reports and checks the room of the output on screen', async () => {
     renderHome(showing('monitors', 'room-desk'))
-    expect(screen.getByTestId('home-room-strip')).toHaveTextContent('Room verified just now')
-    await userEvent.click(screen.getByRole('button', { name: 'Verify' }))
+    expect(half()).toHaveTextContent('From target at your seat2.0 dB')
+    expect(half()).toHaveTextContent('Verified just now7 spots')
+    await userEvent.click(within(half()).getByRole('button', { name: 'Verify' }))
     expect(window.location.search).toBe('?profile=room-desk')
   })
 
-  it('reports no room for an output that was never measured', () => {
-    renderHome(showing('headphones', null))
-    expect(screen.getByTestId('home-room-strip')).toHaveTextContent('No room measured yet')
+  it('says that the last check did not pass', () => {
+    renderHome(showing('speakers', 'room-tv'))
+    expect(half()).toHaveTextContent('Last check didn’t pass2.0 dB')
+    expect(within(half()).getByRole('button', { name: 'Verify' })).toBeInTheDocument()
+  })
+
+  it('does not take the room of another correction for its own', () => {
+    renderHome(showing('monitors', 'room-imported'))
+    expect(half()).toHaveTextContent('Not measured here')
+    expect(within(half()).getByRole('button', { name: 'Measure' })).toBeInTheDocument()
   })
 
   it('asks for no room measurement while a headphone correction is on screen', () => {
-    const headphones = {
+    const profile = {
       ...seedProfiles()[0],
-      correction: { mode: 'headphone', filters: [] },
+      correction: { mode: 'headphone', source: 'HD 600 ParametricEQ.txt', filters: [] },
     } as unknown as Profile
-    renderHome(showing('headphones', headphones.id), headphones)
-    expect(screen.getByRole('heading', { name: 'Room' })).toBeInTheDocument()
-    expect(screen.queryByTestId('home-room-strip')).not.toBeInTheDocument()
+    renderHome(showing('headphones', profile.id), {
+      profile,
+      summary: { ...ROOM_SUMMARY, id: profile.id, name: 'HD 600', kind: 'headphone' },
+    })
+    expect(half()).toHaveTextContent('Headphone fileHD 600 ParametricEQ.txt')
+    expect(within(half()).queryByRole('button', { name: /Measure|Verify/ })).toBeNull()
+  })
+
+  it('offers both ways to a first correction, and a menu once there is one', async () => {
+    const user = userEvent.setup()
+    renderHome(showing('headphones', null), { summary: FLAT_SUMMARY, profiles: [FLAT_SUMMARY] })
+    expect(half()).toHaveTextContent('None yet')
+    await user.click(within(half()).getByRole('button', { name: 'Import…' }))
+    expect(window.location.pathname).toBe('/calibrate/headphones')
+    window.history.replaceState({}, '', '/')
+  })
+
+  it('switches to another correction from the menu', async () => {
+    const user = userEvent.setup()
+    const onProfileSelect = vi.fn()
+    renderHome(showing('headphones', null), { summary: FLAT_SUMMARY, onProfileSelect })
+    await user.click(within(half()).getByRole('button', { name: 'Correction: No correction' }))
+    expect(screen.getByRole('menuitemradio', { name: 'No correction' })).toBeChecked()
+    await user.click(screen.getByRole('menuitemradio', { name: 'Living room' }))
+    expect(onProfileSelect).toHaveBeenCalledWith(ROOM_SUMMARY)
+  })
+
+  it('opens the target from its name', async () => {
+    const { onOpenTarget } = renderHome(showing('headphones', null), { summary: FLAT_SUMMARY })
+    await userEvent.click(within(half()).getByTitle('Fine tune the target in EQ'))
+    expect(onOpenTarget).toHaveBeenCalledTimes(1)
   })
 })

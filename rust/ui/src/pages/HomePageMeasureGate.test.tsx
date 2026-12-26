@@ -3,11 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppearanceProvider } from '@/components/AppearanceProvider'
 import { CorrectionProvider } from '@/hooks/useCorrection'
 import * as hostApi from '@/lib/hostApi'
-import { defaultSettings } from '@/lib/eq'
 import { ROOM_MEASUREMENT_UNAVAILABLE } from '@/lib/measureApi'
 import { resetMockBackend } from '@/lib/mock'
-import { DEFAULT_TARGET_VALUES } from '@/lib/target'
 import { HomePage } from './HomePage'
+import { homeProps } from '@/test/homeProps'
 
 vi.mock('@/lib/hostApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/hostApi')>()),
@@ -33,31 +32,24 @@ describe('Home room measurement on a system without it', () => {
     const home = (
       <AppearanceProvider>
         <CorrectionProvider enabled onEnabledChange={() => {}}>
-          <HomePage
-            settings={defaultSettings()}
-            correction={null}
-            targetValues={DEFAULT_TARGET_VALUES}
-            targetPoints={[]}
-            targetPreset="preference"
-            profileName="Living room"
-            profileMeta="Speaker & room"
-            onTabChange={() => {}}
-          />
+          <HomePage {...homeProps()} />
         </CorrectionProvider>
       </AppearanceProvider>
     )
-    const strip = () => within(screen.getByTestId('home-room-strip')).getByRole('button')
+    const check = (name: string) =>
+      within(screen.getByTestId('home-correction')).getByRole('button', { name })
     window.localStorage.removeItem(ROOM_KEY)
     const view = render(home)
-    await waitFor(() => expect(strip()).toBeDisabled())
-    expect(strip()).toHaveTextContent('Measure')
+    await waitFor(() => expect(check('Measure')).toBeDisabled())
     expect(screen.getByText(ROOM_MEASUREMENT_UNAVAILABLE)).toBeInTheDocument()
     view.unmount()
 
-    window.localStorage.setItem(ROOM_KEY, JSON.stringify([{ version: 1, verifiedAt: Date.now() }]))
+    window.localStorage.setItem(
+      ROOM_KEY,
+      JSON.stringify([{ version: 1, verifiedAt: Date.now(), activePoints: 7, rmsDb: 2 }]),
+    )
     render(home)
-    await waitFor(() => expect(strip()).toBeDisabled())
-    expect(strip()).toHaveTextContent('Verify')
+    await waitFor(() => expect(check('Verify')).toBeDisabled())
     window.localStorage.removeItem(ROOM_KEY)
   })
 })

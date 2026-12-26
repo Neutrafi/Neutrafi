@@ -47,3 +47,27 @@ it('closes when Tab moves the focus out of the menu', async () => {
   expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
 })
+
+it('marks the chosen one of several, also when two have the same name', async () => {
+  const user = userEvent.setup()
+  const onSelect = vi.fn()
+  render(
+    <MenuButton
+      label="EQ"
+      items={[
+        { id: 'a', label: 'Vocal', checked: false, onSelect },
+        { id: 'b', label: 'Vocal', checked: true, onSelect: vi.fn() },
+        { label: 'New EQ', onSelect: vi.fn() },
+      ]}
+    >
+      Vocal
+    </MenuButton>,
+  )
+  await user.click(screen.getByRole('button', { name: 'EQ' }))
+  const [first, second] = screen.getAllByRole('menuitemradio', { name: 'Vocal' })
+  expect(first).not.toBeChecked()
+  expect(second).toBeChecked()
+  expect(screen.getByRole('menuitem', { name: 'New EQ' })).toBeInTheDocument()
+  await user.click(first)
+  expect(onSelect).toHaveBeenCalledTimes(1)
+})

@@ -1,14 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppearanceProvider } from '@/components/AppearanceProvider'
+import { ReMeasureNotice } from '@/components/home/ReMeasureNotice'
 import { CorrectionProvider } from '@/hooks/useCorrection'
-import { defaultSettings } from '@/lib/eq'
 import { resetMockBackend } from '@/lib/mock'
 import { addMonths, readSnoozedUntil } from '@/lib/reminder'
-import { DEFAULT_TARGET_VALUES } from '@/lib/target'
 import type { AppTabId } from '@/components/TabBar'
 import type { Profile } from '@/types'
-import { HomePage, ReMeasureNotice } from './HomePage'
+import { HomePage } from './HomePage'
+import { homeProps } from '@/test/homeProps'
 
 const NOTICE = 'It has been 4 months since you measured Living room. Rooms and speakers drift.'
 
@@ -43,17 +43,7 @@ function renderHome(profile: Profile, onTabChange: (tab: AppTabId) => void) {
   render(
     <AppearanceProvider>
       <CorrectionProvider enabled onEnabledChange={() => {}}>
-        <HomePage
-          settings={defaultSettings()}
-          correction={null}
-          targetValues={DEFAULT_TARGET_VALUES}
-          targetPoints={[]}
-          targetPreset="preference"
-          profileName="Living room"
-          profileMeta="Speaker & room"
-          profile={profile}
-          onTabChange={onTabChange}
-        />
+        <HomePage {...homeProps({ profile, onTabChange })} />
       </CorrectionProvider>
     </AppearanceProvider>,
   )

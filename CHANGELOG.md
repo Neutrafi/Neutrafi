@@ -31,6 +31,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The routes on the Outputs page are heard, on macOS, Linux and Windows. A route plays on the channels you choose and applies its mode, trim and balance, also with Neutrafi switched off, during a bypass and in a comparison. Compare fades between two routes of one output. An output comes back with its last used route. When a device loses the channels of its route, a notice names what plays now. The signal path card shows what the route in use does, and a route that changes something keeps Neutrafi in the audio path when Bit-perfect when Neutrafi is off is on.
 - Verify and Apply check a room on the channels it was measured on. When the sound plays on others, Verify moves it there with one button. Apply moves it by itself, says where, and moves it back when you keep the previous filter; when it cannot, it saves the room and says why it is not checked.
 - Forget this output on the Outputs page removes the Correction, Target and EQ of an output, also of one that is not connected. It asks first, and the output then plays flat like a new one.
+- Home has the EQ. Ten faders are heard at once, Save keeps the EQ in the Library, and the menu on its name loads another one or imports one. One curve shows what you hear, with the Correction and the EQ as thin lines when both play.
+- Home shows how far your seat is from the target, when it was last verified and at how many spots. The menu on the name of the Correction switches to another one or to none.
+- With nothing set up yet, Home asks where you want to start and offers a Correction and an EQ side by side. This replaces the setup checklist.
 - Undo and Redo on the EQ page, with buttons and with Ctrl+Z and Ctrl+Shift+Z (⌘Z and ⇧⌘Z on macOS). Each output has its own steps, and a drag is one step.
 - `neutrafi status` names the output that plays.
 - Verify measures the saved Correction at your seat: a Setup step, then a Check step with the measured before and after numbers and curves. It refuses while another output plays and offers to switch to the measured one, and says when the measured output is not connected.
@@ -351,7 +354,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A phone calibration file no longer becomes the default for wired microphones.
 - Exit measurement and Escape warn about unsaved phone calibration takes, as leaving Setup does.
 - An output without a hardware volume control on Linux or Windows shows System volume, and the signal path says that the system mixer changes the samples. It used to say Hardware volume.
-- Pressing Next on the output step of setup marks Choose your output as done on the Home checklist.
 - Setup and Settings › Permissions say that Linux asks no permission for system audio.
 - An Equalizer APO preamp line followed by other text is refused, instead of read as the preamp alone with the rest lost.
 - Finishing, leaving or discarding a measurement on the desktop now reaches every joined phone, which leaves the old step and says that the measurement ended.
@@ -490,8 +492,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The phone says when left and right are swapped. It said that both speakers were found, while the desktop waited for you to swap the channels.
 - Find your speakers draws the microphone at the right speaker in one piece, and Retry stays in view after a failed check.
 - Change setup and Hardware check name each connection as the Outputs page does, such as "Virtual" and "Built-in".
-- An output chosen on the Outputs page or in the tray completes "Choose your output" on Home. Only the setup wizard did.
-- The curve on Home is named after what bends it: Correction, EQ or both. An EQ over a flat correction was called Correction.
 - The numbered room map no longer draws the seat marker over the 1 of the first spot.
 - On macOS, phones see the computer's own name from System Settings instead of the network name.
 - The pairing sheet puts a used code away and offers Pair another phone, and an already connected phone no longer counts as the new one.

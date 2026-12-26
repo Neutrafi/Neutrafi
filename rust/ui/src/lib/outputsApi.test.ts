@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mockInvoke, mockListen, resetMockBackend, resetOutputsMock } from './mock'
 import type { VolumeChange } from './volumeApi'
-import { getOnboarding, resetOnboarding } from '@/onboarding/onboardingStore'
+import { getOnboarding, resetOnboarding, updateOnboarding } from '@/onboarding/onboardingStore'
 import {
   changeSampleRate,
   connectionPrefix,
@@ -270,22 +270,14 @@ describe('outputs mock', () => {
     await expect(getOutputsState()).resolves.toBeTruthy()
   })
 
-  it('counts any chosen output as the setup step "Choose your output"', async () => {
-    resetOnboarding()
-    await getOutputsState()
-    expect(getOnboarding().outputConfirmed).toBe(false)
-    await selectOutput('out-builtin')
-    expect(getOnboarding().outputConfirmed).toBe(true)
-  })
-
-  it('keeps what another window saved about the setup', async () => {
+  it('keeps what another window saved about the setup', () => {
     resetOnboarding()
     const key = 'neutrafi.onboarding.v1'
     const saved = () => JSON.parse(localStorage.getItem(key)!) as object
     // The main window finishes the setup; this is the tray window.
     localStorage.setItem(key, JSON.stringify({ ...saved(), wizardDone: true }))
-    await selectOutput('out-builtin')
-    expect(saved()).toMatchObject({ wizardDone: true, outputConfirmed: true })
+    updateOnboarding({ permissionsSeen: true })
+    expect(saved()).toMatchObject({ wizardDone: true, permissionsSeen: true })
     expect(getOnboarding().wizardDone).toBe(true)
 
     localStorage.setItem(key, JSON.stringify({ ...saved(), checklistDismissed: true }))

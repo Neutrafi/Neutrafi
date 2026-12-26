@@ -1,12 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as volumeApi from '@/lib/volumeApi'
 import { resetMockBackend, resetHostMock, resetOutputsMock } from '@/lib/mock'
 
-import { HomeSetupChecklist, stepStates } from './HomeSetupChecklist'
-import { NAVIGATE_EVENT } from './navigation'
 import { OnboardingHost } from './OnboardingHost'
 import { getOnboarding, openWizard, resetOnboarding, shouldAutoOpenWizard } from './onboardingStore'
 
@@ -25,22 +23,13 @@ describe('onboarding', () => {
     expect(shouldAutoOpenWizard('?onboarding=1')).toBe(false)
   })
 
-  it('counts Next on the output step as choosing the output in use', async () => {
-    const user = userEvent.setup()
-    render(<OnboardingHost />)
-    openWizard()
-    expect(await screen.findByRole('radio', { name: /Main Output/ })).toBeChecked()
-    await user.click(screen.getByTestId('wizard-next'))
-    await waitFor(() => expect(getOnboarding().outputConfirmed).toBe(true))
-  })
-
   it('walks the steps and then finishes', async () => {
     const user = userEvent.setup()
     render(<OnboardingHost />)
     openWizard()
     expect(await screen.findByTestId('wizard-step-output')).toBeInTheDocument()
     await user.click(await screen.findByRole('radio', { name: /Main Output/ }))
-    await waitFor(() => expect(getOnboarding().outputConfirmed).toBe(true))
+    expect(screen.getByRole('radio', { name: /Main Output/ })).toBeChecked()
 
     await user.click(screen.getByTestId('wizard-next'))
     expect(await screen.findByTestId('wizard-mic-status')).toHaveTextContent('Not asked yet')
@@ -177,72 +166,5 @@ describe('onboarding', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(getOnboarding().wizardDone).toBe(true)
-  })
-
-  it('checklist stays hidden until the wizard was seen, shows every step, can be dismissed', async () => {
-    const user = userEvent.setup()
-    render(<HomeSetupChecklist />)
-    expect(screen.queryByTestId('setup-checklist')).not.toBeInTheDocument()
-
-    resetOnboarding({ wizardDone: true })
-    expect(await screen.findByTestId('setup-checklist')).toBeInTheDocument()
-    expect(screen.getByTestId('checklist-output')).toHaveAttribute('data-state', 'current')
-    expect(screen.getByTestId('checklist-correction')).toHaveAttribute('data-state', 'todo')
-    expect(screen.getByTestId('checklist-plugin')).toHaveAttribute('data-state', 'todo')
-    await user.click(screen.getByRole('button', { name: 'Not now: Set up the plugin' }))
-    await waitFor(() =>
-      expect(screen.getByTestId('checklist-plugin')).toHaveAttribute('data-state', 'done'),
-    )
-    expect(
-      screen.queryByRole('button', { name: 'Not now: Set up the plugin' }),
-    ).not.toBeInTheDocument()
-    expect(within(screen.getByTestId('checklist-plugin')).getByRole('button')).toHaveFocus()
-
-    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
-    expect(screen.queryByTestId('setup-checklist')).not.toBeInTheDocument()
-  })
-
-  it('each step tile runs its action', async () => {
-    resetOnboarding({ wizardDone: true, outputConfirmed: true })
-    const user = userEvent.setup()
-    const seen: unknown[] = []
-    const onNavigate = (event: Event) => seen.push((event as CustomEvent).detail)
-    window.addEventListener(NAVIGATE_EVENT, onNavigate)
-    render(<HomeSetupChecklist />)
-    await user.click(await screen.findByRole('button', { name: /^Correct your sound/ }))
-    await user.click(screen.getByRole('button', { name: /^Pair a phone/ }))
-    window.removeEventListener(NAVIGATE_EVENT, onNavigate)
-    expect(seen).toEqual([{ tab: 'calibrate' }, { tab: 'settings', section: 'remote' }])
-  })
-
-  it('marks done steps and still hides the card when every task is done', async () => {
-    resetOnboarding({
-      wizardDone: true,
-      outputConfirmed: true,
-      pluginSkipped: true,
-      phoneSkipped: true,
-    })
-    render(<HomeSetupChecklist />)
-    // Microphone and correction remain.
-    expect(await screen.findByTestId('checklist-permissions')).toHaveAttribute(
-      'data-state',
-      'current',
-    )
-    expect(screen.getByTestId('checklist-output')).toHaveAttribute('data-state', 'done')
-    expect(screen.getByTestId('checklist-correction')).toHaveAttribute('data-state', 'todo')
-    expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute(
-      'aria-valuenow',
-      '3',
-    )
-  })
-
-  it('stepStates: done stays done, the first open step is next, the rest are open', () => {
-    expect(stepStates([{ done: true }, { done: false }, { done: true }, { done: false }])).toEqual([
-      'done',
-      'current',
-      'done',
-      'todo',
-    ])
-    expect(stepStates([{ done: true }, { done: true }])).toEqual(['done', 'done'])
   })
 })

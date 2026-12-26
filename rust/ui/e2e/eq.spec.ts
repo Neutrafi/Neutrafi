@@ -102,7 +102,7 @@ test('Target keeps a change as it is made, also after another tab', async ({ pag
   await page.getByRole('button', { name: 'Target', exact: true }).click()
   await page.getByRole('button', { name: /Bass-forward/ }).click()
   await page.getByRole('tab', { name: 'Home' }).click()
-  await expect(page.getByRole('button', { name: /bass \+9\.0 dB/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bass-forward', exact: true })).toBeVisible()
 })
 
 test('Settings > General stops and starts system audio', async ({ page }) => {

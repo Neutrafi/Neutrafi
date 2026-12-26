@@ -82,9 +82,13 @@ danger. Status badges always include text.
   off; a 600 ms hold latches it and `Space` is the global bypass key. Every
   status text comes from `lib/switchStatus.ts` and every lit signal stage
   from `lib/signalStages.ts`, so all views agree.
-- `HomePage` — current output and volume, the main switch, the output in view,
-  setup checklist, room measurement summary, re-measure reminder and recent
-  profile cards.
+- `HomePage` — one curve for what you hear, with the correction and the EQ in it,
+  and under it the two halves that make it, equal in size: `CorrectionHalf` with
+  the name, the curve and the check at the seat, and `EqHalf` with ten faders
+  that are heard at once. Beside them the volume, the main switch and the
+  headroom. `HomeStart` stands there while nothing is set up: two equal ways in,
+  correct or shape. `useEqEntry` is shared with the EQ page, so both name, save
+  and import the same EQ.
 - `SoundPage` — the `User EQ` / `Target` views. `NotHeardNotice` says why the EQ
   or target is not heard, with the one button that brings it back. User EQ hosts
   the interactive graph, band inspector, graphic and parametric controls,
@@ -113,8 +117,7 @@ danger. Status badges always include text.
   the hardware check; all sections are implemented.
 - `PairingQuestion` — asks whether to let in a phone that sent the typed code. The
   main window mounts it once, above every page and sheet.
-- `OnboardingHost`, `OnboardingWizard`, `HomeSetupChecklist` — first-run setup
-  and the resumable Home checklist.
+- `OnboardingHost`, `OnboardingWizard` — first-run setup. `HomeStart` follows it.
 - `/popover` (or `?view=popover`) renders the 360×520 tray console (360×560 on
   Windows) with live output, output format, profile, correction, safety,
   spectrum and next-step state. `OsdView` renders the volume OSD.

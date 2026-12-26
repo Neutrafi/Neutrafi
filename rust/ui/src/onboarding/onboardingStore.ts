@@ -8,19 +8,17 @@ import { readPref, writePref } from '@/lib/uiPrefs'
  * The wizard auto-opens once in the desktop app. In a plain browser (dev
  * server, Playwright) it stays closed unless the URL has `?onboarding=1`, so
  * existing flows are never blocked; Settings › General can always re-open it.
- * The Home checklist only appears after the wizard was finished or skipped.
+ * The first start of Home only appears after the wizard was finished or skipped.
  */
 
 export interface OnboardingState {
   wizardDone: boolean
+  /** The first start of Home was dismissed. */
   checklistDismissed: boolean
-  outputConfirmed: boolean
   /** The Permissions step was read, so macOS may ask about system audio. */
   permissionsSeen: boolean
   /** Allow was pressed in the Volume keys step. macOS then restarts the app, and setup goes on there. */
   volumeKeysAsked: boolean
-  pluginSkipped: boolean
-  phoneSkipped: boolean
 }
 
 const KEY = 'neutrafi.onboarding.v1'
@@ -28,11 +26,8 @@ const KEY = 'neutrafi.onboarding.v1'
 const INITIAL: OnboardingState = {
   wizardDone: false,
   checklistDismissed: false,
-  outputConfirmed: false,
   permissionsSeen: false,
   volumeKeysAsked: false,
-  pluginSkipped: false,
-  phoneSkipped: false,
 }
 
 let state: OnboardingState = { ...INITIAL, ...readPref<Partial<OnboardingState>>(KEY, {}) }

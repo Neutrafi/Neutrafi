@@ -322,7 +322,7 @@ function MainShell({
   }>({ nonce: 0 })
 
   useEffect(() => {
-    // Deep links from the first-run wizard, the Home checklist and Settings.
+    // Deep links from the first-run wizard, Home and Settings.
     const onNavigate = (event: Event) => {
       const detail = (event as CustomEvent<NavigateDetail>).detail
       if (detail.tab === 'settings') {
@@ -398,15 +398,20 @@ function MainShell({
       )}
       {activeTab === 'home' && (
         <HomePage
-          settings={snapshot.settings}
+          eq={eq}
           playing={correction}
           correction={shownCorrection}
           targetValues={target.values}
-          targetPoints={targetPoints}
           targetPreset={target.preset}
-          profileName={profile.name}
-          profileMeta={profile.meta}
+          summary={profile}
+          profiles={profiles}
+          onProfileSelect={onProfileSelect}
           profile={shownProfile}
+          onSaveHeadphoneProfile={onSaveHeadphoneProfile}
+          onOpenTarget={() => {
+            onSoundViewChange('target')
+            onTabChange('sound')
+          }}
           onTabChange={onTabChange}
         />
       )}

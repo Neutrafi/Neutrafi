@@ -38,7 +38,9 @@ test('keeps fine-tune target values with the output', async ({ page }) => {
   await expect(page.getByText('+12.0 dB').first()).toBeVisible()
 
   await page.getByRole('tab', { name: 'Home' }).click()
-  await expect(page.getByRole('button', { name: /bass \+12\.0 dB/ })).toBeVisible()
+  // Home names the changed target and leads back to its values.
+  await page.getByRole('button', { name: / \(edited\)$/ }).click()
+  await expect(page.getByText('+12.0 dB').first()).toBeVisible()
 })
 
 test('shows and edits another output without moving the sound', async ({ page }) => {

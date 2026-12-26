@@ -172,8 +172,11 @@ test('Home fits 1280x800 without scrolling and shows the core controls', async (
     page.getByRole('slider', { name: 'Master volume' }),
     page.getByRole('switch', { name: 'Neutrafi' }),
     page.getByTestId('bypass-button'),
-    page.getByRole('button', { name: /Studio room/ }),
+    page.getByTestId('profile-chip'),
+    page.getByRole('button', { name: 'Correction: Studio room' }),
     page.getByRole('button', { name: 'Measure', exact: true }),
+    page.getByRole('slider', { name: '16k Hz gain' }),
+    page.getByRole('button', { name: 'Open EQ' }),
   ]) {
     await expect(locator).toBeInViewport({ ratio: 1 })
   }

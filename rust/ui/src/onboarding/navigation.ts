@@ -3,7 +3,7 @@ import type { SavedRoomProfile } from '@/lib/survey'
 
 /**
  * Cross-page navigation without prop drilling. App.tsx listens for these and
- * switches tab (and Settings section), so the wizard, the Home checklist and
+ * switches tab (and Settings section), so the wizard, Home and
  * Settings can all deep-link without touching each other's props.
  */
 
@@ -29,6 +29,8 @@ export interface NavigateDetail {
 
 const VERIFY_PATH = '/calibrate/verify'
 const MEASURE_PATH = '/calibrate/survey?mode=new'
+/** Import of a headphone correction. */
+export const HEADPHONES_PATH = '/calibrate/headphones'
 
 /** The check of one saved room, which stays that room when another output plays. */
 export function verifyPath(profileId?: string): string {

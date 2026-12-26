@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('first-run wizard walks its steps, then Home shows the checklist', async ({ page }) => {
+test('first-run wizard walks its steps, then Home offers both ways to start', async ({ page }) => {
   await page.goto('/?onboarding=1')
   const wizard = page.getByTestId('onboarding-wizard')
   await expect(wizard).toBeVisible()
@@ -24,17 +24,25 @@ test('first-run wizard walks its steps, then Home shows the checklist', async ({
   await page.getByTestId('wizard-finish').click()
   await expect(wizard).toBeHidden()
 
-  const checklist = page.getByTestId('setup-checklist')
-  await expect(checklist).toBeVisible()
-  await expect(page.getByTestId('checklist-output')).toHaveAttribute('data-state', 'done')
-  await expect(page.getByTestId('checklist-correction')).toBeVisible()
+  // The preview starts with a room correction; without one nothing is set up yet.
+  await page.getByTestId('profile-chip').click()
+  await page.getByRole('menuitemradio', { name: /^Flat/ }).click()
+  const start = page.getByTestId('home-start')
+  await expect(start.getByRole('button', { name: 'Measure' })).toBeVisible()
+  await start.getByRole('button', { name: 'Open EQ' }).click()
+  await expect(page.getByTestId('eq-workspace')).toBeVisible()
+  await page.getByRole('tab', { name: 'Home' }).click()
+  await expect(start).toBeVisible()
 
   // Seen once: a reload does not bring the wizard back.
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
   await expect(page.getByTestId('onboarding-wizard')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Dismiss' }).click()
-  await expect(page.getByTestId('setup-checklist')).toHaveCount(0)
+  await page.getByTestId('profile-chip').click()
+  await page.getByRole('menuitemradio', { name: /^Flat/ }).click()
+  await start.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(start).toHaveCount(0)
+  await expect(page.getByTestId('home-eq')).toBeVisible()
 })
 
 test('the wizard can be skipped and re-opened from Settings > General', async ({ page }) => {
@@ -54,7 +62,7 @@ test('no wizard blocks a plain browser load', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
   await expect(page.getByTestId('onboarding-wizard')).toHaveCount(0)
-  await expect(page.getByTestId('setup-checklist')).toHaveCount(0)
+  await expect(page.getByTestId('home-start')).toHaveCount(0)
 })
 
 test('Settings sections are real: About, Privacy, Permissions, Shortcuts, HUD', async ({

@@ -1782,12 +1782,12 @@ textarea {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border: 1.5px solid color-mix(in srgb, var(--nf-color-text-primary) 30%, transparent);
   border-radius: 9999px;
   color: var(--nf-color-text-tertiary);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -2008,128 +2008,30 @@ textarea {
 }
 
 /* --- Home (Liquid Glass parity) --- */
-/* 28-liquid-glass.mjs: stepTile, badge, drawMeter. Tints and glows that differ
-   by mode (BASE.glowK, the accent alphas) are the variables below. */
+/* 28-liquid-glass.mjs: drawMeter. The glow differs by mode (BASE.glowK). */
 :root {
-  --nf-home-step-done: 8%;
-  --nf-home-chip: 12%;
   --nf-home-meter-glow: 36%;
-  --nf-home-warn-top: 12%;
-  --nf-home-warn-bottom: 6%;
 }
 
 [data-theme='dark'],
 [data-mode='dark'] {
-  --nf-home-step-done: 12%;
-  --nf-home-chip: 22%;
   --nf-home-meter-glow: 55%;
-  --nf-home-warn-top: 16%;
-  --nf-home-warn-bottom: 8%;
 }
 
-.nf-step {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  min-height: 98px;
-  flex-direction: column;
-  gap: 8px;
-  /* 12 px from the tile edge, the border included (design strokes are inside). */
-  padding: 11px;
-  border: 1px solid color-mix(in srgb, var(--nf-glass-rim) 60%, transparent);
-  border-radius: var(--nf-radius-panel);
-  background: color-mix(in srgb, var(--nf-color-text-primary) 4%, transparent);
-  color: var(--nf-color-text-secondary);
-  text-align: left;
-  transition: filter var(--nf-duration-fast) var(--nf-ease-standard);
+/* Two equal halves side by side, one below the other where the card is narrow. */
+.nf-home-card {
+  container-type: inline-size;
 }
 
-.nf-step:hover {
-  filter: brightness(var(--nf-hover-brightness));
+.nf-home-halves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.nf-step[data-state='done'] {
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
-  background: color-mix(in srgb, var(--accent) var(--nf-home-step-done), transparent);
-}
-
-.nf-step[data-state='current'] {
-  padding: 10.5px;
-  border: 1.5px solid transparent;
-  background: linear-gradient(180deg, var(--nf-glass-control-top), var(--nf-glass-control-bottom));
-  color: var(--nf-color-text-primary);
-  box-shadow:
-    0 4px 18px var(--nf-glow),
-    var(--nf-shadow-1),
-    inset 0 1px 0 var(--nf-glass-spec);
-}
-
-/* Gradient rim (accent-hi into accent-2) drawn as a masked ring, so the
-   translucent glass fill does not let it show through. */
-.nf-step[data-state='current']::before {
-  content: '';
-  position: absolute;
-  inset: -1.5px;
-  padding: 1.5px;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--nf-accent-hi), var(--accent-2));
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-.nf-step-badge {
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid color-mix(in srgb, var(--nf-color-text-primary) 30%, transparent);
-  border-radius: 9999px;
-  color: var(--nf-color-text-tertiary);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-[data-state='current'] .nf-step-badge {
-  border: 2px solid var(--accent);
-  color: var(--accent-focus);
-  box-shadow: 0 0 8px var(--nf-glow);
-}
-
-[data-state='done'] .nf-step-badge {
-  border: 0;
-  background: var(--nf-accent-fill);
-  color: var(--accent-fg);
-  box-shadow:
-    0 2px 8px var(--nf-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-.nf-step-chip {
-  padding: 2px 7px;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--accent) var(--nf-home-chip), transparent);
-  color: var(--accent-focus);
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 14px;
-}
-
-/* Room strip that needs attention (popover "No room measured yet"). */
-.nf-home-warn {
-  border-color: color-mix(in srgb, var(--nf-color-feedback-warning) 30%, transparent);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--nf-color-feedback-warning) var(--nf-home-warn-top), transparent),
-    color-mix(in srgb, var(--nf-color-feedback-warning) var(--nf-home-warn-bottom), transparent)
-  );
+@container (min-width: 500px) {
+  .nf-home-halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Headroom fill: green into yellow, red when hot; the end colour glows. */

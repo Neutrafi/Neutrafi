@@ -2,10 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppearanceProvider } from '@/components/AppearanceProvider'
 import { CorrectionProvider } from '@/hooks/useCorrection'
-import { defaultSettings } from '@/lib/eq'
 import { resetMockBackend } from '@/lib/mock'
-import { DEFAULT_TARGET_VALUES } from '@/lib/target'
 import { HomePage } from './HomePage'
+import { homeProps } from '@/test/homeProps'
 
 const state = vi.hoisted(() => ({
   master: {
@@ -31,16 +30,7 @@ function home() {
   return (
     <AppearanceProvider>
       <CorrectionProvider enabled onEnabledChange={() => {}}>
-        <HomePage
-          settings={defaultSettings()}
-          correction={null}
-          targetValues={DEFAULT_TARGET_VALUES}
-          targetPoints={[]}
-          targetPreset="preference"
-          profileName="Living room"
-          profileMeta="Speaker & room"
-          onTabChange={() => {}}
-        />
+        <HomePage {...homeProps()} />
       </CorrectionProvider>
     </AppearanceProvider>
   )
