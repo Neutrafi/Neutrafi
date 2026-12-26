@@ -336,7 +336,7 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
             </h2>
           </div>
           <span className="font-mono text-[11px] text-[var(--nf-color-text-tertiary)]">
-            {library.mics.length} files
+            {library.mics.length} file{library.mics.length === 1 ? '' : 's'}
           </span>
         </div>
         {library.mics.length === 0 && (
