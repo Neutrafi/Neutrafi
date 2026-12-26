@@ -3,7 +3,10 @@
  * docs/protocol/SYNC.md says what happens between the app and the server.
  *
  * The app decides everything and publishes one state. The UI shows it and sends
- * the answers of the person; it keeps no copy of its own.
+ * the answers of the person; it keeps no copy of its own. When sync changes a
+ * profile, a sound or the settings, the app also emits the events that a change
+ * by hand emits, so open pages follow; a change of the EQ library emits
+ * `profile://changed` too.
  */
 import { call } from './api'
 
@@ -14,7 +17,17 @@ export const SYNC_EVENT = 'sync:changed'
 export type SyncPhase =
   | { kind: 'off' }
   /** The browser is open for the sign-in. It ends by itself after 10 minutes. */
-  | { kind: 'signing_in'; serverName: string; address: string }
+  | {
+      kind: 'signing_in'
+      serverName: string
+      address: string
+      /**
+       * Set when the sign-in is over without a result, so the page can say why:
+       * no answer in 10 minutes, refused in the browser, or anything else.
+       * `syncCancelSignIn` leaves it, `syncSignIn` with the address tries again.
+       */
+      ended?: 'timed_out' | 'refused' | 'failed'
+    }
   /** Signed in, but this computer does not have the key yet. */
   | { kind: 'locked'; join: JoinHere | null }
   /** The account holds something and meets this computer for the first time. */
@@ -36,7 +49,7 @@ export interface Holding {
   microphones: number
 }
 
-export interface FirstContact {
+interface FirstContact {
   account: Holding
   here: Holding
   /** The computer whose app settings the account holds; null without any. */
@@ -50,7 +63,10 @@ export type SyncStatus =
   | { kind: 'server_unreachable'; syncedAtMs: number | null }
   /** The server does not know this computer any more. */
   | { kind: 'signed_out' }
-  /** The account was started anew on another computer. */
+  /**
+   * The account was started anew on another computer. `syncJoinAsk` asks to be
+   * let in again, and the phase goes to `locked`.
+   */
   | { kind: 'key_changed' }
   | { kind: 'full' }
   /** Some documents could not sync; the rest is up to date. */
@@ -91,7 +107,11 @@ export interface SyncAccount {
 
 /** Another computer asks to be let in. */
 export type JoinRequest =
-  | { id: string; step: 'asked' }
+  /**
+   * `computerId`: the computer that asks. When the person says that it is not
+   * theirs, `syncSignOutComputer` signs it out and ends its request.
+   */
+  | { id: string; step: 'asked'; computerId: string }
   | { id: string; step: 'compare'; number: string; name: string; platform: string }
 
 /** Something the person decides. It waits, also across a restart. */
@@ -105,7 +125,13 @@ export type SyncQuestion =
 export type SyncNotice =
   | { id: string; kind: 'kept_both'; itemKind: SyncItemKind; name: string; copyName: string }
   /** `canGoBack`: `syncGoBack(id)` brings the previous version back. */
-  | { id: string; kind: 'changed_while_playing'; name: string; changedBy: string; canGoBack: boolean }
+  | {
+      id: string
+      kind: 'changed_while_playing'
+      name: string
+      changedBy: string
+      canGoBack: boolean
+    }
   /** An output is here now, and another computer has a sound for that name. */
   | { id: string; kind: 'output_offer'; outputName: string; from: string }
 
@@ -114,6 +140,8 @@ export interface SyncState {
   account: SyncAccount | null
   computers: SyncComputer[]
   here: Holding
+  /** Changes on this computer that the account does not have yet. */
+  unsynced: number
   /** What syncs on this computer. */
   yourSound: boolean
   appSettings: boolean
@@ -171,13 +199,17 @@ export const syncRequestAnswer = (id: string, same: boolean) =>
 
 /** Seven groups of four characters. Never kept in the UI after the page closes. */
 export const syncRecoveryKey = () => call<string>('sync_recovery_key')
-/** Opens a save dialog. False when the person cancelled it. */
+/** Opens a save dialog. False when the person cancelled it. A saved file sets `recoveryKeySaved`. */
 export const syncSaveRecoveryKey = () => call<boolean>('sync_save_recovery_key')
+/** The person copied the key or wrote it down. */
 export const syncRecoveryKeySaved = () => call<void>('sync_recovery_key_saved')
 
 // --- Every day ---
 
-/** `appSettings`: take those of the account, else they do not sync here. */
+/**
+ * `appSettings`: take those of the account, else they do not sync here. It resolves when both sides
+ * are together: the page asks for `syncOutputOffers` right after it.
+ */
 export const syncFirstContact = (appSettings: boolean) =>
   call<void>('sync_first_contact', { appSettings })
 export const syncNow = () => call<void>('sync_now')
@@ -207,8 +239,12 @@ export interface OutputOffer {
   offers: { id: string; computer: string; outputName: string; sameName: boolean }[]
 }
 
+/** After `backupRestore` it also holds the sounds of the outputs in that file. */
 export const syncOutputOffers = () => call<OutputOffer[]>('sync_output_offers')
-/** Takes correction, target and EQ. The volume stays as it is. */
+/**
+ * Takes correction, target and EQ. The volume stays as it is. An EQ that is not
+ * saved yet goes to the EQ library first, so none is lost.
+ */
 export const syncTakeOutputSounds = (take: { outputId: string; offerId: string }[]) =>
   call<void>('sync_take_output_sounds', { take })
 
@@ -232,6 +268,15 @@ export const backupSave = () => call<string | null>('backup_save')
  * cancelled it. Error codes: `backup.not_a_backup`, `backup.newer`, `backup.damaged`.
  */
 export const backupOpen = (path?: string) => call<BackupPreview | null>('backup_open', { path })
-/** Restores the file opened last. Nothing here is replaced or renamed. */
+/**
+ * The same for a file dropped on the window. The page gets its bytes and never
+ * its path, because Tauri's own drop handler is off for the other drop zones.
+ */
+export const backupOpenDropped = (fileName: string, data: Uint8Array) =>
+  call<BackupPreview>('backup_open_dropped', { fileName, data })
+/**
+ * Restores the file opened last. Nothing here is replaced or renamed. The app
+ * saves a backup of this computer first.
+ */
 export const backupRestore = (yourSound: boolean, appSettings: boolean) =>
   call<Holding>('backup_restore', { yourSound, appSettings })

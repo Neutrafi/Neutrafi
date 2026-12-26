@@ -271,6 +271,16 @@ function manifestCommands(): string[] {
 
 const handlers = registeredCommands()
 
+/**
+ * Commands of lib/syncApi.ts that the desktop app does not have yet. The part of
+ * sync that registers them takes this away again, and the stale check says so.
+ */
+const COMING = [
+  ...readFileSync(join(SRC_ROOT, 'lib', 'syncApi.ts'), 'utf8').matchAll(
+    /'((?:sync|backup)_[a-z_]+)'/g,
+  ),
+].map((match) => match[1] ?? '')
+
 describe('app commands per window', () => {
   it('the app manifest lists exactly the registered commands', () => {
     const manifest = manifestCommands()
@@ -300,9 +310,12 @@ describe('app commands per window', () => {
       expect(calls).toContain(
         { main: 'profile_list', osd: 'volume_get', popover: 'tray_popover_hide' }[label],
       )
-      expect(calls.filter((name) => !handlers.includes(name))).toEqual([])
+      const waiting = label === 'main' ? COMING : []
+      expect(calls.filter((name) => !handlers.includes(name) && !waiting.includes(name))).toEqual(
+        [],
+      )
       expect({
-        missing: calls.filter((name) => !grants.includes(name)),
+        missing: calls.filter((name) => !grants.includes(name) && !waiting.includes(name)),
         extra: window.exact ? grants.filter((name) => !calls.includes(name)) : [],
       }).toEqual({ missing: [], extra: [] })
       expect(
@@ -315,6 +328,14 @@ describe('app commands per window', () => {
       ).toEqual([])
     })
   }
+
+  it('sync still waits for its desktop commands', () => {
+    expect(COMING.length).toBeGreaterThan(30)
+    expect(
+      COMING.filter((name) => handlers.includes(name)),
+      'sync is registered now: remove COMING and what uses it',
+    ).toEqual([])
+  })
 
   it('the page of the main window gets dropped files', () => {
     const { app } = JSON.parse(readFileSync(join(DESKTOP_ROOT, 'tauri.conf.json'), 'utf8')) as {
