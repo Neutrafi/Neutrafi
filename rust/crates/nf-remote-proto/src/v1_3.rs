@@ -50,6 +50,8 @@ pub enum RemoteActionId {
     ChooseArea,
     StartCapture,
     Retry,
+    /// Swap the two output channels after `speakers` found them swapped.
+    SwapChannels,
     Skip,
     StopHere,
     /// Move on from `target` or `strength`, like Continue on the Mac.
@@ -123,6 +125,7 @@ impl RemoteAction {
             RemoteActionId::ConfirmSetup
                 | RemoteActionId::StartCapture
                 | RemoteActionId::Retry
+                | RemoteActionId::SwapChannels
                 | RemoteActionId::Skip
                 | RemoteActionId::StopHere
                 | RemoteActionId::Continue

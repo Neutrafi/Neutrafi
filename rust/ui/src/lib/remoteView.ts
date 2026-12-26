@@ -216,17 +216,22 @@ export function surveyRemoteView(
               ? 'listening'
               : 'waiting'
       const next = !held[0] ? 'left' : !held[1] ? 'right' : null
+      const swapped = tracking?.grille?.swapped === true
       return {
         view: 'speakers',
-        actions: ['retry', ...continueAction(state)],
+        actions: [
+          ...(swapped ? (['swap_channels'] as const) : []),
+          'retry',
+          ...continueAction(state),
+        ],
         data: {
           title: 'Find your speakers',
           body: tracking?.grilleFailed
             ? `${notFoundTitle(held)}. Check that both are on, turn them up a little and try again. You can also continue without it; the map then does not show the phone.`
             : next
               ? `${next === 'right' ? 'Now hold' : 'Hold'} the phone 2–3 cm from the ${next} speaker.`
-              : tracking?.grille?.swapped
-                ? 'Left and right are swapped. Choose Swap channels in Neutrafi on your computer.'
+              : swapped
+                ? 'Left and right are swapped. The left click came from the right speaker.'
                 : 'Both speakers found.',
           speakers: [
             { side: 'left', state: side(0) },
@@ -590,6 +595,11 @@ export function runRemoteAction(
         }
         void engine.retryPoint(retry.pointId)
       } else return false
+      return true
+    case 'swap_channels':
+      if (state.stepIndex !== STEP_INDEX.speakers || !tracking?.grille?.swapped) return false
+      engine.swapOutputChannels()
+      tracking.restart()
       return true
     case 'choose_area':
       if (value.area !== 'seat' && value.area !== 'sofa') return false

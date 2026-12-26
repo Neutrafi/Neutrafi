@@ -41,6 +41,11 @@ export function retry(view: RemoteViewRef): RemoteAction {
   return base(view, 'retry')
 }
 
+/** Swap the left and right output channels, then find the speakers again. */
+export function swapChannels(view: RemoteViewRef): RemoteAction {
+  return base(view, 'swap_channels')
+}
+
 /** Skip the current spot. */
 export function skip(view: RemoteViewRef): RemoteAction {
   return base(view, 'skip')

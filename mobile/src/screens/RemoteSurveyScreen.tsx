@@ -18,6 +18,7 @@ import {
   skip as skipAction,
   startCapture,
   stopHere,
+  swapChannels,
   type RemoteViewRef,
 } from '../state/remoteActions'
 import { useApp } from '../state/AppState'
@@ -78,6 +79,14 @@ function ActionButtons({
       label: 'Continue',
       variant: 'primary',
       run: () => onAction(continueStep(ref)),
+    })
+  }
+  if (offers('swap_channels')) {
+    buttons.push({
+      key: 'swap_channels',
+      label: 'Swap channels',
+      variant: 'primary',
+      run: () => onAction(swapChannels(ref)),
     })
   }
   if (offers('retry')) {

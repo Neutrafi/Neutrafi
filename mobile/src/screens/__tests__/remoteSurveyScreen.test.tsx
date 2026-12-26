@@ -177,6 +177,27 @@ describe('remote survey screens', () => {
     expect(screen.labels).toContain('Speaker illustration, asking about the right speaker')
   })
 
+  test('swapped speakers offer Swap channels before Retry', () => {
+    const screen = renderView(
+      viewOf(
+        'speakers',
+        {
+          title: 'Find your speakers',
+          body: 'Left and right are swapped. The left click came from the right speaker.',
+          speakers: [
+            { side: 'left', state: 'found' },
+            { side: 'right', state: 'found' },
+          ],
+        },
+        ['swap_channels', 'retry'],
+      ),
+    )
+    const labels = screen.labels.filter((label) => /Swap channels|Retry/.test(label ?? ''))
+    expect(labels).toEqual(['Swap channels', 'Retry'])
+    screen.press('Swap channels')
+    expect(screen.sent).toEqual([{ surveyId: 'srv_1', revision: 4, action: 'swap_channels' }])
+  })
+
   test('levels draws the prompt, the meter and Test level', () => {
     const screen = renderView(
       viewOf(

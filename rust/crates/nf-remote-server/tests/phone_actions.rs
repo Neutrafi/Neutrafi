@@ -35,6 +35,7 @@ async fn every_phone_remote_action_parses_and_reaches_the_backend() {
         RemoteActionId::ChooseArea,
         RemoteActionId::StartCapture,
         RemoteActionId::Retry,
+        RemoteActionId::SwapChannels,
         RemoteActionId::Skip,
         RemoteActionId::StopHere,
         RemoteActionId::Continue,
@@ -48,13 +49,6 @@ async fn every_phone_remote_action_parses_and_reaches_the_backend() {
         RemoteActionId::KeepPrevious,
         RemoteActionId::Apply,
     ];
-    server
-        .publish_remote_view(remote_view(1, RemoteViewId::Measure, actions.clone()))
-        .expect("view");
-    match receive_type(&mut socket, "remote_view").await.body {
-        MessageBody::RemoteView(view) => assert_eq!(view.actions, actions),
-        other => panic!("expected remote_view, got {other:?}"),
-    }
 
     let cases: Vec<(RemoteActionId, Option<serde_json::Value>)> = vec![
         (RemoteActionId::ConfirmSetup, None),
@@ -64,6 +58,7 @@ async fn every_phone_remote_action_parses_and_reaches_the_backend() {
         ),
         (RemoteActionId::StartCapture, None),
         (RemoteActionId::Retry, None),
+        (RemoteActionId::SwapChannels, None),
         (RemoteActionId::Skip, None),
         (RemoteActionId::StopHere, None),
         (RemoteActionId::Continue, None),
@@ -100,11 +95,27 @@ async fn every_phone_remote_action_parses_and_reaches_the_backend() {
     ];
     assert_eq!(cases.len(), actions.len());
     for (index, (action, value)) in cases.into_iter().enumerate() {
+        // One view holds at most 16 actions, so they come in two.
+        let revision = 1 + (index / 16) as u64;
+        if index % 16 == 0 {
+            let offered = actions[index..actions.len().min(index + 16)].to_vec();
+            server
+                .publish_remote_view(remote_view(
+                    revision,
+                    RemoteViewId::Measure,
+                    offered.clone(),
+                ))
+                .expect("view");
+            match receive_type(&mut socket, "remote_view").await.body {
+                MessageBody::RemoteView(view) => assert_eq!(view.actions, offered),
+                other => panic!("expected remote_view, got {other:?}"),
+            }
+        }
         let message = Message::new(
             format!("c-action-{index}"),
             MessageBody::RemoteAction(RemoteAction {
                 survey_id: "srv_test".to_string(),
-                revision: 1,
+                revision,
                 action,
                 value: value.clone(),
             }),
@@ -128,7 +139,7 @@ async fn every_phone_remote_action_parses_and_reaches_the_backend() {
             "action {action:?} reached the backend"
         );
     }
-    assert_eq!(backend.stream_events.lock().unwrap().len(), 16);
+    assert_eq!(backend.stream_events.lock().unwrap().len(), actions.len());
 }
 
 #[tokio::test]

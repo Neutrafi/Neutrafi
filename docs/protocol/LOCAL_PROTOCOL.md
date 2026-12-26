@@ -705,6 +705,7 @@ Since v1.3; only when `remote_actions` is in the session's capabilities.
 | `choose_area` | `{ "area": "seat" \| "sofa" }` | Where the mic is guided (before capture only) |
 | `start_capture` | — | Tap-to-capture when automatic capture is off |
 | `retry` | — | Repeat the current capture, or the check on `apply` |
+| `swap_channels` | — | Swap the left and right output channels and find the speakers again; offered on `speakers` only when the left click came from the right speaker |
 | `skip` | — | Skip the current spot, or finish without the check on `apply` |
 | `stop_here` | — | End measuring with the spots taken |
 | `continue` | — | Move on from `speakers`, `levels`, `area`, `results`, `target` or `strength`, or from the result on `apply`, as Continue does on the desktop; offered only when the desktop would move on |
@@ -1407,3 +1408,4 @@ remote support.
 | 1.8 | 2026-12-24 | Behaviour only, no field change: a phone that signs in again replaces its older connection (§6), `capture_request` and `mic_stream_request` go to the phone that joined last (§7.2), and a double tap runs a `remote_action` once (§7.1). |
 | 1.8 | 2026-12-24 | Additive: `mapDepthM` in the data of the `measure` view, so that the rings and the live dot stay on the map when the seat is far from the speakers (§7.2). Phones need no change. |
 | 1.9 | 2026-12-24 | Pairing with the typed code shows a check number on both screens and needs a yes on both. New messages `pairing_commitment`, `pairing_nonce`, `pairing_reveal` and `pairing_confirm`; a right code is no longer answered with `auth_ok` (§6.1). §3.3, §4.3 and §12 no longer say that the pin from mDNS stops a device in the middle. A phone opens its microphone only for a survey that it joined itself (§7.2). Nothing is released, so there is no way back to the old flow. |
+| 1.10 | 2026-12-26 | Additive: action `swap_channels` on the `speakers` view, so that swapped speakers can be put right from the phone (§7.1). |

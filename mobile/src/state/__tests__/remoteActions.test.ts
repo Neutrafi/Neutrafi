@@ -17,6 +17,7 @@ import {
   skip,
   startCapture,
   stopHere,
+  swapChannels,
   type RemoteViewRef,
 } from '../remoteActions'
 
@@ -30,11 +31,12 @@ function expectValid(action: RemoteAction): RemoteAction {
 }
 
 describe('remote_action payload builders', () => {
-  test('confirm_setup, start_capture, retry, skip, stop_here, continue, keep_previous and apply carry no value', () => {
+  test('confirm_setup, start_capture, retry, swap_channels, skip, stop_here, continue, keep_previous and apply carry no value', () => {
     for (const action of [
       confirmSetup(view),
       startCapture(view),
       retry(view),
+      swapChannels(view),
       skip(view),
       stopHere(view),
       continueStep(view),

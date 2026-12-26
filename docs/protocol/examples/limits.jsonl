@@ -362,6 +362,7 @@
 {"file":"remote_view.json","path":["payload","revision"],"value":-1,"ok":false}
 {"file":"remote_view.json","path":["payload","data"],"value":[],"ok":false}
 {"file":"remote_view.json","path":["payload","actions"],"value":["skip","skip"],"ok":false}
+{"file":"remote_view.json","path":["payload","actions"],"value":["swap_channels"],"ok":true}
 {"file":"remote_action.json","path":["payload","surveyId"],"repeat":["a",64],"ok":true}
 {"file":"remote_action.json","path":["payload","surveyId"],"repeat":["a",65],"ok":false}
 {"file":"remote_action.json","path":["payload","surveyId"],"value":"no spaces","ok":false}

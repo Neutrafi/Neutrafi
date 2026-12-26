@@ -330,6 +330,7 @@ export type RemoteActionId =
   | 'choose_area'
   | 'start_capture'
   | 'retry'
+  | 'swap_channels'
   | 'skip'
   | 'stop_here'
   | 'continue'

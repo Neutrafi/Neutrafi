@@ -41,6 +41,7 @@ function fakeEngine() {
     checkLevel: vi.fn(),
     setLevelState: vi.fn(),
     retryPoint: vi.fn(),
+    swapOutputChannels: vi.fn(),
   }
 }
 
@@ -136,9 +137,38 @@ describe('surveyRemoteView', () => {
       { side: 'left', state: 'found' },
       { side: 'right', state: 'failed' },
     ])
-    expect(body({ held: [true, true], grille: { spacingM: 2, swapped: true } })?.body).toMatch(
-      /^Left and right are swapped\./,
+  })
+
+  it('swaps swapped speakers from the phone', () => {
+    const step = stateAt(STEP_INDEX.speakers)
+    const state = { ...step, draft: { ...step.draft, speakerCheck: 'pending' as const } }
+    const found = (swapped: boolean) =>
+      ({
+        running: true,
+        held: [true, true],
+        grille: { spacingM: 2, swapped },
+        restart: vi.fn(),
+      }) as unknown as NonNullable<Parameters<typeof surveyRemoteView>[1]>
+    const view = surveyRemoteView(state, found(true), null)
+    expect(view?.actions).toEqual(['swap_channels', 'retry'])
+    expect(view?.data.body).toBe(
+      'Left and right are swapped. The left click came from the right speaker.',
     )
+    expect(surveyRemoteView(state, found(false), null)?.actions).toEqual(['retry'])
+
+    const swap = (tracking: ReturnType<typeof found>) => {
+      const engine = fakeEngine()
+      const notice = { surveyId: 's', action: 'swap_channels' } as RemoteActionNotice
+      return {
+        taken: runRemoteAction(notice, state, engine as unknown as SurveyEngine, tracking),
+        engine,
+      }
+    }
+    const swapped = found(true)
+    expect(swap(swapped).engine.swapOutputChannels).toHaveBeenCalledOnce()
+    // The speakers are looked for again, as after Swap channels on the computer.
+    expect(swapped.restart).toHaveBeenCalledOnce()
+    expect(swap(found(false)).taken).toBe(false)
   })
 
   it('rings follow the measured seat once locating has found the speakers', () => {

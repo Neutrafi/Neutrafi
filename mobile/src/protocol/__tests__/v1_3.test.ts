@@ -34,7 +34,9 @@ describe('protocol v1.3', () => {
     expect(parseMessage(action('fine_tune', { bassDb: -6, trebleDb: 6 })).type).toBe(
       'remote_action',
     )
+    expect(parseMessage(action('swap_channels')).type).toBe('remote_action')
     expect(() => parseMessage(action('retry', {}))).toThrow()
+    expect(() => parseMessage(action('swap_channels', {}))).toThrow()
     expect(() => parseMessage(action('pick_target'))).toThrow()
     expect(() => parseMessage(action('fine_tune', { bassDb: 7, trebleDb: 0 }))).toThrow()
     expect(() => parseMessage(action('choose_area', { area: 'kitchen' }))).toThrow()
