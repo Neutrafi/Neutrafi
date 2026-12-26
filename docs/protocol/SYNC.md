@@ -368,6 +368,10 @@ The version alone cannot tell this. A server that was restored from a backup
 gives the same versions out again, so another content can have the version that
 this client remembers, or a higher one, and be made without knowing ours.
 
+One case stays open: two computers have the same writer because one was set up
+from a copy of the other, both change the same document, and the server is
+restored from a backup in between. Then the older change can go without a copy.
+
 A write covers everything it replaces: its `seen` is the higher number of both
 sides for each writer, plus its own. The client saves the number and the hash
 before it sends a write. If the answer is lost and the account then has exactly
