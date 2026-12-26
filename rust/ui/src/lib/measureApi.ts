@@ -1,5 +1,5 @@
 import { ApiError, call, INTERNAL_ERROR, subscribe } from './api'
-import { resolvePlatform } from './platform'
+import { resolvePlatform, type Platform } from './platform'
 import { isTauri } from './shell'
 // eslint-disable-next-line no-restricted-imports -- browser preview measurement client
 import { BrowserMeasurementClient } from './mock/measure'
@@ -329,14 +329,19 @@ export function measureErrorDetail(error: unknown): string | null {
     : null
 }
 
+const MICROPHONE_BLOCKED: Record<Platform, string> = {
+  mac: 'Microphone access is not granted. Open System Settings › Privacy & Security › Microphone, enable Neutrafi, then try again.',
+  win: 'Microphone access is blocked. Open Settings › Privacy & security › Microphone, allow microphone access, then try again.',
+  linux:
+    'The microphone cannot be used. Check in your sound settings that it is connected and not muted, then try again.',
+}
+
 /** Human copy for every measurement failure the wizard can hit. */
 export function measureErrorCopy(error: unknown): string {
   const apiError = normalizeMeasureError(error)
   switch (apiError.code) {
     case 'measure.permission':
-      return resolvePlatform() === 'win'
-        ? 'Microphone access is blocked. Open Settings › Privacy & security › Microphone, allow microphone access, then try again.'
-        : 'Microphone access is not granted. Open System Settings › Privacy & Security › Microphone, enable Neutrafi, then try again.'
+      return MICROPHONE_BLOCKED[resolvePlatform()]
     case 'measure.cancelled':
       return 'Measurement cancelled. The device was released and playback restored; nothing was saved for this spot.'
     case 'measure.busy':

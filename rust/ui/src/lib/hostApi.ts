@@ -5,6 +5,7 @@
  * true there so the UI can say so.
  */
 import { call, isTauri } from './api'
+import { setHostPlatform } from './platform'
 
 export type PermissionState =
   'authorized' | 'denied' | 'restricted' | 'notDetermined' | 'unknown' | 'unsupported'
@@ -62,8 +63,11 @@ export const isHostSimulated = (): boolean => !isTauri
 
 export const hostAppInfo = (): Promise<HostInfo> => call<HostInfo>('host_app_info')
 
-export const hostPermissions = (): Promise<HostPermissions> =>
-  call<HostPermissions>('host_permissions')
+export async function hostPermissions(): Promise<HostPermissions> {
+  const permissions = await call<HostPermissions>('host_permissions')
+  if (isTauri) setHostPlatform(permissions.platform)
+  return permissions
+}
 
 /** Ask the OS for microphone access (desktop: the real prompt). */
 export async function hostRequestMicrophone(): Promise<PermissionState> {

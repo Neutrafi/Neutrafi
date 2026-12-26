@@ -1,10 +1,10 @@
 /**
- * Platform gating for the browser mock.
+ * The system Neutrafi runs on, and what it offers there.
  *
  * The desktop host reports the real platform. In browser preview the same page
  * can demonstrate the platform-honest states with `?platform=mac|win|linux`.
- * Default is macOS because that is the only tier that currently implements the
- * per-app tap, exclusions, sample-rate writes and output groups.
+ * The preview's default is macOS because that is the only tier that currently
+ * implements the per-app tap, exclusions, sample-rate writes and output groups.
  */
 export type Platform = 'mac' | 'win' | 'linux'
 
@@ -53,7 +53,16 @@ export function parsePlatform(value: string | null | undefined): Platform | null
   }
 }
 
+let hostPlatform: Platform | null = null
+
+/** What the desktop host answered. `hostPermissions` sets it, first at launch. */
+export function setHostPlatform(name: string): void {
+  hostPlatform = parsePlatform(name)
+}
+
+/** The system the app runs on. Only the browser preview has `?platform=` in its address. */
 export function resolvePlatform(search?: string): Platform {
+  if (hostPlatform) return hostPlatform
   const query = search ?? (typeof window === 'undefined' ? '' : window.location.search)
   return parsePlatform(new URLSearchParams(query).get(PLATFORM_QUERY)) ?? 'mac'
 }

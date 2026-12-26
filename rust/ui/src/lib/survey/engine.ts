@@ -389,8 +389,7 @@ export function createSurveyEngineCore(options: SurveyEngineOptions = {}): Surve
         else {
           commit({
             type: 'error',
-            message:
-              'Microphone access was not granted. Open System Settings › Privacy & Security › Microphone and enable Neutrafi.',
+            message: measureErrorCopy({ code: 'measure.permission' }),
           })
         }
       } catch (error: unknown) {
