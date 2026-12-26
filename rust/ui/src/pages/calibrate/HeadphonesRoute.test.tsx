@@ -92,11 +92,14 @@ describe('HeadphonesRoute headphone import', () => {
     expect(screen.getByText('2 parametric bands')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Imported headphone correction' })).toBeInTheDocument()
 
+    const effect = 'Saving also makes it the active profile.'
+    expect(screen.getByText(effect)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save as profile' }))
 
     expect(await screen.findByTestId('import-saved')).toHaveTextContent(
       'Headphones · Synthetic Import',
     )
+    expect(screen.queryByText(effect)).toBeNull()
     expect(onSaveAsProfile).toHaveBeenCalledTimes(1)
     expect(onSaveAsProfile.mock.calls[0][0]).toMatchObject({
       modelName: 'Synthetic Import',

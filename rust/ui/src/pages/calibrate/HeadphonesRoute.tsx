@@ -10,6 +10,7 @@ import {
   correctionKindLabel,
   correctionPreviewPoints,
 } from '@/lib/headphone'
+import { useOutputView } from '@/hooks/useOutputView'
 import { useHeadphoneProfiles } from '@/pages/calibrate/useHeadphoneProfiles'
 import type { HeadphoneCorrection, Profile } from '@/types'
 
@@ -73,6 +74,7 @@ export function HeadphonesRoute({
   const [revision, setRevision] = useState(0)
   const savedCorrections = useHeadphoneProfiles(revision)
   const isActive = savedProfile !== null && activeProfileId === savedProfile.id
+  const { shown } = useOutputView()
 
   const importFile = async (file: File) => {
     setFileName(file.name)
@@ -258,6 +260,11 @@ export function HeadphonesRoute({
                 </p>
               )}
 
+              {!savedProfile && (
+                <p className="mt-3 text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
+                  Saving also makes it the active profile{shown ? ` of ${shown.name}` : ''}.
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button type="button" onClick={() => void saveProfile()} disabled={busy}>
                   {busy ? 'Saving…' : 'Save as profile'}
