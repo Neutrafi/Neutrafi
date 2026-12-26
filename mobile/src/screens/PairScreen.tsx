@@ -299,7 +299,7 @@ export function PairScreen() {
               </Card>
 
               <Button label="Done" height={52} onPress={closePair} />
-              <Meta style={{ textAlign: 'center' }}>Manage paired desktops in Settings.</Meta>
+              <Meta style={{ textAlign: 'center' }}>Forget this desktop in Settings.</Meta>
             </>
           ) : (
             <>
@@ -308,7 +308,8 @@ export function PairScreen() {
               {REAL_TRANSPORT_AVAILABLE ? (
                 <>
                   <Body muted>
-                    Open Neutrafi on your desktop: Settings &gt; Remote devices &gt; Pair a phone.
+                    This app controls Neutrafi on your computer. Install Neutrafi there first. Then
+                    open Settings &gt; Remote devices &gt; Pair a phone.
                   </Body>
 
                   <QrScannerCard onScanned={onScanned} />
