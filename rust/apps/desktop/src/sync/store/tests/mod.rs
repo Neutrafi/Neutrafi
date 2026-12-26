@@ -3,6 +3,7 @@
 mod attacks;
 mod crashes;
 mod kinds;
+mod offers;
 mod races;
 mod used;
 
@@ -234,6 +235,12 @@ impl Pc {
         let config = &self.files().config;
         let section = serde_json::json!({ "osd": !config.config().hud.osd });
         config.set_section("hud", &section).expect("save");
+    }
+
+    /// What these outputs can take without an account.
+    pub(crate) fn offers(&self, outputs: &[(String, String)]) -> String {
+        let offers = super::offers::offers_for(self.files(), &[], outputs);
+        serde_json::to_string(&offers).expect("json")
     }
 
     /// What was told since the last call.

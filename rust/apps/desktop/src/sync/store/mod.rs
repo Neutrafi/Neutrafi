@@ -16,11 +16,13 @@
 mod computer;
 mod eqs;
 mod microphones;
+mod offers;
 mod profiles;
 mod settings;
 mod uses;
 
 pub(crate) use computer::{device_id_of, keep_restored, system_and_outputs, this_computer};
+pub(crate) use offers::{output_offers, take_output_sounds, OutputOffer, TakeSound};
 pub(crate) use uses::{is_busy, outputs_using, plays_now};
 
 use crate::config::ConfigManager;
