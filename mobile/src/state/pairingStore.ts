@@ -58,17 +58,23 @@ export async function forgetStoredPairing(): Promise<void> {
   }
 }
 
+/** On this phone only: a backup on another phone would sign both in with one token, in turns. */
+const save = (key: string, value: string) =>
+  SecureStore.setItemAsync(key, value, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  })
+
 export async function rememberPairing(
   info: { desktopName: string; pairingToken?: string; sessionToken?: string },
   options: PairOptions,
 ): Promise<void> {
   try {
-    if (info.pairingToken) await SecureStore.setItemAsync(TOKEN_KEY, info.pairingToken)
-    if (info.sessionToken) await SecureStore.setItemAsync(SESSION_KEY, info.sessionToken)
+    if (info.pairingToken) await save(TOKEN_KEY, info.pairingToken)
+    if (info.sessionToken) await save(SESSION_KEY, info.sessionToken)
     for (const value of [info.pairingToken, info.sessionToken]) registerSecret(value)
-    await SecureStore.setItemAsync(DESKTOP_KEY, info.desktopName)
+    await save(DESKTOP_KEY, info.desktopName)
     if (options.demo) {
-      await SecureStore.setItemAsync(DEMO_KEY, '1')
+      await save(DEMO_KEY, '1')
       await Promise.all([
         SecureStore.deleteItemAsync(HOST_KEY),
         SecureStore.deleteItemAsync(PORT_KEY),
@@ -76,10 +82,10 @@ export async function rememberPairing(
       ])
     } else {
       await SecureStore.deleteItemAsync(DEMO_KEY)
-      if (options.host) await SecureStore.setItemAsync(HOST_KEY, options.host)
-      if (options.port) await SecureStore.setItemAsync(PORT_KEY, String(options.port))
+      if (options.host) await save(HOST_KEY, options.host)
+      if (options.port) await save(PORT_KEY, String(options.port))
       if (options.fingerprint) {
-        await SecureStore.setItemAsync(PIN_KEY, options.fingerprint.toLowerCase())
+        await save(PIN_KEY, options.fingerprint.toLowerCase())
       }
     }
   } catch {

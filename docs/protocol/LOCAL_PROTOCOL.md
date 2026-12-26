@@ -210,6 +210,8 @@ server returns:
 * `pairingToken` — long-lived (until forgotten on either side), returned
   exactly once. The phone stores it in the platform secure store (iOS
   Keychain, Android Keystore-backed storage), never in plain `AsyncStorage`.
+  It stays on that phone: two phones with one token close each other's
+  connection, so a backup must not carry it to another one.
 
 The desktop stores only a hash (SHA-256) of the pairing token and a label for
 the phone. Tokens are opaque strings of at least 32 bytes CSPRNG, base64url
