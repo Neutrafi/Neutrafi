@@ -63,8 +63,13 @@ impl Collected {
     }
 }
 
-/// Reads the graph once.
+/// Reads the graph once. Fails when the server does not answer.
 pub(super) fn list() -> Result<Listing, MeasureError> {
+    let no_answer = MeasureError::Backend("PipeWire did not answer in 5 s".into());
+    crate::session::answered(no_answer, |_| read_graph())
+}
+
+fn read_graph() -> Result<Listing, MeasureError> {
     crate::conn::init();
     let ml = MainLoopRc::new(None).map_err(backend)?;
     let context = ContextRc::new(&ml, None).map_err(backend)?;

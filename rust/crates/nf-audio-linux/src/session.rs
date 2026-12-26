@@ -31,16 +31,17 @@ fn no_answer() -> LinuxAudioError {
 /// it gets is true from then on. The thread goes on until the answer comes. It
 /// must not disconnect before that: PipeWire 1.0 would then stop sending changes
 /// of the metadata to every client.
-fn answered<T: Send + 'static>(
-    work: impl FnOnce(&AtomicBool) -> Result<T, LinuxAudioError> + Send + 'static,
-) -> Result<T, LinuxAudioError> {
+pub(crate) fn answered<T: Send + 'static, E: Send + 'static>(
+    no_answer: E,
+    work: impl FnOnce(&AtomicBool) -> Result<T, E> + Send + 'static,
+) -> Result<T, E> {
     let (done, result) = mpsc::channel();
     let given_up = Arc::new(AtomicBool::new(false));
     let flag = given_up.clone();
     std::thread::spawn(move || done.send(work(&flag)));
     result.recv_timeout(WAIT).unwrap_or_else(|_| {
         given_up.store(true, Ordering::Release);
-        Err(no_answer())
+        Err(no_answer)
     })
 }
 
@@ -72,7 +73,7 @@ pub struct LinuxAudioSession {
 impl LinuxAudioSession {
     /// Reads the output the session would use, without changing anything.
     pub fn probe() -> Result<LiveInfo, LinuxAudioError> {
-        answered(|_| Self::read_output())
+        answered(no_answer(), |_| Self::read_output())
     }
 
     fn read_output() -> Result<LiveInfo, LinuxAudioError> {
@@ -223,7 +224,9 @@ pub fn restore_after_crash(restore_file: &Path) -> Result<bool, LinuxAudioError>
         return Ok(false);
     };
     let path = restore_file.to_owned();
-    answered(move |given_up| restore_saved(saved, &path, given_up))
+    answered(no_answer(), move |given_up| {
+        restore_saved(saved, &path, given_up)
+    })
 }
 
 fn restore_saved(

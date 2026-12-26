@@ -8,6 +8,7 @@ mod common;
 use common::client::Client;
 use common::pipe;
 use common::session::{await_graph, restore_path, start_session, wait_for_sinks};
+use nf_audio_linux::measurement::PLATFORM;
 use nf_audio_linux::{restore_after_crash, LinuxAudioError, LinuxAudioSession};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -34,12 +35,15 @@ fn a_server_that_does_not_answer_never_holds_the_app() {
     pipe.signal("pipewire", "STOP");
     let probe = std::thread::spawn(|| within_the_limit(LinuxAudioSession::probe));
     let restored = std::thread::spawn(|| within_the_limit(move || restore_after_crash(&old)));
+    let inputs = std::thread::spawn(|| within_the_limit(PLATFORM.list_input_devices));
     let stop = std::thread::spawn(|| within_the_limit(move || session.stop()));
     let unavailable = |err| matches!(err, LinuxAudioError::Unavailable(_));
     let probe = probe.join().expect("the probe returns");
     assert!(probe.is_err_and(unavailable));
     let restored = restored.join().expect("the restore returns");
     assert!(restored.is_err_and(unavailable));
+    let inputs = inputs.join().expect("the list of the inputs returns");
+    assert!(inputs.is_err_and(|err| err.to_string().contains("did not answer")));
     stop.join().expect("the stop returns");
 
     // The next start puts back what the stop could not, once the server goes on.
