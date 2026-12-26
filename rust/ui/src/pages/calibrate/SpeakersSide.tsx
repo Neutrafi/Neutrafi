@@ -94,7 +94,7 @@ export function SpeakersSide({
           <p>Your current Correction stays on until you apply a new one.</p>
           <p className="flex items-center gap-1.5">
             <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-            Calibration files stay in Neutrafi’s data folder. Nothing is uploaded.
+            Calibration files are in Neutrafi’s data folder. Recordings are never uploaded.
           </p>
         </div>
       </section>

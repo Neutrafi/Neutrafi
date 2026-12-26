@@ -133,7 +133,7 @@ export function MicrophonePage({ onBack }: { onBack: () => void }) {
           <p className="mt-1 max-w-[72ch] text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">
             Import the calibration file that came with your measurement mic. A new measurement uses
             the default file when the mic is on an audio interface, or when it is the USB mic the
-            file belongs to. The file is saved with each room profile. Nothing is uploaded.
+            file belongs to. The file is saved with each room profile.
           </p>
         </div>
         <Button size="sm" onClick={() => inputRef.current?.click()}>

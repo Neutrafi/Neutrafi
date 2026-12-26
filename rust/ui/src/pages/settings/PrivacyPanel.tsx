@@ -46,7 +46,7 @@ export function PrivacyPanel() {
     <SettingsPanel
       id="privacy"
       title="Privacy"
-      intro="Neutrafi works on this computer. There is no account, no analytics and no audio is uploaded."
+      intro="Neutrafi works on this computer and needs no account. There is no analytics, and no audio is uploaded."
     >
       <SettingsCard title="What is stored, and where">
         <Row label="Profiles and corrections">
@@ -60,6 +60,11 @@ export function PrivacyPanel() {
         </Row>
         <Row label="Appearance and setup choices">
           Saved in Neutrafi&apos;s settings on this computer.
+        </Row>
+        <Row label="Sync">
+          Off until you sign in to a server. Then your profiles, EQs, microphone files, app settings
+          and the names of your computers and outputs go to that server, encrypted on this computer
+          first. The server cannot read them. Recordings never go there.
         </Row>
         <Row label="Remote">
           Only when Remote is on, and only on your local network and your Tailscale network if you

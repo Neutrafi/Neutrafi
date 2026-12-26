@@ -331,7 +331,7 @@ export function PairingSheet({
             >
               {surveyMode
                 ? 'The phone records every sweep this computer plays. Positions and recordings go only to this computer. A phone paired before joins from its Calibrate tab without a code.'
-                : 'Turns Remote on if needed, then shows a one-use code. The connection is direct; there is no cloud relay or account.'}
+                : 'Turns Remote on if needed, then shows a one-use code. The connection is direct and needs no account and no server.'}
             </p>
           </div>
           <button
@@ -418,8 +418,8 @@ export function PairingSheet({
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold">Direct connection</p>
                 <p className="text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
-                  No cloud, account or telemetry. The phone's recording is not kept after a spot is
-                  measured.
+                  It needs no account and no server. The phone's recording is not kept after a spot
+                  is measured.
                 </p>
                 {windows && (
                   <p className="text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
