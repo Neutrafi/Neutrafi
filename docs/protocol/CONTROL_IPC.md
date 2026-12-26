@@ -107,6 +107,7 @@ omit `id`.
 | `output.list` | `{ "activeId": string \| null, "outputs": [{ "id": string, "name": string, "active": boolean }] }` — connected output devices in backend listing order |
 | `profile.list` | `{ "profiles": [{ "id": string, "name": string, "kind": string, "meta": string }], "activeId": string \| null, "unreadable": number }`. `unreadable` counts the profile files that are damaged or from a newer Neutrafi, so not listed. |
 | `app.list` | `{ "apps": [{ "id": string, "name": string, "level": number (0..maxLevel), "muted": boolean, "status": string }], "perAppVolume": boolean, "perAppMute": boolean, "detail": string \| null }` |
+| `sync.status` | The `SyncState` of `rust/ui/src/lib/syncApi.ts`, which the Sync page shows too, and `"terminalSignIn": "waiting" \| "timed_out" \| "refused" \| "failed" \| null`: how a sign-in with `sync.sign_in` goes. `null` means that there is none or that it is done |
 
 ### Actions
 
@@ -137,6 +138,9 @@ stable id used by the CLI and by system-wide shortcuts.
 | `app.mute.on` | `app`: app name or identifier | same |
 | `app.mute.off` | `app`: app name or identifier | same |
 | `app.mute.toggle` | `app`: app name or identifier | same |
+| `sync.now` | none | `null`, before the sync ends; `sync.status` shows how it went. Error `sync.off` without a sign-in |
+| `sync.sign_in` | `address`: address of the sync server | `{ "userCode": string, "address": string, "expiresIn": number }`: the page and the code to enter there, for `expiresIn` seconds. The app waits for the person by itself |
+| `sync.sign_out` | none | `null`. Error `sync.off` without a sign-in |
 | `window.show` | none | `null` |
 | `app.quit` | none | `{"quit": true}` after the survey confirmation; error `cancelled` if the person keeps the app open |
 
@@ -192,9 +196,9 @@ same `apps.per_app_unsupported` error as the UI.
 * The CLI parses arguments before Tauri or GTK starts, so offline `tools`
   commands and `status` do not need a display. It connects, sends `hello`,
   sends one query or action with id `1`, and exits.
-* `status` and `quit` never start the app. With no endpoint, `status` reports
-  that Neutrafi is not running and exits `3`; `quit` fails with the same
-  message and exit code.
+* `status`, `sync status` and `quit` never start the app. With no endpoint,
+  `status` reports that Neutrafi is not running and exits `3`; the others fail
+  with the same message and exit code.
 * Every other CLI command starts the app hidden in the tray when no endpoint
   answers (`--hidden`), waits up to about 10 seconds for the socket, then
   sends the request. On Linux the child starts in its own session with null
@@ -226,8 +230,11 @@ same `apps.per_app_unsupported` error as the UI.
 ## 8. Compatibility and privacy
 
 * The protocol is local-only. It performs no telemetry and opens no network
-  connection.
+  connection. The `sync.*` actions make the app talk to the sync server that the
+  person named, and to nothing else.
 * Adding a field or a new action id is backward compatible. Removing a field
   or changing an existing meaning is a breaking change and bumps the version.
 * This endpoint never carries audio, credentials, tokens or secrets. Audio
-  stays in the desktop process.
+  stays in the desktop process. The code of `sync.sign_in` works only for a
+  person who signs in on the page of the server; the token that follows and the
+  key of the account stay in the app.

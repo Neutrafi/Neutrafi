@@ -52,7 +52,7 @@ fn platform_filter_keeps_the_program_and_real_arguments() {
 #[test]
 fn every_shortcut_command_maps_to_its_action() {
     use Action::*;
-    let cases: [(&str, Action); 22] = [
+    let cases: [(&str, Action); 23] = [
         ("output next", OutputNext),
         ("output previous", OutputPrevious),
         ("output switch-pair", OutputSwitchPair),
@@ -104,6 +104,7 @@ fn every_shortcut_command_maps_to_its_action() {
                 app: "Spotify".into(),
             },
         ),
+        ("sync now", SyncNow),
         ("open", WindowShow),
         ("quit", AppQuit),
     ];
@@ -113,6 +114,10 @@ fn every_shortcut_command_maps_to_its_action() {
             expected,
             "{command}"
         );
+    }
+    // A key must not sign in or out.
+    for command in ["sync sign-out", "sync sign-in https://a.example"] {
+        assert!(parse_action_command(command).is_err(), "{command}");
     }
     // A step of 0 is refused by the argument parser, not turned into an action.
     assert!(parse_action_command("volume up 0").is_err());

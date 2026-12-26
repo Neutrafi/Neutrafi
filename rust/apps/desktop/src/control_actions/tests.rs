@@ -33,6 +33,11 @@ fn all_actions() -> Vec<Action> {
         Action::AppMuteToggle {
             app: "com.spotify.client".to_string(),
         },
+        Action::SyncNow,
+        Action::SyncSignIn {
+            address: "https://sync.example.com".to_string(),
+        },
+        Action::SyncSignOut,
         Action::WindowShow,
         Action::AppQuit,
     ]
@@ -60,6 +65,11 @@ fn action_validation_rejects_bad_parameters() {
     .is_err());
     assert!(Action::ProfileUse {
         target: "x".repeat(MAX_NAME_BYTES + 1)
+    }
+    .validate()
+    .is_err());
+    assert!(Action::SyncSignIn {
+        address: "x".repeat(MAX_NAME_BYTES + 1)
     }
     .validate()
     .is_err());
@@ -94,6 +104,7 @@ fn query_ids_match_wire_names() {
         Query::OutputList,
         Query::ProfileList,
         Query::AppList,
+        Query::SyncStatus,
     ] {
         let value = serde_json::to_value(query).expect("serialize");
         assert_eq!(value, query.id());
@@ -103,12 +114,20 @@ fn query_ids_match_wire_names() {
 }
 
 #[test]
-fn only_the_window_and_quit_work_without_a_device() {
+fn only_sync_the_window_and_quit_work_without_a_device() {
     let free: Vec<_> = all_actions()
-        .into_iter()
+        .iter()
         .filter(|action| !action.needs_devices())
+        .map(Action::id)
         .collect();
-    assert_eq!(free, [Action::WindowShow, Action::AppQuit]);
+    let expected = [
+        "sync.now",
+        "sync.sign_in",
+        "sync.sign_out",
+        "window.show",
+        "app.quit",
+    ];
+    assert_eq!(free, expected);
 }
 
 #[test]

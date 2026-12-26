@@ -25,7 +25,11 @@ pub(super) fn plain_action_change(action: &Action, value: &Value) -> Result<Vec<
             Ok(lines)
         }
         Action::BackupRestore { .. } => Ok(plain_restore(value)),
-        Action::WindowShow | Action::AppQuit => Ok(Vec::new()),
+        Action::SyncNow
+        | Action::SyncSignIn { .. }
+        | Action::SyncSignOut
+        | Action::WindowShow
+        | Action::AppQuit => Ok(Vec::new()),
     }
 }
 
