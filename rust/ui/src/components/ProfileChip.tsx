@@ -2,6 +2,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react'
 import { createPortal } from 'react-dom'
 import { ProfileManagerSheet } from '@/components/ProfileManagerSheet'
+import { useOpenMenu } from '@/hooks/useOpenMenu'
 import { useOutputView } from '@/hooks/useOutputView'
 import * as api from '@/lib/api'
 import { isTauri } from '@/lib/api'
@@ -102,25 +103,7 @@ export function ProfileChip({
     }
   }, [shownId])
 
-  useEffect(() => {
-    if (!open) return
-    const handlePointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        buttonRef.current?.focus()
-      }
-    }
-    window.addEventListener('pointerdown', handlePointer)
-    window.addEventListener('keydown', handleKey)
-    rootRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
-    return () => {
-      window.removeEventListener('pointerdown', handlePointer)
-      window.removeEventListener('keydown', handleKey)
-    }
-  }, [open])
+  useOpenMenu(open, rootRef, buttonRef, setOpen)
 
   return (
     <div className={cn('relative', className)} ref={rootRef}>

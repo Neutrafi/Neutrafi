@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppLevel } from '@/lib/appsApi'
 import { AppLevelRow } from './AppLevelRow'
@@ -78,6 +79,16 @@ describe('AppLevelRow level slider', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Unpin' }))
     expect(onTogglePin).toHaveBeenCalled()
     expect(screen.queryByRole('menuitem', { name: 'Remove app level' })).not.toBeInTheDocument()
+  })
+
+  it('closes the menu with a second press of its button', async () => {
+    const user = userEvent.setup()
+    render(row())
+    const button = screen.getByRole('button', { name: 'More actions for Player' })
+    await user.click(button)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await user.click(button)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
   it('opens the menu on its first item and moves with the arrow keys', () => {

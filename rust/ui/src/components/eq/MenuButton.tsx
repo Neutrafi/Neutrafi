@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { Button, type ButtonProps } from '@/components/ui/button'
+import { useOpenMenu } from '@/hooks/useOpenMenu'
 import { moveInMenu } from '@/lib/menuKeys'
 import { cn } from '@/lib/utils'
 
@@ -21,7 +22,7 @@ interface MenuButtonProps {
   disabled?: boolean
 }
 
-/** A button that opens a short list of actions. Escape or a click outside closes it. */
+/** A button that opens a short list of actions. Escape, a click outside or Tab closes it. */
 export function MenuButton({
   label,
   children,
@@ -36,25 +37,7 @@ export function MenuButton({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
 
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      setOpen(false)
-      triggerRef.current?.focus()
-    }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey, true)
-    rootRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus()
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey, true)
-    }
-  }, [open])
+  useOpenMenu(open, rootRef, triggerRef, setOpen)
 
   return (
     <div ref={rootRef} className="relative inline-flex">

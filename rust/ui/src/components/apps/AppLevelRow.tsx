@@ -10,12 +10,13 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { useId, useRef, useState, type CSSProperties } from 'react'
 import { AppIcon } from '@/components/apps/AppIcon'
 import { Button } from '@/components/ui/button'
 import type { AppLevel } from '@/lib/appsApi'
 import { moveInMenu } from '@/lib/menuKeys'
 import { cn } from '@/lib/utils'
+import { useOpenMenu } from '@/hooks/useOpenMenu'
 import { useLevelDrag } from '@/hooks/useLevelDrag'
 
 const STATUS: Record<AppLevel['status'], { label: string; dot: string }> = {
@@ -72,25 +73,7 @@ export function AppLevelRow({
 
   const { level, drag } = useLevelDrag(app.level, onLevelChange)
 
-  useEffect(() => {
-    if (!menuOpen) return
-    const onPointerDown = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false)
-        triggerRef.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [menuOpen])
+  useOpenMenu(menuOpen, menuRef, triggerRef, setMenuOpen)
 
   return (
     <li
@@ -198,7 +181,10 @@ export function AppLevelRow({
         </div>
       )}
 
-      <div className="col-start-2 row-start-1 flex items-center justify-end md:col-start-auto md:row-start-auto">
+      <div
+        ref={menuRef}
+        className="col-start-2 row-start-1 flex items-center justify-end md:col-start-auto md:row-start-auto"
+      >
         <Button
           ref={triggerRef}
           type="button"
@@ -214,7 +200,6 @@ export function AppLevelRow({
         </Button>
         {menuOpen && (
           <div
-            ref={menuRef}
             id={menuId}
             role="menu"
             aria-label={`Actions for ${app.name}`}

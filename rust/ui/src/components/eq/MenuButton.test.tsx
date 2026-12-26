@@ -31,3 +31,19 @@ it('moves through the items with the arrow keys, Home and End', async () => {
   await user.keyboard('{Home}{ArrowDown}{Enter}')
   expect(onSelect).toHaveBeenCalledTimes(1)
 })
+
+it('closes when Tab moves the focus out of the menu', async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <MenuButton label="Export EQ" items={[{ label: 'APO', onSelect: vi.fn() }]}>
+        Export
+      </MenuButton>
+      <button type="button">Next</button>
+    </>,
+  )
+  await user.click(screen.getByRole('button', { name: 'Export EQ' }))
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+})
