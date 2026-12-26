@@ -542,7 +542,7 @@ export function CalibrateScreen() {
           <Body muted style={{ fontSize: 13, lineHeight: 19 }}>
             {unfinished
               ? 'A measurement is not finished. Open it on the desktop, then join from here.'
-              : 'No measurement is running. Start one on the desktop, then join from here.'}
+              : 'No measurement uses this phone yet. On the desktop, press Calibrate speakers, then Change, and choose your phone.'}
           </Body>
         )}
       </Card>

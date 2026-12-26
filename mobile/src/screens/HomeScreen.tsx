@@ -462,7 +462,7 @@ export function HomeScreen() {
             {activeProfile?.kind === 'speaker' ? 'Re-verify this room' : 'Measure your room'}
           </Text>
           <Text style={{ color: theme.color.inkSecondary, fontSize: 13 }}>
-            Start a measurement on the desktop, then join from here.
+            Start a measurement with this phone on the desktop, then join from here.
           </Text>
         </View>
         <Button

@@ -186,8 +186,10 @@ describe('CalibrateScreen', () => {
     const kept = { surveyId: 'srv_1', pointIndex: 6, pointCount: 15, active: false }
     expect(await shown(kept)).toContain('A measurement is not finished. Open it on the desktop')
     // The survey this phone came back to has ended since.
-    expect(await shown({ ...kept, active: true })).toContain('No measurement is running.')
-    expect(await shown(null)).toContain('No measurement is running.')
+    const none =
+      'No measurement uses this phone yet. On the desktop, press Calibrate speakers, then Change, and choose your phone.'
+    expect(await shown({ ...kept, active: true })).toContain(none)
+    expect(await shown(null)).toContain(none)
     mockApp.resume = null
   })
 
