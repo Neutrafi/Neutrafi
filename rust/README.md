@@ -26,6 +26,7 @@ configuration surface, the **Profile document**, Neutrafi's authored
 | `xtask` | `cargo xtask` alias using `nice-plug-xtask` to bundle the CLAP |
 | `plugin-wrapper` | CMake project wrapping the built CLAP as VST3 + AUv2 via clap-wrapper |
 | `apps/desktop` | `neutrafi` desktop GUI and CLI (Tauri 2 shell; React 19 + TypeScript + Vite + Tailwind/shadcn UI in `ui/`) |
+| `apps/sync-server` | `neutrafi-sync`, the server for Neutrafi Sync: accounts, computers and encrypted documents in one SQLite file (`docs/protocol/SYNC.md`) |
 | `crates/nf-audio-macos` | Live macOS tap/aggregate backend + Rust EQ processor + Core Audio measurement backend |
 | `crates/nf-audio-windows` | Windows effect setup: installs, backs up, restores and removes `NeutrafiEffect.dll` on each render output (planner and tests on any OS; registry, ACL and service calls on Windows only) |
 | `crates/nf-windows-effect` | Windows effect DLL, `NeutrafiEffect.dll`: a COM audio processing object that runs the `nf-live` chain on each render endpoint in `audiodg.exe`, with settings read from and liveness probed in `%ProgramData%\Neutrafi\effect\live\` (no writes there; Windows only, the logic compiles and tests on any OS) |
