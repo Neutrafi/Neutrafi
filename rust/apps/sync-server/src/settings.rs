@@ -1,5 +1,6 @@
 //! Settings of the server, from the environment or the command line.
 
+use std::ffi::OsString;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -15,7 +16,7 @@ pub struct Options {
     public_url: Option<String>,
     /// Folder for the database
     #[arg(long, env = "DATA_DIR", global = true)]
-    data_dir: Option<PathBuf>,
+    data_dir: Option<OsString>,
     /// Address and port to listen on [default: 127.0.0.1:8080]
     #[arg(long, env = "LISTEN", global = true)]
     listen: Option<String>,
@@ -39,7 +40,7 @@ pub struct Options {
     oidc_client_secret: Option<String>,
     /// File that holds the client secret
     #[arg(long, env = "OIDC_CLIENT_SECRET_FILE", global = true)]
-    oidc_client_secret_file: Option<PathBuf>,
+    oidc_client_secret_file: Option<OsString>,
     /// Name of the provider on its button, such as Google
     #[arg(long, env = "OIDC_NAME", global = true)]
     oidc_name: Option<String>,
@@ -137,10 +138,7 @@ impl Settings {
 
 impl Options {
     pub(crate) fn data_dir(&self) -> Result<PathBuf> {
-        self.data_dir
-            .clone()
-            .filter(|dir| !dir.as_os_str().is_empty())
-            .context("Set DATA_DIR to the folder for the database.")
+        given_path(&self.data_dir).context("Set DATA_DIR to the folder for the database.")
     }
 
     pub(crate) fn listen(&self) -> Result<SocketAddr> {
@@ -196,17 +194,16 @@ impl Options {
     }
 
     fn client_secret(&self) -> Result<Option<String>> {
-        let file = self
-            .oidc_client_secret_file
-            .as_ref()
-            .filter(|file| !file.as_os_str().is_empty());
-        match (given(&self.oidc_client_secret), file) {
+        match (
+            given(&self.oidc_client_secret),
+            given_path(&self.oidc_client_secret_file),
+        ) {
             (Some(_), Some(_)) => {
                 bail!("Set OIDC_CLIENT_SECRET or OIDC_CLIENT_SECRET_FILE, not both.")
             }
             (Some(secret), None) => Ok(Some(secret.to_owned())),
             (None, Some(file)) => {
-                let text = std::fs::read_to_string(file).with_context(|| {
+                let text = std::fs::read_to_string(&file).with_context(|| {
                     format!("Cannot read OIDC_CLIENT_SECRET_FILE {}", file.display())
                 })?;
                 let secret = text.trim();
@@ -226,6 +223,14 @@ fn given(value: &Option<String>) -> Option<&str> {
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
+}
+
+/// clap refuses empty text for a `PathBuf`, so the options read `OsString`.
+fn given_path(value: &Option<OsString>) -> Option<PathBuf> {
+    value
+        .as_ref()
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
 }
 
 fn limit(name: &str, value: &Option<String>, default: u64) -> Result<u64> {
