@@ -63,13 +63,15 @@ pub(crate) async fn list(State(app): State<Arc<App>>, me: Computer) -> Result<Re
         .db
         .run(move |tx| -> Result<_, ApiError> {
             let mut query = tx.prepare(
-                "SELECT id, device_id = ?2, expires_at, request, answer, reveal, granted
-                 FROM joins WHERE account_id = ?1 AND expires_at > ?3 ORDER BY expires_at, id",
+                "SELECT id, device_id, expires_at, request, answer, reveal, granted
+                 FROM joins WHERE account_id = ?1 AND expires_at > ?2 ORDER BY expires_at, id",
             )?;
-            let joins = query.query_map(params![me.account, me.id, now_ms()], |row| {
+            let joins = query.query_map(params![me.account, now_ms()], |row| {
+                let device_id: String = row.get(1)?;
                 Ok(Join {
                     id: row.get(0)?,
-                    mine: row.get(1)?,
+                    mine: device_id == me.id,
+                    device_id,
                     expires_at: row.get(2)?,
                     request: row.get(3)?,
                     answer: row.get(4)?,

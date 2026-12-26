@@ -123,8 +123,10 @@ pub struct Joins {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Join {
     pub id: String,
-    /// The computer that asks made this request.
+    /// The computer that reads this list made this request.
     pub mine: bool,
+    /// The signed-in computer that asks to be let in, as in [`Device`].
+    pub device_id: String,
     pub expires_at: u64,
     pub request: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
