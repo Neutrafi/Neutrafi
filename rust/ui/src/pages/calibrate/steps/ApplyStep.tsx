@@ -299,7 +299,7 @@ export function applyRemoteView(
       actions: [],
       data: {
         title: 'Apply',
-        body: 'Hold the phone at your main seat. The filter in use plays first, then the new one.',
+        body: 'Pause your music. Hold the phone at your main seat. The filter in use plays first, then the new one.',
         status:
           phase !== 'checking' ? 'saving' : state.busy === 'verify' ? 'verifying' : 'activating',
       },
@@ -377,8 +377,8 @@ function Applying({
         )}
         {moved}
         <p className="mt-3 text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
-          Hold the mic at your main seat and keep it still. A sweep plays through the filter in use,
-          then one through the new filter.
+          Pause your music. Hold the mic at your main seat and keep it still. A sweep plays through
+          the filter in use, then one through the new filter.
         </p>
         <NotHeardNotice effect="the check would measure the room without the new filter" />
         {onSkip && (

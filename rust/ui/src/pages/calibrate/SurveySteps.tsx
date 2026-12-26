@@ -118,7 +118,7 @@ export function footerNote(state: SurveyState): string {
     case STEP_INDEX.target:
       return 'Switching targets never measures again.'
     case STEP_INDEX.listen:
-      return 'Play some music you know well.'
+      return 'Play some music you know well. Pause it before you press Apply.'
     case STEP_INDEX.apply:
       return state.savedProfile || filterApplied(state)
         ? 'Room correction is on.'

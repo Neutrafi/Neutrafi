@@ -66,7 +66,7 @@ const PROMPTS: Record<
   volume: {
     eyebrow: 'Sit at your main seat',
     title: 'Set your speakers to the volume you usually listen at.',
-    body: "Use your computer's volume and any knob on your amplifier. Neutrafi measures at the level you listen.",
+    body: "Use your computer's volume and any knob on your amplifier. Neutrafi measures at the level you listen. Then pause your music.",
     Icon: Volume2,
     tone: 'neutral',
   },

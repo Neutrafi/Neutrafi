@@ -144,7 +144,7 @@ export function VerifyCheckStep({
           ) : (
             <p className="mt-3 flex items-center gap-1.5 text-[12px] text-[var(--nf-color-text-secondary)]">
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              Ready. Press Check to measure the seat.
+              Ready. Pause your music, then press Check.
             </p>
           )}
         </Panel>

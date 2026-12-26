@@ -111,7 +111,7 @@ export const AFTER_TEST_BODY: Record<AfterTestCase, string> = {
   quietFixed:
     'The mic hears too little to measure the bass. If louder speakers do not help, check in Setup that the right microphone is chosen, or keep going. A sweep that is too quiet is refused.',
   noisy:
-    'Something is noisy (fan, AC, traffic?). Quiet it, or keep going. A sweep the noise spoils is refused.',
+    'Something is noisy (music, fan, AC, traffic?). Stop it, or keep going. A sweep the noise spoils is refused.',
   processed:
     'Turn off noise suppression, echo cancellation and automatic gain for it, or go back and choose another microphone. Then test again.',
   loud: 'That is louder than 85 dB, which is not safe for long. Turn the speakers down.',

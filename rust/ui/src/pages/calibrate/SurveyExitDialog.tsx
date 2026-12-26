@@ -17,7 +17,7 @@ export function SurveyExitDialog({
       description={
         demo
           ? 'The demo keeps no draft. A draft of your own measurement stays as it is.'
-          : 'The test sound stops and your music plays again. You can keep the draft and continue later, or discard the spots measured so far.'
+          : 'The test sound stops. You can keep the draft and continue later, or discard the spots measured so far.'
       }
       onClose={onClose}
       widthClass="max-w-[460px]"
