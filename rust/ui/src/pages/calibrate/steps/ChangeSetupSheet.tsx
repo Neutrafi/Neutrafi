@@ -282,6 +282,9 @@ export function ChangeSetupSheet({
         <div>
           <p className="nf-eyebrow">Output</p>
           <p className="mt-2 text-[13px] font-semibold">{draft.setup.output || '—'}</p>
+          <p className="mt-1 text-[11px] leading-4 text-[var(--nf-color-text-tertiary)]">
+            To measure another output, choose it in the top bar.
+          </p>
         </div>
         <div>
           <label className="nf-label text-[11px]" htmlFor="survey-output-pair">
