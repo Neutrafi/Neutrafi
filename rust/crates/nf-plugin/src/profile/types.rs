@@ -124,9 +124,8 @@ pub struct ProfileStatus {
     pub profile_id: Option<String>,
     /// Sample rate the profile was designed for.
     pub designed_sample_rate: Option<u32>,
-    /// The profile's design rate differs from the host rate. The correction is
-    /// still applied with coefficients recomputed at the host rate; a future
-    /// editor can show the product's "re-design it in Neutrafi" copy.
+    /// The profile's design rate differs from the host rate. The filters are
+    /// built for the host rate, so nothing is wrong: the editor only says so.
     pub sample_rate_mismatch: bool,
     /// The desktop reports that systemwide correction is also active. See the
     /// module-level double-correction heuristic.

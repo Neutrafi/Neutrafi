@@ -34,12 +34,12 @@ fn footer_status_names_the_first_condition_that_applies() {
             FooterTone::Warning,
         ),
         (
-            ProfileRuntimeState::Loaded,
+            ProfileRuntimeState::Error,
             false,
             true,
             false,
-            "Rate mismatch \u{00B7} recomputed",
-            FooterTone::Warning,
+            "Profile error \u{00B7} staying flat",
+            FooterTone::Danger,
         ),
         (
             ProfileRuntimeState::Error,
@@ -104,6 +104,9 @@ fn the_status_names_what_the_plugin_plays() {
     snapshot.corrects = true;
     assert_eq!(text(&snapshot, true), "On \u{00B7} Nothing to change");
     snapshot.result_db.fill(-3.0);
+    assert_eq!(text(&snapshot, true), "On \u{00B7} Den");
+    // The filters are built for the host rate, so the name stays.
+    snapshot.status.sample_rate_mismatch = true;
     assert_eq!(text(&snapshot, true), "On \u{00B7} Den");
     snapshot.corrects = false;
     assert_eq!(text(&snapshot, true), "On \u{00B7} Target only");

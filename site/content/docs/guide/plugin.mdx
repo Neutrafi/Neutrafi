@@ -87,7 +87,7 @@ The VST3 and AUv2 wrappers are for macOS only. The build script signs the bundle
 
 <Step>
 
-**Check the sample-rate message.** A Profile records the sample rate it was designed for. The plugin recomputes coefficients at the host rate and reports the mismatch in the editor: the footer reads <Ui>Rate mismatch · recomputed</Ui>, and a <Ui>Sample-rate mismatch</Ui> notice names both rates. It does not reject the Profile.
+**Use any project sample rate.** A Profile records the sample rate it was made at, and the plugin builds its filters for the rate of your project. When the two differ, the notice <Ui>Made at another sample rate</Ui> names both rates. You do not need to do anything.
 
 </Step>
 

@@ -69,7 +69,7 @@ pub(super) fn draw_panel_contents(
         systemwide_active(state, snapshot) && changes_the_sound(state, snapshot);
 
     // At the minimum size there is only room for one banner. Keep the most
-    // important one (error > double correction > rate mismatch) and let the
+    // important one (error > double correction > other sample rate) and let the
     // footer carry the rest instead of overflowing the panel.
     // A failed user action (profile choice, file load) is always shown; the
     // no-profile hint is the first notice to give way.
@@ -133,15 +133,15 @@ pub(super) fn draw_panel_contents(
             .designed_sample_rate
             .unwrap_or(snapshot.sample_rate);
         let body = format!(
-            "Profile built at {} kHz · host at {} kHz. Coefficients are recomputed; re-design it in Neutrafi for an exact match.",
-            designed / 1000,
-            snapshot.sample_rate / 1000
+            "This Profile was made at {} kHz. The plugin fits it to {} kHz. You do not need to do anything.",
+            designed as f32 / 1000.0,
+            snapshot.sample_rate as f32 / 1000.0
         );
         draw_notice(
             ui,
             theme,
-            NoticeKind::Warning,
-            "Sample-rate mismatch",
+            NoticeKind::Neutral,
+            "Made at another sample rate",
             &body,
             None,
         );

@@ -6,7 +6,7 @@ use super::*;
 use crate::profile::{ProfileMode, ProfileRuntime, ProfileRuntimeState, ProfileSelection};
 
 const SYSTEMWIDE_TITLE: &str = "Systemwide correction is also active";
-const MISMATCH_TITLE: &str = "Sample-rate mismatch";
+const MISMATCH_TITLE: &str = "Made at another sample rate";
 const ERROR_TITLE: &str = "Profile load failed";
 
 fn snapshot_with(mutate: impl FnOnce(&mut EditorSnapshot)) -> EditorSnapshot {
@@ -150,24 +150,24 @@ fn double_correction_notice_offers_the_disable_action_and_the_error_shows_its_de
 }
 
 #[test]
-fn mismatch_notice_names_both_rates_in_whole_kilohertz() {
+fn the_sample_rate_notice_names_both_rates_and_asks_for_nothing() {
     let cases = [
         (
-            Some(44_100),
             48_000,
-            "Profile built at 44 kHz \u{00B7} host at 48 kHz.",
+            44_100,
+            "This Profile was made at 48 kHz. The plugin fits it to 44.1 kHz.",
         ),
         (
-            None,
-            96_000,
-            "Profile built at 96 kHz \u{00B7} host at 96 kHz.",
+            44_100,
+            88_200,
+            "This Profile was made at 44.1 kHz. The plugin fits it to 88.2 kHz.",
         ),
     ];
     for (designed, host, expected_start) in cases {
         let (mut state, _commands) = test_state();
         let snapshot = snapshot_with(|snapshot| {
             snapshot.sample_rate = host;
-            snapshot.status.designed_sample_rate = designed;
+            snapshot.status.designed_sample_rate = Some(designed);
             snapshot.status.sample_rate_mismatch = true;
         });
         let texts = panel_texts(&mut state, &snapshot, 760.0, 480.0, false);

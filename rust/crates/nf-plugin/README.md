@@ -298,12 +298,11 @@ playing, the log has the technical cause, and the picker lists a profile that
 cannot be loaded with its problem; the plugin never silently switches to flat
 (except when there is no previous good configuration at all).
 
-**Sample-rate mismatch.** A profile records the sample rate it was designed
-for. The plugin recomputes all coefficients at the host rate and still applies
-it, but sets `sample_rate_mismatch` in the status so the editor can show the
-product copy ("built at 96 kHz, host is 48 kHz. Re-design it in Neutrafi.").
-It does not reject the profile; rejecting would make a 48 kHz desktop profile
-unusable in a 44.1 kHz session.
+**Other sample rate.** A profile records the sample rate it was designed for.
+The plugin designs every filter for the host rate, so a 48 kHz desktop profile
+works in a 44.1 kHz session. `sample_rate_mismatch` in the status makes the
+editor show a neutral notice with both rates; there is nothing to do for the
+user, and a re-design in the app keeps the rate of the measurement.
 
 **Double correction.** The product decision is to warn and offer **Disable
 systemwide**, never to bypass the plugin silently.
@@ -458,8 +457,6 @@ implement.
   in follow/fixed mode. It publishes only when the composed correction changed.
   Editor changes are queued immediately and also rebuild from the current
   parameters.
-- Profile sample-rate mismatches are reported, but the profile is still applied
-  with recomputed coefficients rather than rejected.
 - Room and headphone corrections both use the desktop's dedicated
   `nf-correction` stage, including per-channel bands.
 - Graphic/response headphone corrections are fitted to the ten-band graphic EQ,

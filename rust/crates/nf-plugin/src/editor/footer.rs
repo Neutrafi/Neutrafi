@@ -133,8 +133,6 @@ pub(super) fn footer_status(
         ("Bypassed · Original sound", FooterTone::Warning)
     } else if systemwide_active {
         ("Double correction · warning", FooterTone::Warning)
-    } else if snapshot.status.sample_rate_mismatch {
-        ("Rate mismatch · recomputed", FooterTone::Warning)
     } else if snapshot.status.state == ProfileRuntimeState::Error {
         // `profile_id` is only set when a last good profile is still in use; a
         // stored correction has none and stays on as well.
