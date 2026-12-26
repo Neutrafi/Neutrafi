@@ -37,6 +37,7 @@ async fn every_phone_remote_action_parses_and_reaches_the_backend() {
         RemoteActionId::Retry,
         RemoteActionId::SwapChannels,
         RemoteActionId::Skip,
+        RemoteActionId::StopSweep,
         RemoteActionId::StopHere,
         RemoteActionId::Continue,
         RemoteActionId::RemoveSpot,
@@ -60,6 +61,7 @@ async fn every_phone_remote_action_parses_and_reaches_the_backend() {
         (RemoteActionId::Retry, None),
         (RemoteActionId::SwapChannels, None),
         (RemoteActionId::Skip, None),
+        (RemoteActionId::StopSweep, None),
         (RemoteActionId::StopHere, None),
         (RemoteActionId::Continue, None),
         (

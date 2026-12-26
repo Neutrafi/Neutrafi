@@ -18,6 +18,7 @@ import {
   skip as skipAction,
   startCapture,
   stopHere,
+  stopSweep,
   swapChannels,
   type RemoteViewRef,
 } from '../state/remoteActions'
@@ -138,6 +139,14 @@ function ActionButtons({
       label: view.view === 'apply' ? 'Finish without the check' : 'Skip spot',
       variant: 'secondary',
       run: () => onAction(skipAction(ref)),
+    })
+  }
+  if (offers('stop_sweep')) {
+    buttons.push({
+      key: 'stop_sweep',
+      label: view.view === 'levels' ? 'Stop test' : 'Stop sweep',
+      variant: 'secondary',
+      run: () => onAction(stopSweep(ref)),
     })
   }
   if (offers('stop_here')) {

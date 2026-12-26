@@ -51,6 +51,11 @@ export function skip(view: RemoteViewRef): RemoteAction {
   return base(view, 'skip')
 }
 
+/** Stop the test or the sweep that is playing; nothing is kept from it. */
+export function stopSweep(view: RemoteViewRef): RemoteAction {
+  return base(view, 'stop_sweep')
+}
+
 /** End measuring with the spots taken. */
 export function stopHere(view: RemoteViewRef): RemoteAction {
   return base(view, 'stop_here')

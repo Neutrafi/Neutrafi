@@ -177,6 +177,22 @@ describe('remote survey screens', () => {
     expect(screen.labels).toContain('Speaker illustration, asking about the right speaker')
   })
 
+  test('a test or a sweep that plays can be stopped', () => {
+    const levels = renderView(
+      viewOf('levels', { title: 'Set your levels', prompt: 'Playing a test sound…' }, [
+        'stop_sweep',
+      ]),
+    )
+    levels.press('Stop test')
+    const measure = renderView(
+      viewOf('measure', { title: 'Measure', status: 'Hold still…' }, ['stop_sweep']),
+    )
+    measure.press('Stop sweep')
+    for (const screen of [levels, measure]) {
+      expect(screen.sent).toEqual([{ surveyId: 'srv_1', revision: 4, action: 'stop_sweep' }])
+    }
+  })
+
   test('swapped speakers offer Swap channels before Retry', () => {
     const screen = renderView(
       viewOf(

@@ -63,7 +63,7 @@ impl RemoteServer {
                     websocket,
                     None,
                     ErrorCode::CaptureRejected,
-                    "The desktop cancelled this capture.",
+                    "The sweep was stopped. Its recording is not used.",
                     true,
                     Some(json!({ "surveyId": survey_id, "pointId": point_id })),
                 )

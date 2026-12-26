@@ -707,6 +707,7 @@ Since v1.3; only when `remote_actions` is in the session's capabilities.
 | `retry` | — | Repeat the current capture, or the check on `apply` |
 | `swap_channels` | — | Swap the left and right output channels and find the speakers again; offered on `speakers` only when the left click came from the right speaker |
 | `skip` | — | Skip the current spot, or finish without the check on `apply` |
+| `stop_sweep` | — | Stop the test on `levels` or the sweep on `measure` while it plays, as Stop test and Stop sweep do on the desktop. Nothing is kept from it, and the phone stays in the survey. A phone that records gets `capture_rejected` (§7.2) |
 | `stop_here` | — | End measuring with the spots taken |
 | `continue` | — | Move on from `speakers`, `levels`, `area`, `results`, `target` or `strength`, or from the result on `apply`, as Continue does on the desktop; offered only when the desktop would move on |
 | `remove_spot` | `{ "pointId": string }` | Plain removal chosen by the user; the desktop never proposes it from a position (R2) |
@@ -1408,4 +1409,4 @@ remote support.
 | 1.8 | 2026-12-24 | Behaviour only, no field change: a phone that signs in again replaces its older connection (§6), `capture_request` and `mic_stream_request` go to the phone that joined last (§7.2), and a double tap runs a `remote_action` once (§7.1). |
 | 1.8 | 2026-12-24 | Additive: `mapDepthM` in the data of the `measure` view, so that the rings and the live dot stay on the map when the seat is far from the speakers (§7.2). Phones need no change. |
 | 1.9 | 2026-12-24 | Pairing with the typed code shows a check number on both screens and needs a yes on both. New messages `pairing_commitment`, `pairing_nonce`, `pairing_reveal` and `pairing_confirm`; a right code is no longer answered with `auth_ok` (§6.1). §3.3, §4.3 and §12 no longer say that the pin from mDNS stops a device in the middle. A phone opens its microphone only for a survey that it joined itself (§7.2). Nothing is released, so there is no way back to the old flow. |
-| 1.10 | 2026-12-26 | Additive: action `swap_channels` on the `speakers` view, so that swapped speakers can be put right from the phone (§7.1). |
+| 1.10 | 2026-12-26 | Additive: action `swap_channels` on the `speakers` view, so that swapped speakers can be put right from the phone, and action `stop_sweep` on `levels` and `measure` while a test or a sweep plays (§7.1). |

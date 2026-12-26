@@ -35,6 +35,7 @@ describe('protocol v1.3', () => {
       'remote_action',
     )
     expect(parseMessage(action('swap_channels')).type).toBe('remote_action')
+    expect(parseMessage(action('stop_sweep')).type).toBe('remote_action')
     expect(() => parseMessage(action('retry', {}))).toThrow()
     expect(() => parseMessage(action('swap_channels', {}))).toThrow()
     expect(() => parseMessage(action('pick_target'))).toThrow()

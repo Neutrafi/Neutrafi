@@ -23,6 +23,7 @@ export type RemoteActionId =
   | 'retry'
   | 'swap_channels'
   | 'skip'
+  | 'stop_sweep'
   | 'stop_here'
   | 'continue'
   | 'remove_spot'

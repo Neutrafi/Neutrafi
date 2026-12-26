@@ -53,6 +53,8 @@ pub enum RemoteActionId {
     /// Swap the two output channels after `speakers` found them swapped.
     SwapChannels,
     Skip,
+    /// End the test or the sweep that is playing; nothing is kept from it.
+    StopSweep,
     StopHere,
     /// Move on from `target` or `strength`, like Continue on the Mac.
     Continue,
@@ -127,6 +129,7 @@ impl RemoteAction {
                 | RemoteActionId::Retry
                 | RemoteActionId::SwapChannels
                 | RemoteActionId::Skip
+                | RemoteActionId::StopSweep
                 | RemoteActionId::StopHere
                 | RemoteActionId::Continue
                 | RemoteActionId::KeepPrevious

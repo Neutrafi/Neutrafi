@@ -42,6 +42,7 @@ function fakeEngine() {
     setLevelState: vi.fn(),
     retryPoint: vi.fn(),
     swapOutputChannels: vi.fn(),
+    cancelCapture: vi.fn(),
   }
 }
 
@@ -97,7 +98,7 @@ describe('surveyRemoteView', () => {
     })
     const playing = stateAt(STEP_INDEX.levels, { level: LEVEL_READINGS.good, busy: 'level' })
     expect(surveyRemoteView(playing, null, null)).toMatchObject({
-      actions: [],
+      actions: ['stop_sweep'],
       data: { prompt: 'Playing a test sound…' },
     })
     expect(levels({ error: 'The phone stopped sending sound.' })).toMatchObject({
@@ -226,7 +227,39 @@ describe('surveyRemoteView', () => {
   it('asks to hold still while a spot is measured', () => {
     const view = surveyRemoteView(stateAt(STEP_INDEX.measure, { busy: 'capture' }), null, null)
     expect(view?.data.status).toBe('Hold still…')
-    expect(view?.actions).toEqual([])
+    expect(view?.actions).toEqual(['stop_sweep'])
+  })
+
+  it('stops a test or a sweep from the phone, and goes on from there', () => {
+    for (const [step, busy] of [
+      [STEP_INDEX.levels, 'level'],
+      [STEP_INDEX.measure, 'capture'],
+    ] as const) {
+      expect(act(stateAt(step, { busy }), 'stop_sweep').engine.cancelCapture).toHaveBeenCalledOnce()
+      expect(act(stateAt(step), 'stop_sweep').taken).toBe(false)
+    }
+
+    const error = 'Measurement cancelled. Nothing was saved for this spot.'
+    const stopped = withCaptured(
+      stateAt(STEP_INDEX.measure, {
+        error,
+        lastCapture: { pointId: 'p2', accepted: false, cancelled: true, message: error },
+      }),
+      1,
+    )
+    const live = { running: true, grille: { spacingM: 2 } } as unknown as Parameters<
+      typeof surveyRemoteView
+    >[1]
+    for (const tracking of [null, live]) {
+      expect(surveyRemoteView(stopped, tracking, null)).toMatchObject({
+        view: 'measure',
+        actions: ['start_capture', 'skip'],
+        data: { status: 'Sweep stopped. This spot is not measured yet.' },
+      })
+    }
+    // A fault that comes after the stop still pauses the phone.
+    const unplugged = { ...stopped, error: 'Audient iD14 disconnected.' }
+    expect(surveyRemoteView(unplugged, null, null)?.view).toBe('error')
   })
 
   it('offers Retry and Skip after one automatic retry on a spot', () => {

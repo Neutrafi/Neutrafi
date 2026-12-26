@@ -75,6 +75,7 @@ fn remote_actions_check_their_values() {
     assert!(ok("retry", None).is_ok());
     assert!(ok("apply", None).is_ok());
     assert!(ok("swap_channels", None).is_ok());
+    assert!(ok("stop_sweep", None).is_ok());
     assert!(ok("retry", Some(json!({}))).is_err());
     assert!(ok("swap_channels", Some(json!({}))).is_err());
     assert!(ok("choose_area", Some(json!({ "area": "seat" }))).is_ok());

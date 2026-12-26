@@ -172,9 +172,11 @@ export function surveyRemoteView(
   const draft = state.draft
   const step = state.stepIndex
   const hold = replacedDeviceHold(state)
-  if ((state.error || hold) && step === STEP_INDEX.measure) {
-    const body = state.error
-      ? `${state.error} Measured spots are saved.`
+  // A sweep that the person stopped is no fault: the phone goes on from the measure view.
+  const fault = sweepStopped(state) ? null : state.error
+  if ((fault || hold) && step === STEP_INDEX.measure) {
+    const body = fault
+      ? `${fault} Measured spots are saved.`
       : `${hold} Go on in Neutrafi on your computer.`
     return { view: 'error', actions: [], data: { title: 'Measuring paused', body } }
   }
@@ -217,13 +219,10 @@ export function surveyRemoteView(
               : 'waiting'
       const next = !held[0] ? 'left' : !held[1] ? 'right' : null
       const swapped = tracking?.grille?.swapped === true
+      const swap: RemoteActionId[] = swapped ? ['swap_channels'] : []
       return {
         view: 'speakers',
-        actions: [
-          ...(swapped ? (['swap_channels'] as const) : []),
-          'retry',
-          ...continueAction(state),
-        ],
+        actions: [...swap, 'retry', ...continueAction(state)],
         data: {
           title: 'Find your speakers',
           body: tracking?.grilleFailed
@@ -244,10 +243,11 @@ export function surveyRemoteView(
     case STEP_INDEX.levels: {
       const level = state.level
       const starting = tracking?.starting === true
+      const stop: RemoteActionId[] = state.busy === 'level' ? ['stop_sweep'] : []
       if (level === null || state.busy === 'level' || state.error || starting) {
         return {
           view: 'levels',
-          actions: state.busy === 'level' || starting ? [] : ['retry', ...continueAction(state)],
+          actions: stop.length || starting ? stop : ['retry', ...continueAction(state)],
           data: {
             title: 'Set your levels',
             ...(state.busy === 'level'
@@ -435,6 +435,11 @@ const CONTINUE_STEPS: number[] = [
   STEP_INDEX.strength,
 ]
 
+/** The last thing that happened on Measure is that the person stopped a sweep. */
+function sweepStopped({ lastCapture, error }: SurveyState): boolean {
+  return lastCapture?.cancelled === true && lastCapture.message === error
+}
+
 function measureView(state: SurveyState, tracking: LiveTracking | null): RemoteViewSpec {
   const stop = stopRule(state)
   const progress = spotProgress(state)
@@ -466,6 +471,7 @@ function measureView(state: SurveyState, tracking: LiveTracking | null): RemoteV
   const settle = state.convergence ?? room?.convergence ?? null
   const retry = state.retry && state.retry.pointId === next?.id ? state.retry : null
   const retrying = retry !== null && retry.attempts === 1 && state.busy === 'capture'
+  const stopped = sweepStopped(state)
   const asking = retry !== null && retry.attempts >= 2 && state.busy === null
   const status = retrying
     ? 'Retrying…'
@@ -473,22 +479,25 @@ function measureView(state: SurveyState, tracking: LiveTracking | null): RemoteV
       ? `Spot ${retry.label} did not measure cleanly`
       : state.busy === 'capture'
         ? 'Hold still…'
-        : stop.settled
-          ? 'Results have settled.'
-          : typeof settle?.changeDb === 'number' && Number.isFinite(settle.changeDb)
-            ? `Results settling: ${settle.changeDb.toFixed(1)} dB change`
-            : live
-              ? dot?.tracking === 'lost' || dot?.tracking === 'searching'
-                ? "Can't hear the clicks — move closer to the seat."
-                : 'Hold still inside the ring to measure.'
-              : 'Hold still at the spot, then press Measure.'
-  const actions: RemoteActionId[] = []
+        : stopped
+          ? 'Sweep stopped. This spot is not measured yet.'
+          : stop.settled
+            ? 'Results have settled.'
+            : typeof settle?.changeDb === 'number' && Number.isFinite(settle.changeDb)
+              ? `Results settling: ${settle.changeDb.toFixed(1)} dB change`
+              : live
+                ? dot?.tracking === 'lost' || dot?.tracking === 'searching'
+                  ? "Can't hear the clicks — move closer to the seat."
+                  : 'Hold still inside the ring to measure.'
+                : 'Hold still at the spot, then press Measure.'
+  const actions: RemoteActionId[] = state.busy === 'capture' ? ['stop_sweep'] : []
   const canSkip = next !== null && next.id !== state.draft.points[0]?.id
   if (asking) {
     actions.push('retry')
     if (canSkip) actions.push('skip')
   } else if (!retrying && !stop.settled && !stop.atCap && state.busy === null) {
-    if (!live) actions.push('start_capture')
+    // Automatic capture waits until the phone moves away and back, so offer a tap too.
+    if (!live || stopped) actions.push('start_capture')
     if (canSkip) actions.push('skip')
   }
   if (stop.canStop && state.busy === null && !asking) actions.push('stop_here')
@@ -616,6 +625,10 @@ export function runRemoteAction(
       engine.skipPoint(next.id)
       return true
     }
+    case 'stop_sweep':
+      if (state.busy !== 'level' && state.busy !== 'capture') return false
+      void engine.cancelCapture()
+      return true
     case 'stop_here':
       if (state.stepIndex !== STEP_INDEX.measure || !stopRule(state).canStop) return false
       engine.finishEarly()
