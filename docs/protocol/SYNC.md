@@ -414,3 +414,50 @@ Restoring replaces, renames and deletes nothing on this computer:
 While sync is on, restored documents are ordinary new local documents and upload
 with the next sync. A reader MUST limit the size of the file, of what it unpacks
 and of each entry.
+
+---
+
+## Appendix: test vectors
+
+Made with a separate program that shares no code with Neutrafi. Bytes are in hex
+unless they are messages; long values continue on the next line.
+
+**Keys** (sections 2.1 to 2.3)
+
+    seed          000102030405060708090a0b0c0d0e0f
+    key_id        5ae119b2a90bb09e53d283eaa8df09cb
+    id_key        de6e5ffb6b53d10e29ab69c6fa1c8039fc481203f9f3613e2c45a55adcd8eea9
+    data_key      5260408a328b42a5d2f9bf46602ea9f7f0f0b9d9212dc0f0a995aabcd8c36da7
+    recovery key  000G-40R4-0M30-E209-185G-R38E-1W46
+    doc_id 1      e356ac47630a7a177aa44fa86f1b403f
+    doc_id 2      0cac828370def2a9687ee183a5e8acae
+
+`doc_id 1` is kind `profile` with id `room-studio-room`, `doc_id 2` is kind
+`settings` with id `hud`.
+
+**Envelope** (section 2.3) of the 12 bytes `{"format":1}` for `doc_id 1`, version 7
+and the nonce `202122232425262728292a2b`. They are no valid payload.
+
+    envelope  01202122232425262728292a2b85cddbf1b1175b64cabf9776e7a3d0aadf80fb
+              a514ab954a3b52e869
+
+**Letting a computer in** (section 5.1). The private keys are 32 times `11` for N
+and 32 times `22` for E, `n_N` is 32 times `33`, `n_E` is 32 times `44`. Both
+boxes use the nonce above. N introduces itself with
+`{"name":"MacBook Air","system":"macOS"}`, and E grants the seed above.
+
+    pk_N        7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13
+    pk_E        0faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20
+    c_N         a7e35b3e368f3a87fbcdd18f40e262b26498b8cc4d567d0e96388a473d458b1e
+    transcript  895ef078e03bd9dafd85a722467b8d8004ef9b3e8fdeef79bdd86f7443a0b5cf
+    k_N         32ac51814af3f0a2e5ee5392544554539b72074409ea6a12188b89eab6a7eb83
+    k_E         6021023c5c0b2986bb40b015d1c12747bee98cbb006d7ec1f55e7d9490ef7ac2
+    number      000774
+    request     e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxOn41s-No86h_vN0Y9A4mKy
+                ZJi4zE1WfQ6WOIpHPUWLHg
+    answer      D6poTtKIZ7l_Smot7l34zpdOdrcBjj8iocTPJnhXDyBERERERERERERERERERERE
+                RERERERERERERERERERERA
+    reveal      MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMgISIjJCUmJygpKivLuLbO
+                qNrHX2e7m0d0-jvPf1RU93ua-1u0mI4rJCng5EiJDNi1uqWs6iAYybtHjn_Ft5lx
+                0hnX
+    grant       ICEiIyQlJicoKSorGUTCDMN_a00Zutjdc0N9eqbph87zNC5EYym1G1n-QUE
