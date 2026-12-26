@@ -98,7 +98,7 @@ impl Settings {
             open_sign_up: false,
             provider: None,
             max_bytes: 10 * 1024 * 1024,
-            max_documents: 1000,
+            max_documents: 10_000,
             max_computers: 20,
             requests_per_minute: 300,
         })
