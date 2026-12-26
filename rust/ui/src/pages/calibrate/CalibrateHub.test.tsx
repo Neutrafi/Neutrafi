@@ -1,4 +1,4 @@
-import { render, renderHook, screen, waitFor } from '@testing-library/react'
+import { render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearStorage } from '@/lib/capturePersistence'
@@ -105,6 +105,29 @@ describe('Calibrate start', () => {
     expect(screen.queryByTestId('phone-handoff-sheet')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.getByRole('button', { name: 'Pair phone' })).toBeInTheDocument()
+  })
+})
+
+describe('the Headphones tile', () => {
+  it('still leads to the import once a headphone profile is saved', async () => {
+    const user = userEvent.setup()
+    await api.profileSave({
+      ...(await api.profileGet('studio-room')),
+      id: 'hd-650',
+      name: 'HD 650',
+      correction: {
+        mode: 'headphone',
+        ...(await api.headphoneImportText(
+          'Filter 1: ON PK Fc 3000 Hz Gain 3.0 dB Q 1.2',
+          'HD 650',
+        )),
+      },
+    })
+    const { onNavigate } = renderHub()
+    const tile = within(screen.getByTestId('hub-tile-headphones'))
+    expect(await tile.findByRole('button', { name: 'Manage' })).toBeInTheDocument()
+    await user.click(tile.getByRole('link', { name: 'Import…' }))
+    expect(onNavigate).toHaveBeenCalledWith('headphones')
   })
 })
 

@@ -520,23 +520,22 @@ export function CalibrateHub({
                 : 'Import an AutoEQ or Equalizer APO file for your model.'}
             </p>
           </div>
-          {headphoneCount > 0 ? (
+          {headphoneCount > 0 && (
             <Button variant="secondary" size="sm" onClick={() => setManaging(true)}>
               Manage
             </Button>
-          ) : (
-            <Button variant="secondary" size="sm" asChild>
-              <a
-                href="/calibrate/headphones"
-                onClick={(event) => {
-                  event.preventDefault()
-                  onNavigate('headphones')
-                }}
-              >
-                Set up
-              </a>
-            </Button>
           )}
+          <Button variant="secondary" size="sm" asChild>
+            <a
+              href="/calibrate/headphones"
+              onClick={(event) => {
+                event.preventDefault()
+                onNavigate('headphones')
+              }}
+            >
+              {headphoneCount > 0 ? 'Import…' : 'Set up'}
+            </a>
+          </Button>
           {managing &&
             createPortal(<ProfileManagerSheet onClose={() => setManaging(false)} />, document.body)}
         </section>
