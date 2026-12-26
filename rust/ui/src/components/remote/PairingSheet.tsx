@@ -273,6 +273,11 @@ export function PairingSheet({
       </div>
     </div>
   ) : null
+  const appSource = (
+    <p className="text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
+      Neutrafi Remote is not in an app store yet. The guide says how to build it.
+    </p>
+  )
   const qrBox = (
     <div className="relative shrink-0 self-start rounded-panel border border-[var(--nf-glass-rim)] bg-white p-2.5 shadow-[var(--nf-shadow-1)]">
       <div
@@ -329,6 +334,7 @@ export function PairingSheet({
             </p>
           </div>
         </div>
+        {codeUsed ? null : appSource}
         <p className="flex items-center gap-2 text-[12px]" role="status">
           <StatusIcon
             className={cn('h-3.5 w-3.5 shrink-0', connection.spin && 'animate-spin')}
@@ -435,6 +441,7 @@ export function PairingSheet({
                 </li>
               ))}
             </ol>
+            <div className="mt-3">{appSource}</div>
           </div>
         </div>
 
