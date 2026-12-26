@@ -63,6 +63,8 @@ pub(crate) fn is_private_key(key: &str) -> bool {
                 | "code"
                 | "uri"
                 | "pairing"
+                | "seed"
+                | "recoverykey"
                 | "candidates"
         )
 }

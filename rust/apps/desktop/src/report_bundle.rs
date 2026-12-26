@@ -325,6 +325,9 @@ mod tests {
         write_aged(&logs, "crash-20261219-100000.txt", b"boom\n", 2);
         write_aged(&logs, "phone.log.2026-12-19", b"phone\n", 3);
         write_aged(&logs, "profile.json", b"{}", 1);
+        // The sign-in and the key of sync, if they ever lay beside the logs.
+        write_aged(&logs, "account.json", b"{\"seed\": \"0000\"}", 1);
+        write_aged(&logs, "account.json.bad", b"{\"seed\": \"0000\"}", 1);
         let out = temp_dir("names-out");
         let zip = out.join("report.zip");
         let outcome = write_bundle(
