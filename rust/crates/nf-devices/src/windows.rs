@@ -18,8 +18,9 @@ use crate::types::{
     AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceKind, DeviceMute, DeviceVolume,
     OutputFormat, Platform, ProcessAudioCapability, Transport,
 };
-use std::sync::mpsc;
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
+use std::time::Duration;
 use windows::core::{Interface, HRESULT, PCWSTR};
 use windows::Win32::Devices::FunctionDiscovery::{
     PKEY_Device_EnumeratorName, PKEY_Device_FriendlyName,
@@ -44,6 +45,8 @@ use windows::Win32::System::Com::{
 const E_NOTFOUND: HRESULT = HRESULT(0x8007_0490_u32 as i32);
 
 const APP_MAX_LEVEL: u32 = 100;
+/// How often the monitor checks that it still hears volume changes.
+const LISTENER_CHECK: Duration = Duration::from_secs(2);
 const MIXER_DETAIL: &str = "Levels and mute use Windows' own volume mixer.";
 
 /// Undocumented but long-stable interface Windows' own Sound settings and
@@ -229,22 +232,36 @@ fn endpoint_volume(device: &IMMDevice) -> windows::core::Result<IAudioEndpointVo
     unsafe { device.Activate(CLSCTX_ALL, None) }
 }
 
-/// Register `callback` on the current default render endpoint. Called on the
-/// monitor's own thread, never from a notification callback.
-fn register_endpoint_volume(
+/// Moves `callback` to the current default render endpoint. `endpoint` is the one
+/// it is registered on, `None` when there is no output or no audio service.
+/// Called on the monitor's own thread, never from a notification callback.
+fn listen_to_volume(
     enumerator: &IMMDeviceEnumerator,
     callback: &IAudioEndpointVolumeCallback,
-) -> Option<IAudioEndpointVolume> {
+    endpoint: &mut Option<IAudioEndpointVolume>,
+) {
+    stop_listening(callback, endpoint);
     // SAFETY: `enumerator` is live on the monitor thread. GetDefaultAudioEndpoint returns an owned
     // IMMDevice; endpoint_volume activates its IAudioEndpointVolume. RegisterControlChangeNotify
     // keeps its own reference and the endpoint is live for the call.
-    let device = unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }.ok()?;
-    let endpoint = endpoint_volume(&device).ok()?;
-    // SAFETY: `endpoint` is a live IAudioEndpointVolume on this thread and `callback` is a live
-    // IAudioEndpointVolumeCallback. The endpoint keeps its own reference until the matching
-    // UnregisterControlChangeNotify above.
-    unsafe { endpoint.RegisterControlChangeNotify(callback) }.ok()?;
-    Some(endpoint)
+    let registered = || unsafe {
+        let device = enumerator.GetDefaultAudioEndpoint(eRender, eConsole)?;
+        let endpoint = endpoint_volume(&device)?;
+        endpoint.RegisterControlChangeNotify(callback)?;
+        windows::core::Result::Ok(endpoint)
+    };
+    *endpoint = registered().ok();
+}
+
+fn stop_listening(
+    callback: &IAudioEndpointVolumeCallback,
+    endpoint: &mut Option<IAudioEndpointVolume>,
+) {
+    if let Some(old) = endpoint.take() {
+        // SAFETY: `old` is an endpoint that `listen_to_volume` registered on this thread, and
+        // `callback` is the object given to it.
+        let _ = unsafe { old.UnregisterControlChangeNotify(callback) };
+    }
 }
 
 fn read_volume(endpoint: &IAudioEndpointVolume) -> windows::core::Result<DeviceVolume> {
@@ -486,32 +503,35 @@ impl DeviceBackend for WindowsBackend {
                         .map_err(os)?;
                     let volume_callback: IAudioEndpointVolumeCallback =
                         VolumeCallback(commands.clone()).into();
-                    let mut endpoint = register_endpoint_volume(enumerator, &volume_callback);
+                    let mut endpoint = None;
+                    listen_to_volume(enumerator, &volume_callback, &mut endpoint);
                     let _ = ready.send(Ok(()));
                     loop {
-                        match command_events.recv() {
-                            Ok(Control::Event(DeviceEvent::DefaultOutput)) => {
-                                if let Some(old) = endpoint.take() {
-                                    // SAFETY: `old` is the endpoint registered above on this
-                                    // thread, and `volume_callback` is the object given to it.
-                                    let _ = unsafe {
-                                        old.UnregisterControlChangeNotify(&volume_callback)
-                                    };
-                                }
-                                endpoint = register_endpoint_volume(enumerator, &volume_callback);
-                                let _ = sender.send(DeviceEvent::DefaultOutput);
-                            }
+                        let event = match command_events.recv_timeout(LISTENER_CHECK) {
                             Ok(Control::Event(event)) => {
-                                let _ = sender.send(event);
+                                if matches!(event, DeviceEvent::DefaultOutput) {
+                                    listen_to_volume(enumerator, &volume_callback, &mut endpoint);
+                                }
+                                event
                             }
-                            Ok(Control::Stop) | Err(_) => break,
-                        }
+                            // A restart of the audio service ends the registration without any
+                            // event: the endpoint then answers AUDCLNT_E_DEVICE_INVALIDATED.
+                            Err(RecvTimeoutError::Timeout) => {
+                                if endpoint.as_ref().is_some_and(|e| read_volume(e).is_ok()) {
+                                    continue;
+                                }
+                                listen_to_volume(enumerator, &volume_callback, &mut endpoint);
+                                if endpoint.is_none() {
+                                    continue;
+                                }
+                                // The level may have changed while nothing listened.
+                                DeviceEvent::Volume
+                            }
+                            Ok(Control::Stop) | Err(RecvTimeoutError::Disconnected) => break,
+                        };
+                        let _ = sender.send(event);
                     }
-                    if let Some(old) = endpoint.take() {
-                        // SAFETY: `old` is the endpoint registered above on this thread, and
-                        // `volume_callback` is the object given to it.
-                        let _ = unsafe { old.UnregisterControlChangeNotify(&volume_callback) };
-                    }
+                    stop_listening(&volume_callback, &mut endpoint);
                     // SAFETY: this undoes the registration made above on the same enumerator and
                     // thread. The register call only reaches here on success, and `client` is still
                     // alive, since it drops after this expression.
