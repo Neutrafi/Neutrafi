@@ -183,6 +183,19 @@ describe('EqWorkspace library state', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
+  it('says on Graphic that parametric bands play too', async () => {
+    renderWorkspace(vi.fn(), { snapshot: { ...defaultUiState(), settings: withBand(-3) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Graphic' }))
+    expect(screen.getByRole('note')).toHaveTextContent(
+      '1 parametric band also plays. These sliders add to it.',
+    )
+    cleanup()
+
+    renderWorkspace(vi.fn(), { snapshot: { ...defaultUiState(), settings: withBand(0) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Graphic' }))
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('moves the focus to the name of the EQ after Save, which is disabled then', async () => {
     const user = userEvent.setup()
     renderWorkspace(vi.fn(), {

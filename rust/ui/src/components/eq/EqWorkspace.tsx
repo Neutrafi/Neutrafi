@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { CircleAlert, RotateCcw } from 'lucide-react'
 import { ApoPanel } from '@/components/ApoPanel'
+import { PlatformNote } from '@/components/apps/PlatformNote'
 import { BandStrip } from '@/components/eq/BandStrip'
 import { ImportSheet, readSource } from '@/components/eq/ImportSheet'
 import { LibraryRail } from '@/components/eq/LibraryRail'
@@ -13,7 +14,7 @@ import { PreampPanel } from '@/components/PreampPanel'
 import { Button } from '@/components/ui/button'
 import { useEqLibrary } from '@/hooks/useEqLibrary'
 import { useOutputView } from '@/hooks/useOutputView'
-import { defaultBand, defaultSettings, sameEq } from '@/lib/eq'
+import { defaultBand, defaultSettings, heardBands, sameEq } from '@/lib/eq'
 import { canAddBand, EQ_LIMITS, selectionReducer } from '@/lib/eqGraph'
 import {
   applyImport,
@@ -119,6 +120,7 @@ export function EqWorkspace({
   const selected: EqLibraryEntry | null =
     library.entries.find((entry) => entry.id === entryId) ?? null
   const bands = settings.parametric.bands
+  const parametricCount = heardBands(settings).length
   const activeBand =
     selection.selected !== null && selection.selected < bands.length
       ? selection.selected
@@ -457,6 +459,13 @@ export function EqWorkspace({
 
         {mode === 'graphic' && (
           <div className="mt-4">
+            {parametricCount > 0 && (
+              <PlatformNote className="mb-4">
+                {parametricCount === 1
+                  ? '1 parametric band also plays. These sliders add to it.'
+                  : `${parametricCount} parametric bands also play. These sliders add to them.`}
+              </PlatformNote>
+            )}
             <GraphicEq settings={settings.graphic} enabled onChange={edit(onGraphicBand)} />
           </div>
         )}

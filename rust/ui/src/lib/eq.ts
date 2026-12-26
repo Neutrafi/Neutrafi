@@ -35,6 +35,13 @@ function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value))
 }
 
+/** The parametric bands that change the sound. */
+export function heardBands({ parametric }: GlobalEq): ParametricBand[] {
+  return parametric.bands.filter(
+    (band) => band.enabled && (!usesGain(band.kind) || band.gainDb !== 0),
+  )
+}
+
 export function usesGain(kind: ParametricBand['kind']): boolean {
   return kind === 'peaking' || kind === 'lowShelf' || kind === 'highShelf'
 }

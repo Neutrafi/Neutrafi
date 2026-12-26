@@ -1,5 +1,5 @@
 import type { EqLibraryEntry, OutputSound, OutputSounds, ProfileSummary } from '../types'
-import { defaultSettings, sameEq, usesGain } from './eq'
+import { defaultSettings, heardBands, sameEq } from './eq'
 import type { OutputsState } from './outputsApi'
 import { presetById } from './target'
 import { targetPresetId } from './profiles'
@@ -95,10 +95,8 @@ export function correctionLabel(
 export function eqLabel(sound: OutputSound, library: ReadonlyArray<EqLibraryEntry>): string {
   const saved = library.find(({ id }) => id === sound.eqEntry)
   if (saved) return sameEq(saved.eq, sound.eq) ? saved.name : `${saved.name} (edited)`
-  const { parametric, graphic, preampDb } = sound.eq
-  const bands = parametric.bands.filter(
-    (band) => band.enabled && (!usesGain(band.kind) || band.gainDb !== 0),
-  ).length
+  const { graphic, preampDb } = sound.eq
+  const bands = heardBands(sound.eq).length
   if (bands > 0) return bands === 1 ? '1 band' : `${bands} bands`
   if (graphic.bandsDb.some((gain) => gain !== 0)) return 'Graphic'
   return preampDb === 0 ? 'Flat' : 'Preamp only'
