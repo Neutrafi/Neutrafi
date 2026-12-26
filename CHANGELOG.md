@@ -113,6 +113,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Apps: "Count as a call app" in the "…" menu of an app chooses which apps lower the others (macOS).
 - Settings › About links the guide and the place for questions.
 - "You are editing …" offers Listen here.
+- Sync: keep profiles, EQs, microphone files and app settings the same on all your computers through your own server, encrypted before they leave the computer (Settings › Sync, or `neutrafi sync`).
+- Run your own Neutrafi Sync server: one program with one database file, with Docker or without it. People get an account from an invite link or an OpenID provider, and the server cannot read what they sync.
+- Save your Profiles, EQs, microphone files and app settings to one backup file, and restore it on another computer: Settings › Sync, or `neutrafi backup save` and `neutrafi backup restore`. No sound is replaced, and Neutrafi saves a backup of the computer first.
 
 ### Changed
 
@@ -249,6 +252,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Internal errors say what to do, and their own text goes to the log.
 - Home, EQ, Check, Setup and Diagnostics use plainer words.
 - EQ, Text view: the button that fills in the text is now "Fill in current EQ".
+- Your microphone files are now in the app data folder and no longer in the storage of the app window. The first start moves them.
 
 ### Fixed
 
@@ -712,3 +716,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The keyboard focus stays on the page after Check, Not now and Save, and screen readers hear that audio could not start.
 - A new route asks for a name only after an edit.
 - On Windows, the volume knob follows the system volume again after the effect was set up or the audio service restarted.
+- A change of the EQ library shows at once in the other windows and in the tray menu.
