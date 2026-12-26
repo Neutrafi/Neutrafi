@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Switch } from '@/components/ui/switch'
+import { useHostPermissions } from '@/hooks/useHostPermissions'
 import { getConfig, setConfigSection, subscribeConfigChanges } from '@/lib/configApi'
 import { Row, SettingsCard, SettingsPanel, messageOf } from './SettingsParts'
 
@@ -8,6 +9,7 @@ export function HudPanel() {
   const [osd, setOsd] = useState(true)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const linux = useHostPermissions()?.platform === 'linux'
 
   useEffect(() => {
     let cancelled = false
@@ -57,6 +59,7 @@ export function HudPanel() {
           <span className="block text-[13px] font-medium">Compact bar</span>
           <span className="mt-0.5 block text-[12px] leading-[18px] text-[var(--nf-color-text-secondary)]">
             A slim bar at the bottom of the screen. It shows for 1.5 s after the last change.
+            {linux && ' On Wayland, your desktop decides where it appears.'}
           </span>
         </div>
         <Row

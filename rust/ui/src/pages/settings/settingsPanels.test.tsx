@@ -89,6 +89,16 @@ describe('settings panels', () => {
     expect(stored.hud?.osd).toBe(false)
   })
 
+  it('HUD on Linux does not promise a place on Wayland', async () => {
+    window.history.replaceState({}, '', '/?platform=linux')
+    render(<HudPanel />)
+    await waitFor(() =>
+      expect(screen.getByTestId('hud-style')).toHaveTextContent(
+        'On Wayland, your desktop decides where it appears.',
+      ),
+    )
+  })
+
   it('Privacy asks for confirmation before clearing measurement data', async () => {
     const user = userEvent.setup()
     window.localStorage.setItem(
