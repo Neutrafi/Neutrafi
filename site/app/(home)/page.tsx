@@ -482,8 +482,8 @@ export default function HomePage() {
           </div>
           <div className="st">
             <div className="glass rise">
-              <b>No account</b>
-              <span>Nothing to sign up for.</span>
+              <b>No account needed</b>
+              <span>Optional sync goes through your own server, encrypted on your computer.</span>
             </div>
             <div className="glass rise">
               <b>No telemetry</b>

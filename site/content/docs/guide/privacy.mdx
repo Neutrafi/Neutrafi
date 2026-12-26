@@ -1,9 +1,9 @@
 ---
 title: Privacy, permissions, and local-only audio
-description: Learn how Neutrafi handles macOS Core Audio and Linux PipeWire permissions, no accounts or telemetry, in-memory audio processing, and pinned-TLS local network communication.
+description: Learn how Neutrafi handles macOS Core Audio and Linux PipeWire permissions, in-memory audio processing without telemetry, pinned-TLS local network communication, and what optional encrypted sync sends.
 ---
 
-The Neutrafi apps have no account, no analytics, no crash uploader and no remote configuration. Playback audio is processed in memory, no audio is uploaded, and room measurement recordings stay on this computer.
+The Neutrafi apps need no account and have no analytics, no crash uploader and no remote configuration. Playback audio is processed in memory, no audio is uploaded, and room measurement recordings stay on this computer.
 
 <Callout type="warn" title="Hearing safety">
 Software attenuation and safety limits apply only while Neutrafi is active. Set physical amplifier levels appropriately. This is not a hardware hearing-protection system.
@@ -62,7 +62,7 @@ On Linux, Neutrafi does not ask for microphone access. Room measurement can use 
 
 <Step>
 
-**Use Neutrafi without an account.** Profiles live locally in the app data folder. Preferences live in `config.toml` in the config folder (`~/.config/neutrafi/config.toml` on Linux and macOS, `%APPDATA%\neutrafi\config.toml` on Windows; see [Preferences file](/docs/guide/config-file)).
+**Use Neutrafi without an account.** Only [sync](#sync-between-your-computers-off), which is off until you sign in, has one. Profiles live locally in the app data folder. Preferences live in `config.toml` in the config folder (`~/.config/neutrafi/config.toml` on Linux and macOS, `%APPDATA%\neutrafi\config.toml` on Windows; see [Preferences file](/docs/guide/config-file)).
 
 </Step>
 
@@ -98,7 +98,39 @@ On Linux, Neutrafi does not ask for microphone access. Room measurement can use 
 
 <Step>
 
-**No cloud.** Neither the desktop app nor the phone app has a cloud relay or telemetry.
+**No relay in between.** The phone and the desktop app talk to each other directly. Neither has a cloud relay or telemetry.
+
+</Step>
+
+</Steps>
+
+## Sync between your computers (off)
+
+Sync keeps profiles, EQs, microphone files and settings the same on several computers. It goes through a [server that you run yourself](/docs/guide/sync-server), and Neutrafi contacts none until you enter its address.
+
+<Steps>
+
+<Step>
+
+**What is sent.** Your profiles with their targets and measured curves, your EQs and microphone files, the name of each computer and its outputs with the sound they use, and, if you want, app settings such as appearance and shortcuts. Volume, routes, paired phones, permissions and room recordings stay on this computer.
+
+</Step>
+
+<Step>
+
+**It is encrypted first.** Each computer encrypts everything with a key that the server never gets. A new computer receives the key from one that has it, after you compare a number on both, or from your recovery key. Without both, nobody can read the data, and nobody can restore the key for you.
+
+</Step>
+
+<Step>
+
+**What the server still sees.** The name of your account, how many computers are signed in with their IP addresses and when they were last seen, and how many documents there are with their size and time. It cannot see what they are or what they are called.
+
+</Step>
+
+<Step>
+
+**How to end it.** <Ui>Sign out</Ui> in <Ui>Settings</Ui> › <Ui>Sync</Ui> stops sync and keeps everything on this computer. <Ui>Delete account</Ui> also removes everything from the server.
 
 </Step>
 
