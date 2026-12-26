@@ -26,6 +26,7 @@ let deleted = mockDeleted()
 let wait = 1500
 /** A step that was left does not go on by itself. */
 let run = 0
+let step = () => {}
 
 function current(): SyncState {
   if (!state) {
@@ -72,9 +73,15 @@ function goTo(phase: SyncState['phase'], patch: Partial<SyncState> = {}): void {
 
 function later(work: () => void): void {
   const mine = run
-  setTimeout(() => {
+  step = () => {
     if (mine === run) work()
-  }, wait)
+  }
+  setTimeout(step, wait)
+}
+
+/** Ends the step that waits now, so a test can look at its page for as long as it needs. */
+export function endMockSyncStep(): void {
+  step()
 }
 
 const locked = (join: JoinHere) => goTo({ kind: 'locked', join })

@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOCK_RECOVERY_KEY, setMockSync, setMockSyncWait } from '@/lib/mock'
-import { openApp, openSyncSettings, resetSync } from '@/test/sync'
+import { holdSteps, openApp, openSyncSettings, resetSync } from '@/test/sync'
 
 beforeEach(resetSync)
 afterEach(resetSync)
@@ -22,10 +22,12 @@ async function signIn(user: UserEvent, address = 'sync.mira.home') {
 describe('the first computer', () => {
   it('checks the address, waits for the browser and offers the key', async () => {
     const { user, commands } = await openSyncSettings('off')
+    const endStep = holdSteps()
     await signIn(user)
     expect(commands.calls('sync_check_server')).toEqual([{ address: 'sync.mira.home' }])
     expect(commands.calls('sync_sign_in')).toEqual([{ address: 'https://sync.mira.home' }])
     expect(await dialog('Finish in your browser')).toBeInTheDocument()
+    endStep()
     expect(await dialog('Save your recovery key')).toBeInTheDocument()
   })
 
@@ -164,10 +166,14 @@ describe('the recovery key', () => {
 describe('the second computer', () => {
   it('is let in after the same number, and brings the sound', async () => {
     const { user, commands } = await openSyncSettings('second')
+    const endStep = holdSteps()
     await signIn(user)
+    await dialog('Finish in your browser')
+    endStep()
     const wait = await dialog('Let this Mac in')
     expect(within(wait).getByText('Waiting for the other computer')).toBeInTheDocument()
     await waitFor(() => expect(commands.calls('sync_join_ask')).toHaveLength(1))
+    endStep()
 
     const same = await dialog('Is it the same number?')
     expect(within(same).getByTestId('sync-number')).toHaveTextContent('482 913')
@@ -177,6 +183,8 @@ describe('the second computer', () => {
     )
     await press(user, 'It is the same')
     expect(commands.calls('sync_join_answer')).toEqual([{ same: true }])
+    await dialog('Answer on the other computer too')
+    endStep()
 
     const bring = await dialog('Bring your sound to this Mac')
     expect(bring).toHaveTextContent('4 profiles')
