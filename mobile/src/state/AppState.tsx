@@ -54,6 +54,9 @@ import { DESKTOP_KEY, FORGOTTEN_REASON, TOKEN_KEY } from './appStateTypes'
 const LEFT_BY_DROP =
   'The connection dropped, so this phone left the survey. Open Calibrate and press Join survey to go on.'
 
+const UNREACHABLE =
+  'Could not reach your desktop. Check that the computer is awake, Neutrafi is open and Remote is on, and that both are on the same network.'
+
 const AppContext = createContext<AppContextValue | null>(null)
 
 export function AppStateProvider({
@@ -514,8 +517,8 @@ export function AppStateProvider({
     if (result === 'failed') {
       setNotice(
         Platform.OS === 'ios'
-          ? 'Could not reach your desktop. Check it is on the same local network. On iPhone, turn on Settings › Neutrafi Remote › Local Network.'
-          : 'Could not reach your desktop. Check it is on the same local network.',
+          ? `${UNREACHABLE} On iPhone, turn on Settings › Neutrafi Remote › Local Network.`
+          : UNREACHABLE,
       )
     }
   }, [handleDisconnect, reconnector])

@@ -177,4 +177,17 @@ describe('a reconnect that goes wrong', () => {
     expect(harness.app.notice).toBeNull()
     act(() => harness.root.unmount())
   })
+
+  test('a desktop that cannot be reached names the usual causes', async () => {
+    const { harness, transports, behavior } = await mountConnected()
+    behavior.failOpen = true
+    dropCurrent(transports)
+    await settle()
+    await act(async () => harness.app.reconnect())
+    await settle(60)
+    expect(harness.app.notice).toMatch(
+      /^Could not reach your desktop\. Check that the computer is awake, Neutrafi is open and Remote is on, and that both are on the same network\./,
+    )
+    act(() => harness.root.unmount())
+  })
 })
