@@ -122,11 +122,16 @@ danger. Status badges always include text.
   device rows, the correction, target and EQ of each output, route editing,
   sample-rate dialogs and group cards.
 - `SettingsPage` — Appearance, General (including the Open at login switch),
-  Shortcuts (recorded system-wide shortcuts plus the built-in keys), HUD, Remote
-  devices, Plugin, Permissions, Privacy, Diagnostics and About panels, including
+  Shortcuts (recorded system-wide shortcuts plus the built-in keys), HUD, Sync,
+  Remote devices, Plugin, Permissions, Privacy, Diagnostics and About panels, including
   the hardware check; all sections are implemented.
 - `PairingQuestion` — asks whether to let in a phone that sent the typed code. The
   main window mounts it once, above every page and sheet.
+- `SyncHost` — the steps and questions of sync, mounted once by the main window,
+  above every page. Each step is a dialog of its own, so a screen reader hears
+  its title and the focus starts in it. A step that is closed waits in Settings ›
+  Sync, a closed question waits in `SyncNotices` on Home. The host also takes a
+  dropped `.neutrafi-backup` file. `useSync` holds the state all of them share.
 - `OnboardingHost`, `OnboardingWizard` — first-run setup. `HomeStart` follows it.
 - `/popover` (or `?view=popover`) renders the 360×520 tray console (360×560 on
   Windows) with live output, output format, profile, correction, safety,
