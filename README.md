@@ -63,7 +63,7 @@ These clips show the app's own interface with demo data. The [guide](https://neu
 
 ## Private by design
 
-No account, no telemetry and no cloud. Your music is processed in memory and never uploaded. Room recordings stay on your computer, and you can clear them at any time. Your phone talks to your computer directly, over an encrypted connection. [Read more](https://neutrafi.com/docs/guide/privacy/).
+No account needed, no telemetry and no cloud of ours. Your music is processed in memory and never uploaded. Room recordings stay on your computer, and you can clear them at any time. Your phone talks to your computer directly, over an encrypted connection. To have the same profiles and settings on several computers, you can turn on sync through a [server that you run yourself](https://neutrafi.com/docs/guide/sync-server/). Everything is encrypted before it leaves your computer, so the server cannot read it. [Read more](https://neutrafi.com/docs/guide/privacy/).
 
 ## Get Neutrafi
 
