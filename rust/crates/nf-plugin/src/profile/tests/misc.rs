@@ -1,19 +1,33 @@
 use super::*;
 
 #[test]
-fn list_profiles_sorts_names_and_skips_active_and_invalid_documents() {
+fn list_profiles_sorts_names_and_says_which_files_cannot_be_loaded() {
     let temp = TempDir::new();
     write_profile(temp.path(), &profile("b-profile", "Beta"));
     write_profile(temp.path(), &profile("a-profile", "Alpha"));
     write_active(temp.path(), "b-profile");
-    fs::write(temp.path().join("broken.json"), "{ not json").expect("write invalid profile");
     fs::write(temp.path().join("notes.txt"), "ignored").expect("write non-json");
+    fs::write(temp.path().join("broken.json"), "{ not json").expect("write invalid profile");
+    let half = r#"{"schemaVersion":1,"id":"half","name":"Cellar"}"#;
+    fs::write(temp.path().join("half.json"), half).expect("write incomplete profile");
+    let newer = r#"{"schemaVersion":2,"id":"newer","name":"Den"}"#;
+    fs::write(temp.path().join("newer.json"), newer).expect("write newer profile");
 
     let profiles = list_profiles(temp.path());
-    assert_eq!(profiles.len(), 2);
-    assert_eq!(profiles[0].name, "Alpha");
-    assert_eq!(profiles[0].id, "a-profile");
-    assert_eq!(profiles[1].name, "Beta");
+    let listed: Vec<_> = profiles
+        .iter()
+        .map(|entry| (entry.id.as_str(), entry.name.as_str(), entry.problem))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("a-profile", "Alpha", None),
+            ("b-profile", "Beta", None),
+            ("broken", "broken", Some("Damaged")),
+            ("half", "Cellar", Some("Damaged")),
+            ("newer", "Den", Some("Made by a newer Neutrafi")),
+        ]
+    );
 }
 
 #[test]

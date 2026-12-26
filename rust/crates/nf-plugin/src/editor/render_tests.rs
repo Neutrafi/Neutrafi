@@ -190,10 +190,12 @@ fn realistic_snapshot() -> EditorSnapshot {
         crate::profile::ProfileListEntry {
             id: "studio-room".to_string(),
             name: "Studio room".to_string(),
+            problem: None,
         },
         crate::profile::ProfileListEntry {
             id: "headphones".to_string(),
             name: "Open-back headphones".to_string(),
+            problem: None,
         },
     ];
     snapshot.frequencies = frequencies.clone();

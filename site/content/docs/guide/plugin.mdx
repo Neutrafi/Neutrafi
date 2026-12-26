@@ -104,7 +104,7 @@ The Profile choice and a loaded correction file are saved with the project. The 
 </Callout>
 
 <Callout type="warn" title="Profile fallback">
-Invalid, missing or oversized Profiles leave the last good correction in place. The plugin never silently switches to flat.
+When a Profile is deleted, damaged or made by a newer Neutrafi, its last sound keeps playing and a red notice names the reason. The plugin never silently switches to flat. After you open the project again there is no last sound: the plugin plays without a Correction until you choose another Profile.
 </Callout>
 
 ## Mix with the plugin, and export without it
@@ -160,7 +160,7 @@ Invalid, missing or oversized Profiles leave the last good correction in place. 
 ### When there is no Profile
 
 - When the desktop app has saved no Profiles on this computer, or none is active, the editor shows the <Ui>No desktop profile</Ui> notice with <Ui>Open Neutrafi to use its profiles.</Ui>. The footer reads <Ui>No desktop profile</Ui> as well.
-- The picker reads the Profiles from disk, so it also lists them while the desktop app is closed. When it finds none and the app is closed, it shows <Ui>Neutrafi not connected</Ui>. With <Ui>Follow desktop active</Ui>, the header shows the same words until a Profile loads.
+- The picker reads the Profiles from disk, so it also lists them while the desktop app is closed. A Profile that the plugin cannot load stays in the list, greyed out, with the reason: <Ui>Damaged</Ui>, <Ui>Made by a newer Neutrafi</Ui> or <Ui>Cannot be opened</Ui>. When the picker finds no Profile and the app is closed, it shows <Ui>Neutrafi not connected</Ui>. With <Ui>Follow desktop active</Ui>, the header shows the same words until a Profile loads.
 
 ### Editor controls
 

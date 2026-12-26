@@ -321,7 +321,8 @@ impl ProfileRuntime {
         } else {
             ProfileRuntimeState::Error
         };
-        self.status = self.base_status(state);
+        let status = self.base_status(state);
+        let previous = std::mem::replace(&mut self.status, status);
         if let Some(last_good) = &self.last_good {
             self.status.profile_name = Some(last_good.name.clone());
             self.status.profile_id = Some(last_good.id.clone());
@@ -329,15 +330,24 @@ impl ProfileRuntime {
             self.status.systemwide_correction = last_good.systemwide_correction;
             self.status.systemwide_device_uid = last_good.systemwide_device_uid.clone();
         }
+        let advice = error.explain().1;
         self.status.detail = match &self.last_good {
             _ if no_profile => NO_PROFILE_HINT.to_string(),
-            Some(last_good) => format!(
-                "{error}; keeping the last good profile \"{}\"",
+            Some(last_good) if error.is_deleted(&last_good.id) => format!(
+                "\"{}\" was deleted in Neutrafi. Its last sound keeps playing. \
+                 Choose another Profile.",
                 last_good.name
             ),
-            None if self.stored.is_some() => format!("{error}; keeping the stored correction"),
-            None => format!("{error}; no previous profile, staying flat"),
+            Some(last_good) => format!("{advice} \"{}\" keeps playing.", last_good.name),
+            None if self.stored.as_ref().is_some_and(|eq| !eq.is_flat()) => {
+                format!("{advice} The stored correction keeps playing.")
+            }
+            None => format!("{advice} No correction plays now."),
         };
+        // Polling repeats a failed load every 300 ms; log it once.
+        if !no_profile && self.status.detail != previous.detail {
+            nice_plug::nice_warn!("Neutrafi Monitor Correction: {error}");
+        }
         None
     }
 

@@ -293,9 +293,10 @@ the plugin never plays it.
 
 **Failure behaviour.** A missing `active.json`, an unreadable or invalid
 profile, an id/path mismatch, or an oversized document leaves the last good
-bank published. The status records the error and the last good profile name; the
-plugin never silently switches to flat (except when there is no previous good
-configuration at all).
+bank published. The editor says in plain words what is wrong and what keeps
+playing, the log has the technical cause, and the picker lists a profile that
+cannot be loaded with its problem; the plugin never silently switches to flat
+(except when there is no previous good configuration at all).
 
 **Sample-rate mismatch.** A profile records the sample rate it was designed
 for. The plugin recomputes all coefficients at the host rate and still applies

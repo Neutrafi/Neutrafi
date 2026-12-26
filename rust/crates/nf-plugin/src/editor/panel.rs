@@ -281,6 +281,20 @@ pub(super) fn draw_header(
                 ui.add_enabled(false, egui::Button::new(empty));
             }
             for profile in &snapshot.profiles {
+                if let Some(problem) = profile.problem {
+                    let label = format!("{} · {problem}", profile.name);
+                    // Not disabled: egui fades that until the reason is unreadable.
+                    ui.add(
+                        egui::Button::selectable(
+                            false,
+                            RichText::new(label).color(theme.text_secondary),
+                        )
+                        .fill(Color32::TRANSPARENT)
+                        .stroke(Stroke::NONE)
+                        .sense(Sense::hover()),
+                    );
+                    continue;
+                }
                 if ui
                     .selectable_label(
                         snapshot.status.profile_id.as_deref() == Some(profile.id.as_str()),

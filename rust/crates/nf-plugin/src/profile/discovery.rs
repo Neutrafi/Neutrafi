@@ -76,9 +76,9 @@ pub fn validate_profile_id(id: &str) -> Result<(), ProfileLoadError> {
 
 /// List the desktop profiles available in a store.
 ///
-/// Files are validated and parsed before they appear in the picker so a
-/// corrupt document cannot be selected and then fail silently. This runs on
-/// the profile worker or the editor GUI thread, never in `process()`.
+/// Each file is read as a load would read it. One that cannot be loaded is
+/// listed with its problem, so that it does not vanish without a word. This
+/// runs on the profile worker, never in `process()`.
 pub fn list_profiles(profiles_dir: &Path) -> Vec<ProfileListEntry> {
     let Ok(entries) = std::fs::read_dir(profiles_dir) else {
         return Vec::new();
@@ -96,15 +96,19 @@ pub fn list_profiles(profiles_dir: &Path) -> Vec<ProfileListEntry> {
         if id == "active" || validate_profile_id(id).is_err() {
             continue;
         }
-        let Ok(text) = read_capped(&path, MAX_PROFILE_JSON_BYTES) else {
-            continue;
-        };
-        let Ok(profile) = Profile::from_json(&text) else {
-            continue;
+        let (name, problem) = match read_profile(profiles_dir, id) {
+            Ok(profile) => (profile.name, None),
+            // Deleted since the folder was read.
+            Err(error) if error.is_deleted(id) => continue,
+            Err(error) => (
+                name_in(&path).unwrap_or_else(|| id.to_string()),
+                Some(error.explain().0),
+            ),
         };
         profiles.push(ProfileListEntry {
-            id: profile.id,
-            name: profile.name,
+            id: id.to_string(),
+            name,
+            problem,
         });
     }
 
@@ -116,6 +120,14 @@ pub fn list_profiles(profiles_dir: &Path) -> Vec<ProfileListEntry> {
     });
     profiles.truncate(128);
     profiles
+}
+
+/// The name in a profile file that cannot be loaded, if it still has one.
+fn name_in(path: &Path) -> Option<String> {
+    let text = read_capped(path, MAX_PROFILE_JSON_BYTES).ok()?;
+    let document: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let name = document.get("name")?.as_str()?.trim();
+    (!name.is_empty()).then(|| name.to_string())
 }
 
 /// Read and validate only the `active.json` pointer.

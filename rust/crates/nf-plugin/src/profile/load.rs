@@ -25,14 +25,8 @@ pub fn load_profile_by_id_with_target(
     load_profile(profiles_dir, id, target, None)
 }
 
-/// Load one profile. `app_target` is the Target set in the app for the output
-/// that plays; without one the profile's own stored target takes its place.
-fn load_profile(
-    profiles_dir: &Path,
-    id: &str,
-    target: &TargetSettings,
-    app_target: Option<&TargetRef>,
-) -> Result<LoadedProfile, ProfileLoadError> {
+/// Read and validate the document of one profile.
+pub(super) fn read_profile(profiles_dir: &Path, id: &str) -> Result<Profile, ProfileLoadError> {
     validate_profile_id(id)?;
     let path = profiles_dir.join(format!("{id}.json"));
     let text = read_capped(&path, MAX_PROFILE_JSON_BYTES)?;
@@ -43,6 +37,18 @@ fn load_profile(
             requested: id.to_string(),
         });
     }
+    Ok(profile)
+}
+
+/// Load one profile. `app_target` is the Target set in the app for the output
+/// that plays; without one the profile's own stored target takes its place.
+fn load_profile(
+    profiles_dir: &Path,
+    id: &str,
+    target: &TargetSettings,
+    app_target: Option<&TargetRef>,
+) -> Result<LoadedProfile, ProfileLoadError> {
+    let profile = read_profile(profiles_dir, id)?;
 
     // A room correction is designed toward a target of its own, so it already
     // holds one. Another one on top would count twice, as on the desktop.

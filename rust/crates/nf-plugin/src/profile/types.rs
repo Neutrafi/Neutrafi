@@ -202,6 +202,44 @@ pub enum ProfileLoadError {
     Correction(String),
 }
 
+impl ProfileLoadError {
+    /// What the user reads: two or three words for the picker, and the cause
+    /// with the next step for the notice. `Display` is for the log.
+    pub(super) fn explain(&self) -> (&'static str, &'static str) {
+        match self {
+            Self::Io { source, .. } if source.kind() == io::ErrorKind::NotFound => (
+                "Deleted",
+                "That Profile no longer exists. Choose another one.",
+            ),
+            Self::Io { source, .. } if source.kind() != io::ErrorKind::InvalidData => (
+                "Cannot be opened",
+                "This Profile cannot be opened. Check that you may read the Neutrafi data folder.",
+            ),
+            // The app that saved it is newer than this plugin.
+            Self::Profile(nf_profile::ProfileError::UnsupportedSchemaVersion { .. }) => (
+                "Made by a newer Neutrafi",
+                "This Profile was made by a newer Neutrafi. Update this plugin to use it.",
+            ),
+            // `active.json`, not a profile.
+            Self::Json(_) | Self::InvalidProfileId(_) => (
+                "Damaged",
+                "The plugin cannot read which Profile Neutrafi uses. Choose a Profile here.",
+            ),
+            _ => (
+                "Damaged",
+                "This Profile file is damaged. Import it again, or measure again.",
+            ),
+        }
+    }
+
+    /// Whether the file of the profile `id` is gone.
+    pub(super) fn is_deleted(&self, id: &str) -> bool {
+        matches!(self, Self::Io { path, source }
+            if source.kind() == io::ErrorKind::NotFound
+                && Path::new(path).file_stem().is_some_and(|stem| stem == id))
+    }
+}
+
 /// One entry in the editor's desktop-profile picker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProfileListEntry {
@@ -209,6 +247,8 @@ pub struct ProfileListEntry {
     pub id: String,
     /// User-visible profile name.
     pub name: String,
+    /// Why this profile cannot be chosen, in two or three words.
+    pub problem: Option<&'static str>,
 }
 
 /// A profile that has been validated and split into the correction and the
