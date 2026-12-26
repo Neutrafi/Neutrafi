@@ -99,7 +99,7 @@ impl SoundStore {
     }
 
     /// The saved sound. A file that is missing or damaged gives nothing with the
-    /// switch on, as on a fresh install. A damaged one is copied first.
+    /// switch on, as on a fresh install. A damaged one is kept under another name.
     fn load(&self) -> Result<SavedSound, SettingsError> {
         let saved: Value = load_json(&self.0.path)?;
         Ok(SavedSound {
@@ -146,8 +146,8 @@ impl SoundStore {
         let written = serde_json::to_string_pretty(&sound)
             .map_err(std::io::Error::other)
             .and_then(|text| write_atomic(&self.0.path, &text));
-        if let Err(error) = written {
-            tracing::warn!("Could not save the sound of the outputs: {error}");
+        crate::saved_files::written(&self.0.path, &written);
+        if written.is_err() {
             // The next change or the quit tries again.
             lock(&self.0.queue).unwritten.get_or_insert(sound);
         }
@@ -163,6 +163,9 @@ impl CorrectionControl {
             // The file can be intact, so nothing may be written over it.
             Err(error) => {
                 tracing::warn!("Every output starts flat, and changes are not saved: {error}");
+                if let SettingsError::Io(error) = &error {
+                    crate::saved_files::sound_unreadable(&store.0.path, error);
+                }
                 (SavedSound::default(), None)
             }
         };

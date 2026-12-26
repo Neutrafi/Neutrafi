@@ -145,6 +145,10 @@ fn a_damaged_file_is_kept_aside_when_the_app_starts() {
         folder.launch().flush_saved();
         let kept = std::fs::read(folder.0.join("sound.json.bad")).expect("kept");
         assert_eq!(kept, damaged);
+        let (told, _) = crate::saved_files::told(&folder.file());
+        let told = told.expect("the user hears of it");
+        assert!(told.contains("flat sound"), "{told}");
+        assert!(told.contains("sound.json.bad"), "{told}");
     }
 }
 
@@ -163,6 +167,8 @@ fn a_file_that_cannot_be_read_is_not_written_over() {
     }
     let mut control = folder.launch();
     assert_eq!(control.eq(), &GlobalEq::default());
+    let (told, _) = crate::saved_files::told(&folder.file());
+    assert!(told.is_some_and(|told| told.contains("Permission denied.")));
     control.set_eq(cut(-9.0));
     control.flush_saved();
     std::fs::set_permissions(folder.file(), mode(0o600)).expect("unlock the file");
@@ -242,9 +248,12 @@ fn a_failed_write_is_tried_again_at_quit() {
     std::fs::write(&blocked, "a file where the folder belongs").expect("write");
     control.set_eq(cut(-4.0));
     control.flush_saved();
+    let file = blocked.join("sound.json");
+    assert_eq!(crate::saved_files::told(&file), (None, true));
     std::fs::remove_file(&blocked).expect("unblock");
     control.flush_saved();
-    assert_eq!(saved_in(&blocked.join("sound.json")), cut(-4.0));
+    assert_eq!(saved_in(&file), cut(-4.0));
+    assert_eq!(crate::saved_files::told(&file), (None, false));
 }
 
 #[test]

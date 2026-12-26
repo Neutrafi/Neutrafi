@@ -29,6 +29,11 @@ export function openConfigFile(): Promise<void> {
   return call<void>('config_open')
 }
 
+/** What is wrong now with the files that hold the sound, the outputs and the preferences. */
+export function savedFilesProblems(): Promise<string[]> {
+  return call<string[]>('saved_files_problems')
+}
+
 /** Follow outside edits (and saves from other windows) announced by the host. */
 export async function subscribeConfigChanges(
   onChange: (snapshot: ConfigSnapshot) => void,

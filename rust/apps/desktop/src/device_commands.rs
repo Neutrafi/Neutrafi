@@ -86,6 +86,7 @@ pub use app_commands::apps_state;
 pub use app_commands::apps_sync_exclusions;
 pub use app_commands::apps_unhide;
 pub use app_commands::apps_unpin;
+pub(crate) use app_commands::check_app_levels;
 #[cfg(test)]
 use app_commands::require_ducking;
 use app_levels::name_from_identifier;

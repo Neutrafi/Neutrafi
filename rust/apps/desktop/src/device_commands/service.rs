@@ -70,7 +70,7 @@ impl From<DeviceError> for CommandError {
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SettingsError {
-    #[error("device settings I/O: {0}")]
+    #[error("Neutrafi cannot read its saved settings: {}. Check that you may open the Neutrafi data folder.", crate::saved_files::reason(.0))]
     Io(#[from] io::Error),
     #[error("device settings JSON: {0}")]
     Json(#[from] serde_json::Error),

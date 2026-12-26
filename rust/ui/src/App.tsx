@@ -5,6 +5,7 @@ import { CrashReportBanner } from '@/components/CrashReportBanner'
 import { Button } from '@/components/ui/button'
 import type { DockMessage } from '@/components/ToastDock'
 import { APP_TABS, type AppTabId } from '@/components/TabBar'
+import { SavedFilesNotice } from '@/components/SavedFilesNotice'
 import { ViewedOutputNotice } from '@/components/ViewedOutputNotice'
 import { useAppsState } from '@/hooks/useAppsState'
 import { useCheck } from '@/hooks/useCheck'
@@ -380,6 +381,7 @@ function MainShell({
       checkLabel={check.active ? checkSummary(check.settings) : null}
     >
       <CrashReportBanner />
+      <SavedFilesNotice />
       {(activeTab === 'home' ||
         activeTab === 'sound' ||
         (activeTab === 'calibrate' && !calibrateImmersive)) && <ViewedOutputNotice />}

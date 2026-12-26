@@ -140,3 +140,60 @@ fn a_start_of_audio_does_not_wait_for_the_settings_lock() {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+/// A settings file that cannot be written: a file stands where its folder belongs.
+fn blocked(temp: &TempDir) -> (PathBuf, PathBuf) {
+    let folder = temp.path.join("devices");
+    fs::write(&folder, "not a folder").expect("block");
+    (folder.clone(), folder.join("state.json"))
+}
+
+#[test]
+fn settings_that_cannot_be_written_stay_in_use_and_are_written_later() {
+    let temp = TempDir::new();
+    let (folder, path) = blocked(&temp);
+    let mut settings = DeviceSettings::default();
+    settings.routes.push(route("near", "dac", 1, 2));
+    settings.save(&path).expect("the change itself worked");
+    assert_eq!(crate::saved_files::told(&path), (None, true));
+    let used = DeviceSettings::load(&path).expect("still known");
+    assert_eq!(used.routes[0].id, "near");
+
+    fs::remove_file(&folder).expect("make room");
+    used.save(&path).expect("save");
+    assert_eq!(crate::saved_files::told(&path), (None, false));
+    assert!(fs::read_to_string(&path).expect("written").contains("near"));
+}
+
+#[cfg(unix)]
+#[test]
+fn settings_that_did_not_change_need_no_write() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = TempDir::new();
+    let path = temp.path.join("state.json");
+    let settings = DeviceSettings::default();
+    settings.save(&path).expect("first save");
+    let mode = |mode| fs::set_permissions(&temp.path, fs::Permissions::from_mode(mode));
+    mode(0o500).expect("lock the folder");
+    let root = fs::write(temp.path.join("probe"), "").is_ok();
+    settings.save(&path).expect("nothing to write");
+    let told = crate::saved_files::told(&path);
+    mode(0o700).expect("unlock the folder");
+    assert!(root || told == (None, false), "root writes everywhere");
+}
+
+#[test]
+fn a_damaged_settings_file_is_told_once_with_the_name_of_the_copy() {
+    let temp = TempDir::new();
+    let path = temp.path.join("state.json");
+    fs::write(&path, "{\"routes\":").expect("damage");
+    DeviceSettings::load(&path).expect("defaults");
+    let (told, _) = crate::saved_files::told(&path);
+    let told = told.expect("the user hears of it");
+    assert!(told.contains("output settings"), "{told}");
+    assert!(told.contains("state.json.bad"), "{told}");
+    assert!(path.exists(), "a read does not touch the file");
+    // Not at each read, nor at each start.
+    DeviceSettings::load(&path).expect("defaults");
+    assert_eq!(crate::saved_files::told(&path).0, None);
+}

@@ -110,6 +110,7 @@
     "allow-host-open-url",
     "allow-host-plugin-status",
     "allow-effect-setup",
+    "allow-saved-files-problems",
     "allow-diagnostics-devices",
     "allow-diagnostics-play-sweep",
     "allow-diagnostics-stop-audio",

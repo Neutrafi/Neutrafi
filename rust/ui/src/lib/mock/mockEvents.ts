@@ -27,6 +27,10 @@ export function emitMockRemoteStatus(): void {
   mockEmit(REMOTE_STATUS_EVENT)
 }
 
+export function emitMockOutputNotice(text: string): void {
+  mockEmit('output://notice', text)
+}
+
 /** The desktop also sends this for an EQ change, because the headroom follows the EQ. */
 export function emitMockCorrection(snapshot: CorrectionSnapshot): void {
   mockEmit('correction://changed', snapshot)

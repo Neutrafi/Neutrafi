@@ -1,3 +1,4 @@
+import { emitMockOutputNotice } from './mockEvents'
 import { mockState } from './mockState'
 import type { ConfigProblem, ConfigSnapshot, UserConfig } from '../configTypes'
 import { defaultUserConfig, MOCK_CONFIG_PATH } from '../configTypes'
@@ -53,6 +54,31 @@ export function mockConfigSnapshot(): ConfigSnapshot {
     error: mockState.mockConfigProblem ? { ...mockState.mockConfigProblem } : null,
     warnings: [],
   }
+}
+
+const MOCK_FILE_PROBLEMS = {
+  sound:
+    'The file with your sound settings was damaged, so Neutrafi started with a flat sound. The old file is kept as sound.json.bad.',
+  outputs:
+    'The file with your output settings was damaged, so your routes and groups are gone. Check the volume before you play something. The old file is kept as state.json.bad.',
+  config:
+    'Neutrafi cannot read config.toml and uses the default preferences. Open Settings › General to see why.',
+  full: 'Neutrafi could not save your sound settings: No space left on device. The changes are lost when you quit.',
+}
+
+let diskIsFull = false
+
+/** `?mockFiles=sound,outputs,config` starts with these problems; `full` begins a moment later. */
+export function mockSavedFilesProblems(): string[] {
+  const asked = new URLSearchParams(window.location.search).get('mockFiles')?.split(',') ?? []
+  if (asked.includes('full') && !diskIsFull) {
+    diskIsFull = true
+    window.setTimeout(() => emitMockOutputNotice(MOCK_FILE_PROBLEMS.full), 1500)
+    asked.splice(asked.indexOf('full'), 1)
+  }
+  return Object.entries(MOCK_FILE_PROBLEMS)
+    .filter(([problem]) => asked.includes(problem))
+    .map(([, text]) => text)
 }
 
 /** Test hook: make the preview's config file look invalid. */

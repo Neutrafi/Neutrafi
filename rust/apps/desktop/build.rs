@@ -100,6 +100,7 @@ const APP_COMMANDS: &[&str] = &[
     "host_open_url",
     "host_plugin_status",
     "effect_setup",
+    "saved_files_problems",
     "diagnostics_devices",
     "diagnostics_play_sweep",
     "diagnostics_stop_audio",

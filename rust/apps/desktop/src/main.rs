@@ -36,6 +36,7 @@ mod redact;
 mod remote_commands;
 mod report_bundle;
 mod room_commands;
+mod saved_files;
 mod shortcuts;
 #[cfg(target_os = "linux")]
 mod signals;
@@ -418,6 +419,7 @@ fn run_gui(hidden: bool) {
             host_commands::host_open_url,
             host_commands::host_plugin_status,
             host_commands::effect_setup,
+            saved_files::saved_files_problems,
             diagnostics_commands::diagnostics_devices,
             diagnostics_commands::diagnostics_play_sweep,
             diagnostics_commands::diagnostics_stop_audio,

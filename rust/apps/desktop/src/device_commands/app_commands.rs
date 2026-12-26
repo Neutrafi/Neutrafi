@@ -26,6 +26,14 @@ pub async fn apps_sync_exclusions(app: AppHandle) -> Result<(), CommandError> {
     .map_err(|error| CommandError::internal(format!("apps worker failed: {error}")))?
 }
 
+/// Read the app levels only to find out if their file is damaged. Blocking.
+pub(crate) fn check_app_levels(app: &AppHandle) {
+    if let Ok(path) = apps_settings_path(app) {
+        let _guard = settings_guard();
+        let _ = AppsSettings::load(&path);
+    }
+}
+
 /// Live per-app activity, polled by the open Apps page. macOS reports only
 /// apps that already have their own tap: tapping more apps for a meter would
 /// rebuild the live session and interrupt the sound.
