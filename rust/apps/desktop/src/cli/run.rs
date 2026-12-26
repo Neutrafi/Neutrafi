@@ -2,7 +2,7 @@ use super::{
     control_ipc, launch_hidden, plain_action_change, plain_app_list, plain_output_list,
     plain_profile_list, plain_status, volume_line, Action, AppCommand, BackupCommand, ClientError,
     Duration, EffectCommand, Instant, OutputCommand, Parser, Path, PathBuf, ProfileCommand, Query,
-    StateArg, Subcommand, Value, VolumeCommand,
+    StateArg, Subcommand, SyncCommand, Value, VolumeCommand,
 };
 use serde_json::json;
 
@@ -147,6 +147,11 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: BackupCommand,
     },
+    /// Keep your sound the same on every computer, over a sync server.
+    Sync {
+        #[command(subcommand)]
+        command: SyncCommand,
+    },
     /// Show the running app's main window.
     ///
     /// Starts Neutrafi if it is not running.
@@ -197,6 +202,7 @@ impl Command {
             Command::App { command } => command.json(),
             Command::Backup { command } => command.json(),
             Command::Effect { command } => command.json(),
+            Command::Sync { command } => command.json(),
             Command::Tools { command } => command.json(),
             Command::Open | Command::Quit => false,
         }
@@ -240,6 +246,10 @@ impl Command {
                 }),
                 AppCommand::List { .. } => Err("queries are not actions".to_string()),
             },
+            Command::Sync {
+                command: SyncCommand::Now { .. },
+            } => Ok(Action::SyncNow),
+            Command::Sync { .. } => Err("only `sync now` is an action".to_string()),
             Command::Open => Ok(Action::WindowShow),
             Command::Quit => Ok(Action::AppQuit),
             Command::Status { .. } => Err("queries are not actions".to_string()),
@@ -283,6 +293,7 @@ impl Cli {
                 Ok(action) => run_cli_action(action, json),
                 Err(message) => emit_error(&CliError::new("invalid_params", message), json),
             },
+            Command::Sync { command } => command.run(),
             Command::Quit => emit_quit(),
             command => run_cli_action(command.into_action().expect("action command"), json),
         }
@@ -323,7 +334,7 @@ pub(super) fn endpoint_path() -> Result<PathBuf, String> {
         .ok_or_else(|| "the Neutrafi control endpoint is unavailable on this platform".to_string())
 }
 
-fn send_request(request: Request, allow_start: bool) -> Result<Value, CliError> {
+pub(super) fn send_request(request: Request, allow_start: bool) -> Result<Value, CliError> {
     let path = endpoint_path().map_err(|message| CliError::new("unsupported", message))?;
     send_with_start(request, path, allow_start, START_TIMEOUT, &launch_hidden)
 }
@@ -393,7 +404,7 @@ pub(super) fn error_json(error: &CliError) -> Value {
     json!({"error": {"code": error.code, "message": error.message}})
 }
 
-fn emit_error(error: &CliError, json: bool) -> i32 {
+pub(super) fn emit_error(error: &CliError, json: bool) -> i32 {
     if json {
         print_json(&error_json(error));
     } else if error.code == CODE_CANCELLED {
@@ -404,7 +415,7 @@ fn emit_error(error: &CliError, json: bool) -> i32 {
     error.exit_code()
 }
 
-fn emit(
+pub(super) fn emit(
     result: Result<Value, CliError>,
     json: bool,
     plain: impl FnOnce(&Value) -> Result<Vec<String>, String>,

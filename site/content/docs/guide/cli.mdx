@@ -6,7 +6,7 @@ description: Control the running Neutrafi app and run offline EQ tools from a te
 The desktop app's own program, `neutrafi`, is also its command-line tool. With no arguments it opens the app as usual. A subcommand controls the running app through its own local socket, restricted to your user.
 
 <Callout type="info" title="One local endpoint">
-Commands never open a network port. The CLI talks to the app over a local Unix socket or Windows named pipe. If the app is not running, a command that controls it starts it hidden in the tray (the menu bar on macOS), waits up to about 10 seconds for the socket, then runs. `open` also shows the window. `status`, `quit`, `tools` and `effect` never start the app.
+Commands never open a network port. The CLI talks to the app over a local Unix socket or Windows named pipe. If the app is not running, a command that controls it starts it hidden in the tray (the menu bar on macOS), waits up to about 10 seconds for the socket, then runs. `open` also shows the window. `status`, `sync status`, `quit`, `tools` and `effect` never start the app.
 </Callout>
 
 ## Get the command
@@ -273,6 +273,45 @@ neutrafi app mute "Spotify" off
 
 </Steps>
 
+## Sync
+
+These commands work with [sync between computers](/docs/guide/sync). The key of your account stays in the app: to let a computer in, use the window or the recovery key there.
+
+<Steps>
+
+<Step>
+
+**Sign in without a browser on this computer.** The command prints a page and a code. Open the page on any computer or phone, sign in there and enter the code. The command waits for you, up to 10 minutes.
+
+```sh
+neutrafi sync sign-in https://sync.example.com
+```
+
+</Step>
+
+<Step>
+
+**See how it goes, or sync now.** Neutrafi syncs by itself, so `sync now` is only for a change that you want on another computer at once. It returns before the sync ends.
+
+```sh
+neutrafi sync status
+neutrafi sync now
+```
+
+</Step>
+
+<Step>
+
+**Sign out.** Everything stays on this computer and in the account.
+
+```sh
+neutrafi sync sign-out
+```
+
+</Step>
+
+</Steps>
+
 ## Save and restore a backup file
 
 A [backup file](/docs/guide/sync#move-your-sound-with-a-backup-file) holds your Profiles, EQs, microphone files and app settings. It is not encrypted.
@@ -427,9 +466,9 @@ neutrafi tools headphone import rust/fixtures/headphones/synthetic-parametric.tx
 | `0` | Success |
 | `1` | A failed action, a remote error, a start that timed out, or `quit` cancelled at the survey confirmation |
 | `2` | Wrong command-line usage (invalid flag, missing argument, out-of-range value) |
-| `3` | Neutrafi is not running (`status` and `quit` never start it) |
+| `3` | Neutrafi is not running (`status`, `sync status` and `quit` never start it) |
 
-Plain output is for people. `--json` on every query (`status`, `output list`, `profile list`, `app list` and `volume get`) prints one pretty-printed JSON document to stdout. Every action command (`output set`, `output next`, `output previous`, `output switch-pair`, `volume set`, `volume up`, `volume down`, `mute`, `on`, `off`, `toggle`, `profile use`, `app volume`, `app mute`, `backup save` and `backup restore`) also accepts `--json` and prints the change object it made. With `--json`, a failure is printed to stdout as `{"error": {"code": "...", "message": "..."}}` and the exit code still says it failed. Without `--json`, errors and usage problems go to stderr. Usage errors (exit code `2`) are always printed as plain text to stderr, even with `--json`. Offline `tools` commands also return `1` on a failed file or validation error.
+Plain output is for people. `--json` on every query (`status`, `output list`, `profile list`, `app list`, `volume get` and `sync status`) prints one pretty-printed JSON document to stdout. Every action command (`output set`, `output next`, `output previous`, `output switch-pair`, `volume set`, `volume up`, `volume down`, `mute`, `on`, `off`, `toggle`, `profile use`, `app volume`, `app mute`, `backup save` and `backup restore`) also accepts `--json` and prints the change object it made. `sync now` and `sync sign-out` print `{"ok": true}`. `sync sign-in --json` prints the page and the code to stderr, and the state of `sync status` to stdout when it is done. With `--json`, a failure is printed to stdout as `{"error": {"code": "...", "message": "..."}}` and the exit code still says it failed. Without `--json`, errors and usage problems go to stderr. Usage errors (exit code `2`) are always printed as plain text to stderr, even with `--json`. Offline `tools` commands also return `1` on a failed file or validation error.
 
 The query commands answer with these fields. A field in brackets can be missing or `null`.
 
@@ -440,3 +479,4 @@ The query commands answer with these fields. A field in brackets can be missing 
 | `volume get` | `level`, `percent`, `path`, `muted` |
 | `profile list` | [`activeId`], `profiles`: a list of `id`, `name`, `kind` (`room`, `headphone` or `flat`), `meta` (a short description), and `unreadable`: the number of profile files that are damaged or from a newer Neutrafi |
 | `app list` | `apps`: a list of `id`, `name`, `level`, `muted`, `status`; `perAppVolume`, `perAppMute`, [`detail`] |
+| `sync status` | `phase` (`kind`: `off`, `signing_in`, `locked`, `first_contact` or `on`, and with `on` a `status`), [`account`], `computers`, `unsynced`: the number of changes that wait here, `questions`, `notices`, [`terminalSignIn`] |

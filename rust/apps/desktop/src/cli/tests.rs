@@ -2,6 +2,7 @@ mod args;
 mod json;
 mod plain;
 mod start;
+mod sync;
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

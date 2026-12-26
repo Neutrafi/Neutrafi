@@ -20,6 +20,9 @@ pub use run::*;
 mod effect;
 use effect::EffectCommand;
 
+mod sync;
+use sync::SyncCommand;
+
 #[cfg(target_os = "linux")]
 extern "C" {
     fn setsid() -> i32;

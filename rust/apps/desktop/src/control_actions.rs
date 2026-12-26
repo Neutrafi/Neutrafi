@@ -65,6 +65,13 @@ pub enum Action {
     BackupSave { path: String },
     #[serde(rename = "backup.restore")]
     BackupRestore { path: String },
+    #[serde(rename = "sync.now")]
+    SyncNow,
+    /// Starts a sign-in that the person confirms on a page of the server.
+    #[serde(rename = "sync.sign_in")]
+    SyncSignIn { address: String },
+    #[serde(rename = "sync.sign_out")]
+    SyncSignOut,
     #[serde(rename = "window.show")]
     WindowShow,
     #[serde(rename = "app.quit")]
@@ -96,6 +103,9 @@ impl Action {
             Self::AppMuteToggle { .. } => "app.mute.toggle",
             Self::BackupSave { .. } => "backup.save",
             Self::BackupRestore { .. } => "backup.restore",
+            Self::SyncNow => "sync.now",
+            Self::SyncSignIn { .. } => "sync.sign_in",
+            Self::SyncSignOut => "sync.sign_out",
             Self::WindowShow => "window.show",
             Self::AppQuit => "app.quit",
         }
@@ -105,7 +115,13 @@ impl Action {
     fn needs_devices(&self) -> bool {
         !matches!(
             self,
-            Self::WindowShow | Self::AppQuit | Self::BackupSave { .. } | Self::BackupRestore { .. }
+            Self::SyncNow
+                | Self::SyncSignIn { .. }
+                | Self::SyncSignOut
+                | Self::BackupSave { .. }
+                | Self::BackupRestore { .. }
+                | Self::WindowShow
+                | Self::AppQuit
         )
     }
 
@@ -146,6 +162,7 @@ impl Action {
         match self {
             Self::OutputSet { target } => check_target("output", target),
             Self::ProfileUse { target } => check_target("profile", target),
+            Self::SyncSignIn { address } => check_target("address", address),
             Self::AppVolume { app, percent } => {
                 check_target("app", app)?;
                 check_app_percent(*percent)
@@ -170,6 +187,8 @@ impl Action {
             | Self::NeutrafiOn
             | Self::NeutrafiOff
             | Self::NeutrafiToggle
+            | Self::SyncNow
+            | Self::SyncSignOut
             | Self::WindowShow
             | Self::AppQuit => Ok(()),
         }
@@ -187,6 +206,8 @@ pub enum Query {
     ProfileList,
     #[serde(rename = "app.list")]
     AppList,
+    #[serde(rename = "sync.status")]
+    SyncStatus,
 }
 
 impl Query {
@@ -197,6 +218,7 @@ impl Query {
             Self::OutputList => "output.list",
             Self::ProfileList => "profile.list",
             Self::AppList => "app.list",
+            Self::SyncStatus => "sync.status",
         }
     }
 }
@@ -368,6 +390,7 @@ pub async fn execute_query(app: &AppHandle, query: Query) -> Result<Value, Comma
                 detail,
             })
         }
+        Query::SyncStatus => to_value(&crate::sync::commands::report(app).await?),
     }
 }
 
@@ -487,6 +510,17 @@ pub async fn execute_action(app: &AppHandle, action: Action) -> Result<Value, Co
         }
         Action::BackupSave { path } => crate::sync::backup::save_to(app, path).await,
         Action::BackupRestore { path } => crate::sync::backup::restore_from(app, path).await,
+        Action::SyncNow => {
+            crate::sync::commands::sync_now(app.state())?;
+            Ok(Value::Null)
+        }
+        Action::SyncSignIn { address } => {
+            to_value(&crate::sync::commands::sign_in_terminal(app, &address).await?)
+        }
+        Action::SyncSignOut => {
+            crate::sync::commands::sync_sign_out(app.state()).await?;
+            Ok(Value::Null)
+        }
         Action::WindowShow => {
             crate::tray::open_main(app, None, None, None);
             Ok(Value::Null)
