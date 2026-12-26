@@ -119,6 +119,76 @@ If the line shows <Ui>Retry</Ui>, press it to start the system-audio path again.
 
 </Steps>
 
+## On Windows, setting up an output fails
+
+<Steps>
+
+<Step>
+
+**Allow the administrator prompt.** After you press <Ui>Set up</Ui>, Windows asks for an administrator. Without that, nothing changes. Press <Ui>Set up</Ui> to try again.
+
+</Step>
+
+<Step>
+
+**Try once more when it says <Ui>Setup did not finish.</Ui>** Neutrafi has put back what it had already changed.
+
+</Step>
+
+<Step>
+
+**Read the setup log.** The failed step is in `C:\ProgramData\Neutrafi\effect\logs\setup.log`. It also names anything that could not be put back.
+
+</Step>
+
+<Step>
+
+**Report it.** [Export the report](#report-a-problem) and attach `setup.log` as well, because the report does not hold it.
+
+</Step>
+
+</Steps>
+
+## On Linux, Neutrafi cannot reach the sound server
+
+Neutrafi needs PipeWire. Home says so when PipeWire is not running or does not answer.
+
+<Steps>
+
+<Step>
+
+**Look whether it runs.** Run this in a terminal. Each service must say `active (running)`.
+
+```sh
+systemctl --user status pipewire pipewire-pulse wireplumber
+```
+
+</Step>
+
+<Step>
+
+**Start it again.** Sound stops for a moment in every app. Signing out and in again does the same.
+
+```sh
+systemctl --user restart pipewire pipewire-pulse wireplumber
+```
+
+</Step>
+
+<Step>
+
+**Press <Ui>Start</Ui> or <Ui>Retry</Ui> on Home.**
+
+</Step>
+
+<Step>
+
+**Install `pactl` if the message names it.** Neutrafi uses it to list the outputs and to change their volume. It is in the package `pulseaudio-utils` on Debian, Ubuntu and Fedora, and in `libpulse` on Arch. Neutrafi needs the one from PulseAudio 16 or newer.
+
+</Step>
+
+</Steps>
+
 ## Neutrafi seems to do nothing
 
 <Steps>
@@ -560,6 +630,44 @@ If a count keeps rising, export the report from the same page and follow [Report
 </Steps>
 
 For the full card, see [Hardware check](/docs/guide/hardware-check).
+
+## There is a problem with your saved settings
+
+The notice <Ui>There is a problem with your saved settings</Ui> stays at the top of the window until you press <Ui>Dismiss</Ui> or the problem is over. Your profiles, saved EQs and room measurements are in files of their own.
+
+<Steps>
+
+<Step>
+
+**The file was damaged.** Neutrafi started without it, for example with a flat sound. Check the volume before you play something, then choose your correction, Target and EQ again.
+
+</Step>
+
+<Step>
+
+**Use a backup, if you have one.** Quit Neutrafi and put the file back in the [app data folder](/docs/guide/install#remove): `sound.json` holds the sound of each output, `devices/state.json` the routes and groups, `devices/apps.json` the app levels. The damaged file stays beside it, with `.bad` at the end of its name.
+
+</Step>
+
+<Step>
+
+**Neutrafi could not save.** The notice gives the reason, such as a full disk. Your settings stay in use, but they are lost when you quit. Free some space, then change the same setting again. When that works, Neutrafi says <Ui>Neutrafi can save your settings again.</Ui>
+
+</Step>
+
+<Step>
+
+**Neutrafi cannot open `sound.json`.** It plays a flat sound and leaves the file as it is. Give your account the right to read the file, then start Neutrafi again.
+
+</Step>
+
+<Step>
+
+**Neutrafi cannot read `config.toml`.** Open <Ui>Settings</Ui> › <Ui>General</Ui> to see the line that is wrong. See [Preferences file](/docs/guide/config-file).
+
+</Step>
+
+</Steps>
 
 ## Neutrafi hit a problem
 
