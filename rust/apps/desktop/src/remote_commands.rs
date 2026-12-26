@@ -219,7 +219,7 @@ pub fn remote_survey_stop(
     if let (Some(server), Some(survey_id)) = (manager.current(), survey_id.as_deref()) {
         server.end_survey(survey_id, SurveyEndReason::DesktopEnded);
     }
-    manager.surveys.stop(SurveyEndReason::DesktopEnded)?;
+    manager.surveys.stop()?;
     if let Some(draft_id) = draft_id.filter(|_| !resumable) {
         survey_link::remove_for_draft(manager.surveys.data_dir(), &draft_id)
             .map_err(|error| RemoteError::new("io", error.to_string()))?;

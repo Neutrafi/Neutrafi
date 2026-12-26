@@ -98,16 +98,6 @@ pub(super) async fn the_desktop_asks_for_each_capture_and_the_upload_resolves_it
     );
     {
         let events = events.lock().unwrap();
-        assert!(events
-            .iter()
-            .any(|event| matches!(event, SurveyEvent::PhoneJoined { .. })));
-        assert_eq!(
-            events
-                .iter()
-                .filter(|event| matches!(event, SurveyEvent::CaptureReceived { .. }))
-                .count(),
-            3
-        );
         assert_eq!(
             events
                 .iter()

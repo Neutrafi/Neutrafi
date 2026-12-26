@@ -178,17 +178,7 @@ impl ActiveSurvey {
         }
         self.authorize_phone(device_id)?;
         self.bind_phone(device_id)?;
-        let first_join = !self.phone_joined;
         self.phone_joined = true;
-        if first_join {
-            if let Some(sink) = &self.event_sink {
-                sink(SurveyEvent::PhoneJoined {
-                    survey_id: self.survey_id.clone(),
-                    point_index: self.status().point_index,
-                    point_count: self.points.len() as u32,
-                });
-            }
-        }
         // The desktop leads: joining never starts a capture.
         Ok(SurveySession {
             status: self.status(),

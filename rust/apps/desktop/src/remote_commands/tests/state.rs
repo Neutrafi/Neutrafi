@@ -107,7 +107,7 @@ fn a_phone_that_has_not_joined_sees_the_open_measurement() {
     let open = backend.open_survey("dev_1").expect("open measurement");
     assert_eq!((open.point_index, open.point_count), (1, 9));
 
-    backend.surveys.stop(SurveyEndReason::DesktopEnded).unwrap();
+    backend.surveys.stop().unwrap();
     assert_eq!(backend.open_survey("dev_1"), None);
     let _ = fs::remove_dir_all(root);
 }

@@ -25,9 +25,9 @@
 //!
 //! ## Events
 //!
-//! The session emits [`SurveyEvent`] values through an optional sink. The
-//! desktop shell maps them to Tauri events for the phone-hand-off UI; the
-//! integration tests record them.
+//! The session emits a [`SurveyEvent`] through an optional sink when a sweep
+//! starts. The desktop shell maps it to a Tauri event for the UI; the
+//! integration tests record it.
 
 use crate::capture_store::{
     CaptureChannel, CaptureStore, CaptureStoreError, CaptureSummary, RestoreResult,
@@ -36,9 +36,8 @@ use crate::survey_ingest::{estimate_capture_drift, locate_response, CaptureDrift
 use crate::survey_link::{self, LinkError, SurveyLink};
 use nf_remote_proto::{
     CaptureMetrics, CaptureRequest, CaptureResult, ErrorCode, Guidance, GuidanceAction, MapPoint,
-    MapSeat, MapSpeaker, PointStatus, PositionGuidance, ResponsePoint, SampleEncoding,
-    SurveyEndReason, SurveyMap, SurveyResume, SurveyRole, SurveyStatus, Uncertainty,
-    UncertaintyDelta, CAPTURE_SAMPLE_RATE_HZ,
+    MapSeat, MapSpeaker, PointStatus, PositionGuidance, ResponsePoint, SampleEncoding, SurveyMap,
+    SurveyResume, SurveyRole, SurveyStatus, Uncertainty, UncertaintyDelta, CAPTURE_SAMPLE_RATE_HZ,
 };
 use nf_remote_server::{BackendError, CaptureOutcome, CapturedPoint, SurveySession};
 use nf_room::{

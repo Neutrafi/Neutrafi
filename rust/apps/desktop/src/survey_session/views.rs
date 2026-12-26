@@ -135,26 +135,6 @@ pub struct SurveySnapshot {
     rename_all_fields = "camelCase"
 )]
 pub enum SurveyEvent {
-    /// A phone joined the active survey.
-    PhoneJoined {
-        /// Survey id.
-        survey_id: String,
-        /// Current 1-based point.
-        point_index: u32,
-        /// Total points.
-        point_count: u32,
-    },
-    /// A requested capture was stored.
-    CaptureReceived {
-        /// Survey id.
-        survey_id: String,
-        /// Spot id in the draft.
-        point_id: String,
-        /// Speaker the sweep played on.
-        channel: CaptureChannel,
-        /// Estimated SNR, when available.
-        snr_db: Option<f64>,
-    },
     /// The phone is recording and the sweep for a requested capture started.
     SweepStarted {
         /// Survey id.
@@ -164,23 +144,13 @@ pub enum SurveyEvent {
         /// Expected recording length in milliseconds.
         duration_ms: u32,
     },
-    /// The survey stopped for any reason.
-    SurveyEnded {
-        /// Survey id.
-        survey_id: String,
-        /// Why it ended.
-        reason: SurveyEndReason,
-    },
 }
 
 impl SurveyEvent {
     /// Stable Tauri event name for this value.
     pub fn event_name(&self) -> &'static str {
         match self {
-            Self::PhoneJoined { .. } => "remote-survey:phone-joined",
-            Self::CaptureReceived { .. } => "remote-survey:capture-received",
             Self::SweepStarted { .. } => "remote-survey:sweep-started",
-            Self::SurveyEnded { .. } => "remote-survey:ended",
         }
     }
 }

@@ -106,19 +106,6 @@ fn joining_offers_no_capture_and_requests_go_one_at_a_time() {
 }
 
 #[test]
-fn events_serialize_camel_case_for_the_tauri_ui() {
-    let event = SurveyEvent::PhoneJoined {
-        survey_id: "srv_test".to_string(),
-        point_index: 1,
-        point_count: 9,
-    };
-    let value = serde_json::to_value(&event).unwrap();
-    assert_eq!(value["type"], "phoneJoined");
-    assert_eq!(value["surveyId"], "srv_test");
-    assert_eq!(value["pointCount"], 9);
-}
-
-#[test]
 fn sweep_started_serializes_for_the_tauri_ui() {
     let event = SurveyEvent::SweepStarted {
         survey_id: "srv_test".to_string(),
@@ -463,7 +450,7 @@ fn cancelling_stops_the_playing_sweep_before_the_next_one_starts() {
     assert_eq!(wait_for(3), ["start", "stopped", "start"]);
 
     // Stopping the survey stops the sweep that is playing.
-    hub.stop(SurveyEndReason::DesktopEnded).unwrap();
+    hub.stop().unwrap();
     assert_eq!(wait_for(4), ["start", "stopped", "start", "stopped"]);
     let _ = std::fs::remove_dir_all(root);
 }

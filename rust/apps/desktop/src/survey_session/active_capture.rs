@@ -110,14 +110,6 @@ impl ActiveSurvey {
             .ok_or_else(BackendError::survey_not_active)?;
         match measured.and_then(|measured| self.store(&pending, capture, measured)) {
             Ok((result, done)) => {
-                if let Some(sink) = &self.event_sink {
-                    sink(SurveyEvent::CaptureReceived {
-                        survey_id: self.survey_id.clone(),
-                        point_id: pending.ask.point_id.clone(),
-                        channel: pending.ask.channel,
-                        snr_db: done.summary.snr_db,
-                    });
-                }
                 pending.finish(Ok(done));
                 Ok(CaptureOutcome {
                     result,

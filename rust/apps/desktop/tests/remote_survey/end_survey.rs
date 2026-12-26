@@ -16,7 +16,7 @@ pub(super) async fn stopping_a_survey_tells_the_joined_phone_and_clears_its_join
     // survey: clear the view, end the survey on the server, then stop the hub.
     server.clear_remote_view();
     server.end_survey(&started.survey_id, SurveyEndReason::DesktopEnded);
-    assert!(hub.stop(SurveyEndReason::DesktopEnded).unwrap().is_some());
+    assert!(hub.stop().unwrap().is_some());
 
     let ended = receive_type(&mut phone, "survey_ended").await;
     match ended.body {

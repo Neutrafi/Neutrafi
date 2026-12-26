@@ -145,21 +145,14 @@ impl SurveyHub {
     }
 
     /// Stop the active survey, if any.
-    pub fn stop(&self, reason: SurveyEndReason) -> Result<Option<SurveySnapshot>, SurveyError> {
+    pub fn stop(&self) -> Result<Option<SurveySnapshot>, SurveyError> {
         let mut slot = self.current.lock().map_err(|_| SurveyError::Locked)?;
         let Some(mut survey) = slot.take() else {
             return Ok(None);
         };
         survey.cancel_pending(SurveyError::NotActive);
         survey.completed = true;
-        let snapshot = survey.snapshot();
-        if let Some(sink) = &survey.event_sink {
-            sink(SurveyEvent::SurveyEnded {
-                survey_id: survey.survey_id.clone(),
-                reason,
-            });
-        }
-        Ok(Some(snapshot))
+        Ok(Some(survey.snapshot()))
     }
 
     /// Current snapshot, if a survey is active.
