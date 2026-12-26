@@ -102,7 +102,8 @@ export function AppStateProvider({
   const [showPair, setShowPair] = useState(false)
   const [pairing, setPairing] = useState(false)
   const [pairingError, setPairingError] = useState<string | null>(null)
-  const [pairAgain, setPairAgain] = useState(false)
+  /** Why the saved pairing cannot connect; trying again does not change it. */
+  const [blocked, setBlocked] = useState<'pin_mismatch' | 'unsupported_version' | null>(null)
   const { checkQuestion, confirmNumber, answerCheck, endCheck } = useCheckNumber()
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -227,7 +228,7 @@ export function AppStateProvider({
           setResume(event.payload.resume ?? null)
           stateSeq.current = -1
           markOnline(true)
-          setPairAgain(false)
+          setBlocked(null)
           setNotice(leftByDropRef.current ? LEFT_BY_DROP : null)
           leftByDropRef.current = false
           setPhase('ready')
@@ -368,7 +369,7 @@ export function AppStateProvider({
       const code = codeOf(error)
       if (code === 'pin_mismatch' || code === 'unsupported_version') {
         // The pairing stays: any host at the saved address can show another certificate.
-        setPairAgain(code === 'pin_mismatch')
+        setBlocked(code)
         setNotice(plainErrorText(error))
         return 'blocked'
       }
@@ -534,10 +535,13 @@ export function AppStateProvider({
     }
   }, [session])
 
-  const setTab = useCallback((next: Tab) => {
-    setTabState(next)
-    setNotice(null)
-  }, [])
+  const setTab = useCallback(
+    (next: Tab) => {
+      setTabState(next)
+      setNotice(blocked && plainErrorText({ code: blocked }))
+    },
+    [blocked],
+  )
 
   const openPair = useCallback(() => {
     setPairingError(null)
@@ -617,7 +621,7 @@ export function AppStateProvider({
     closePair,
     pairingError,
     pair,
-    pairAgain,
+    pairAgain: blocked === 'pin_mismatch',
     checkQuestion,
     answerCheck,
     forget,

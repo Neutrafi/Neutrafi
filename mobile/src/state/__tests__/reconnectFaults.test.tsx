@@ -145,7 +145,13 @@ describe('a reconnect that goes wrong', () => {
     await settle()
     await advance(1_000)
     await settle(60)
-    expect(harness.app.notice).toMatch(/different protocol versions/)
+    const reason =
+      'This app is too old for Neutrafi on your computer. Update the app on this phone.'
+    expect(harness.app.notice).toBe(reason)
+    // Nothing but an update helps, so a look at another tab does not take the reason away.
+    act(() => harness.app.setTab('settings'))
+    act(() => harness.app.setTab('home'))
+    expect(harness.app.notice).toBe(reason)
     expect(harness.app.pairAgain).toBe(false)
     expect(harness.app.retryAt).toBeNull()
     expect(Object.fromEntries(stored)).toEqual(STORED)

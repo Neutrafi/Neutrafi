@@ -14,8 +14,9 @@ const PLAIN_BY_CODE: Record<string, string> = {
   pairing_expired:
     'The pairing window on your desktop has closed. Open pairing on your desktop again.',
   rate_limited: 'Your desktop asked to wait before the next try. Wait a moment, then try again.',
+  // Protocol 1 is the first one, so a desktop that refuses it is always the newer side.
   unsupported_version:
-    'This app and your desktop use different protocol versions. Update the app or the desktop.',
+    'This app is too old for Neutrafi on your computer. Update the app on this phone.',
   pin_mismatch:
     'The desktop does not match the saved pairing certificate. Pair this phone again from the desktop.',
 }
