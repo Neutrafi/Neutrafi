@@ -134,3 +134,26 @@ fn help_and_the_new_config_file_name_the_place_of_the_icon() {
     }
     assert!(crate::config::TEMPLATE.contains(place));
 }
+
+#[test]
+fn help_says_how_to_open_the_app_and_describes_every_argument() {
+    let help = super::parse(&["neutrafi", "--help"])
+        .expect_err("help")
+        .to_string();
+    assert!(help.contains("`neutrafi` opens the app"), "{help}");
+    assert!(help.contains("`neutrafi --hidden`"), "{help}");
+
+    fn silent(command: &clap::Command, path: &str) -> Vec<String> {
+        let path = format!("{path} {}", command.get_name());
+        let own = command
+            .get_arguments()
+            .filter(|arg| arg.get_help().is_none())
+            .map(|arg| format!("{path} {}", arg.get_id()));
+        let below = command
+            .get_subcommands()
+            .flat_map(|command| silent(command, &path));
+        own.chain(below).collect()
+    }
+    let command = <crate::cli::Cli as clap::CommandFactory>::command();
+    assert_eq!(silent(&command, ""), Vec::<String>::new());
+}

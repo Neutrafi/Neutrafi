@@ -70,7 +70,8 @@ impl From<ClientError> for CliError {
 #[command(
     name = "neutrafi",
     version,
-    about = "Neutrafi global EQ desktop app and command-line control"
+    about = "Control the Neutrafi app from a terminal",
+    after_help = "Without a command, `neutrafi` opens the app. `neutrafi --hidden` starts it only in the tray, with no window."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -83,6 +84,7 @@ pub(crate) enum Command {
     ///
     /// Does not start Neutrafi; exits with code 3 if it is not running.
     Status {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -100,7 +102,9 @@ pub(crate) enum Command {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Mute {
+        /// Mute, unmute, or change to the other state.
         action: StateArg,
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -108,6 +112,7 @@ pub(crate) enum Command {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     On {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -115,6 +120,7 @@ pub(crate) enum Command {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Off {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -122,6 +128,7 @@ pub(crate) enum Command {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Toggle {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },

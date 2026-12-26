@@ -21,6 +21,7 @@ pub(crate) enum EffectCommand {
     ///
     /// Windows only. Does not need an administrator prompt.
     Status {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },

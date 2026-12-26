@@ -27,6 +27,7 @@ pub(crate) enum OutputCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     List {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -34,7 +35,9 @@ pub(crate) enum OutputCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Set {
+        /// Name or id of the output, as `neutrafi output list` shows it.
         target: String,
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -42,6 +45,7 @@ pub(crate) enum OutputCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Next {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -49,6 +53,7 @@ pub(crate) enum OutputCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Previous {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -58,6 +63,7 @@ pub(crate) enum OutputCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     SwitchPair {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -81,6 +87,7 @@ pub(crate) enum VolumeCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Get {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -88,8 +95,10 @@ pub(crate) enum VolumeCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Set {
+        /// 0 to 100.
         #[arg(value_parser = parse_percent)]
         percent: u8,
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -97,8 +106,10 @@ pub(crate) enum VolumeCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Up {
+        /// 1 to 100.
         #[arg(value_parser = parse_step)]
         step: Option<u8>,
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -106,8 +117,10 @@ pub(crate) enum VolumeCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Down {
+        /// 1 to 100.
         #[arg(value_parser = parse_step)]
         step: Option<u8>,
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -130,6 +143,7 @@ pub(crate) enum ProfileCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     List {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -137,7 +151,9 @@ pub(crate) enum ProfileCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Use {
+        /// Name or id of the Profile, as `neutrafi profile list` shows it.
         target: String,
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -157,16 +173,20 @@ pub(crate) enum AppCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     List {
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
-    /// Set an app's level from 0 to 200.
+    /// Set an app's level in percent.
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Volume {
+        /// Name or identifier of the app, as `neutrafi app list` shows it.
         app: String,
+        /// 0 to 200. A level above the maximum becomes the maximum: 200 on macOS, 150 on Linux, 100 on Windows.
         #[arg(value_parser = parse_app_percent)]
         percent: u8,
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -174,8 +194,11 @@ pub(crate) enum AppCommand {
     ///
     /// Starts Neutrafi hidden in the tray if it is not running.
     Mute {
+        /// Name or identifier of the app, as `neutrafi app list` shows it.
         app: String,
+        /// Mute, unmute, or change to the other state.
         action: StateArg,
+        /// Print JSON.
         #[arg(long)]
         json: bool,
     },
@@ -254,11 +277,17 @@ pub fn wants_hidden(args: &[OsString]) -> bool {
 
 /// The help texts say "tray"; a Mac has a menu bar.
 fn name_the_menu_bar(command: clap::Command) -> clap::Command {
-    let long = command
-        .get_long_about()
-        .map(|text| text.to_string().replace("in the tray", "in the menu bar"));
+    let renamed = |text: &clap::builder::StyledStr| {
+        text.to_string().replace("in the tray", "in the menu bar")
+    };
+    let long = command.get_long_about().map(renamed);
+    let after = command.get_after_help().map(renamed);
     let command = match long {
         Some(text) => command.long_about(text),
+        None => command,
+    };
+    let command = match after {
+        Some(text) => command.after_help(text),
         None => command,
     };
     command.mut_subcommands(name_the_menu_bar)

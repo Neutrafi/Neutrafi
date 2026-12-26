@@ -51,40 +51,52 @@ fn unread_exit_code(error: &io::Error) -> i32 {
 pub enum ToolsCommand {
     /// Print the combined EQ magnitude response.
     Response {
+        /// Equalizer APO file with the EQ. Flat when left out.
         #[arg(long)]
         config: Option<PathBuf>,
+        /// Sample rate in Hz.
         #[arg(long, default_value_t = 48_000)]
         sample_rate: u32,
+        /// Number of log-spaced frequencies from 20 Hz to 20 kHz.
         #[arg(long, default_value_t = 128)]
         points: usize,
+        /// Print JSON instead of a table.
         #[arg(long)]
         json: bool,
     },
     /// Apply the EQ to a WAV file and write a 32-bit float WAV.
     ProcessWav {
+        /// Equalizer APO file with the EQ. Flat when left out.
         #[arg(long)]
         config: Option<PathBuf>,
+        /// WAV file to read.
         #[arg(long)]
         input: PathBuf,
+        /// WAV file to write.
         #[arg(long)]
         output: PathBuf,
     },
     /// Convert an Equalizer APO configuration to Neutrafi JSON.
     ApoToJson {
+        /// Equalizer APO file to read.
         #[arg(long)]
         input: PathBuf,
+        /// JSON file to write.
         #[arg(long)]
         output: PathBuf,
     },
     /// Convert Neutrafi JSON back to an Equalizer APO configuration.
     JsonToApo {
+        /// JSON file to read.
         #[arg(long)]
         input: PathBuf,
+        /// Equalizer APO file to write.
         #[arg(long)]
         output: PathBuf,
     },
     /// Write a 3 s, 1 kHz, -20 dBFS stereo test WAV.
     Demo {
+        /// WAV file to write.
         #[arg(long)]
         output: PathBuf,
     },
@@ -109,6 +121,7 @@ pub enum ToolsCommand {
 pub enum ProfileCommand {
     /// Validate a Profile JSON file and print a summary.
     Validate {
+        /// Profile JSON file.
         file: PathBuf,
         /// Emit a JSON summary instead of text.
         #[arg(long)]
@@ -195,19 +208,6 @@ struct TargetSampleDocument {
     points: Vec<TargetSamplePoint>,
 }
 
-impl ToolsCommand {
-    /// Run one offline tool subcommand.
-    pub fn run(self) -> Result<()> {
-        match self {
-            ToolsCommand::Response {
-                config,
-                sample_rate,
-                points,
-                json,
-            } => {
-                let eq = load_config(config.as_deref())?;
-                let engine = EqEngine::new(sample_rate, 2, eq)?;
-                let frequencies = response_frequencies(20.0, 20_000.0, points.max(2));
 /// The text of `error` with its causes, each once: many errors already end
 /// with the words of their cause.
 pub fn error_message(error: &anyhow::Error) -> String {
@@ -222,7 +222,7 @@ pub fn error_message(error: &anyhow::Error) -> String {
     text
 }
 
-                let values = engine.response_curve(&frequencies);
+impl ToolsCommand {
     /// Whether `--json` was given.
     pub fn json(&self) -> bool {
         match self {
@@ -237,6 +237,19 @@ pub fn error_message(error: &anyhow::Error) -> String {
         }
     }
 
+    /// Run one offline tool subcommand.
+    pub fn run(self) -> Result<()> {
+        match self {
+            ToolsCommand::Response {
+                config,
+                sample_rate,
+                points,
+                json,
+            } => {
+                let eq = load_config(config.as_deref())?;
+                let engine = EqEngine::new(sample_rate, 2, eq)?;
+                let frequencies = response_frequencies(20.0, 20_000.0, points.max(2));
+                let values = engine.response_curve(&frequencies);
                 if json {
                     let document = ResponseDocument {
                         sample_rate,
