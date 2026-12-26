@@ -653,3 +653,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The plugin shows when your DAW has turned on the mono check or a solo, and one press on "Hold to bypass" ends a bypass that your DAW turned on.
 - The plugin says when it and the desktop app are from different versions, instead of "Neutrafi not connected".
 - In a narrow plugin window the switch says "Neutrafi on" or "Neutrafi off", and two notices show when the window is high enough.
+- On macOS, the Mac can go to sleep by itself again while Neutrafi is on: after a minute without input and without a playing app, Neutrafi lets it. It goes on when an app plays or you are back. A playing group still keeps the Mac awake.
+- The plugin window names only the plugin formats that exist on your system.
