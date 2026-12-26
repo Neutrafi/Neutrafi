@@ -101,6 +101,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The phone shows Continue in every survey step where the computer would move on, so you can stay at your seat. In a noisy room it keeps going, like the button on the computer.
 - When the check at the seat gives no result, the phone says why and offers Retry and Finish without the check. It also has Continue on the result.
 - Delete a saved room target: choose it and press Delete….
+- When the left and right speakers are swapped, the phone shows Swap channels, so you do not have to go back to the computer.
+- The phone has Stop test and Stop sweep while a sound plays. The spot is not measured, the phone stays in the survey, and you can measure the spot again.
+- Share phone log is on the Pair screen too, for a phone that cannot pair.
 
 ### Changed
 
@@ -203,6 +206,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - An imported headphone correction stores no Target of its own.
 - Crash reports on macOS and Linux name the functions that ran. On Windows they still have no names.
 - With "Bit-perfect when Neutrafi is off" on, Neutrafi stays in the audio path while the volume is below 100 % or muted on an output without its own control for it. Turning such an output down brings Neutrafi back.
+- The main window can be 560 px high, and its first size fits the free area of a small laptop screen.
+- The Windows setup says that effects of the maker, such as Dolby, Waves or Realtek, stop on the output, and that `neutrafi effect remove` brings them back.
+- A room measurement starts with the connected measurement microphone, not with the microphone the computer uses.
+- A built-in, webcam or headset microphone without a calibration file corrects only 20–350 Hz, like a phone. Use full range changes it.
+- You can go on after a level test that stays too quiet or cannot run, with every microphone and from the phone. Each sweep is still judged by itself.
+- The survey asks you to pause your music before each test sound.
+- Without live locating, Measure and the phone say where the next spot is, such as "40 cm left of your seat".
+- A new room takes the name of its output.
+- Neutrafi asks before it deletes a microphone calibration file.
+- The Headphones page says before you save that the profile becomes the active one of the output on screen.
+- After pairing, a phone opens Calibrate by itself when a measurement waits for it, and the pairing sheet says that Join survey is the last step.
+- The phone shows the first sweep of Apply as its own step, Measuring the filter in use, and its last screen has Done instead of Leave survey.
+- The phone app says that Neutrafi has to be installed on the computer first, and the pairing sheet says that the app is not in an app store yet.
+- The phone's saved pairing stays on that phone. A backup does not carry it to a new phone, which has to be paired itself.
+- The plugin editor says to turn the plugin off before an export, and the guide explains why and how.
+- A new plugin instance says "No Profile selected" instead of showing a flat curve that looks like a correction.
+- A Profile made at another sample rate is no longer shown as a fault in the plugin. The plugin fits it to the project, and says so.
 
 ### Fixed
 
@@ -371,7 +391,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The phone explains pairing errors in plain words and keeps the typed code unless the desktop refused it, shows notices and Leave survey during a desktop-led survey, offers Reconnect on Home and Open Settings when camera or microphone access is refused, and has screen reader labels, announcements and touch targets of at least 44 pt. Android no longer asks for overlay or storage permissions.
 - `neutrafi` error messages no longer include file paths.
 - With no profiles, the menu in the top bar still offers Manage profiles.
-- The plugin footer fits at the minimum editor width: the latency moves into its hover text when both do not fit, and a sample-rate mismatch reads Rate mismatch · recomputed.
+- The plugin footer fits at the minimum editor width: the latency moves into its hover text when both do not fit.
 - A phone that disconnects while holding bypass no longer leaves the desktop bypassed.
 - Discarding a refine deletes the recordings of the spots it added and keeps the saved measurement's own.
 - On macOS, a failed system audio tap names the System Audio Recording permission.
@@ -606,3 +626,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `neutrafi effect status --json` prints a failure as JSON.
 - On Windows, the plugin stays loaded once its Load file dialog has opened, so a DAW that unloads it under the open dialog no longer crashes.
 - Export report no longer blocks the windows, and names a log it could not read instead of failing.
+- On Linux without a tray, Close quits Neutrafi. Before, the window was hidden with no way back.
+- Neutrafi starts on Linux without the AppIndicator library.
+- On Linux, audio starts when PipeWire comes up after Neutrafi.
+- On Linux, Open at login writes to the folder that `XDG_CONFIG_HOME` names.
+- The computer stays awake while a room measurement runs.
+- On Windows, Neutrafi says when it already runs in another Windows account.
+- When the Windows setup of an output fails, the message says what to do.
+- Settings › Plugin shows Windows folders with one kind of separator, and lists only the plugin formats that exist on the system.
+- A miniDSP calibration file added on the Microphones page is used for the UMIK it was made for, and no longer for an audio interface.
+- A second headphone file can be imported from the Calibrate page. After the first one the tile showed only Manage.
+- Without a microphone, Setup says how to choose the phone and no longer asks for the calibration file of a microphone that is not there.
+- When the first measurement of an output comes out worse than no correction, Apply and All set say that the output plays without a correction. They spoke of a previous filter.
+- When you keep the previous filter, the footer no longer says "Room correction is on."
+- Keyboard focus and screen readers go to the heading when a survey, a page of Calibrate or the pairing code opens.
+- A headphone profile from an AutoEQ file no longer has the file format in its name.
+- When the connection drops during a survey, the phone and the computer say that the phone left it and that Join survey goes on.
+- When the computer cannot be reached, the phone names the usual causes: the computer sleeps, Neutrafi is closed, Remote is off, or another network.
+- When the phone app is too old for the computer, it says so and keeps saying it.
+- The phone's wait for the computer after Yes, same number has a Cancel button.
+- Calibrate on the phone says how to choose the phone as the microphone when no measurement uses it.
+- When an answer to Allow this phone? does not arrive, the question says why.
+- A second phone that loses its connection and joins again no longer takes over as the microphone.
+- The plugin says in plain words that a Profile was deleted, is damaged or was made by a newer Neutrafi. The picker lists such a Profile with the reason instead of leaving it out.
+- The output trim knob of the plugin points the right way: 0 dB was drawn a quarter turn off.
+- The plugin shows when your DAW has turned on the mono check or a solo, and one press on "Hold to bypass" ends a bypass that your DAW turned on.
+- The plugin says when it and the desktop app are from different versions, instead of "Neutrafi not connected".
+- In a narrow plugin window the switch says "Neutrafi on" or "Neutrafi off", and two notices show when the window is high enough.
