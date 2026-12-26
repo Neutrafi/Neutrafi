@@ -232,12 +232,15 @@ export function MainSwitchControls({ className, compact = false }: MainSwitchCon
             !compact && 'mt-1 text-[11px]',
           )}
         >
-          {audio.starting
-            ? `${audio.message} `
-            : error
-              ? 'Audio failed · '
-              : 'System audio idle · '}
-          {error && !audio.starting && <span className="block">{error}</span>}
+          {audio.starting ? (
+            `${audio.message} `
+          ) : error ? (
+            <span role="alert">
+              Audio failed · <span className="block">{error}</span>
+            </span>
+          ) : (
+            'System audio idle · '
+          )}
           <button
             type="button"
             disabled={busy}

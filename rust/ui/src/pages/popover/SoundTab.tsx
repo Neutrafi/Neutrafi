@@ -347,8 +347,15 @@ function PopoverSwitch({ outputMissing }: { outputMissing: boolean }) {
               SOUND_UNAVAILABLE
             ) : (
               <>
-                {audio.starting ? `${audio.message} ` : error ? 'Audio failed · ' : 'Audio idle · '}
-                {error && !audio.starting && <span className="block">{error}</span>}
+                {audio.starting ? (
+                  `${audio.message} `
+                ) : error ? (
+                  <span role="alert">
+                    Audio failed · <span className="block">{error}</span>
+                  </span>
+                ) : (
+                  'Audio idle · '
+                )}
                 <button
                   type="button"
                   disabled={busy}

@@ -139,7 +139,7 @@ describe('MainSwitchControls', () => {
     const start = vi.spyOn(api, 'startAudio').mockRejectedValue(new Error('No default output.'))
     render(<Harness />)
     fireEvent.click(await screen.findByTestId('audio-start'))
-    expect(await screen.findByText('No default output.')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Audio failed · No default output.')
     expect(screen.getByTestId('audio-start')).toHaveTextContent('Retry')
     start.mockRestore()
   })
