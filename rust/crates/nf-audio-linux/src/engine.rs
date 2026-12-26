@@ -259,7 +259,7 @@ fn start(
         conn.ml.loop_().add_timer(move |_| {
             let mut watch = watch.borrow_mut();
             if !watch.done {
-                watch.error = Some(LinuxAudioError::Unavailable(
+                watch.error = Some(LinuxAudioError::PipeWire(
                     "the output did not link in 5 s".into(),
                 ));
                 watch.done = true;

@@ -66,7 +66,8 @@ pub struct LiveInfo {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum LinuxAudioError {
-    #[error("PipeWire is unavailable: {0}")]
+    /// The reason is for the log.
+    #[error("Neutrafi cannot reach PipeWire, the sound server. Start PipeWire or sign in again, then try again.")]
     Unavailable(String),
     #[error("a live session is already running")]
     AlreadyRunning,

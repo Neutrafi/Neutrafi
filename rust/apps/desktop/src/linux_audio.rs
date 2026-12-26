@@ -213,7 +213,7 @@ pub(crate) fn recover_after_crash(app: &AppHandle) {
     match nf_audio_linux::restore_after_crash(&path) {
         Ok(true) => tracing::info!("Restored the output that a crash had left Neutrafi on."),
         Ok(false) => {}
-        Err(error) => tracing::warn!("Could not restore the output after a crash: {error}"),
+        Err(error) => tracing::warn!("Could not restore the output after a crash: {error:?}"),
     }
 }
 
@@ -256,6 +256,7 @@ pub(crate) fn start_session(
         Ok(session) => Ok(session),
         Err(error) => {
             session_ended();
+            tracing::warn!("Could not start the audio: {error:?}");
             Err(error.to_string())
         }
     }
