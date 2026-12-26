@@ -333,9 +333,13 @@ pub fn host_open_system_settings(pane: String) -> Result<(), CommandError> {
     open_target(link)
 }
 
-/// Only the project source page may be opened; arbitrary URLs are refused.
+/// The user guide, opened from Settings, About.
+const GUIDE_URL: &str = "https://neutrafi.com/docs/guide/";
+
+/// Only the guide and the project source page may be opened; arbitrary URLs are refused.
 pub fn is_allowed_url(url: &str) -> bool {
-    url == SOURCE_URL
+    url == GUIDE_URL
+        || url == SOURCE_URL
         || url
             .strip_prefix(SOURCE_URL)
             .is_some_and(|rest| rest.starts_with('/'))
@@ -346,7 +350,7 @@ pub fn host_open_url(url: String) -> Result<(), CommandError> {
     if !is_allowed_url(&url) {
         return Err(CommandError::new(
             "host.url_refused",
-            "Only the Neutrafi source page can be opened from the app.",
+            "Only the Neutrafi guide and source page can be opened from the app.",
         ));
     }
     open_target(&url)
@@ -641,9 +645,14 @@ mod tests {
     }
 
     #[test]
-    fn only_the_source_page_may_be_opened() {
+    fn only_the_guide_and_the_source_page_may_be_opened() {
+        assert!(is_allowed_url(GUIDE_URL));
+        assert!(!is_allowed_url(
+            "https://neutrafi.com.example.com/docs/guide/"
+        ));
         assert!(is_allowed_url(SOURCE_URL));
         assert!(is_allowed_url(&format!("{SOURCE_URL}/issues")));
+        assert!(is_allowed_url(&format!("{SOURCE_URL}/discussions")));
         assert!(!is_allowed_url(&format!("{SOURCE_URL}-evil")));
         assert!(!is_allowed_url("file:///etc/passwd"));
         assert!(!is_allowed_url("https://example.com"));

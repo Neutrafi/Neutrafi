@@ -54,6 +54,22 @@ describe('settings panels', () => {
     expect(screen.getByTestId('about-third-party').children.length).toBeGreaterThan(0)
   })
 
+  it('About opens the guide and the place for questions', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    render(<AboutPanel />)
+    const ask = screen.getByRole('button', { name: 'Ask a question' })
+    await waitFor(() => expect(ask).toBeEnabled())
+    await userEvent.click(ask)
+    await userEvent.click(screen.getByRole('button', { name: 'Open the guide' }))
+    await waitFor(() =>
+      expect(open.mock.calls.map(([url]) => url)).toEqual([
+        'https://github.com/neutrafi/neutrafi/discussions',
+        'https://neutrafi.com/docs/guide/',
+      ]),
+    )
+    open.mockRestore()
+  })
+
   it('Permissions on Linux: no microphone prompt, and live correction is available', async () => {
     window.history.replaceState({}, '', '/?platform=linux')
     render(<PermissionsPanel />)

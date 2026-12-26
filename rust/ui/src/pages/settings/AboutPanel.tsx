@@ -3,6 +3,9 @@ import { Button } from '@/components/ui/button'
 import { hostAppInfo, hostOpenUrl, isHostSimulated, type HostInfo } from '@/lib/hostApi'
 import { Row, SettingsCard, SettingsPanel, messageOf } from './SettingsParts'
 
+/** `GUIDE_URL` of the desktop, which opens only its own pages. */
+const GUIDE_URL = 'https://neutrafi.com/docs/guide/'
+
 /** Components shipped with, or built into, Neutrafi, with their licences. */
 const THIRD_PARTY: ReadonlyArray<{ name: string; licence: string; used: string }> = [
   { name: 'nice-plug', licence: 'ISC', used: 'Plugin framework (bundled)' },
@@ -23,10 +26,10 @@ export function AboutPanel() {
       .catch((e: unknown) => setError(messageOf(e)))
   }, [])
 
-  const openSource = async () => {
-    if (!info) return
+  const open = async (url: string) => {
+    setError(null)
     try {
-      await hostOpenUrl(info.sourceUrl)
+      await hostOpenUrl(url)
     } catch (e: unknown) {
       setError(messageOf(e))
     }
@@ -45,12 +48,32 @@ export function AboutPanel() {
           Licence.
         </Row>
         <Row
+          label="Help"
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => void open(GUIDE_URL)}>
+                Open the guide
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => info && void open(`${info.sourceUrl}/discussions`)}
+                disabled={!info}
+              >
+                Ask a question
+              </Button>
+            </div>
+          }
+        >
+          The guide explains every page. Questions go to Discussions on GitHub.
+        </Row>
+        <Row
           label="Source code"
           action={
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => void openSource()}
+              onClick={() => info && void open(info.sourceUrl)}
               disabled={!info}
             >
               Open source page
