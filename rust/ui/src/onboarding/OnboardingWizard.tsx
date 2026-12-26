@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { AccessibleDialog } from '@/components/apps/AccessibleDialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,6 +14,7 @@ import {
 import { ROOM_MEASUREMENT_UNAVAILABLE } from '@/lib/measureApi'
 import { useHostPermissions } from '@/hooks/useHostPermissions'
 import { useMediaKeysStatus } from '@/hooks/useMediaKeysStatus'
+import { radioKeys } from '@/lib/radioKeys'
 import { connectionPrefix, getOutputsState, selectOutput, type AudioDevice } from '@/lib/outputsApi'
 import { HEADPHONES_PATH, navigateTo } from './navigation'
 import { closeWizard, getOnboarding, updateOnboarding } from './onboardingStore'
@@ -31,24 +32,6 @@ const TITLES: Record<StepName, string> = {
   'Volume keys': 'Allow the volume keys',
   Correction: 'Correct your sound',
   Finish: 'You are set',
-}
-
-/** One Tab stop per group; the arrow keys move to an option and choose it. */
-function radioKeys(count: number, index: number, choose: (index: number) => void) {
-  return (event: KeyboardEvent<HTMLButtonElement>) => {
-    const step =
-      event.key === 'ArrowDown' || event.key === 'ArrowRight'
-        ? 1
-        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
-          ? -1
-          : 0
-    if (step === 0) return
-    event.preventDefault()
-    const next = (index + step + count) % count
-    const target = event.currentTarget.parentElement?.children[next]
-    if (target instanceof HTMLElement) target.focus()
-    choose(next)
-  }
 }
 
 /**
