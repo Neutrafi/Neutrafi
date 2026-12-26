@@ -71,6 +71,7 @@ export function RouteEditorSheet({
   const outputs = devices.filter((device) => device.kind === 'output' && device.connected)
   const [draft, setDraft] = useState<RouteDraft>(() => initialDraft(route, devices, activeOutputId))
   const [deviceChanged, setDeviceChanged] = useState(false)
+  const [nameChanged, setNameChanged] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -148,7 +149,12 @@ export function RouteEditorSheet({
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" disabled={!valid || busy} onClick={() => void submit()}>
+          <Button
+            type="button"
+            disabled={!valid || busy}
+            title={nameError ?? undefined}
+            onClick={() => void submit()}
+          >
             {busy ? 'Saving…' : 'Save'}
           </Button>
         </>
@@ -165,8 +171,11 @@ export function RouteEditorSheet({
             className="mt-1.5"
             value={draft.name}
             placeholder="Main Monitors"
-            aria-invalid={Boolean(nameError)}
-            onChange={(event) => patch({ name: event.target.value })}
+            aria-invalid={nameChanged && Boolean(nameError)}
+            onChange={(event) => {
+              setNameChanged(true)
+              patch({ name: event.target.value })
+            }}
           />
         </div>
 
@@ -347,7 +356,7 @@ export function RouteEditorSheet({
           role={error ? 'alert' : undefined}
           className="min-h-[18px] text-[12px] leading-[18px] text-[var(--nf-color-feedback-danger)]"
         >
-          {error ?? nameError ?? deviceError ?? channelError}
+          {error ?? (nameChanged ? nameError : null) ?? deviceError ?? channelError}
         </p>
       </div>
     </AccessibleDialog>

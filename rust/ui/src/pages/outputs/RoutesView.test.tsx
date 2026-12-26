@@ -137,6 +137,20 @@ describe('RoutesView compare pair', () => {
     expect(names(await screen.findByRole('dialog'))).toContain('Main Output')
   })
 
+  it('asks for the name of a new route only after the field was edited', async () => {
+    const state = await outputsApi.getOutputsState()
+    render(<RoutesView state={state} onState={vi.fn()} onNotice={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'New route' }))
+    const name = screen.getByRole('textbox', { name: 'Name' })
+    expect(screen.queryByText('Give the route a name.')).not.toBeInTheDocument()
+    expect(name).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    fireEvent.change(name, { target: { value: 'Desk' } })
+    fireEvent.change(name, { target: { value: '' } })
+    expect(screen.getByText('Give the route a name.')).toBeInTheDocument()
+  })
+
   it('says why a route of an unplugged device cannot be saved, and takes another one', async () => {
     const state = await outputsApi.getOutputsState()
     // The desktop leaves an unplugged device out of the list.
