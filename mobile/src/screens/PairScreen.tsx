@@ -34,6 +34,7 @@ import {
   well,
 } from '../components/ui'
 import { APP_VERSION, REAL_TRANSPORT_AVAILABLE } from '../config'
+import { shareEventLog } from '../log/shareLog'
 import {
   browseForDesktops,
   mergeDesktops,
@@ -82,6 +83,7 @@ export function PairScreen() {
   const [scanError, setScanError] = useState<string | null>(null)
   const [nearby, setNearby] = useState<Nearby>('searching')
   const [chosenPin, setChosenPin] = useState<string | null>(null)
+  const [logProblem, setLogProblem] = useState<string | null>(null)
   const paired = phase === 'ready' && !pairAgain
   const runSearch = useCallback(() => {
     void browseForDesktops().then((next) =>
@@ -379,14 +381,7 @@ export function PairScreen() {
                   <Text
                     accessibilityRole="button"
                     onPress={() => setManualOpen((open) => !open)}
-                    style={{
-                      color: theme.color.accentInk,
-                      fontSize: 14,
-                      fontWeight: '600',
-                      paddingVertical: 12,
-                      minHeight: 44,
-                      textAlign: 'center',
-                    }}
+                    style={[styles.textButton, { color: theme.color.accentInk }]}
                   >
                     {manualOpen ? 'Hide manual address' : 'Desktop not found? Enter it manually'}
                   </Text>
@@ -438,6 +433,18 @@ export function PairScreen() {
                   phone.
                 </Meta>
               ) : null}
+              <Text
+                accessibilityRole="button"
+                onPress={() => void shareEventLog().then(setLogProblem)}
+                style={[styles.textButton, { color: theme.color.accentInk }]}
+              >
+                Share phone log
+              </Text>
+              {logProblem ? (
+                <Body muted live style={{ textAlign: 'center' }}>
+                  {logProblem}
+                </Body>
+              ) : null}
               <Meta style={{ textAlign: 'center' }}>
                 Local protocol v1 · {APP_VERSION} · MIT / Apache-2.0
               </Meta>
@@ -467,6 +474,13 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 40,
     gap: 16,
+  },
+  textButton: {
+    fontSize: 14,
+    fontWeight: '600',
+    paddingVertical: 12,
+    minHeight: 44,
+    textAlign: 'center',
   },
   field: {
     minHeight: 44,

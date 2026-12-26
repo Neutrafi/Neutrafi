@@ -9,10 +9,18 @@ import { readEventLog } from './eventLog'
 
 const SHARE_FILE_NAME = 'neutrafi-phone-log.txt'
 
-/** Resolves `empty` when there is nothing to share yet. */
-export async function shareEventLog(): Promise<'shared' | 'empty'> {
+/** Resolves with the sentence to show when nothing could be shared, else null. */
+export async function shareEventLog(): Promise<string | null> {
+  try {
+    return await share()
+  } catch (error) {
+    return error instanceof Error ? error.message : 'The log could not be shared.'
+  }
+}
+
+async function share(): Promise<string | null> {
   const text = await readEventLog()
-  if (!text) return 'empty'
+  if (!text) return 'The phone log is empty.'
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error('Sharing is not available on this phone.')
   }
@@ -25,5 +33,5 @@ export async function shareEventLog(): Promise<'shared' | 'empty'> {
     UTI: 'public.plain-text',
     dialogTitle: 'Share Neutrafi phone log',
   })
-  return 'shared'
+  return null
 }

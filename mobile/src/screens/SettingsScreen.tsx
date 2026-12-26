@@ -68,12 +68,8 @@ export function SettingsScreen() {
       : 'This desktop is too old to keep phone logs.'
 
   const onShareLog = async () => {
-    try {
-      const result = await shareEventLog()
-      if (result === 'empty') setLogStatus('The phone log is empty.')
-    } catch (error) {
-      setLogStatus(error instanceof Error ? error.message : 'The log could not be shared.')
-    }
+    const problem = await shareEventLog()
+    if (problem) setLogStatus(problem)
   }
 
   const onSendLog = async () => {

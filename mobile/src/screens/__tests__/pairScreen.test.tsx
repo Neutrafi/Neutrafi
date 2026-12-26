@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store'
 
 import { RemoteProtocolError } from '../../protocol/client'
 import { PairingStoppedError } from '../../protocol/codePairing'
+import { shareEventLog } from '../../log/shareLog'
 import type { RemoteSession } from '../../protocol/session'
 import { AppStateProvider } from '../../state/AppState'
 import { PairScreen } from '../PairScreen'
@@ -25,6 +26,10 @@ jest.mock('expo-secure-store', () => {
 jest.mock('../../config', () => ({
   REAL_TRANSPORT_AVAILABLE: true,
   TRANSPORT_MODE: 'pinned',
+}))
+
+jest.mock('../../log/shareLog', () => ({
+  shareEventLog: jest.fn(async () => 'The phone log is empty.'),
 }))
 
 jest.mock('expo-camera', () => ({
@@ -281,6 +286,17 @@ describe('PairScreen pairing with the code', () => {
           node.props.children === 'Choose your desktop above, or scan the QR code it shows.',
       ),
     ).toBe(true)
+    act(() => root.unmount())
+  })
+
+  test('the phone log can be shared by a person who cannot pair', async () => {
+    const { root, snapshot } = mountPair(sessionThatFails(new Error('unused')))
+    await settle()
+    const texts = () => snapshot().map((node) => node.props.children)
+    pressNode(snapshot().find((node) => node.props.children === 'Share phone log')!)
+    await settle()
+    expect(shareEventLog).toHaveBeenCalledTimes(1)
+    expect(texts()).toContain('The phone log is empty.')
     act(() => root.unmount())
   })
 })
