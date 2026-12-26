@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -106,6 +106,18 @@ describe('viewing an output while another plays', () => {
     expect(screen.queryByTestId('viewed-output-notice')).not.toBeInTheDocument()
   })
 
+  it('plays the output on screen with Listen here in the notice', async () => {
+    const user = await viewHdmi()
+    await user.click(
+      within(screen.getByTestId('viewed-output-notice')).getByRole('button', {
+        name: 'Listen here',
+      }),
+    )
+    await waitFor(async () => expect((await outputSounds()).playing).toBe('out-hdmi'))
+    expect(chip()).toHaveTextContent(HDMI)
+    expect(screen.queryByTestId('viewed-output-notice')).not.toBeInTheDocument()
+  })
+
   it('keeps showing and editing an output that is unplugged', async () => {
     const user = userEvent.setup()
     render(<App />)
@@ -123,9 +135,10 @@ describe('viewing an output while another plays', () => {
     })
     await waitFor(() =>
       expect(screen.getByTestId('viewed-output-notice')).toHaveTextContent(
-        'You are editing Main Output. Sound plays on MacBook Pro Speakers.',
+        'You are editing Main Output. Sound plays on MacBook Pro Speakers. Main Output is not connected.',
       ),
     )
+    expect(screen.queryByRole('button', { name: 'Listen here' })).not.toBeInTheDocument()
     await user.click(chip())
     const gone = await row(/^Main Output/)
     expect(gone.parentElement).toHaveTextContent('Not connected')
