@@ -85,7 +85,7 @@ fn profile_label_names_the_source_the_panel_is_using() {
 fn notices_that_do_not_fit_the_window_are_dropped_in_priority_order() {
     // (compact, load error, rate mismatch, systemwide) -> shown notices.
     // A profile load error beats a double correction, which beats a rate
-    // mismatch. Compact keeps one notice; the full layout keeps two.
+    // mismatch. A low window keeps one notice; a high one keeps two.
     let cases = [
         (true, true, true, true, vec![ERROR_TITLE]),
         (true, false, true, true, vec![SYSTEMWIDE_TITLE]),
@@ -208,13 +208,31 @@ fn header_shows_the_brand_and_the_switch_state_in_full_layout() {
 }
 
 #[test]
-fn header_shortens_to_the_switch_name_in_compact_layout() {
+fn the_compact_header_still_says_on_or_off() {
+    for (on, switch) in [(true, "Neutrafi on"), (false, "Neutrafi off")] {
+        let (mut state, _commands) = test_state();
+        Arc::get_mut(&mut state.params)
+            .expect("unique params")
+            .neutrafi_enabled = nice_plug::prelude::BoolParam::new("Neutrafi", on);
+        let snapshot = snapshot_with(|_| {});
+        let texts = panel_texts(&mut state, &snapshot, 600.0, 360.0, true);
+        assert!(texts.iter().any(|text| text == switch), "{texts:?}");
+        assert!(texts.iter().any(|text| text == "Hold to bypass"));
+        assert!(!texts.iter().any(|text| text == "Monitor Correction"));
+    }
+}
+
+#[test]
+fn a_narrow_but_high_window_shows_two_notices() {
     let (mut state, _commands) = test_state();
-    let snapshot = snapshot_with(|_| {});
-    let texts = panel_texts(&mut state, &snapshot, 600.0, 360.0, true);
-    assert!(texts.iter().any(|text| text == "Neutrafi"));
-    assert!(texts.iter().any(|text| text == "Hold to bypass"));
-    assert!(!texts.iter().any(|text| text == "Monitor Correction"));
+    let snapshot = snapshot_with(|snapshot| {
+        snapshot.status.sample_rate_mismatch = true;
+        snapshot.status.systemwide_correction = true;
+    });
+    let texts = panel_texts(&mut state, &snapshot, 640.0, 480.0, true);
+    for title in [SYSTEMWIDE_TITLE, MISMATCH_TITLE] {
+        assert!(texts.iter().any(|text| text == title), "{title}: {texts:?}");
+    }
 }
 
 #[test]

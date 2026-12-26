@@ -43,6 +43,9 @@ pub(super) fn draw_panel(
     draw_panel_contents(&mut content, state, setter, snapshot, &theme, compact);
 }
 
+/// Panel height from which two banners fit above the graph and the controls.
+const TWO_NOTICES_HEIGHT: f32 = 414.0;
+
 pub(super) fn draw_panel_contents(
     ui: &mut egui::Ui,
     state: &mut EditorState,
@@ -68,7 +71,7 @@ pub(super) fn draw_panel_contents(
     let systemwide_active =
         systemwide_active(state, snapshot) && changes_the_sound(state, snapshot);
 
-    // At the minimum size there is only room for one banner. Keep the most
+    // At the minimum height there is only room for one banner. Keep the most
     // important one (error > double correction > other version > other sample
     // rate) and let the footer carry the rest instead of overflowing the panel.
     // A failed user action (profile choice, file load) is always shown; the
@@ -85,7 +88,7 @@ pub(super) fn draw_panel_contents(
     let mut has_mismatch = snapshot.status.sample_rate_mismatch;
     let mut has_error = snapshot.status.state == ProfileRuntimeState::Error;
     let mut has_no_profile = snapshot.status.state == ProfileRuntimeState::NoProfile;
-    let max_notices = if compact { 1 } else { 2 };
+    let max_notices = if height < TWO_NOTICES_HEIGHT { 1 } else { 2 };
     while has_action as usize
         + has_double_warning as usize
         + has_other_version as usize
@@ -360,23 +363,20 @@ pub(super) fn draw_header(
                     setter.set_parameter(&state.params.neutrafi_enabled, !switch_on);
                     setter.end_set_parameter(&state.params.neutrafi_enabled);
                 }
-                if compact {
-                    ui.label(
-                        RichText::new("Neutrafi")
-                            .size(9.0)
-                            .color(theme.text_secondary),
-                    );
+                let (size, color) = if compact {
+                    (9.0, theme.text_secondary)
                 } else {
-                    ui.label(
-                        RichText::new(if switch_on {
-                            "Neutrafi on"
-                        } else {
-                            "Neutrafi off"
-                        })
-                        .size(11.0)
-                        .color(theme.text),
-                    );
-                }
+                    (11.0, theme.text)
+                };
+                ui.label(
+                    RichText::new(if switch_on {
+                        "Neutrafi on"
+                    } else {
+                        "Neutrafi off"
+                    })
+                    .size(size)
+                    .color(color),
+                );
 
                 // The host's own control can end a latched bypass.
                 if state.bypass_hold.latched && !state.params.bypass.value() {
