@@ -37,6 +37,7 @@ export function SurveyStepBody({
   onPairPhone,
   measurementAvailable = true,
   onPhoneTakesChange,
+  onNewFilterOff,
 }: {
   state: SurveyState
   engine: SurveyEngine
@@ -46,6 +47,8 @@ export function SurveyStepBody({
   measurementAvailable?: boolean
   /** Phone calibration takes are recorded but not saved yet. */
   onPhoneTakesChange?: (unsaved: boolean) => void
+  /** Apply saved a filter that measured worse, and it is off. */
+  onNewFilterOff?: (off: boolean) => void
 }) {
   switch (state.stepIndex) {
     case STEP_INDEX.speakers:
@@ -69,7 +72,14 @@ export function SurveyStepBody({
     case STEP_INDEX.listen:
       return <ListenStep state={state} engine={engine} />
     case STEP_INDEX.apply:
-      return <ApplyStep state={state} engine={engine} onRefine={onRefine} />
+      return (
+        <ApplyStep
+          state={state}
+          engine={engine}
+          onRefine={onRefine}
+          onNewFilterOff={onNewFilterOff}
+        />
+      )
     default:
       return (
         <div className="space-y-4">
@@ -103,7 +113,7 @@ function draftNote(state: SurveyState): string {
     : 'Draft saved after every spot.'
 }
 
-export function footerNote(state: SurveyState): string {
+export function footerNote(state: SurveyState, newFilterOff = false): string {
   switch (state.stepIndex) {
     case STEP_INDEX.levels:
       return 'Stay at your main seat.'
@@ -120,6 +130,7 @@ export function footerNote(state: SurveyState): string {
     case STEP_INDEX.listen:
       return 'Play some music you know well. Pause it before you press Apply.'
     case STEP_INDEX.apply:
+      if (newFilterOff) return 'The new filter is off.'
       return state.savedProfile || filterApplied(state)
         ? 'Room correction is on.'
         : draftNote(state)

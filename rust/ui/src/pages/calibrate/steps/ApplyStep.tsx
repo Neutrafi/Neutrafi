@@ -37,12 +37,23 @@ import {
 
 type WorsePick = 'keep' | 'use'
 
-export function ApplyStep({ state, engine, onRefine }: StepProps & { onRefine?: () => void }) {
+export function ApplyStep({
+  state,
+  engine,
+  onRefine,
+  onNewFilterOff,
+}: StepProps & {
+  onRefine?: () => void
+  /** The person, or the recommendation, keeps what played before this filter. */
+  onNewFilterOff?: (off: boolean) => void
+}) {
   const phase = applyPhase(state)
   const { turn } = useMainSwitch()
   const measured = measuredOutput(state.draft)
   /** The profile the measured output used before this survey saved, for "Keep previous filter". */
   const previousActive = useRef<Promise<string | null> | null>(null)
+  /** The output played without a correction before, so there is no filter to keep. */
+  const [noPrevious, setNoPrevious] = useState(false)
   const startedRef = useRef(false)
   /**
    * The worse choice binds to one verification result, so a re-run check gets
@@ -64,6 +75,9 @@ export function ApplyStep({ state, engine, onRefine }: StepProps & { onRefine?: 
     previousActive.current ??= outputSounds()
       .then(({ playing, sounds }) => sounds[measured ?? playing ?? '']?.correction ?? null)
       .catch(() => null)
+    void previousActive.current.then((id) =>
+      setNoPrevious((id ?? FLAT_PROFILE_ID) === FLAT_PROFILE_ID),
+    )
   }, [measured])
 
   // Apply saves, activates and checks on arrival; the footer only retries.
@@ -91,6 +105,14 @@ export function ApplyStep({ state, engine, onRefine }: StepProps & { onRefine?: 
       ? 'use'
       : 'keep'
     : worsePick
+  const newFilterOff = activePick === 'keep'
+  const keepsNothing = noPrevious && refineId === null
+  const keptText = !newFilterOff
+    ? null
+    : keepsNothing
+      ? 'The new filter is saved but off. This output plays without a correction.'
+      : 'Your previous filter is kept.'
+  useEffect(() => onNewFilterOff?.(newFilterOff), [newFilterOff, onNewFilterOff])
 
   /** Turn on the filter `pick` names; rejects when the other one is still on. */
   const switchFilter = async (pick: WorsePick, verification: VerificationResult | null) => {
@@ -150,9 +172,9 @@ export function ApplyStep({ state, engine, onRefine }: StepProps & { onRefine?: 
 
   // The paired phone follows the check, answers the worse choice and moves on.
   const remoteOn = remoteFollows(state)
-  usePublishRemoteView(applyRemoteView(state, phase, activePick, reminderMonths), remoteOn)
+  usePublishRemoteView(applyRemoteView(state, phase, keptText, reminderMonths), remoteOn)
   useRemoteActions((notice) => {
-    if (!applyRemoteView(state, phase, activePick, reminderMonths).actions.includes(notice.action))
+    if (!applyRemoteView(state, phase, keptText, reminderMonths).actions.includes(notice.action))
       return
     if (notice.action === 'keep_previous') chooseWorse('keep')
     else if (notice.action === 'apply') chooseWorse('use')
@@ -166,7 +188,7 @@ export function ApplyStep({ state, engine, onRefine }: StepProps & { onRefine?: 
     return (
       <AllSet
         state={state}
-        keptPrevious={activePick === 'keep'}
+        keptText={keptText}
         onRefine={onRefine}
         reminderMonths={reminderMonths}
         reminderError={reminderError}
@@ -218,7 +240,7 @@ export function ApplyStep({ state, engine, onRefine }: StepProps & { onRefine?: 
         <div className="mt-3 space-y-2" role="radiogroup" aria-label="Which filter to keep">
           <WorseChoice
             checked={worsePick !== 'use'}
-            label="Keep previous filter"
+            label={keepsNothing ? 'Use no correction' : 'Keep previous filter'}
             note="Recommended"
             onSelect={() => chooseWorse('keep')}
           />
@@ -229,7 +251,13 @@ export function ApplyStep({ state, engine, onRefine }: StepProps & { onRefine?: 
           />
           {switchFailure && (
             <p role="alert" className="text-[12px] text-[var(--nf-color-feedback-danger)]">
-              {`The ${switchFailure.pick === 'keep' ? 'new' : 'previous'} filter is still on: ${switchFailure.message}`}
+              {`The ${
+                switchFailure.pick === 'keep'
+                  ? 'new filter is still on'
+                  : keepsNothing
+                    ? 'new filter is still off'
+                    : 'previous filter is still on'
+              }: ${switchFailure.message}`}
             </p>
           )}
         </div>
@@ -260,7 +288,8 @@ function messageOf(error: unknown): string {
 export function applyRemoteView(
   state: SurveyState,
   phase: ApplyPhase,
-  worsePick: WorsePick | null,
+  /** What plays when the new filter is off; null while it is on. */
+  keptText: string | null,
   reminderMonths: ReminderMonths,
 ): RemoteViewSpec {
   const name = state.draft.name || 'Studio room'
@@ -271,10 +300,7 @@ export function applyRemoteView(
       actions: [],
       data: {
         title: 'All set',
-        body:
-          worsePick === 'keep'
-            ? `Your previous filter is kept.${reminder}`
-            : `Room correction is on for ${name}.${reminder}`,
+        body: `${keptText ?? `Room correction is on for ${name}.`}${reminder}`,
       },
     }
   }
@@ -437,14 +463,14 @@ function WorseChoice({
 
 function AllSet({
   state,
-  keptPrevious,
+  keptText,
   onRefine,
   reminderMonths,
   reminderError,
   onReminder,
 }: {
   state: SurveyState
-  keptPrevious: boolean
+  keptText: string | null
   onRefine?: () => void
   reminderMonths: ReminderMonths
   reminderError: string | null
@@ -465,9 +491,7 @@ function AllSet({
           </span>
         </div>
         <p className="mt-1 text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
-          {keptPrevious
-            ? 'Your previous filter is kept.'
-            : `Room correction on · ${targetName(state)} · ${strengthName(state)}`}
+          {keptText ?? `Room correction on · ${targetName(state)} · ${strengthName(state)}`}
         </p>
         {demo && (
           <p

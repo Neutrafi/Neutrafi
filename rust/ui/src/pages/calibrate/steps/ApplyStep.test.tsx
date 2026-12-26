@@ -61,7 +61,11 @@ const savedProfile: SavedRoomProfile = {
   profileId: 'room-new',
 }
 
-function renderStep(patch: Partial<SurveyState> = {}, onRefine?: () => void) {
+function renderStep(
+  patch: Partial<SurveyState> = {},
+  onRefine?: () => void,
+  onNewFilterOff?: (off: boolean) => void,
+) {
   const engine = createMockSurveyEngine({ persist: false })
   const state: SurveyState = {
     ...engine.getState(),
@@ -71,7 +75,12 @@ function renderStep(patch: Partial<SurveyState> = {}, onRefine?: () => void) {
   render(
     <AppearanceProvider>
       <CorrectionProvider enabled onEnabledChange={() => {}}>
-        <ApplyStep state={state} engine={engine} onRefine={onRefine} />
+        <ApplyStep
+          state={state}
+          engine={engine}
+          onRefine={onRefine}
+          onNewFilterOff={onNewFilterOff}
+        />
       </CorrectionProvider>
     </AppearanceProvider>,
   )
@@ -369,8 +378,30 @@ describe('ApplyStep', () => {
   })
 
   it('goes back to the profile without a filter when none came before', async () => {
-    renderStep({ savedProfile, verification: worseVerification })
+    const newFilterOff = vi.fn()
+    const verification = { ...worseVerification, comparedWith: 'uncorrected' as const }
+    renderStep({ savedProfile, verification }, undefined, newFilterOff)
     await waitFor(() => expect(api.profileActivate).toHaveBeenCalledWith('flat', null))
+    expect(screen.getByRole('radio', { name: /Use no correction/ })).toBeChecked()
+    expect(screen.queryByText(/previous filter/)).toBeNull()
+    expect(newFilterOff).toHaveBeenLastCalledWith(true)
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Use new filter' }))
+    expect(newFilterOff).toHaveBeenLastCalledWith(false)
+  })
+
+  it.each([
+    ['room-previous', 'Your previous filter is kept.'],
+    ['flat', 'The new filter is saved but off. This output plays without a correction.'],
+  ])('says on All set what plays after a worse result over %s', async (before, text) => {
+    correctionBefore(before)
+    renderStep({ savedProfile, verification: worseVerification, accepted: true })
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(phoneShows).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: { title: 'All set', body: `${text} Next reminder in 3 months.` },
+      }),
+    )
   })
 
   it('activates the new filter when it is chosen anyway', async () => {

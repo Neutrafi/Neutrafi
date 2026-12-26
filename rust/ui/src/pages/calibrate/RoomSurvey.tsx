@@ -89,6 +89,7 @@ export function RoomSurvey({
 }: RoomSurveyProps) {
   const verifyMode = mode === 'verify'
   const [verifyStep, setVerifyStep] = useState<'setup' | 'check'>('setup')
+  const [newFilterOff, setNewFilterOff] = useState(false)
   const [engine] = useState<SurveyEngine>(() =>
     createSurveyEngine({
       tickMs: 45,
@@ -386,7 +387,7 @@ export function RoomSurvey({
           : verifyCheck.result
             ? 'The result is saved with the room.'
             : (verifyCheck.error ?? 'Nothing is saved during this check.')))
-    : (primary.hint ?? hint ?? footerNote(state))
+    : (primary.hint ?? hint ?? footerNote(state, newFilterOff))
   const phoneTile =
     phoneMic &&
     (verifyMode ? verifyStep === 'check' : state.stepIndex > STEP_INDEX.setup) &&
@@ -547,6 +548,7 @@ export function RoomSurvey({
                 onPairPhone={() => setPhoneOpen(true)}
                 measurementAvailable={measurementAvailable}
                 onPhoneTakesChange={setTakesUnsaved}
+                onNewFilterOff={setNewFilterOff}
               />
             </LiveTrackingProvider>
           )}

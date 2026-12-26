@@ -87,6 +87,7 @@ describe('survey step meta', () => {
     const apply = { ...engine.getState(), stepIndex: STEP_INDEX.apply }
     expect(footerNote(apply)).toBe('Draft saved after every spot.')
     expect(footerNote({ ...apply, accepted: true })).toBe('Room correction is on.')
+    expect(footerNote({ ...apply, accepted: true }, true)).toBe('The new filter is off.')
   })
 
   it('treats the filter as applied once it is verified', () => {
