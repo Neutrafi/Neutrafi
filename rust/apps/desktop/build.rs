@@ -6,6 +6,7 @@ const APP_COMMANDS: &[&str] = &[
     "window_chrome_state",
     "tray_close_notice_seen",
     "tray_close_notice_accept",
+    "tray_shows_icon",
     "snap_picker_set_rect",
     "app_icon",
     "set_settings",

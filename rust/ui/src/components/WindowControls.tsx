@@ -19,9 +19,11 @@ function labelFor(kind: WindowButtonId, maximized: boolean): string {
   return kind === 'minimize' ? 'Minimize' : 'Close'
 }
 
-/** Hover text: Close hides to the tray, it does not quit. */
-function titleFor(kind: WindowButtonId, maximized: boolean): string {
-  if (kind === 'close') return 'Close keeps Neutrafi running in the tray'
+/** Hover text: Close hides to the tray, or quits on a desktop without one. */
+function titleFor(kind: WindowButtonId, maximized: boolean, tray: boolean): string {
+  if (kind === 'close') {
+    return tray ? 'Close keeps Neutrafi running in the tray' : 'Close quits Neutrafi'
+  }
   return labelFor(kind, maximized)
 }
 
@@ -85,6 +87,7 @@ export function WindowControls() {
   const [snapState, setSnapState] = useState<'idle' | 'hover' | 'pressed'>('idle')
   const maximizeRef = useRef<HTMLButtonElement | null>(null)
   const [trayNoticeOpen, setTrayNoticeOpen] = useState(false)
+  const [tray, setTray] = useState(true)
   const chrome = isTauri ? tauriChrome : preview
   const snapActive =
     isTauri &&
@@ -101,6 +104,13 @@ export function WindowControls() {
       if (disposed) off()
       else cleanups.push(off)
     }
+    const readTray = () =>
+      void call<boolean>('tray_shows_icon')
+        .then((shown) => {
+          if (!disposed) setTray(shown)
+        })
+        .catch(() => {})
+    readTray()
     void (async () => {
       try {
         const [initialChrome, initialMaximized, initialFocused] = await Promise.all([
@@ -125,6 +135,8 @@ export function WindowControls() {
         register(
           await windowApi.onFocusChanged(({ payload }) => {
             if (!disposed) setFocused(Boolean(payload))
+            // The tray can start or end after Neutrafi did.
+            if (payload) readTray()
           }),
         )
         register(
@@ -309,7 +321,7 @@ export function WindowControls() {
         .catch(() => {})
       return
     }
-    // Close hides to the tray (tray/popover.rs), which explains it the first time.
+    // Close hides to the tray, which explains it the first time, or quits (tray/popover.rs).
     void windowApi.close()
   }
 
@@ -326,7 +338,7 @@ export function WindowControls() {
             data-window-control={kind}
             data-snap={kind === 'maximize' && snapActive ? snapState : undefined}
             aria-label={label}
-            title={titleFor(kind, maximized)}
+            title={titleFor(kind, maximized, tray)}
             tabIndex={-1}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => act(kind)}

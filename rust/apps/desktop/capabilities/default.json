@@ -16,6 +16,7 @@
     "allow-window-chrome-state",
     "allow-tray-close-notice-seen",
     "allow-tray-close-notice-accept",
+    "allow-tray-shows-icon",
     "allow-snap-picker-set-rect",
     "allow-app-icon",
     "allow-set-settings",

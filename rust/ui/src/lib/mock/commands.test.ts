@@ -16,6 +16,7 @@ const EXEMPT: Record<string, string> = {
   capture_release_handles: 'frees desktop-side recordings; the browser preview keeps none',
   tray_close_notice_seen: 'desktop tray notice; the browser preview has no tray',
   tray_close_notice_accept: 'desktop tray notice; the browser preview has no tray',
+  tray_shows_icon: 'desktop tray; the browser preview has none',
 }
 
 /** Command names in `generate_handler![...]`, last path segment only. */

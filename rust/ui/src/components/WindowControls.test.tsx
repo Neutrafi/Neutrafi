@@ -5,7 +5,7 @@ import { WindowControls } from './WindowControls'
 const state = vi.hoisted(() => ({ isTauri: true }))
 
 const api = vi.hoisted(() => ({
-  call: vi.fn(async () => 0),
+  call: vi.fn(async (command: string): Promise<unknown> => command === 'tray_shows_icon'),
   subscribe: vi.fn(async () => () => {}),
 }))
 
@@ -76,7 +76,8 @@ describe('WindowControls', () => {
     windowApiMock.onFocusChanged.mockReset()
     windowApiMock.onFocusChanged.mockResolvedValue(() => {})
     getCurrentWindow.mockClear()
-    api.call.mockClear()
+    api.call.mockReset()
+    api.call.mockImplementation(async (command) => command === 'tray_shows_icon')
     api.subscribe.mockClear()
     setup('win')
   })
@@ -286,6 +287,25 @@ describe('WindowControls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide to tray' }))
     expect(api.call).toHaveBeenCalledWith('tray_close_notice_accept')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('says that Close quits while the desktop has no tray', async () => {
+    let focusHandler: ((event: { payload: boolean }) => void) | undefined
+    windowApiMock.onFocusChanged.mockImplementation((async (handler: typeof focusHandler) => {
+      focusHandler = handler
+      return () => {}
+    }) as never)
+    api.call.mockResolvedValue(false)
+    setup('linux')
+    await renderControls()
+    const close = await screen.findByRole('button', { name: 'Close' })
+    await waitFor(() => expect(close).toHaveAttribute('title', 'Close quits Neutrafi'))
+
+    api.call.mockResolvedValue(true)
+    act(() => focusHandler?.({ payload: true }))
+    await waitFor(() =>
+      expect(close).toHaveAttribute('title', 'Close keeps Neutrafi running in the tray'),
+    )
   })
 
   it('shows the notice on macOS, where the window has no in-app buttons, as the menu bar', async () => {

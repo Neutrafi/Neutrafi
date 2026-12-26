@@ -1,8 +1,9 @@
 use super::{
-    apply_profile, close_to_tray, device_commands, geometry, open_main, popover_origin, AppHandle,
-    CommandError, Emitter, Instant, Manager, MouseButton, MouseButtonState, PhysicalPosition,
-    PxRect, RunEvent, Tray, TrayIconEvent, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent,
-    MAIN_WINDOW, POPOVER_SHOWN_EVENT, POPOVER_SIZE, POPOVER_WINDOW, REOPEN_GUARD,
+    apply_profile, close_to_tray, device_commands, geometry, open_main, popover_origin,
+    request_quit, shows_icon, AppHandle, CommandError, Emitter, Instant, Manager, MouseButton,
+    MouseButtonState, PhysicalPosition, PxRect, RunEvent, Tray, TrayIconEvent, WebviewUrl,
+    WebviewWindowBuilder, Window, WindowEvent, MAIN_WINDOW, POPOVER_SHOWN_EVENT, POPOVER_SIZE,
+    POPOVER_WINDOW, REOPEN_GUARD,
 };
 #[cfg(target_os = "macos")]
 use super::{nf_panel_convert, nf_panel_show_key, nf_tray_accept_press};
@@ -195,16 +196,18 @@ pub(super) fn hide_popover(app: &AppHandle) {
 // ---------------------------------------------------------------------------
 
 /// The main window's close button hides it to the tray (interface spec, Windows
-/// and Linux main window); the popover hides when it loses focus (HOM-18).
+/// and Linux main window), or quits when no tray shows the icon; the popover
+/// hides when it loses focus (HOM-18).
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     match (window.label(), event) {
         (MAIN_WINDOW, WindowEvent::CloseRequested { api, .. }) => {
-            // Without a tray there is no way back to a hidden window, so the
-            // close button keeps quitting.
-            if app.try_state::<Tray>().is_some() {
-                api.prevent_close();
+            api.prevent_close();
+            // Without a tray icon there is no way back to a hidden window.
+            if shows_icon(app) {
                 close_to_tray(app, window);
+            } else {
+                request_quit(app);
             }
         }
         (POPOVER_WINDOW, WindowEvent::Focused(false)) => hide_popover(app),

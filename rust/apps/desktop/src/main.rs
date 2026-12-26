@@ -485,6 +485,7 @@ fn run_gui(hidden: bool) {
             tray::tray_apply_profile,
             tray::tray_close_notice_seen,
             tray::tray_close_notice_accept,
+            tray::tray_shows_icon,
             eq_library_commands::eq_library_list,
             eq_library_commands::eq_library_save,
             eq_library_commands::eq_library_rename,

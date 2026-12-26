@@ -256,6 +256,8 @@ fn watch_appearance(app: &AppHandle, icon: &TrayIcon<Wry>) {
 
 mod close_notice;
 pub use close_notice::*;
+mod host;
+pub use host::*;
 mod popover;
 pub use popover::*;
 
