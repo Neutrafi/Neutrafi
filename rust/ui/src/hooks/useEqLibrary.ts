@@ -1,44 +1,59 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import * as api from '../lib/api'
 import { upsertEntry } from '../lib/eqLibrary'
 import type { EqLibraryDraft, EqLibraryEntry } from '../types'
 import { messageOf } from '../lib/utils'
 
-/** The EQ tab's saved and imported EQs. Mutations rethrow after showing `error`. */
+/** The top bar and the page name the same EQ, so a change in one is read by the other. */
+const CHANGED_EVENT = 'neutrafi:eq-library-changed'
+
+/** The saved and imported EQs. Mutations rethrow after showing `error`. */
 export function useEqLibrary() {
   const [entries, setEntries] = useState<EqLibraryEntry[]>([])
   const [unreadable, setUnreadable] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const self = useId()
 
   useEffect(() => {
     let cancelled = false
-    api
-      .eqLibraryList()
-      .then((list) => {
-        if (cancelled) return
-        setEntries(list.entries)
-        setUnreadable(list.unreadable)
-        setLoaded(true)
-      })
-      .catch((caught: unknown) => {
-        if (!cancelled) setError(messageOf(caught))
-      })
+    const load = () =>
+      api
+        .eqLibraryList()
+        .then((list) => {
+          if (cancelled) return
+          setEntries(list.entries)
+          setUnreadable(list.unreadable)
+          setLoaded(true)
+        })
+        .catch((caught: unknown) => {
+          if (!cancelled) setError(messageOf(caught))
+        })
+    void load()
+    const onChanged = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== self) void load()
+    }
+    window.addEventListener(CHANGED_EVENT, onChanged)
     return () => {
       cancelled = true
+      window.removeEventListener(CHANGED_EVENT, onChanged)
     }
-  }, [])
+  }, [self])
 
-  const run = useCallback(async <T>(action: () => Promise<T>): Promise<T> => {
-    try {
-      const result = await action()
-      setError(null)
-      return result
-    } catch (caught) {
-      setError(messageOf(caught))
-      throw caught
-    }
-  }, [])
+  const run = useCallback(
+    async <T>(action: () => Promise<T>): Promise<T> => {
+      try {
+        const result = await action()
+        setError(null)
+        window.dispatchEvent(new CustomEvent(CHANGED_EVENT, { detail: self }))
+        return result
+      } catch (caught) {
+        setError(messageOf(caught))
+        throw caught
+      }
+    },
+    [self],
+  )
 
   const save = useCallback(
     (draft: EqLibraryDraft) =>
