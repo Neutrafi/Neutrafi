@@ -230,15 +230,15 @@ function seedApps(platform: Platform, scenario: AppsScenario): AppsState {
   }
 }
 
-/** Browser preview keeps every designed control live. */
+/** What the desktop reports on each system. */
 function mockCapabilities(platform: Platform): AppsCapabilities {
   return {
     perAppVolume: true,
     perAppMute: true,
     listProcesses: true,
-    exclusions: true,
-    exclusionsApplied: true,
-    ducking: true,
+    exclusions: platform === 'mac',
+    exclusionsApplied: platform === 'mac',
+    ducking: platform === 'mac',
     activityMeter: true,
     systemMixer: platform !== 'mac',
     maxLevel: platform === 'mac' ? 200 : platform === 'linux' ? 150 : 100,

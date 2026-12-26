@@ -201,8 +201,8 @@ export function AppsPage() {
           <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.03em]">Apps</h1>
           <p className="mt-1 max-w-[72ch] text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">
             Turn one app down{maxLevel > 100 ? ', up' : ''} or mute it without touching the master.
-            {maxLevel > 100 ? ' A level can lower an app or boost it above 100 percent.' : ''} Apps
-            you exclude play their original sound.
+            {maxLevel > 100 ? ' A level can lower an app or boost it above 100 percent.' : ''}
+            {supportsExclusions(platform) ? ' Apps you exclude play their original sound.' : ''}
           </p>
         </div>
         <div className="nf-segmented nf-segmented-md mt-1" role="group" aria-label="Apps view">
@@ -261,6 +261,11 @@ export function AppsPage() {
       ) : (
         <>
           <section className="nf-card mt-5 p-5" aria-label="Ducking">
+            {duckingUnsupported && (
+              <PlatformNote title="Ducking is not available here" className="mb-4">
+                Neutrafi can lower other apps on macOS 14.4 or newer only.
+              </PlatformNote>
+            )}
             {state ? (
               <DuckingControls
                 state={state}
@@ -385,11 +390,6 @@ export function AppsPage() {
               <PlatformNote tone="warning" title="Per-app control is read-only here">
                 {capability?.detail ??
                   'Neutrafi can list the apps that play sound here, but it cannot change their level or mute them. Your saved levels are kept.'}
-              </PlatformNote>
-            )}
-            {duckingUnsupported && (
-              <PlatformNote title="Auto-ducking is not available">
-                Ducking needs to know how loud each app plays. This computer does not report it.
               </PlatformNote>
             )}
             <p className="nf-meta px-1">{perAppCaptureSummary(platform)}</p>

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppLevel, AppsState } from '@/lib/appsApi'
 import { STEPPED_ASIDE_REASON } from '@/lib/appsAccess'
@@ -118,7 +118,11 @@ describe('AppsPage live reload and system mixer rows', () => {
     expect(screen.getByRole('slider', { name: 'Slack level' })).toHaveValue('40')
     expect(screen.getByRole('button', { name: 'Mute Slack' })).toBeDisabled()
     expect(screen.getByRole('slider', { name: 'Chrome level' })).not.toBeDisabled()
-    expect(screen.getByText(/needs to know how loud each app plays/)).toBeInTheDocument()
+    // Ducking exists on macOS only: the saved choice must not look switched on.
+    const ducking = screen.getByRole('region', { name: 'Ducking' })
+    expect(ducking).toHaveTextContent('Neutrafi can lower other apps on macOS 14.4 or newer only.')
+    expect(within(ducking).getByRole('switch', { name: 'Duck other apps' })).not.toBeChecked()
+    expect(screen.queryByText(/Apps you exclude/)).not.toBeInTheDocument()
   })
 
   it('shows only the error and Retry while the apps cannot be read', async () => {

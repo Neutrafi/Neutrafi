@@ -16,6 +16,8 @@ export function DuckingControls({
   onDuckLevelChange: (level: number) => Promise<void>
 }) {
   const { level, drag } = useLevelDrag(state.duckLevel, onDuckLevelChange)
+  // The saved choice stays, but nothing is ducked where the system cannot do it.
+  const on = state.duckingEnabled && state.capabilities?.ducking !== false
   return (
     <div>
       <div className="flex items-start justify-between gap-3">
@@ -29,7 +31,7 @@ export function DuckingControls({
         </div>
         <Switch
           id="duck-other-apps"
-          checked={state.duckingEnabled}
+          checked={on}
           disabled={disabled}
           onCheckedChange={onDuckingChange}
           aria-label="Duck other apps"
@@ -51,7 +53,7 @@ export function DuckingControls({
             max={100}
             step={1}
             value={level}
-            disabled={disabled || !state.duckingEnabled}
+            disabled={disabled || !on}
             aria-label="Duck level"
             aria-valuetext={`${level} percent of their own saved level`}
             style={{ '--range-progress': `${level}%` } as CSSProperties}

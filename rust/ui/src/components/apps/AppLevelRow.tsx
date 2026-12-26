@@ -224,7 +224,7 @@ export function AppLevelRow({
               }}
             >
               <ShieldOff className="h-4 w-4" aria-hidden="true" />
-              {supportsExclusions ? 'Open exclusions' : 'Why exclusions differ'}
+              {supportsExclusions ? 'Open exclusions' : "Why can't I exclude this app?"}
             </button>
             <button
               type="button"
