@@ -187,7 +187,7 @@ export function surveyRemoteView(
         actions: ['confirm_setup'],
         data: {
           title: 'Confirm your setup',
-          body: 'Found automatically.',
+          body: 'Check what this measurement uses.',
           rows: [
             {
               label: 'Microphone',
@@ -258,7 +258,7 @@ export function surveyRemoteView(
                   ? { prompt: 'The test could not run', body: state.error }
                   : {
                       prompt: state.levelAccepted ? 'No level check' : 'Not checked yet',
-                      body: 'Set your speakers to your usual volume and sit at your main seat. Then test the level.',
+                      body: 'Set your speakers to your usual volume and sit at your main seat. Pause your music, then test the level.',
                     }),
             ...(state.levelLive !== null
               ? { meter: { levelDb: state.levelLive, tone: 'warn' } }
@@ -396,7 +396,7 @@ export function surveyRemoteView(
           selected: draft.correction.strength,
           ...(range === 'phoneBass'
             ? {
-                rangeNote: `Corrects ${rangeText(micRange)}: the bass, where a phone mic is reliable.`,
+                rangeNote: `Corrects ${rangeText(micRange)}: the bass, where a mic without a calibration file is reliable.`,
               }
             : {}),
         },

@@ -384,7 +384,7 @@ describe('surveyRemoteView', () => {
       draft: { ...base.draft, setup: { ...base.draft.setup, micSource: 'phone' as const } },
     }
     expect(surveyRemoteView(phone, null, null)?.data.rangeNote).toBe(
-      'Corrects 20 Hz–350 Hz: the bass, where a phone mic is reliable.',
+      'Corrects 20 Hz–350 Hz: the bass, where a mic without a calibration file is reliable.',
     )
     expect(surveyRemoteView(base, null, null)?.data.rangeNote).toBeUndefined()
   })

@@ -105,7 +105,7 @@ function ActionButtons({
   if (offers('keep_previous')) {
     buttons.push({
       key: 'keep_previous',
-      label: 'Keep previous filter',
+      label: 'Keep what played before',
       variant: 'primary',
       run: () => onAction(keepPrevious(ref)),
     })

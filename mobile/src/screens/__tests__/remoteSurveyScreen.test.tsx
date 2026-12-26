@@ -577,7 +577,7 @@ describe('remote survey screens', () => {
     expect(['measuring', 'saving', 'activating', 'verifying'].map(ticks)).toEqual([0, 1, 2, 3])
   })
 
-  test('apply with status worse offers Keep previous filter and Use new filter', () => {
+  test('apply with status worse offers Keep what played before and Use new filter', () => {
     const screen = renderView(
       viewOf(
         'apply',
@@ -590,10 +590,10 @@ describe('remote survey screens', () => {
       ),
     )
     expect(screen.texts).toContain('Fail')
-    expect(screen.labels).toContain('Keep previous filter')
+    expect(screen.labels).toContain('Keep what played before')
     expect(screen.labels).toContain('Use new filter')
     expect(screen.labels).not.toContain('Apply')
-    screen.press('Keep previous filter')
+    screen.press('Keep what played before')
     expect(screen.sent).toEqual([{ surveyId: 'srv_1', revision: 4, action: 'keep_previous' }])
   })
 
