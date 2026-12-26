@@ -120,18 +120,6 @@ impl TargetSettings {
         }
     }
 
-    /// Target magnitude response at one frequency, in dB.
-    ///
-    /// Returns 0 dB when no target applies. This is a pure function and is
-    /// called by the profile worker when it fills the editor snapshot, never
-    /// from `process()`.
-    #[allow(dead_code)] // used by tests; the worker evaluates the resolved TargetRef directly
-    pub fn response_db(&self, profile_target: Option<&TargetRef>, frequency_hz: f64) -> f64 {
-        self.resolved(profile_target)
-            .map(|target| target.response_db(frequency_hz))
-            .unwrap_or(0.0)
-    }
-
     /// Stable label for the status/snapshot text.
     pub fn label(&self) -> &'static str {
         self.mode.label()
@@ -142,12 +130,19 @@ impl TargetSettings {
 mod tests {
     use super::*;
 
+    /// What `settings` play at one frequency without a profile, in dB.
+    fn response_db(settings: &TargetSettings, frequency_hz: f64) -> f64 {
+        settings
+            .resolved(None)
+            .map_or(0.0, |target| target.response_db(frequency_hz))
+    }
+
     #[test]
     fn default_is_the_profile_target_for_old_sessions() {
         let settings = TargetSettings::default();
         assert_eq!(settings.mode, TargetMode::Profile);
         assert!(settings.resolved(None).is_none());
-        assert_eq!(settings.response_db(None, 20.0), 0.0);
+        assert_eq!(response_db(&settings, 20.0), 0.0);
     }
 
     #[test]
@@ -164,10 +159,10 @@ mod tests {
             mode: TargetMode::Preference,
             ..TargetSettings::default()
         };
-        let bass = settings.response_db(None, 20.0);
-        assert!(bass > 2.0 && bass < default.response_db(None, 20.0));
+        let bass = response_db(&settings, 20.0);
+        assert!(bass > 2.0 && bass < response_db(&default, 20.0));
         // The 1 kHz anchor is always 0 dB.
-        assert!(settings.response_db(None, 1_000.0).abs() < 0.001);
+        assert!(response_db(&settings, 1_000.0).abs() < 0.001);
     }
 
     #[test]
@@ -177,7 +172,7 @@ mod tests {
             ..TargetSettings::default()
         };
         for frequency in [20.0, 105.0, 1_000.0, 10_000.0, 20_000.0] {
-            assert!(settings.response_db(None, frequency).abs() < 0.001);
+            assert!(response_db(&settings, frequency).abs() < 0.001);
         }
     }
 
@@ -193,10 +188,7 @@ mod tests {
             treble_db: 6.0,
             ..TargetSettings::default()
         };
-        assert!(
-            lifted_treble.response_db(None, 10_000.0)
-                > flat_treble.response_db(None, 10_000.0) + 1.0
-        );
+        assert!(response_db(&lifted_treble, 10_000.0) > response_db(&flat_treble, 10_000.0) + 1.0);
     }
 
     #[test]
@@ -208,7 +200,7 @@ mod tests {
             treble_db: 0.0,
         };
         for frequency in [20.0, 105.0, 1_000.0, 3_000.0, 10_000.0, 20_000.0] {
-            let played = zero.response_db(None, frequency);
+            let played = response_db(&zero, frequency);
             assert!(played.abs() < 0.001, "{frequency} Hz plays {played} dB");
         }
     }

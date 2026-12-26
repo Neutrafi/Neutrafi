@@ -3,13 +3,7 @@
 
 use super::*;
 
-/// Load the profile pointed at by `active.json`.
-#[allow(dead_code)] // convenience path used by tests and embedders
-pub fn load_active_profile(profiles_dir: &Path) -> Result<LoadedProfile, ProfileLoadError> {
-    load_active_profile_with_target(profiles_dir, &TargetSettings::default())
-}
-
-/// Load the active profile with an explicit target override.
+/// Load the profile pointed at by `active.json`, with the target selected here.
 pub fn load_active_profile_with_target(
     profiles_dir: &Path,
     target: &TargetSettings,
@@ -22,16 +16,7 @@ pub fn load_active_profile_with_target(
     Ok(loaded)
 }
 
-/// Load one specific profile id from the store.
-#[allow(dead_code)] // convenience path used by tests and embedders
-pub fn load_profile_by_id(
-    profiles_dir: &Path,
-    id: &str,
-) -> Result<LoadedProfile, ProfileLoadError> {
-    load_profile_by_id_with_target(profiles_dir, id, &TargetSettings::default())
-}
-
-/// Load one specific profile id with an explicit target override.
+/// Load one specific profile id, with the target selected here.
 pub fn load_profile_by_id_with_target(
     profiles_dir: &Path,
     id: &str,

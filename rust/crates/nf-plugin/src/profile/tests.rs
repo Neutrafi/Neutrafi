@@ -140,6 +140,31 @@ fn representative_graphic_profile(id: &str) -> Profile {
     selected
 }
 
+fn load_active_profile(dir: &Path) -> Result<LoadedProfile, ProfileLoadError> {
+    load_active_profile_with_target(dir, &TargetSettings::default())
+}
+
+fn load_profile_by_id(dir: &Path, id: &str) -> Result<LoadedProfile, ProfileLoadError> {
+    load_profile_by_id_with_target(dir, id, &TargetSettings::default())
+}
+
+impl ProfileRuntime {
+    /// Refresh with the target of the profile.
+    fn refresh(
+        &mut self,
+        sample_rate: u32,
+        stored_json: &str,
+        profiles_dir: Option<&Path>,
+    ) -> Option<BankSet> {
+        self.refresh_with_target(
+            sample_rate,
+            stored_json,
+            profiles_dir,
+            TargetSettings::default(),
+        )
+    }
+}
+
 fn valid_selection_json() -> String {
     serde_json::to_string(&ProfileSelection {
         mode: ProfileMode::Fixed,

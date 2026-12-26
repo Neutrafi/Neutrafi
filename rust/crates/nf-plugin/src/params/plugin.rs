@@ -286,9 +286,8 @@ impl PluginParams {
 
     /// Validate and replace the persisted profile selection.
     ///
-    /// This is the entry point a future editor will call. The audio thread is
-    /// unaffected; the caller sends the new selection to the profile worker.
-    #[allow(dead_code)] // Reserved for the plugin editor; exercised by unit tests.
+    /// The editor calls this. The audio thread is unaffected; the caller sends
+    /// the new selection to the profile worker.
     pub fn set_profile_selection(
         &self,
         selection: &ProfileSelection,

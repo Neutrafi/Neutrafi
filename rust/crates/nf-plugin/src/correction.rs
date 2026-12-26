@@ -13,7 +13,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::processor::EqBank;
 use nf_eq::GlobalEq;
 
 /// `kind` marker for the versioned correction document.
@@ -94,20 +93,10 @@ pub fn parse_correction_json(json: &str) -> Result<GlobalEq, CorrectionError> {
     }
 }
 
-/// Parse and compile a correction for a sample rate.
-///
-/// Kept as a convenience for tests and embedders; the profile worker parses
-/// and compiles in two steps so it can also build the graph's correction-only
-/// bank.
-#[allow(dead_code)]
-pub fn compile_correction_json(sample_rate: u32, json: &str) -> Result<EqBank, CorrectionError> {
-    let settings = parse_correction_json(json)?;
-    Ok(EqBank::from_settings(sample_rate, &settings)?)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::processor::EqBank;
     use crate::test_support::*;
     use nf_test_support::env_cases;
     use proptest::prelude::*;
@@ -119,7 +108,7 @@ mod tests {
         assert!(eq.is_flat());
         assert!(eq.validate().is_ok());
 
-        let bank = compile_correction_json(48_000, &json).expect("default compiles");
+        let bank = EqBank::from_settings(48_000, &eq).expect("default compiles");
         assert!(bank.is_flat());
         assert_eq!(bank.stage_count(), 0);
     }

@@ -108,28 +108,12 @@ impl ProfileRuntime {
         snapshot
     }
 
-    /// Refresh the loaded bank with the default target (the pre-editor call).
+    /// Refresh the loaded bank with the target selected here.
     ///
-    /// Returns `Some(banks)` when the new configuration is valid, and `None`
-    /// when it is not. On failure the caller must keep publishing the previous
-    /// banks; this function never returns a "flat" set on error, so a missing
-    /// or corrupt profile cannot silently change the sound.
-    #[allow(dead_code)] // tests and embedders; the worker uses refresh_with_target
-    pub fn refresh(
-        &mut self,
-        sample_rate: u32,
-        fallback_correction_json: &str,
-        profiles_dir: Option<&Path>,
-    ) -> Option<BankSet> {
-        self.refresh_with_target(
-            sample_rate,
-            fallback_correction_json,
-            profiles_dir,
-            TargetSettings::default(),
-        )
-    }
-
-    /// Refresh with an explicit target override.
+    /// Returns `Some(banks)` when there is a new correction to play, and `None`
+    /// when the one that plays stays. After a failed load the caller must keep
+    /// publishing the previous banks; this function never returns a "flat" set
+    /// on error, so a missing or corrupt profile cannot silently change the sound.
     pub fn refresh_with_target(
         &mut self,
         sample_rate: u32,
