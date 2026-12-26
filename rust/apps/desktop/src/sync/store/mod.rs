@@ -192,6 +192,14 @@ impl LocalStore for FileStore {
         check(document)
     }
 
+    fn same(&mut self, ours: &Document, theirs: &Document) -> bool {
+        let content = |document: &Document| match document.doc.kind() {
+            Kind::Eq => eqs::without_time(document),
+            _ => check(document),
+        };
+        content(ours).is_ok_and(|ours| content(theirs) == Ok(ours))
+    }
+
     fn renamed(
         &mut self,
         document: &Document,

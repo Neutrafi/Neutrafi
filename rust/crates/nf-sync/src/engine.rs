@@ -42,6 +42,13 @@ pub trait LocalStore {
     /// store it. Writes nothing.
     fn check(&mut self, document: &Document) -> Result<Document, Refused>;
 
+    /// Whether the document of this computer says the same as `theirs`, which is
+    /// checked. Another version of the app may write the same content in another
+    /// way. A store whose files hold the time of the last change leaves it out.
+    fn same(&mut self, ours: &Document, theirs: &Document) -> bool {
+        self.check(ours).is_ok_and(|ours| ours == *theirs)
+    }
+
     /// The same content with another id and name, also inside the parts. Writes
     /// nothing.
     fn renamed(
