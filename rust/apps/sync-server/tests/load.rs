@@ -15,19 +15,16 @@ const TIME: Duration = Duration::from_secs(20);
 /// document in turns, with `pause` between two requests.
 async fn work(computer: Computer, pause: Duration, until: Instant) -> Vec<Duration> {
     let mut times = Vec::new();
-    let mut version = 1;
     while Instant::now() < until {
         let started = Instant::now();
         let answer = if times.len() % 2 == 0 {
             computer.send(Method::GET, "/v1/docs").await
         } else {
-            version += 1;
+            // Forty documents in turns.
+            let write = times.len() as u32 / 2;
+            let version = u64::from(write / 40) + 1;
             computer
-                .write(
-                    &doc(version % 40),
-                    u64::from(version / 40) + 1,
-                    vec![7; 20_000],
-                )
+                .write(&doc(write % 40), version, vec![7; 20_000])
                 .await
         };
         assert!(answer.status().is_success(), "{}", answer.status());
