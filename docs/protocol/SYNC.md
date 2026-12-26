@@ -106,7 +106,9 @@ The payload is UTF-8 JSON:
 * `seen` says which writes this content takes into account: for each writer the
   number of its newest one, this write included. A writer is what a client
   remembers for one `key_id` (section 7); it has 8 random bytes as a name, in
-  hex, and numbers its writes with a counter that never goes back. A content
+  hex, and gives each write a higher number than the one before. The gap MUST be
+  random, up to 2^32: a computer that was set up from a copy of another one has
+  the same writer, and must not give the same number to another content. A content
   *covers* another one if none of its numbers is lower and none is missing. A
   payload in an account MUST have it; one in a backup file has none.
 * A reader that meets a higher `format`, an unknown `kind`, an unknown `settings`
@@ -338,8 +340,9 @@ this client remembers, or a higher one, and be made without knowing ours.
 
 A write covers everything it replaces: its `seen` is the higher number of both
 sides for each writer, plus its own. The client saves the number and the hash
-before it sends a write. If the answer is lost and the account then covers that
-number, the write arrived and is not a change of another computer.
+before it sends a write. If the answer is lost and the account then has exactly
+that number and covers the rest, the write arrived and is not a change of another
+computer.
 
 | Here | There | Result |
 |---|---|---|

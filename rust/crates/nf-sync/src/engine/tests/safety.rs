@@ -330,6 +330,32 @@ fn an_old_copy_of_the_state_does_not_hide_a_change() {
     assert!(texts.contains(&"twin 2".to_owned()), "{texts:?}");
 }
 
+/// The upload of the Mac did not arrive, and the one of its copy did. The Mac
+/// must not take that one for its own.
+#[test]
+fn an_upload_of_a_copied_computer_is_not_taken_for_our_own() {
+    for pc_goes_on in [false, true] {
+        let ([mut mac, mut pc], cloud) = in_sync();
+        let mut twin = Computer::new("Mac", &mac.seed, &cloud);
+        twin.files.files.clone_from(&mac.files.files);
+        twin.files.state.clone_from(&mac.files.state);
+        let old_list = cloud.borrow().account.clone();
+        twin.save(&eq("a"), "Name a", "twin");
+        twin.sync();
+        if pc_goes_on {
+            pc.sync();
+            pc.save(&eq("a"), "Name a", "pc");
+            pc.sync();
+        }
+        mac.save(&eq("a"), "Name a", "mac");
+        mac.line.old_list = Some(old_list);
+        mac.sync();
+        assert_same(&mut [&mut mac, &mut twin, &mut pc], &cloud);
+        let texts: Vec<String> = pc.texts().into_values().map(|(_, text)| text).collect();
+        assert!(texts.contains(&"mac".to_owned()), "{texts:?}");
+    }
+}
+
 /// As after a backup of the whole computer was restored.
 #[test]
 fn a_computer_that_went_back_in_time_can_still_change_something() {
