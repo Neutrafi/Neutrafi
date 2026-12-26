@@ -17,7 +17,7 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/lib/mock/**', 'src/lib/transport.ts', '**/*.test.{ts,tsx}'],
+    ignores: ['src/lib/mock/**', 'src/lib/transport.ts', 'src/test/**', '**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',

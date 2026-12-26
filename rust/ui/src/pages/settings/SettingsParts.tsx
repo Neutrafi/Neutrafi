@@ -47,27 +47,34 @@ export function SettingsCard({
   )
 }
 
-/** One label/value line with an optional trailing action. */
+/** One label/value line with an optional leading icon and trailing action. */
 export function Row({
   label,
+  icon,
   children,
   action,
 }: {
-  label: string
+  label: ReactNode
+  icon?: ReactNode
   children?: ReactNode
   action?: ReactNode
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--nf-color-border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0">
-      <div className="min-w-0 flex-1 basis-60">
-        <p className="text-[13px] font-medium">{label}</p>
-        {Boolean(children) && (
-          <div className="text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
-            {children}
-          </div>
-        )}
+      <div className="flex min-w-0 flex-1 basis-60 items-start gap-3">
+        {icon}
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-[13px] font-medium">{label}</p>
+          {Boolean(children) && (
+            <div className="break-words text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
+              {children}
+            </div>
+          )}
+        </div>
       </div>
-      {Boolean(action) && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+      {Boolean(action) && (
+        <div className="flex max-w-full flex-wrap items-center gap-2">{action}</div>
+      )}
     </div>
   )
 }

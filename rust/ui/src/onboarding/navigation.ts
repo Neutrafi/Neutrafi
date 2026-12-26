@@ -10,6 +10,7 @@ import type { SavedRoomProfile } from '@/lib/survey'
 export type SettingsSectionId =
   | 'appearance'
   | 'general'
+  | 'sync'
   | 'shortcuts'
   | 'hud'
   | 'remote'

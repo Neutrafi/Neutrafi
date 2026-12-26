@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { isTauri } from '@/lib/api'
+import type { Holding } from '@/lib/syncApi'
 import { readPref, writePref } from '@/lib/uiPrefs'
 
 /**
@@ -19,6 +20,8 @@ export interface OnboardingState {
   permissionsSeen: boolean
   /** Allow was pressed in the Volume keys step. macOS then restarts the app, and setup goes on there. */
   volumeKeysAsked: boolean
+  /** What sync or a backup file brought to this computer during setup. */
+  brought: Holding | null
 }
 
 const KEY = 'neutrafi.onboarding.v1'
@@ -28,6 +31,7 @@ const INITIAL: OnboardingState = {
   checklistDismissed: false,
   permissionsSeen: false,
   volumeKeysAsked: false,
+  brought: null,
 }
 
 let state: OnboardingState = { ...INITIAL, ...readPref<Partial<OnboardingState>>(KEY, {}) }
@@ -70,6 +74,11 @@ export function updateOnboarding(patch: Partial<OnboardingState>): void {
 export function openWizard(): void {
   wizardOpen = true
   publish()
+}
+
+/** Setup does not ask again for what came along. After setup nobody needs to know. */
+export function soundCameAlong(brought: Holding): void {
+  if (wizardOpen) updateOnboarding({ brought })
 }
 
 /** Close the wizard. Finishing and skipping both count as "seen once". */
