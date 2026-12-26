@@ -261,8 +261,14 @@ export interface BackupPreview {
   otherSystem: boolean
 }
 
+/** One sentence in `missing` for each damaged file that is not in the backup. */
+export interface SavedBackup {
+  path: string
+  missing: string[]
+}
+
 /** Opens a save dialog. Null when the person cancelled it. */
-export const backupSave = () => call<string | null>('backup_save')
+export const backupSave = () => call<SavedBackup | null>('backup_save')
 /**
  * Opens a file dialog, or reads `path` from a dropped file. Null when the person
  * cancelled it. Error codes: `backup.not_a_backup`, `backup.newer`, `backup.damaged`.
@@ -274,9 +280,12 @@ export const backupOpen = (path?: string) => call<BackupPreview | null>('backup_
  */
 export const backupOpenDropped = (fileName: string, data: Uint8Array) =>
   call<BackupPreview>('backup_open_dropped', { fileName, data })
+/** What came in, and one sentence for each thing that stayed out. */
+export type Restored = Holding & { problems: string[] }
+
 /**
  * Restores the file opened last. Nothing here is replaced or renamed. The app
  * saves a backup of this computer first.
  */
 export const backupRestore = (yourSound: boolean, appSettings: boolean) =>
-  call<Holding>('backup_restore', { yourSound, appSettings })
+  call<Restored>('backup_restore', { yourSound, appSettings })

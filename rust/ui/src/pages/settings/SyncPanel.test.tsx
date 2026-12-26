@@ -37,6 +37,15 @@ describe('Settings › Sync, off', () => {
     await user.click(await button('Back up…'))
     await waitFor(() => expect(screen.queryByText(/^Saved to/)).not.toBeInTheDocument())
   })
+
+  it('names the files that are not in the backup', async () => {
+    const { user, commands } = await openSyncSettings('off')
+    const missing = ['The file of “desk” is damaged, so the backup does not have it.']
+    commands.answer('backup_save', { path: '/home/a.neutrafi-backup', missing })
+    await user.click(await button('Back up…'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('“desk” is damaged')
+    expect(screen.getByText('Saved to /home/a.neutrafi-backup')).toBeInTheDocument()
+  })
 })
 
 describe('Settings › Sync, on', () => {
@@ -186,6 +195,16 @@ describe('deleting the account', () => {
     await user.click(red)
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       how === 'cancelled' ? 'the account was not deleted' : 'The disk is full.',
+    )
+    expect(commands.calls('sync_delete_account')).toEqual([])
+  })
+
+  it('deletes nothing when the backup misses a file', async () => {
+    const { user, commands, dialog, red } = await open()
+    commands.answer('backup_save', { path: '/a', missing: ['The file of “desk” is damaged.'] })
+    await user.click(red)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The file of “desk” is damaged. The account was not deleted.',
     )
     expect(commands.calls('sync_delete_account')).toEqual([])
   })

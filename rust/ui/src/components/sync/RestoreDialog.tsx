@@ -15,8 +15,8 @@ import {
   backupRestore,
   syncOutputOffers,
   type BackupPreview,
-  type Holding,
   type OutputOffer,
+  type Restored,
 } from '@/lib/syncApi'
 import { soundCameAlong } from '@/onboarding/onboardingStore'
 import { Name, Problem, Text, useAction, WaitButton } from './SyncParts'
@@ -55,7 +55,7 @@ export function RestoreProblemDialog({ problem }: { problem: string }) {
 export function RestoreDialog({ preview }: { preview: BackupPreview }) {
   const [sound, setSound] = useState(true)
   const [settings, setSettings] = useState(preview.appSettings)
-  const [result, setResult] = useState<{ restored: Holding; offers: OutputOffer[] } | null>(null)
+  const [result, setResult] = useState<{ restored: Restored; offers: OutputOffer[] } | null>(null)
   const restore = useAction(backupProblem)
   const id = useId()
   const go = () =>
@@ -160,16 +160,19 @@ function RestoredDialog({
   offers,
   settings,
 }: {
-  restored: Holding
+  restored: Restored
   offers: OutputOffer[]
   settings: boolean
 }) {
+  const { problems } = restored
   const sound = isEmpty(restored)
-    ? 'The sound in the file was here already.'
-    : `${listNames(holdingLines(restored))} came in.`
+    ? problems.length > 0
+      ? 'No new sound came in.'
+      : 'The sound in the file was here already.'
+    : `${listNames(holdingLines(restored).filter((line) => !line.startsWith('0 ')))} came in.`
   return (
     <AccessibleDialog
-      title="Restored"
+      title={problems.length > 0 ? 'Restored, but not everything' : 'Restored'}
       description={settings ? `${sound} The app settings came in.` : sound}
       onClose={closeSyncDialog}
       closeOnOutsideClick={false}
@@ -197,6 +200,7 @@ function RestoredDialog({
           ? 'The file also has the sound of your outputs. Choose where to use it.'
           : 'Choose a profile in the menu at the top. Your EQs are in EQ.'}
       </Text>
+      <Problem>{problems.join(' ')}</Problem>
     </AccessibleDialog>
   )
 }

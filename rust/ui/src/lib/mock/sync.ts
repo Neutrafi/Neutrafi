@@ -270,7 +270,7 @@ export const syncCommands: Record<string, (args: Record<string, unknown>) => unk
     emitMockProfiles()
   },
 
-  backup_save: () => `~/Documents/${BACKUP_NAME}`,
+  backup_save: () => ({ path: `~/Documents/${BACKUP_NAME}`, missing: [] }),
   backup_open: () => preview(BACKUP_NAME),
   backup_open_dropped: (args) => {
     const [first, second] = args.data as Uint8Array
@@ -281,10 +281,10 @@ export const syncCommands: Record<string, (args: Record<string, unknown>) => unk
   },
   backup_restore: (args) => {
     const restored = args.yourSound === true ? preview('').sound : null
-    if (!restored) return { profiles: 0, eqs: 0, microphones: 0 }
+    if (!restored) return { profiles: 0, eqs: 0, microphones: 0, problems: [] }
     addProfile('Living room')
     const { profiles, eqs, microphones } = restored
     patchMockSync({ here: add(current().here, restored) })
-    return { profiles, eqs, microphones }
+    return { profiles, eqs, microphones, problems: [] }
   },
 }
