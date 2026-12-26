@@ -35,6 +35,11 @@ export type AfterTestCase =
   | 'loud'
   | 'good'
 
+/** Whether a person may go on with this result: every sweep is judged by itself anyway. */
+export function canKeepGoing(id: AfterTestCase): boolean {
+  return id === 'noisy' || id === 'quietFixed' || id === 'quietInterface'
+}
+
 /** Test sound and sweep level before anything clipped. */
 const TEST_LEVEL_DBFS = -20
 /** How far one clipped check lowers the test level. */
@@ -70,7 +75,7 @@ export function levelPrompts(kind: MicGainKind): ReadonlyArray<LevelPromptId> {
  * The after-test card for a reading. Clipping wins over everything (the mic
  * itself is overloaded), then a mic that changes the sound, then a level too quiet to measure, then a noisy room,
  * then a comfortable-but-loud seat. Only a plain good result counts as
- * accepted; the noisy card is accepted when the user keeps going.
+ * accepted; the quiet and noisy cards are accepted when the user keeps going.
  */
 export function afterTest(
   reading: LevelReading,
@@ -101,8 +106,10 @@ export const AFTER_TEST_BODY: Record<AfterTestCase, string> = {
   clipLowered: 'The mic was overloaded, so the test now plays quieter.',
   clipFixed:
     'The mic was overloaded. Move it a little further from the speaker or turn the speakers down.',
-  quietInterface: 'The test was too quiet to measure the bass.',
-  quietFixed: 'The test was too quiet to measure the bass.',
+  quietInterface:
+    'The mic hears too little to measure the bass. If more gain does not help, check in Setup that the right microphone is chosen, or keep going. A sweep that is too quiet is refused.',
+  quietFixed:
+    'The mic hears too little to measure the bass. If louder speakers do not help, check in Setup that the right microphone is chosen, or keep going. A sweep that is too quiet is refused.',
   noisy:
     'Something is noisy (fan, AC, traffic?). Quiet it, or keep going. A sweep the noise spoils is refused.',
   processed:

@@ -22,6 +22,7 @@ import {
   AFTER_TEST_BODY,
   afterTest,
   afterTestTitle,
+  canKeepGoing,
   levelPrompts,
   micGainKind,
   micSensitivityDb,
@@ -183,7 +184,10 @@ export function LevelStep({ state, engine }: StepProps) {
   useRemoteActions((notice) => {
     if (notice.action === 'retry') void startTest()
   }, remoteFollows(state))
-  /** Moves on with a noisy room or without a test, like Continue on the phone. */
+  /**
+   * Moves on with a noisy or quiet test or without one, like Continue on the phone.
+   * A check of a saved room has no next survey step; its own Continue is not held back.
+   */
   const goOn = () => {
     engine.setLevelState('good')
     engine.next()
@@ -244,7 +248,7 @@ export function LevelStep({ state, engine }: StepProps) {
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Test again
                 </Button>
-                {result.id === 'noisy' && (
+                {canKeepGoing(result.id) && !state.verify && (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -324,13 +328,8 @@ export function LevelStep({ state, engine }: StepProps) {
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Test again
                   </Button>
-                  {phoneMic && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={goOn}
-                      data-testid="level-skip-phone"
-                    >
+                  {!state.verify && (
+                    <Button variant="secondary" size="sm" onClick={goOn} data-testid="level-skip">
                       Continue without a level check
                     </Button>
                   )}

@@ -91,7 +91,9 @@ test('resumes a measurement with restored recordings', async ({ page }) => {
   await expect(page.getByTestId('measure-status')).toContainText('Go to spot 2')
 })
 
-test('a too-quiet level check explains the fix and blocks the measurement', async ({ page }) => {
+test('a too-quiet level check explains the fix and goes on only through Keep going', async ({
+  page,
+}) => {
   await startSurvey(page)
   await continueTo(page, 'Find your speakers')
   await continueTo(page, 'Set your levels')
@@ -101,6 +103,8 @@ test('a too-quiet level check explains the fix and blocks the measurement', asyn
   await expect(page.getByTestId('level-result')).toHaveAttribute('data-case', 'quietFixed')
   await expect(page.getByTestId('level-result')).toContainText('Turn the speakers up a little')
   await expect(page.getByTestId('survey-primary')).toBeDisabled()
+  await page.getByTestId('level-keep-going').click()
+  await expect(page.getByRole('heading', { name: 'Where do you listen?' })).toBeVisible()
 })
 
 test('cancelling a sweep reports it honestly and allows a retry', async ({ page }) => {

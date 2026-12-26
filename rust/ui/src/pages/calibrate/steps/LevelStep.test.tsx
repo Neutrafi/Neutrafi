@@ -83,6 +83,7 @@ function harness({
   importedMic = null,
   result = reading({ state: 'good' }),
   lowered = false,
+  verify,
 }: {
   uid?: string
   micSource?: 'device' | 'phone'
@@ -90,6 +91,7 @@ function harness({
   result?: LevelReading
   /** The engine lowered the test level after this check. */
   lowered?: boolean
+  verify?: SurveyState['verify']
 } = {}) {
   const base = createDraft()
   const draft: SurveyDraft = {
@@ -107,6 +109,7 @@ function harness({
     ...createInitialState(draft),
     inputs: [...MOCK_INPUT_DEVICES],
     permission: 'authorized',
+    verify,
   }
   const live: SurveyState = { ...props }
   // The check stays pending until the test lets it finish, so the tests can
@@ -268,40 +271,43 @@ describe('LevelStep prompts', () => {
     expect(engine.checkLevel).toHaveBeenCalledTimes(1)
   })
 
-  it('offers to go on without a check when the phone cannot stream', async () => {
-    const user = userEvent.setup()
-    const base = createDraft()
-    const draft: SurveyDraft = {
-      ...base,
-      setup: { ...base.setup, input: 'UMIK-1', inputUid: 'mock-umik-1', micSource: 'phone' },
-      micId: 'native',
-      importedMic: null,
-    }
-    const state: SurveyState = {
-      ...createInitialState(draft),
-      inputs: [...MOCK_INPUT_DEVICES],
-      permission: 'authorized',
-    }
-    const engine = {
-      getState: () => ({ ...state, error: 'no stream' }),
-      subscribe: () => () => {},
-      checkLevel: vi.fn().mockResolvedValue(undefined),
-      setLevelState: vi.fn(),
-      next: vi.fn(),
-    } as unknown as SurveyEngine
-    render(<LevelStep state={state} engine={engine} />)
+  it.each(['phone', 'device'] as const)(
+    'offers to go on without a check when it fails with a mic on the %s',
+    async (micSource) => {
+      const user = userEvent.setup()
+      const base = createDraft()
+      const draft: SurveyDraft = {
+        ...base,
+        setup: { ...base.setup, input: 'UMIK-1', inputUid: 'mock-umik-1', micSource },
+        micId: 'native',
+        importedMic: null,
+      }
+      const state: SurveyState = {
+        ...createInitialState(draft),
+        inputs: [...MOCK_INPUT_DEVICES],
+        permission: 'authorized',
+      }
+      const engine = {
+        getState: () => ({ ...state, error: 'no stream' }),
+        subscribe: () => () => {},
+        checkLevel: vi.fn().mockResolvedValue(undefined),
+        setLevelState: vi.fn(),
+        next: vi.fn(),
+      } as unknown as SurveyEngine
+      render(<LevelStep state={state} engine={engine} />)
 
-    await user.click(screen.getByTestId('level-next'))
-    expect(screen.getByTestId('level-prompt')).toHaveAttribute('data-prompt', 'test')
-    expect(await screen.findByTestId('level-skip-phone')).toBeInTheDocument()
-    expect(screen.getByText('Continue without a level check')).toBeInTheDocument()
-    expect(screen.getByText('The test could not run')).toBeInTheDocument()
-    expect(screen.queryByText('Playing a test sound…')).toBeNull()
+      await user.click(screen.getByTestId('level-next'))
+      expect(screen.getByTestId('level-prompt')).toHaveAttribute('data-prompt', 'test')
+      expect(await screen.findByTestId('level-skip')).toBeInTheDocument()
+      expect(screen.getByText('Continue without a level check')).toBeInTheDocument()
+      expect(screen.getByText('The test could not run')).toBeInTheDocument()
+      expect(screen.queryByText('Playing a test sound…')).toBeNull()
 
-    await user.click(screen.getByTestId('level-skip-phone'))
-    expect(engine.setLevelState).toHaveBeenCalledWith('good')
-    expect(engine.next).toHaveBeenCalled()
-  })
+      await user.click(screen.getByTestId('level-skip'))
+      expect(engine.setLevelState).toHaveBeenCalledWith('good')
+      expect(engine.next).toHaveBeenCalled()
+    },
+  )
 })
 
 describe('LevelStep Stop test', () => {
@@ -421,7 +427,27 @@ describe('LevelStep result cards', () => {
     await walkToResult(user, finishCheck)
     expect(screen.getByTestId('level-result')).toHaveAttribute('data-case', 'quietFixed')
     expect(screen.getByText('Turn the speakers up a little')).toBeInTheDocument()
-    expect(screen.getByText('The test was too quiet to measure the bass.')).toBeInTheDocument()
+    expect(screen.getByText(/check in Setup that the right microphone is chosen/)).toBeVisible()
+  })
+
+  it.each(['mock-umik-1', 'mock-volt-2'])('lets a quiet test with %s keep going', async (uid) => {
+    const user = userEvent.setup()
+    const { engine, finishCheck } = harness({ uid, result: reading({ state: 'too-quiet' }) })
+    await walkToResult(user, finishCheck, { interfaceMic: uid === 'mock-volt-2' })
+    await user.click(screen.getByTestId('level-keep-going'))
+    expect(engine.setLevelState).toHaveBeenCalledWith('good')
+    expect(engine.next).toHaveBeenCalled()
+  })
+
+  it('leaves going on to the footer in a check of a saved room', async () => {
+    const user = userEvent.setup()
+    const { finishCheck } = harness({
+      result: reading({ state: 'too-quiet' }),
+      verify: { profileId: 'room-den' },
+    })
+    await walkToResult(user, finishCheck)
+    expect(screen.getByTestId('level-test-again')).toBeEnabled()
+    expect(screen.queryByTestId('level-keep-going')).toBeNull()
   })
 
   it('tells an interface mic to raise the gain when the test was too quiet', async () => {

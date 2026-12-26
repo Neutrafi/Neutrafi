@@ -7,6 +7,7 @@ import {
   AFTER_TEST_BODY,
   afterTest,
   afterTestTitle,
+  canKeepGoing,
   micGainKind,
   micSensitivityDb,
   seatSplDb,
@@ -406,18 +407,16 @@ function levelCard({ draft, inputs, levelLowered }: SurveyState, level: LevelRea
   return { card: afterTest(level, micGainKind(draft, inputs), splDb, levelLowered), splDb }
 }
 
-/** A noisy room may be accepted, as Keep going does on the computer. */
-function keepsNoise(state: SurveyState): boolean {
-  return (
-    state.stepIndex === STEP_INDEX.levels &&
-    state.level !== null &&
-    levelCard(state, state.level).card === 'noisy'
-  )
+/** A noisy, quiet or failed level test may be left behind, as on the computer. */
+function keepsLevel(state: SurveyState): boolean {
+  if (state.stepIndex !== STEP_INDEX.levels) return false
+  if (state.error) return true
+  return state.level !== null && canKeepGoing(levelCard(state, state.level).card)
 }
 
 /** Continue, when the computer's Continue would move on now. */
 function continueAction(state: SurveyState): RemoteActionId[] {
-  return state.busy === null && (canContinue(state) || keepsNoise(state)) ? ['continue'] : []
+  return state.busy === null && (canContinue(state) || keepsLevel(state)) ? ['continue'] : []
 }
 
 /** Setup, Measure, Listen and Apply have their own actions to move on. */
@@ -614,7 +613,7 @@ export function runRemoteAction(
       if (!CONTINUE_STEPS.includes(state.stepIndex) || continueAction(state).length === 0) {
         return false
       }
-      if (keepsNoise(state)) engine.setLevelState('good')
+      if (keepsLevel(state)) engine.setLevelState('good')
       engine.next()
       return true
     case 'remove_spot': {

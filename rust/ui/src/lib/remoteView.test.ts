@@ -92,7 +92,7 @@ describe('surveyRemoteView', () => {
       surveyRemoteView(stateAt(STEP_INDEX.levels, patch), null, null)?.data
     expect(levels({ level: LEVEL_READINGS['too-quiet'] })).toMatchObject({
       prompt: 'Turn the speakers up a little',
-      body: 'The test was too quiet to measure the bass.',
+      body: 'The mic hears too little to measure the bass. If louder speakers do not help, check in Setup that the right microphone is chosen, or keep going. A sweep that is too quiet is refused.',
     })
     const playing = stateAt(STEP_INDEX.levels, { level: LEVEL_READINGS.good, busy: 'level' })
     expect(surveyRemoteView(playing, null, null)).toMatchObject({
@@ -399,7 +399,7 @@ describe('runRemoteAction', () => {
     expect(surveyRemoteView(skipped, null, null)?.actions).toEqual(['retry', 'continue'])
 
     const levels = (level: SurveyState['level']) => stateAt(STEP_INDEX.levels, { level })
-    expect(act(levels(LEVEL_READINGS['too-quiet']), 'continue').taken).toBe(false)
+    expect(act(levels(LEVEL_READINGS.clipping), 'continue').taken).toBe(false)
     expect(act(levels(LEVEL_READINGS.good), 'continue').engine.setLevelState).not.toHaveBeenCalled()
     // Accepted without a test on the computer; an older reading is gone.
     const unchecked = surveyRemoteView(
@@ -409,10 +409,17 @@ describe('runRemoteAction', () => {
     )
     expect(unchecked?.actions).toEqual(['retry', 'continue'])
     expect(unchecked?.data).toMatchObject({ prompt: 'No level check' })
-    // Keep going, as the card on the computer offers it.
-    const noisy = act(levels(LEVEL_READINGS.noisy), 'continue').engine
-    expect(noisy.setLevelState).toHaveBeenCalledWith('good')
-    expect(noisy.next).toHaveBeenCalled()
+    // Keep going, as the card on the computer offers it, also after a test that failed.
+    for (const state of [
+      levels(LEVEL_READINGS.noisy),
+      levels(LEVEL_READINGS['too-quiet']),
+      stateAt(STEP_INDEX.levels, { error: 'The phone stopped sending sound.' }),
+    ]) {
+      expect(surveyRemoteView(state, null, null)?.actions).toEqual(['retry', 'continue'])
+      const { engine } = act(state, 'continue')
+      expect(engine.setLevelState).toHaveBeenCalledWith('good')
+      expect(engine.next).toHaveBeenCalled()
+    }
 
     expect(surveyRemoteView(stateAt(STEP_INDEX.area), null, null)?.actions).toContain('continue')
     expect(act(stateAt(STEP_INDEX.target), 'continue').engine.next).toHaveBeenCalled()
