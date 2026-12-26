@@ -1,0 +1,205 @@
+---
+title: Your own sync server
+description: Run the Neutrafi Sync server with Docker, invite people, let them sign in with Google or another OpenID provider, and back it up.
+---
+
+[Sync](/docs/guide/sync) needs a place that all your computers can reach. That is a small program, `neutrafi-sync`, on a computer of yours or a rented one. It stores your profiles, EQs, microphone files and settings, but it cannot read them: Neutrafi encrypts them before they leave your computer.
+
+<Callout type="warn" title="Alpha software">
+Nobody outside the project has reviewed the encryption yet. Keep a [backup](#back-up-and-restore), and do not run the server for strangers.
+</Callout>
+
+## Before you start
+
+- A computer that is always on, with [Docker](https://docs.docker.com/engine/install/) and Git.
+- A domain name that leads to it, such as `sync.example.com`.
+- Ports 80 and 443 open to it. The certificate for HTTPS comes through them.
+
+Neutrafi connects over HTTPS only. The one exception is a server on the same computer, for a try: `http://localhost:8080`.
+
+## Start the server
+
+<Steps>
+
+<Step>
+
+**Get the files.**
+
+```sh
+git clone https://github.com/neutrafi/neutrafi.git
+cd neutrafi/rust/apps/sync-server
+```
+
+</Step>
+
+<Step>
+
+**Say which address it has.** Write a file named `.env` in this folder, with your own domain and without `https://`. The name is what people see when they sign in.
+
+```sh title=".env"
+DOMAIN=sync.example.com
+SERVER_NAME="Mira's server"
+```
+
+</Step>
+
+<Step>
+
+**Start it.** The first start builds the program, which takes a few minutes. Caddy, a web server that runs next to it, gets the certificate by itself.
+
+```sh
+docker compose up -d
+```
+
+</Step>
+
+<Step>
+
+**Make your account.** This prints a link. Open it and choose a password of 12 characters or more. The link works once, for 7 days.
+
+```sh
+docker compose exec sync neutrafi-sync invite mira
+```
+
+</Step>
+
+<Step>
+
+**Connect Neutrafi.** Open <Ui>Settings</Ui> › <Ui>Sync</Ui> and press <Ui>Use your own server…</Ui>. Enter the address, press <Ui>Check</Ui>, then <Ui>Sign in</Ui>. Your browser opens the page of your server.
+
+</Step>
+
+</Steps>
+
+## Let other people in
+
+Each person needs an invite of their own, with another name. Their data is separate from yours, and you cannot read it.
+
+`docker compose exec sync neutrafi-sync` runs these commands:
+
+| Command | What it does |
+| --- | --- |
+| `invite <name>` | Prints a link for a new account. For a name that has an account, the link sets a new password and keeps the data. A second invite for the same name replaces the first |
+| `list` | Shows each account with its computers, documents and size |
+| `sign-out <name>` | Signs out all computers of an account |
+| `remove <name>` | Removes an account with all its data, after a question. It also takes back an invite that nobody used |
+| `backup <file>` | Writes a copy of the database while the server runs |
+
+A new password does not sign out the computers of an account. If somebody else may know the old one, run `sign-out` as well.
+
+<Callout type="info" title="A lost recovery key">
+You cannot reset it. Each person needs the recovery key, or a computer that still syncs, to let a new computer in. A new password does not help with that.
+</Callout>
+
+## Sign in with Google or another provider
+
+People can use an account that they already have instead of a password. The provider must support OpenID Connect, as Google, Authentik and Keycloak do.
+
+<Steps>
+
+<Step>
+
+**Register the server at the provider.** The address that it returns to is `https://sync.example.com/callback`, with your domain. At Google, make an OAuth client of the type "Web application" with this address as the authorised redirect URI.
+
+</Step>
+
+<Step>
+
+**Add the provider to `.env`.** The client ID and the client secret come from the provider. Keep the single quotes around the secret, and keep this file private.
+
+```sh title=".env"
+OIDC_ISSUER=https://accounts.google.com
+OIDC_CLIENT_ID=…
+OIDC_CLIENT_SECRET='…'
+OIDC_NAME=Google
+```
+
+</Step>
+
+<Step>
+
+**Start it again.**
+
+```sh
+docker compose up -d
+```
+
+</Step>
+
+</Steps>
+
+An account still needs an invite; its page now offers the provider next to the password. With `SIGN_UP=open`, everybody who has an account at the provider can make one here without an invite. Use that only with a provider that you run yourself: with Google, it means everybody.
+
+## Settings
+
+All of them go into `.env`. Run `docker compose up -d` after a change. If the server does not start, `docker compose logs sync` says which setting is wrong.
+
+| Name | What it sets | Default |
+| --- | --- | --- |
+| `DOMAIN` | The domain of the server | Required |
+| `SERVER_NAME` | Its name on the sign-in page and in Neutrafi | The domain |
+| `SIGN_UP` | `invite`, or `open` with a provider | `invite` |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The provider, all three together | None |
+| `OIDC_NAME` | The name of the provider on its button | The host of `OIDC_ISSUER` |
+| `MAX_BYTES` | Storage for each account, in bytes | 10485760 (10 MB) |
+| `MAX_DOCUMENTS` | Documents for each account | 1000 |
+| `MAX_COMPUTERS` | Computers for each account | 20 |
+
+## Back up and restore
+
+The database holds everything in encrypted form, the names of the accounts and hashes of the passwords. Keep a copy of it as private as the server.
+
+<Steps>
+
+<Step>
+
+**Make a copy.** The server keeps running.
+
+```sh
+docker compose exec sync neutrafi-sync backup /data/backup.db
+docker compose cp sync:/data/backup.db .
+docker compose exec sync rm /data/backup.db
+```
+
+</Step>
+
+<Step>
+
+**Restore it.** This removes what the server has now.
+
+```sh
+docker compose stop sync
+docker compose run --rm -T --entrypoint sh sync -c '
+  cd /data && umask 077 && rm -f neutrafi-sync.db neutrafi-sync.db-wal neutrafi-sync.db-shm &&
+  cat > neutrafi-sync.db' < backup.db
+docker compose start sync
+```
+
+</Step>
+
+</Steps>
+
+The server is then as it was when the copy was made: computers that you signed out later are signed in again, and accounts that you removed later are back. Your computers notice that the copy is older and bring the account up to date again.
+
+## Update
+
+Make a backup first. A newer server changes the database by itself, and an older one does not open it any more.
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+## Without Docker
+
+Build the program with `cargo build --release -p neutrafi-sync` in the folder `rust`. It listens on `127.0.0.1:8080` without HTTPS, so put a reverse proxy such as Caddy or nginx in front of it. The proxy needs no special headers.
+
+```sh
+PUBLIC_URL=https://sync.example.com DATA_DIR=/var/lib/neutrafi-sync neutrafi-sync serve
+```
+
+`PUBLIC_URL` takes the place of `DOMAIN`, `DATA_DIR` is the folder for the database, and `LISTEN` sets another address and port. The other settings are the same. `neutrafi-sync --help` lists all of them.
+
+## How it works
+
+The [specification of the protocol](https://github.com/neutrafi/neutrafi/blob/main/docs/protocol/SYNC.md) says what is encrypted, how a new computer gets the key, and what the server can still see.
