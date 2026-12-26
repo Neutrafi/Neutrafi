@@ -142,7 +142,7 @@ All of them go into `.env`. Run `docker compose up -d` after a change. If the se
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The provider, all three together | None |
 | `OIDC_NAME` | The name of the provider on its button | The host of `OIDC_ISSUER` |
 | `MAX_BYTES` | Storage for each account, in bytes | 10485760 (10 MB) |
-| `MAX_DOCUMENTS` | Documents for each account | 1000 |
+| `MAX_DOCUMENTS` | Documents for each account, with the deleted ones | 10000 |
 | `MAX_COMPUTERS` | Computers for each account | 20 |
 
 ## Back up and restore

@@ -345,7 +345,7 @@ only with every sync.
 | 429 | `slow_down` | With `Retry-After` in seconds |
 | 507 | `full` | Over `max_bytes` or `max_documents` |
 
-Defaults: 10 MiB and 1000 documents for an account (deletions count as
+Defaults: 10 MiB and 10,000 documents for an account (deletions count as
 documents), 20 computers, 300 requests a minute for a computer, 5 wrong
 passwords a minute for a name. `used_bytes` counts the current envelopes; replaced
 versions have their own `max_bytes`.
