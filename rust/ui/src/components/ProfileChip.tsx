@@ -8,10 +8,10 @@ import * as api from '@/lib/api'
 import { isTauri } from '@/lib/api'
 import { moveInMenu } from '@/lib/menuKeys'
 import { profileRequestFromPath, type ProfileRequest } from '@/lib/profileManage'
-import { FALLBACK_PROFILE_SUMMARIES, FLAT_PROFILE_ID } from '@/lib/profiles'
+import { FALLBACK_PROFILE_SUMMARIES, pickableProfiles } from '@/lib/profiles'
 import { measuredAtFromProfile, profileAgeLabel } from '@/lib/reminder'
 import { NAVIGATE_EVENT, type NavigateDetail } from '@/onboarding/navigation'
-import type { ProfileSummary } from '@/types'
+import type { OutputSound, ProfileSummary } from '@/types'
 import { cn } from '@/lib/utils'
 
 const SECOND_LINE = 'truncate text-[11px] leading-[14px] text-[var(--nf-color-text-secondary)]'
@@ -25,6 +25,8 @@ interface ProfileChipProps {
   manageWhenEmpty?: boolean
   /** The main window: the outputs above the profiles. */
   OutputRows?: ComponentType<{ profiles: ReadonlyArray<ProfileSummary>; onDone: () => void }>
+  /** The main window: the name of an output's sound without a correction. The tray may not read the EQs. */
+  SoundName?: ComponentType<{ sound: OutputSound; flat: string }>
 }
 
 /**
@@ -39,6 +41,7 @@ export function ProfileChip({
   className,
   manageWhenEmpty = false,
   OutputRows,
+  SoundName,
 }: ProfileChipProps) {
   const { outputs, shown: output } = useOutputView()
   const playing = output?.playing && output.connected
@@ -50,10 +53,7 @@ export function ProfileChip({
   const menuId = useId()
   // Built-in summaries stand in only for the browser preview; the app shows none.
   const all = profiles && profiles.length > 0 ? profiles : isTauri ? [] : FALLBACK_PROFILE_SUMMARIES
-  // A profile without a correction changes nothing here; Flat stands for all of them.
-  const list = all.filter(
-    ({ id, kind }) => kind !== 'flat' || id === FLAT_PROFILE_ID || id === activeId,
-  )
+  const list = pickableProfiles(all, activeId)
   const active = list.find((profile) => profile.id === activeId) ?? list[0]
   const shownId = active?.id ?? ''
   const empty = active === undefined
@@ -137,7 +137,11 @@ export function ProfileChip({
           )}
           {output && active ? (
             <span className={SECOND_LINE}>
-              {active.name}
+              {active.kind === 'flat' && SoundName ? (
+                <SoundName sound={output.sound} flat={active.name} />
+              ) : (
+                active.name
+              )}
               {ageLabel && <span data-testid="profile-age"> · {ageLabel}</span>}
             </span>
           ) : (

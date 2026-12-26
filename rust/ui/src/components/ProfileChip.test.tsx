@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OutputViewProvider, type OutputView } from '@/hooks/useOutputView'
 import * as api from '@/lib/api'
+import { newSound } from '@/lib/outputView'
 import type { Profile, ProfileSummary } from '@/types'
 import { ProfileChip } from './ProfileChip'
+import { SoundName } from './SoundName'
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -102,6 +105,27 @@ describe('ProfileChip', () => {
     expect(second).toHaveFocus()
     fireEvent.keyDown(second, { key: 'End' })
     expect(screen.getByRole('menuitem', { name: 'Manage profiles…' })).toHaveFocus()
+    await act(async () => {})
+  })
+
+  it('names the EQ of an output without a correction', async () => {
+    vi.mocked(api.profileGet).mockResolvedValue(headphoneProfile)
+    const flat: ProfileSummary = { id: 'flat', name: 'Flat', kind: 'flat', meta: '' }
+    const showing = (gain: number) => {
+      const sound = newSound()
+      sound.eq.graphic.bandsDb[0] = gain
+      const shown = { id: 'out', name: 'Desk', connected: true, playing: true, sound }
+      return { outputs: [shown], shown } as unknown as OutputView
+    }
+    const chip = (gain: number) => (
+      <OutputViewProvider value={showing(gain)}>
+        <ProfileChip activeId="flat" profiles={[flat]} onSelect={() => {}} SoundName={SoundName} />
+      </OutputViewProvider>
+    )
+    const { rerender } = render(chip(0))
+    expect(await screen.findByText('Flat')).toBeInTheDocument()
+    rerender(chip(3))
+    expect(await screen.findByText('Untitled EQ')).toBeInTheDocument()
     await act(async () => {})
   })
 })

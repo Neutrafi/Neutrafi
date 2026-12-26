@@ -4,6 +4,7 @@ import { ToastDock, type DockMessage } from '@/components/ToastDock'
 import { APP_TABS, TabBar, type AppTabId } from '@/components/TabBar'
 import { AppMark } from '@/components/AppMark'
 import { OutputMenuRows } from '@/components/OutputMenuRows'
+import { SoundName } from '@/components/SoundName'
 import { ProfileChip } from '@/components/ProfileChip'
 import { StatusBadge, type StatusTone } from '@/components/StatusBadge'
 import { useClipped } from '@/hooks/useClip'
@@ -176,6 +177,7 @@ export function AppShell({
               onSelect={onProfileSelect}
               manageWhenEmpty
               OutputRows={OutputMenuRows}
+              SoundName={SoundName}
               className="min-w-[120px] max-w-[280px]"
             />
             {checkLabel && (
