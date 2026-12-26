@@ -1,8 +1,9 @@
 //! The backup file, SYNC.md section 8.
 
 use crate::engine::{save_copy, Change, Choices, LocalStore, Problem, Refused, WriteError};
-use crate::payload::{Document, Kind, Payload, PayloadError, Seen};
+use crate::payload::{DocRef, Document, Kind, Payload, PayloadError, Seen};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -18,7 +19,9 @@ const MAX_ABOUT_BYTES: u64 = 64 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub enum BackupError {
-    #[error("This file is not a Neutrafi backup, or it is damaged.")]
+    #[error("This is not a Neutrafi backup file.")]
+    NotABackup,
+    #[error("This backup file is damaged. Use another one.")]
     Damaged,
     #[error("A newer version of Neutrafi made this backup. Update Neutrafi, then restore it.")]
     Newer,
@@ -56,6 +59,8 @@ pub struct Restored {
     /// All of them are new here, apart from settings.
     pub changes: Vec<Change>,
     pub problems: Vec<Problem>,
+    /// The id here of each document that came in as a copy, by its id in the file.
+    pub copies: BTreeMap<DocRef, DocRef>,
     /// The `computer` documents of the file. The app offers their sounds like
     /// the ones of a computer of the account.
     pub computers: Vec<Document>,
@@ -111,7 +116,16 @@ impl Backup {
         if file.seek(SeekFrom::End(0))? > MAX_FILE_BYTES {
             return Err(BackupError::TooLarge);
         }
+        let mut start = Vec::new();
+        file.rewind()?;
+        file.by_ref().take(4).read_to_end(&mut start)?;
+        if start != b"PK\x03\x04" {
+            return Err(BackupError::NotABackup);
+        }
         let mut zip = ZipArchive::new(file).map_err(|_| BackupError::Damaged)?;
+        if zip.index_for_name(ABOUT_NAME).is_none() {
+            return Err(BackupError::NotABackup);
+        }
         let about = zip.by_name(ABOUT_NAME).map_err(|_| BackupError::Damaged)?;
         let about = limited(about, MAX_ABOUT_BYTES)?;
         let about: serde_json::Value =
@@ -212,6 +226,11 @@ impl Backup {
             } else {
                 store.write(&theirs, replaced)
             };
+            if let Ok(document) = &written {
+                if document.doc != *doc {
+                    restored.copies.insert(doc.clone(), document.doc.clone());
+                }
+            }
             match written {
                 // The copy of an earlier restore.
                 Ok(document) if here.documents.contains(&document) => {}
