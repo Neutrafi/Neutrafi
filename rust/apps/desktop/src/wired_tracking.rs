@@ -113,6 +113,12 @@ fn channels_for(pair: u16, swapped: bool) -> [u16; 2] {
     }
 }
 
+/// Whether the clicks and the microphone run now.
+pub(crate) fn is_running(app: &AppHandle) -> bool {
+    app.try_state::<WiredTracking>()
+        .is_some_and(|state| state.0.lock().map_or(true, |session| session.is_some()))
+}
+
 fn take_session(app: &AppHandle) -> Option<WiredSession> {
     app.try_state::<WiredTracking>()?.0.lock().ok()?.take()
 }

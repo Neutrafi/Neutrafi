@@ -301,7 +301,7 @@ pub(super) fn warn_item(
     }
 }
 
-pub(super) fn parse_config_json(value: serde_json::Value) -> Result<UserConfig, ConfigProblem> {
+pub(crate) fn parse_config_json(value: serde_json::Value) -> Result<UserConfig, ConfigProblem> {
     let document = toml_edit::ser::to_document(&value).map_err(ser_error)?;
     toml_edit::de::from_document(document).map_err(|error| {
         let rendered = error.to_string();

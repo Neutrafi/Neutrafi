@@ -16,7 +16,7 @@ pub use state::{Choices, SyncState};
 use crate::keys::Keys;
 use crate::payload::{DocRef, Document, Kind, Payload};
 use crate::wire::DocumentEntry;
-use crate::CryptoError;
+use crate::{hex, random, CryptoError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -155,6 +155,13 @@ pub struct ThisComputer {
     pub name: String,
     /// `macos`, `windows` or `linux`
     pub system: String,
+}
+
+impl ThisComputer {
+    /// An id for an installation that has none yet. The app keeps it.
+    pub fn new_id() -> Result<String, CryptoError> {
+        random::<8>().map(|bytes| hex(&bytes))
+    }
 }
 
 pub enum Outcome {

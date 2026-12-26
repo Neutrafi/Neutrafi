@@ -125,7 +125,7 @@ fn with_control<T>(
 
 /// Tell every view what plays after another output or another correction was
 /// loaded.
-fn announce_sound(app: &AppHandle) {
+pub(crate) fn announce_sound(app: &AppHandle) {
     if let Ok(snapshot) = with_control(app, |control| control.snapshot()) {
         emit_correction(app, &snapshot);
     }

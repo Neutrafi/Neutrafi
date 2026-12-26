@@ -42,7 +42,7 @@ impl Default for OutputSound {
 
 impl OutputSound {
     /// Whether nothing was ever set for this output, so there is nothing to keep.
-    pub(super) fn is_new(&self) -> bool {
+    pub(crate) fn is_new(&self) -> bool {
         *self
             == Self {
                 name: self.name.clone(),
@@ -255,6 +255,16 @@ impl CorrectionControl {
         }
         self.remember();
         Ok(())
+    }
+
+    /// Whether the person hears something other than the saved sound right now:
+    /// a preview, an A/B, a comparison, a blind test or the test sweep.
+    pub(crate) fn is_tried_out(&self) -> bool {
+        self.preview.is_some()
+            || self.audition.is_some()
+            || self.checking
+            || self.compare_offset_db != 0.0
+            || self.compare.load(Ordering::Relaxed)
     }
 
     /// The document of a profile changed: play it again if it plays now.

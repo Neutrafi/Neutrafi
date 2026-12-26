@@ -119,6 +119,29 @@ impl ConfigManager {
         Self::save_in(&mut inner, "outputs", &outputs)
     }
 
+    /// The settings in the file, also ones that the watcher has not reported yet.
+    pub(crate) fn on_disk(&self) -> Result<UserConfig, ConfigProblem> {
+        read_disk(&self.lock()).map(|(_, _, config)| config)
+    }
+
+    /// Change the settings in one step, unless the ones in the file are not
+    /// `expected` any more. Then nothing happens, and the answer is `None`.
+    pub(crate) fn change_if(
+        &self,
+        expected: impl FnOnce(&UserConfig) -> bool,
+        change: impl FnOnce(&mut UserConfig),
+    ) -> Result<Option<ConfigSnapshot>, ConfigProblem> {
+        let mut inner = self.lock();
+        let (disk_text, mut document, before) = read_disk(&inner)?;
+        if !expected(&before) {
+            return Ok(None);
+        }
+        let mut after = before.clone();
+        change(&mut after);
+        apply_diff(&mut document, &before, &after)?;
+        Self::finish_save(&mut inner, document, disk_text.as_deref()).map(Some)
+    }
+
     fn save_in<T: Serialize>(
         inner: &mut Inner,
         section: &str,
@@ -322,7 +345,7 @@ pub fn publish_apps(app: &AppHandle, snapshot: &ConfigSnapshot) {
     let _ = app.emit(CONFIG_EVENT, snapshot);
 }
 
-pub(super) fn publish_saved(app: &AppHandle, section: &str, snapshot: &ConfigSnapshot) {
+pub(crate) fn publish_saved(app: &AppHandle, section: &str, snapshot: &ConfigSnapshot) {
     if snapshot.error.is_none() {
         match section {
             "volume_keys" => crate::media_keys::apply_config(app, &snapshot.config.volume_keys),
