@@ -69,6 +69,11 @@ function renderSurvey() {
 }
 
 describe('RoomSurvey keyboard and focus', () => {
+  it('starts with the focus on the heading of its first step', () => {
+    renderSurvey()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
   it('ignores Escape typed in a text field', () => {
     renderSurvey()
     const field = document.createElement('input')

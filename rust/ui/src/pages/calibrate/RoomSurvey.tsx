@@ -319,8 +319,9 @@ export function RoomSurvey({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [cancelOpen, engine, requestExit])
-  // Each step's heading takes focus so a keyboard or screen-reader user hears the change.
-  const shownHeadingRef = useRef(state.stepIndex)
+  // Each step's heading takes focus, the first one too, so a keyboard or screen-reader user
+  // hears the change.
+  const shownHeadingRef = useRef(-1)
   useEffect(() => {
     const step = verifyMode ? (verifyStep === 'check' ? 1 : 0) : state.stepIndex
     if (shownHeadingRef.current === step) return

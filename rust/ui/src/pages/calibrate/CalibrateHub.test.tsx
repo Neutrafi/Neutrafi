@@ -102,10 +102,13 @@ describe('Calibrate start', () => {
     await user.click(screen.getByRole('button', { name: 'Pair phone' }))
     const inline = await screen.findByTestId('phone-pairing-inline')
     expect(inline).toHaveTextContent('Scan with Neutrafi Remote')
+    const title = screen.getByRole('heading', { name: 'Use your phone as the mic' })
+    expect(title).toHaveFocus()
     expect(await screen.findByText(/Expires in/)).toBeInTheDocument()
     expect(screen.queryByTestId('phone-handoff-sheet')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.getByRole('button', { name: 'Pair phone' })).toBeInTheDocument()
+    expect(title).toHaveFocus()
   })
 })
 

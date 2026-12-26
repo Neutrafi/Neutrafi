@@ -34,6 +34,17 @@ beforeEach(() => {
   release.mockClear()
 })
 
+describe('the pages of Calibrate', () => {
+  it('give the focus to their heading, and so does the hub on the way back', async () => {
+    const user = userEvent.setup()
+    openWithDraft('/calibrate')
+    await user.click(screen.getByRole('button', { name: /calibration file/ }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Microphones' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Calibrate' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Calibrate' })).toHaveFocus()
+  })
+})
+
 describe('a new measurement while a draft is kept', () => {
   it.each([
     ['the hub', '/calibrate', () => screen.getByRole('button', { name: 'Calibrate speakers' })],

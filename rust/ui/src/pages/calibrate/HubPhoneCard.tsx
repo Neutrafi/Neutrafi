@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { QrCode, Wifi } from 'lucide-react'
 import { PairingSheet } from '@/components/remote/PairingSheet'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,12 @@ import { StatePill } from './HubParts'
 export function HubPhoneCard() {
   const [pairOpen, setPairOpen] = useState(false)
   const [connected, setConnected] = useState(false)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const showPairing = (open: boolean) => {
+    setPairOpen(open)
+    // The pressed button goes away with this change.
+    titleRef.current?.focus()
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -46,7 +52,12 @@ export function HubPhoneCard() {
       className="nf-card flex flex-col !p-0"
     >
       <div className="flex flex-wrap items-center gap-2 px-5 pt-5">
-        <h2 id="hub-phone-title" className="text-[15px] font-semibold">
+        <h2
+          id="hub-phone-title"
+          ref={titleRef}
+          tabIndex={-1}
+          className="text-[15px] font-semibold focus:outline-none"
+        >
           Use your phone as the mic
         </h2>
         <StatePill
@@ -62,9 +73,9 @@ export function HubPhoneCard() {
       <div className="mt-auto px-5 pb-5 pt-4">
         {/* Pairing turns Remote on, so the code shows only after the person asks. */}
         {pairOpen ? (
-          <PairingSheet variant="pair" inline onClose={() => setPairOpen(false)} />
+          <PairingSheet variant="pair" inline onClose={() => showPairing(false)} />
         ) : (
-          <Button variant="secondary" onClick={() => setPairOpen(true)}>
+          <Button variant="secondary" onClick={() => showPairing(true)}>
             <QrCode className="h-4 w-4" aria-hidden="true" />
             {connected ? 'Pair another phone' : 'Pair phone'}
           </Button>

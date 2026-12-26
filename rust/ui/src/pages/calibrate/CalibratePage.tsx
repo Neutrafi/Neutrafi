@@ -1,5 +1,5 @@
 import { deleteSurvey } from '@/lib/capturePersistence'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useHostPermissions } from '@/hooks/useHostPermissions'
@@ -133,6 +133,17 @@ export function CalibratePage({
     return () => onImmersiveChange?.(false)
   }, [location.view, onImmersiveChange])
 
+  // The button that opened a page is gone, so the heading of the new page takes the focus.
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const shownView = useRef(location.view)
+  useEffect(() => {
+    if (shownView.current === location.view) return
+    shownView.current = location.view
+    const heading = bodyRef.current?.querySelector('h1')
+    if (heading) heading.tabIndex = -1
+    heading?.focus()
+  }, [location.view])
+
   const navigate = useCallback((route: CalibrateRoute, profileId?: string) => {
     const path = pathForRoute(route, profileId)
     window.history.pushState(null, '', path)
@@ -256,5 +267,9 @@ export function CalibratePage({
     surveyRun,
   ])
 
-  return body
+  return (
+    <div ref={bodyRef} className="contents">
+      {body}
+    </div>
+  )
 }
