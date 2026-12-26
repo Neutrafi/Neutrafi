@@ -690,3 +690,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Menus close when Tab leaves them, and the "…" button of an app closes its menu.
 - The keyboard focus stays on the page after Check, Not now and Save, and screen readers hear that audio could not start.
 - A new route asks for a name only after an edit.
+- On Windows, the volume knob follows the system volume again after the effect was set up or the audio service restarted.
