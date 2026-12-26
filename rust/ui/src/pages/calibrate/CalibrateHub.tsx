@@ -148,11 +148,13 @@ export function CalibrateHub({
     ? canMeasure
       ? 'Measure your speakers and room. Correction then aims for a target you choose.'
       : 'Try the demo room, or import a headphone profile.'
-    : !showMeasuredResult
-      ? 'Your room is measured, but not checked at your seat yet.'
-      : stale
-        ? 'The last check didn’t pass. Re-verify, or measure again.'
-        : 'Your room is measured and verified. Measure again after you move speakers or furniture.'
+    : profile.name === 'Demo room (simulated)'
+      ? 'This is the demo room. Measure your own room next.'
+      : !showMeasuredResult
+        ? 'Your room is measured, but not checked at your seat yet.'
+        : stale
+          ? 'The last check didn’t pass. Re-verify, or measure again.'
+          : 'Your room is measured and verified. Measure again after you move speakers or furniture.'
 
   const roomTone: HubStateTone = !measured ? 'stale' : stale ? 'stale' : 'done'
   const roomLabel = !measured

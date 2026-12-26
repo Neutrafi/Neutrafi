@@ -257,6 +257,9 @@ describe('CalibrateHub Re-verify', () => {
 
     expect(screen.getByRole('button', { name: 'Re-verify' })).toBeDisabled()
     expect(screen.getByTestId('hub-reverify-reason')).toHaveTextContent('demo room has no seat')
+    expect(
+      screen.getByText('This is the demo room. Measure your own room next.'),
+    ).toBeInTheDocument()
   })
 
   it('opens Verify when the room kept its survey', async () => {
