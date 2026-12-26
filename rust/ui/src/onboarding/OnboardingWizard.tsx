@@ -377,7 +377,7 @@ const CHOICES: ReadonlyArray<{ id: CorrectionChoice; label: string; hint: string
   {
     id: 'headphones',
     label: 'Import a headphone profile',
-    hint: 'Use a correction file you downloaded for your headphones.',
+    hint: 'Use an AutoEQ or CSV file for your headphones. No file? Skip this and pick a Target on the EQ page.',
   },
   {
     id: 'skip',
