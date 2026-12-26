@@ -288,12 +288,14 @@ restored from a backup needs no special case.
 | Request | Answer |
 |---|---|
 | `POST /v1/joins` `{request}` | `id`, `expires_at`. Replaces an open request of the same computer |
-| `GET /v1/joins` | `joins`: `id`, `mine`, `expires_at` and the messages so far |
+| `GET /v1/joins` | `joins`: `id`, `mine`, `device_id` of the computer that asks, `expires_at` and the messages so far |
 | `PUT /v1/joins/{id}/answer`, `/reveal`, `/grant` `{message}` | `204`. Once each, in this order, `reveal` only from N, the others never from N. Otherwise `409 join_state` |
 | `DELETE /v1/joins/{id}` | `204`, from either side |
 
 A client asks every 2 seconds while one of its windows shows a request, and at
 its usual pace otherwise.
+
+"Not mine" ends the request and signs the computer with that `device_id` out.
 
 ### 6.5 Errors and limits
 

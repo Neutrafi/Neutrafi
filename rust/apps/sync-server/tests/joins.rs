@@ -72,6 +72,7 @@ async fn a_request_ends_when_it_is_replaced_too_old_or_its_computer_leaves() {
         (joins[0].id.as_str(), joins[0].mine),
         (second.as_str(), false)
     );
+    assert_eq!(joins[0].device_id, new.signed_in.device_id);
 
     let sql = "UPDATE joins SET expires_at = expires_at - 10 * 60 * 1000";
     assert_eq!(server.database().execute(sql, []).expect("change"), 1);
