@@ -1,7 +1,8 @@
 //! Sounds of other computers for the outputs here.
 
 use super::*;
-use crate::sync::store::offers::{offers_for, take_for, TakeSound};
+use crate::sync::contract::TakeSound;
+use crate::sync::store::offers::{offers_for, take_for};
 
 fn outputs() -> Vec<(String, String)> {
     vec![

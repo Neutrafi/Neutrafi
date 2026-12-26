@@ -9,7 +9,7 @@
 //!   profile for a while. [`is_busy`] is true meanwhile, and nothing changes.
 
 use super::{failed, Files, Told};
-use crate::correction_commands::OutputSound;
+use crate::correction_commands::{CorrectionControl, OutputSound};
 use crate::mic_library;
 use crate::AppState;
 use nf_sync::engine::WriteError;
@@ -121,16 +121,9 @@ pub(super) fn move_uses(files: &Files, from: &DocRef, to: &DocRef) -> Result<(),
 }
 
 /// The names of the outputs that use a profile or an EQ.
-pub(crate) fn outputs_using(app: &AppHandle, doc: &DocRef) -> Vec<String> {
-    let state = app.state::<AppState>();
-    let control = state
-        .correction
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    let used = control
-        .sounds()
-        .into_iter()
-        .filter(|(_, sound)| names(sound, doc));
+pub(crate) fn outputs_using(control: &CorrectionControl, doc: &DocRef) -> Vec<String> {
+    let sounds = control.sounds().into_iter();
+    let used = sounds.filter(|(_, sound)| names(sound, doc));
     used.map(|(output, sound)| {
         if sound.name.is_empty() {
             output
@@ -142,12 +135,7 @@ pub(crate) fn outputs_using(app: &AppHandle, doc: &DocRef) -> Vec<String> {
 }
 
 /// Whether the output that plays now uses a profile or an EQ.
-pub(crate) fn plays_now(app: &AppHandle, doc: &DocRef) -> bool {
-    let state = app.state::<AppState>();
-    let control = state
-        .correction
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    let output = control.output().map(str::to_owned);
-    output.is_some_and(|output| names(&control.sound_of(&output), doc))
+pub(crate) fn plays_now(control: &CorrectionControl, doc: &DocRef) -> bool {
+    let output = control.output();
+    output.is_some_and(|output| names(&control.sound_of(output), doc))
 }

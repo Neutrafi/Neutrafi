@@ -238,6 +238,7 @@ fn run_gui(hidden: bool) {
             ));
             app.manage(mic_library::MicStore::new(&data_dir));
             app.manage(sync::backup::OpenedBackup::default());
+            sync::install(app)?;
 
             let control_handler =
                 Arc::new(control_actions::DesktopControl::new(app.handle().clone()));
@@ -266,6 +267,7 @@ fn run_gui(hidden: bool) {
                     tracing::error!("Neutrafi control IPC endpoint is unavailable: {error}");
                 }
             }
+            sync::resume(app);
 
             // Local-only plugin control endpoint. A failure (for example a
             // platform without a Unix socket) must not stop the audio app; the
@@ -326,6 +328,7 @@ fn run_gui(hidden: bool) {
             tray::on_window_event(window, event);
             emulation_commands::on_window_event(window, event);
             shortcuts::on_window_event(window, event);
+            sync::on_window_event(window, event);
         })
         .invoke_handler(tauri::generate_handler![
             get_state,
@@ -521,7 +524,34 @@ fn run_gui(hidden: bool) {
             sync::backup::backup_open,
             sync::backup::backup_open_dropped,
             sync::backup::backup_restore,
-            ui_errors::log_ui_error
+            ui_errors::log_ui_error,
+            sync::commands::sync_state,
+            sync::commands::sync_check_server,
+            sync::commands::sync_sign_in,
+            sync::commands::sync_open_browser_again,
+            sync::commands::sync_cancel_sign_in,
+            sync::commands::sync_sign_out,
+            sync::commands::sync_sign_out_computer,
+            sync::commands::sync_delete_account,
+            sync::commands::sync_join_ask,
+            sync::commands::sync_join_answer,
+            sync::commands::sync_use_recovery_key,
+            sync::commands::sync_start_new,
+            sync::commands::sync_request_look,
+            sync::commands::sync_request_answer,
+            sync::commands::sync_recovery_key,
+            sync::commands::sync_save_recovery_key,
+            sync::commands::sync_recovery_key_saved,
+            sync::commands::sync_first_contact,
+            sync::commands::sync_now,
+            sync::commands::sync_set_kinds,
+            sync::commands::sync_answer,
+            sync::commands::sync_close_notice,
+            sync::commands::sync_go_back,
+            sync::commands::sync_deleted,
+            sync::commands::sync_restore_deleted,
+            sync::commands::sync_output_offers,
+            sync::commands::sync_take_output_sounds
         ])
         .build(tauri::generate_context!())
         .expect("error while building Neutrafi")

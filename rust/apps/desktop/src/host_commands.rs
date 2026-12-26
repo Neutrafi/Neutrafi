@@ -333,14 +333,14 @@ pub fn host_open_system_settings(pane: String) -> Result<(), CommandError> {
     open_target(link)
 }
 
-/// The user guide, opened from Settings, About.
+/// The user guide, opened from Settings, About, and its page on sync servers, opened from Sync.
 const GUIDE_URL: &str = "https://neutrafi.com/docs/guide/";
+const SYNC_GUIDE_URL: &str = "https://neutrafi.com/docs/guide/sync-server";
 
 /// Only the guide, the source page and online source credits may be opened.
 pub fn is_allowed_url(url: &str) -> bool {
-    url == GUIDE_URL
+    [GUIDE_URL, SYNC_GUIDE_URL, SOURCE_URL].contains(&url)
         || crate::eq_online::is_credit_link(url)
-        || url == SOURCE_URL
         || url
             .strip_prefix(SOURCE_URL)
             .is_some_and(|rest| rest.starts_with('/'))
@@ -648,6 +648,7 @@ mod tests {
     #[test]
     fn only_the_guide_and_the_source_page_may_be_opened() {
         assert!(is_allowed_url(GUIDE_URL));
+        assert!(is_allowed_url(SYNC_GUIDE_URL));
         assert!(!is_allowed_url(
             "https://neutrafi.com.example.com/docs/guide/"
         ));
