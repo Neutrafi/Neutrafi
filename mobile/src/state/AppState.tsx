@@ -21,6 +21,7 @@ import { resumeNotice, shouldRecordPoint } from '../protocol/resume'
 import type { PairOptions, RemoteSession, SessionInfo } from '../protocol/session'
 import { createSession } from '../protocol/session'
 import { useCheckNumber } from './useCheckNumber'
+import { useDesktopControls } from './useDesktopControls'
 import { useSurveyCapture } from './useSurveyCapture'
 import { eventLogTailForSend, logError, logEvent, startEventLog } from '../log/eventLog'
 import { onAppForeground } from './foreground'
@@ -529,49 +530,6 @@ export function AppStateProvider({
 
   const closePair = useCallback(() => setShowPair(false), [])
 
-  const setVolume = useCallback(
-    (volume: number) => {
-      session.send(makeMessage(nextId('m'), 'set_volume', { volume }))
-    },
-    [nextId, session],
-  )
-
-  const setMute = useCallback(
-    (mute: boolean) => {
-      session.send(makeMessage(nextId('m'), 'set_mute', { mute }))
-    },
-    [nextId, session],
-  )
-
-  const setNeutrafi = useCallback(
-    (enabled: boolean) => {
-      session.send(makeMessage(nextId('m'), 'set_neutrafi', { enabled }))
-    },
-    [nextId, session],
-  )
-
-  const bypassHold = useCallback(() => {
-    session.send(makeMessage(nextId('m'), 'bypass_hold', {}))
-  }, [nextId, session])
-
-  const bypassRelease = useCallback(() => {
-    session.send(makeMessage(nextId('m'), 'bypass_release', {}))
-  }, [nextId, session])
-
-  const switchProfile = useCallback(
-    (profileId: string) => {
-      session.send(makeMessage(nextId('m'), 'switch_profile', { profileId }))
-    },
-    [nextId, session],
-  )
-
-  const switchOutput = useCallback(
-    (deviceId: string) => {
-      session.send(makeMessage(nextId('m'), 'switch_output', { deviceId }))
-    },
-    [nextId, session],
-  )
-
   const sendRemoteAction = useCallback(
     (action: RemoteAction) => {
       // An older warning, such as a stopped microphone, is answered by going on.
@@ -581,6 +539,7 @@ export function AppStateProvider({
     [nextId, session],
   )
 
+  const controls = useDesktopControls(session, nextId)
   const {
     joinSurvey,
     beginCapture,
@@ -665,13 +624,7 @@ export function AppStateProvider({
     redoPoint,
     leaveSurvey,
     micBlocked,
-    setVolume,
-    setMute,
-    setNeutrafi,
-    bypassHold,
-    bypassRelease,
-    switchProfile,
-    switchOutput,
+    ...controls,
     sendPhoneLog,
     profiles,
     activeProfile,
