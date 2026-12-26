@@ -195,7 +195,8 @@ export function statusView(state: SyncState, word: string): StatusView | null {
       }
     case 'syncing':
       return {
-        title: `Syncing ${status.done} of ${status.total}`,
+        // The number is not known while the account is read.
+        title: status.total > 0 ? `Syncing ${status.done} of ${status.total}` : 'Syncing…',
         text: 'You can go on working.',
         tone: 'neutral',
         icon: 'syncing',
