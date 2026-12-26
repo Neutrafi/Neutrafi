@@ -8,6 +8,46 @@ fn audio_starts_by_itself_only_when_explained_and_needed() {
     assert!(!starts_by_itself(true, true, true));
 }
 
+/// With the main switch off and "Bit-perfect when Neutrafi is off" off, as on a
+/// fresh install.
+#[test]
+fn a_lowered_volume_starts_audio_at_launch_with_the_switch_off() {
+    let output = |volume| {
+        let mut device = nf_devices::sample_output("dac", "USB DAC");
+        device.is_default_output = true;
+        device.volume = volume;
+        device.mute = None;
+        nf_devices::FakeBackend::with_devices(vec![device])
+    };
+    let starts = |level: f32, muted: bool, backend: &nf_devices::FakeBackend, route: bool| {
+        let state = AppState::default();
+        {
+            let mut control = state.correction.lock().unwrap();
+            control.switch(false).unwrap();
+            control.set_software_volume(level).unwrap();
+            control.set_software_muted(muted);
+        }
+        starts_by_itself(true, needed_by(&state, backend, || route), false)
+    };
+    let bare = output(None);
+    // Windows lowers the volume at the device, and has no engine to start for it.
+    let engine = crate::bit_perfect::LIVE_ENGINE;
+    assert_eq!(starts(0.2, false, &bare, false), engine, "below 100 %");
+    assert_eq!(starts(1.0, true, &bare, false), engine, "muted");
+    assert!(!starts(1.0, false, &bare, false), "at 100 %");
+    assert!(starts(1.0, false, &bare, true), "a route");
+
+    let own_volume = output(Some(nf_devices::DeviceVolume {
+        level: 0.2,
+        writable: true,
+        path: "hardware".to_string(),
+    }));
+    assert!(
+        !starts(0.2, false, &own_volume, false),
+        "the output lowers the sound itself"
+    );
+}
+
 #[test]
 fn the_status_says_why_the_last_start_failed_while_the_switch_is_on() {
     let state = AppState::default();

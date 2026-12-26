@@ -8,6 +8,7 @@
 //! output that has none of its own.
 
 use crate::{AppHandle, AppState, Manager};
+use nf_devices::DeviceBackend;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -170,15 +171,16 @@ pub(crate) fn volume_changed(app: &AppHandle) {
 }
 
 /// Whether the volume of the output in use is only right with Neutrafi in the
-/// audio path, although the main switch is off. Blocking.
-pub(crate) fn volume_needs_audio(app: &AppHandle) -> bool {
-    if !LIVE_ENGINE || !setting_is_on(app) {
+/// audio path, although the main switch is off. The setting does not matter:
+/// without Neutrafi, apps play past the volume at full level. Blocking.
+pub(crate) fn volume_needs_audio(state: &AppState, backend: &dyn DeviceBackend) -> bool {
+    if !LIVE_ENGINE {
         return false;
     }
-    let state = app.state::<AppState>();
     // Reads which controls the output in use has of its own.
-    crate::volume_control::current_in(&state);
-    volume_lowers(&state)
+    let active = crate::volume_control::volume_active_in(state);
+    crate::volume_control::current(backend, &state.correction, active);
+    volume_lowers(state)
 }
 
 /// Whether a lower volume or a mute brings Neutrafi back into the audio path, or
