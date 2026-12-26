@@ -1,4 +1,5 @@
 import { REMOTE_STATUS_EVENT } from '../remoteEvents'
+import { SYNC_EVENT, type SyncState } from '../syncApi'
 import type { VolumeChange } from '../volumeApi'
 import type { CorrectionSnapshot } from '../../types'
 
@@ -45,6 +46,10 @@ export function emitMockProfiles(): void {
 export function emitMockAudio(volume: VolumeChange): void {
   mockEmit('audio://changed')
   mockEmit('volume://changed', volume)
+}
+
+export function emitMockSync(state: SyncState): void {
+  mockEmit(SYNC_EVENT, state)
 }
 
 export function resetMockEvents(): void {

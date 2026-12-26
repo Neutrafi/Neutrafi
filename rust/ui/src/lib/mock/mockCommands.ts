@@ -9,6 +9,7 @@ import { trayCommands } from './tray'
 import { measureCommands } from './measure'
 import { eqOnlineCommands } from './eqOnline'
 import { editSound, forgetProfile, setCorrection, snapshotOf, soundCommands } from './sounds'
+import { syncCommands } from './sync'
 import { mockState } from './mockState'
 import {
   emitMockAudio,
@@ -96,6 +97,7 @@ const domainCommandMaps = [
   measureCommands,
   eqOnlineCommands,
   soundCommands,
+  syncCommands,
 ]
 
 const domainCommand = (command: string) =>
