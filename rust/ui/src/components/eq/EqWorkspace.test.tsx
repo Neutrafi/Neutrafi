@@ -194,6 +194,7 @@ describe('EqWorkspace library state', () => {
       maxFilters: 16,
       sha256: 'a'.repeat(64),
       skipped: [],
+      changed: [],
       overBudget: false,
       correction: {
         modelName: 'mine',
