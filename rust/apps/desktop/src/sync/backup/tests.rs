@@ -13,7 +13,7 @@ fn all() -> Choices {
 /// A backup file of the computer, and its folder.
 fn back_up(pc: &mut Pc) -> PathBuf {
     let path = pc.dir.path.join("my.neutrafi-backup");
-    save(&mut pc.store, &path).expect("save");
+    assert_eq!(save(&mut pc.store, &path).expect("save"), [""; 0]);
     path
 }
 
@@ -43,7 +43,10 @@ fn a_file_brings_everything_to_a_new_computer() {
 
     let mut mac = Pc::new("MacBook");
     let done = restore(&mut mac.store, &backup, all()).expect("restore");
-    assert_eq!((done.holding.profiles, done.holding.eqs), (1, 1));
+    assert_eq!(
+        (done.restored.holding.profiles, done.restored.holding.eqs),
+        (1, 1)
+    );
     assert!(done.settings >= 1, "the volume display changed");
     assert_eq!(mac.documents(), pc.documents());
     assert!(mac.documents().contains_key(&eq));
@@ -74,7 +77,7 @@ fn no_sound_here_is_replaced_and_there_is_a_way_back() {
     mac.save_eq(Some(eq.id()), "Bass", -6.0);
     let before = mac.documents();
     let done = restore(&mut mac.store, &backup, all()).expect("restore");
-    assert_eq!(done.holding.eqs, 1);
+    assert_eq!(done.restored.holding.eqs, 1);
     let after = mac.documents();
     for (doc, document) in &before {
         assert_eq!(&after[doc], document);
@@ -150,17 +153,31 @@ fn what_cannot_be_restored_is_named_and_the_rest_comes_in() {
     Backup::write(&mut file, &about, &documents).expect("write");
     let backup = read(file).expect("read");
     let mut mac = Pc::new("MacBook");
-    let refused = restore(&mut mac.store, &backup, all())
-        .err()
-        .expect("a report");
-    assert_eq!(refused.code, "backup.incomplete");
-    assert!(
-        refused.message.contains("“Damaged” is not valid"),
-        "{}",
-        refused.message
-    );
+    let done = restore(&mut mac.store, &backup, all()).expect("restore");
+    assert_eq!(done.restored.holding.eqs, 1);
+    let [problem] = &done.restored.problems[..] else {
+        panic!("{:?}", done.restored.problems);
+    };
+    assert!(problem.starts_with("“Damaged” is not valid"), "{problem}");
     let here = mac.documents();
     assert!(here.contains_key(&good) && !here.contains_key(&bad));
+}
+
+#[test]
+fn a_backup_says_which_files_are_not_in_it() {
+    let mut pc = Pc::new("Studio PC");
+    let eq = pc.save_eq(None, "Bass", 3.0);
+    let folder = pc.dir.path.join("eq-library");
+    for number in 0..=MAX_REASONS {
+        fs::write(folder.join(format!("eq-{number}.json")), "{").expect("write");
+    }
+    let path = pc.dir.path.join("my.neutrafi-backup");
+    let missing = save(&mut pc.store, &path).expect("save");
+    assert_eq!(missing.len(), MAX_REASONS + 1);
+    assert!(missing[0].contains("“eq-"), "{missing:?}");
+    assert_eq!(missing[MAX_REASONS], "And 1 more.");
+    let mut documents = read_file(&path).expect("read").documents.into_iter();
+    assert!(documents.any(|document| document.doc == eq));
 }
 
 #[test]

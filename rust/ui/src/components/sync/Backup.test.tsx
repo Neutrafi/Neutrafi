@@ -48,6 +48,18 @@ describe('restoring a backup', () => {
     ).toBeInTheDocument()
   })
 
+  it('names what stayed out, and still offers the sounds of the outputs', async () => {
+    const { user, commands } = await openSyncSettings('on')
+    const problems = ['“Bass” is not valid.', 'And 2 more.']
+    commands.answer('backup_restore', { profiles: 1, eqs: 0, microphones: 0, problems })
+    await user.click(await screen.findByRole('button', { name: 'Restore…' }))
+    await user.click(await screen.findByRole('button', { name: 'Restore' }))
+    const done = await screen.findByRole('dialog', { name: 'Restored, but not everything' })
+    expect(done).toHaveTextContent('1 profile came in.')
+    expect(within(done).getByRole('alert')).toHaveTextContent('“Bass” is not valid. And 2 more.')
+    expect(within(done).getByRole('button', { name: 'Choose for outputs…' })).toBeInTheDocument()
+  })
+
   it.each([
     ['backup.newer', /Update Neutrafi first/],
     ['backup.damaged', /damaged/],

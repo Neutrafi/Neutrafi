@@ -6,7 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { formatAge } from '@/lib/survey/storage'
 import { megabytes, systemName } from '@/lib/sync'
-import { backupSave, syncSetKinds, type SyncComputer, type SyncState } from '@/lib/syncApi'
+import {
+  backupSave,
+  syncSetKinds,
+  type SavedBackup,
+  type SyncComputer,
+  type SyncState,
+} from '@/lib/syncApi'
 import { cn } from '@/lib/utils'
 import { Row, SettingsCard } from './SettingsParts'
 import {
@@ -120,7 +126,7 @@ export function ComputersCard({ state: { phase, computers } }: { state: SyncStat
 }
 
 export function BackupRow({ label, children }: { label: string; children: ReactNode }) {
-  const [saved, setSaved] = useState<string | null>(null)
+  const [saved, setSaved] = useState<SavedBackup | null>(null)
   const { busy, error, run } = useAction()
   const save = () =>
     run(async () => {
@@ -149,10 +155,10 @@ export function BackupRow({ label, children }: { label: string; children: ReactN
       >
         {children} The file is not encrypted, so keep it in a safe place.
         <p role="status" className="select-text">
-          {saved && `Saved to ${saved}`}
+          {saved && `Saved to ${saved.path}`}
         </p>
       </Row>
-      <Problem>{error}</Problem>
+      <Problem>{error ?? saved?.missing.join(' ') ?? null}</Problem>
     </>
   )
 }

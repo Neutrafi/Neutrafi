@@ -153,9 +153,12 @@ export function DeleteAccountDialog({ state, onClose }: { state: SyncState; onCl
   const id = useId()
   const names = state.computers.flatMap(({ name }) => (name ? [name] : []))
   const work = async () => {
-    // Nothing is deleted before the file is there.
-    if (backup && (await backupSave()) === null)
-      throw new Error('No backup file was saved, so the account was not deleted.')
+    // Nothing is deleted before the file is there. The account can have a good
+    // copy of a file that is damaged here.
+    const saved = backup ? await backupSave() : undefined
+    if (saved === null) throw new Error('No backup file was saved, so the account was not deleted.')
+    if (saved && saved.missing.length > 0)
+      throw new Error(`${saved.missing.join(' ')} The account was not deleted.`)
     await syncDeleteAccount()
   }
   return (

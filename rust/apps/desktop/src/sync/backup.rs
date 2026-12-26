@@ -21,7 +21,7 @@ use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 const EXTENSION: &str = "neutrafi-backup";
 /// In the app data folder: this computer as it was before each restore.
 const BEFORE_RESTORE: &str = "backups";
-/// More reasons than this do not help in one message.
+/// A longer list of what stayed out does not help.
 const MAX_REASONS: usize = 5;
 
 /// The file that the person opened last, until the next one.
@@ -47,9 +47,24 @@ struct Sound {
     outputs: usize,
 }
 
-/// What a restore brought in, and where this computer is as it was before.
-struct Done {
+#[derive(Serialize)]
+pub(crate) struct Saved {
+    path: String,
+    /// One sentence for each file of this computer that is not in the backup.
+    missing: Vec<String>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Restored {
+    #[serde(flatten)]
     holding: Holding,
+    /// One sentence for each thing that stayed out.
+    problems: Vec<String>,
+}
+
+/// What a restore did, and where this computer is as it was before.
+struct Done {
+    restored: Restored,
     settings: usize,
     before: PathBuf,
 }
@@ -59,7 +74,7 @@ struct Done {
 pub(crate) async fn backup_save(
     app: AppHandle,
     window: WebviewWindow,
-) -> Result<Option<String>, CommandError> {
+) -> Result<Option<Saved>, CommandError> {
     offload(move || -> Result<_, CommandError> {
         let date: String = iso_utc(now_ms() / 1000).chars().take(10).collect();
         let chosen = dialog(&app)
@@ -70,8 +85,9 @@ pub(crate) async fn backup_save(
             return Ok(None);
         };
         let path = chosen.into_path().map_err(not_a_path)?;
-        save(&mut FileStore::for_backup(&app).map_err(io)?, &path)?;
-        Ok(Some(path.display().to_string()))
+        let missing = save(&mut FileStore::for_backup(&app).map_err(io)?, &path)?;
+        let path = path.display().to_string();
+        Ok(Some(Saved { path, missing }))
     })
     .await
 }
@@ -115,7 +131,7 @@ pub(crate) async fn backup_restore(
     opened: State<'_, OpenedBackup>,
     your_sound: bool,
     app_settings: bool,
-) -> Result<Holding, CommandError> {
+) -> Result<Restored, CommandError> {
     let backup = opened
         .0
         .lock()
@@ -136,18 +152,16 @@ pub(crate) async fn backup_restore(
         restore(&mut store, &backup, choices)
     })
     .await?;
-    Ok(done.holding)
+    Ok(done.restored)
 }
 
 /// `neutrafi backup save`
 pub(crate) async fn save_to(app: &AppHandle, path: String) -> Result<Value, CommandError> {
     let app = app.clone();
     offload(move || {
-        save(
-            &mut FileStore::for_backup(&app).map_err(io)?,
-            Path::new(&path),
-        )?;
-        Ok::<_, CommandError>(json!({ "file": path }))
+        let mut store = FileStore::for_backup(&app).map_err(io)?;
+        let missing = save(&mut store, Path::new(&path))?;
+        Ok::<_, CommandError>(json!({ "file": path, "missing": missing }))
     })
     .await
 }
@@ -167,7 +181,8 @@ pub(crate) async fn restore_from(app: &AppHandle, path: String) -> Result<Value,
             choices,
         )?;
         Ok::<_, CommandError>(json!({
-            "restored": done.holding,
+            "restored": done.restored.holding,
+            "problems": done.restored.problems,
             "settings": done.settings,
             "before": done.before.display().to_string(),
         }))
@@ -215,16 +230,10 @@ fn refused(error: BackupError) -> CommandError {
     CommandError::new(code, error.to_string())
 }
 
-/// Write everything here into the file. The old file stays if this fails.
-fn save(store: &mut FileStore, path: &Path) -> Result<(), CommandError> {
+/// Write everything here into the file, and return what is not in it. The old
+/// file stays if this fails.
+fn save(store: &mut FileStore, path: &Path) -> Result<Vec<String>, CommandError> {
     let here = store.list().map_err(io)?;
-    for doc in &here.unreadable {
-        tracing::warn!(
-            "The backup has no {:?} {}: the file is damaged",
-            doc.kind(),
-            doc.id()
-        );
-    }
     let about = About {
         created_at_ms: now_ms(),
         computer: store.name(),
@@ -233,7 +242,14 @@ fn save(store: &mut FileStore, path: &Path) -> Result<(), CommandError> {
     let mut file = Cursor::new(Vec::new());
     Backup::write(&mut file, &about, &here.documents).map_err(refused)?;
     write_atomic(path, file.into_inner())
-        .map_err(|error| io(format!("{} could not be saved: {error}.", path.display())))
+        .map_err(|error| io(format!("{} could not be saved: {error}.", path.display())))?;
+    let missing = here.unreadable.iter().map(|doc| {
+        format!(
+            "The file of “{}” is damaged, so the backup does not have it.",
+            doc.id()
+        )
+    });
+    Ok(shorten(missing.collect()))
 }
 
 fn read_file(path: &Path) -> Result<Backup, CommandError> {
@@ -321,26 +337,23 @@ fn restore(store: &mut FileStore, backup: &Backup, choices: Choices) -> Result<D
             _ => None,
         })
         .collect();
-    if !reasons.is_empty() {
-        return Err(CommandError::new("backup.incomplete", incomplete(&reasons)));
-    }
     Ok(Done {
         settings: kinds.iter().filter(|kind| **kind == Kind::Settings).count(),
-        holding: Holding::of(kinds.into_iter()),
+        restored: Restored {
+            holding: Holding::of(kinds.into_iter()),
+            problems: shorten(reasons),
+        },
         before,
     })
 }
 
-fn incomplete(reasons: &[String]) -> String {
-    let more = match reasons.len().saturating_sub(MAX_REASONS) {
-        0 => String::new(),
-        more => format!(" And {more} more."),
-    };
-    let shown = reasons.len().min(MAX_REASONS);
-    format!(
-        "Not everything came in. The rest is restored. {}{more}",
-        reasons[..shown].join(" ")
-    )
+fn shorten(mut reasons: Vec<String>) -> Vec<String> {
+    let more = reasons.len().saturating_sub(MAX_REASONS);
+    if more > 0 {
+        reasons.truncate(MAX_REASONS);
+        reasons.push(format!("And {more} more."));
+    }
+    reasons
 }
 
 /// One sentence for what stayed out.

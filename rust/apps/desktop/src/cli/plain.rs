@@ -19,7 +19,11 @@ pub(super) fn plain_action_change(action: &Action, value: &Value) -> Result<Vec<
         Action::AppMuteOn { app } | Action::AppMuteOff { app } | Action::AppMuteToggle { app } => {
             plain_app_change(value, app, None)
         }
-        Action::BackupSave { path } => Ok(vec![format!("Backup saved: {path}")]),
+        Action::BackupSave { path } => {
+            let mut lines = vec![format!("Backup saved: {path}")];
+            lines.extend(sentences(&value["missing"]));
+            Ok(lines)
+        }
         Action::BackupRestore { .. } => Ok(plain_restore(value)),
         Action::WindowShow | Action::AppQuit => Ok(Vec::new()),
     }
@@ -28,7 +32,7 @@ pub(super) fn plain_action_change(action: &Action, value: &Value) -> Result<Vec<
 fn plain_restore(value: &Value) -> Vec<String> {
     let count = |of: &Value| of.as_u64().unwrap_or(0);
     let restored = &value["restored"];
-    vec![
+    let mut lines = vec![
         format!(
             "Restored: {} profiles, {} EQs, {} microphone files, {} app settings",
             count(&restored["profiles"]),
@@ -40,7 +44,14 @@ fn plain_restore(value: &Value) -> Vec<String> {
             "This computer as it was before: {}",
             value_str(value, "before").unwrap_or("unknown")
         ),
-    ]
+    ];
+    lines.extend(sentences(&value["problems"]));
+    lines
+}
+
+fn sentences(list: &Value) -> impl Iterator<Item = String> + '_ {
+    let list = list.as_array().into_iter().flatten();
+    list.filter_map(|sentence| sentence.as_str().map(str::to_string))
 }
 
 pub(super) fn value_str<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
