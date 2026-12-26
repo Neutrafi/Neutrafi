@@ -527,3 +527,139 @@ pub(super) fn adding_a_shortcut_in_the_app_keeps_an_unseen_hand_added_entry() {
         vec!["Ctrl+Alt+B", "Ctrl+Alt+M", "Ctrl+Alt+O"]
     );
 }
+
+fn app(name: &str) -> ExcludedApp {
+    ExcludedApp {
+        name: name.to_string(),
+        identifier: format!("app.{name}"),
+    }
+}
+
+/// The text of the file after `change` to its `[apps]` section.
+fn apps_saved(text: &str, change: impl FnOnce(&mut AppsConfig)) -> String {
+    let temp = TempDir::new();
+    let path = temp.path.join("config.toml");
+    fs::write(&path, text).unwrap();
+    let manager = ConfigManager::open(path.clone());
+    let mut apps = manager.config().apps;
+    change(&mut apps);
+    manager.set_section("apps", &apps).expect("save");
+    let loaded = ConfigManager::open(path.clone()).snapshot();
+    assert!(loaded.error.is_none(), "{:?}", loaded.error);
+    assert_eq!(loaded.config.apps, apps);
+    fs::read_to_string(&path).unwrap()
+}
+
+#[test]
+fn a_changed_list_keeps_the_comments_and_unknown_keys_of_its_entries() {
+    let text = r#"[apps]
+pinned_apps = [ # my apps
+  # for work
+  { name = "A", identifier = "app.A", note = "keep A" }, # loud
+  { name = "B", identifier = "app.B" },
+  # for fun
+  { name = "C", identifier = "app.C", note = "keep C" } # quiet
+  # the end
+]
+"#;
+    let added = apps_saved(text, |apps| apps.pinned_apps.push(app("D")));
+    assert_eq!(
+        added,
+        r#"[apps]
+pinned_apps = [ # my apps
+  # for work
+  { name = "A", identifier = "app.A", note = "keep A" }, # loud
+  { name = "B", identifier = "app.B" },
+  # for fun
+  { name = "C", identifier = "app.C", note = "keep C" }, # quiet
+  { name = "D", identifier = "app.D" }
+  # the end
+]
+"#
+    );
+    let turned = apps_saved(text, |apps| {
+        apps.pinned_apps.remove(1);
+        apps.pinned_apps.reverse();
+        apps.pinned_apps[1].name = "A 2".to_string();
+    });
+    assert_eq!(
+        turned,
+        r#"[apps]
+pinned_apps = [ # my apps
+  # for fun
+  { name = "C", identifier = "app.C", note = "keep C" }, # quiet
+  # for work
+  { name = "A 2", identifier = "app.A", note = "keep A" } # loud
+  # the end
+]
+"#
+    );
+    // A list on one line stays on one line.
+    let short = "[apps]\nhidden_apps = [{ name = \"A\", identifier = \"app.A\", note = 1 }, { name = \"B\", identifier = \"app.B\" }]\n";
+    let turned = apps_saved(short, |apps| {
+        apps.hidden_apps.reverse();
+        apps.hidden_apps.push(app("C"));
+    });
+    assert_eq!(
+        turned,
+        "[apps]\nhidden_apps = [{ name = \"B\", identifier = \"app.B\" }, { name = \"A\", identifier = \"app.A\", note = 1 }, { name = \"C\", identifier = \"app.C\" }]\n"
+    );
+    assert_eq!(
+        apps_saved("[apps]\nhidden_apps = []\n", |apps| apps
+            .hidden_apps
+            .push(app("A"))),
+        "[apps]\nhidden_apps = [{ name = \"A\", identifier = \"app.A\" }]\n"
+    );
+}
+
+#[test]
+fn a_changed_list_of_tables_keeps_its_tables() {
+    let text = r#"[apps]
+ducking = true
+
+# never touch this one
+[[apps.excluded_apps]]
+name = "A"
+identifier = "app.A"
+[apps.excluded_apps.mine]
+answer = 42
+
+[[apps.excluded_apps]]
+name = "B" # second
+identifier = "app.B"
+
+[general]
+reminder_months = 6
+"#;
+    let turned = apps_saved(text, |apps| {
+        apps.excluded_apps.reverse();
+        apps.excluded_apps.push(app("C"));
+    });
+    assert_eq!(
+        turned,
+        r#"[apps]
+ducking = true
+
+[[apps.excluded_apps]]
+name = "B" # second
+identifier = "app.B"
+
+# never touch this one
+[[apps.excluded_apps]]
+name = "A"
+identifier = "app.A"
+[apps.excluded_apps.mine]
+answer = 42
+
+[[apps.excluded_apps]]
+name = "C"
+identifier = "app.C"
+
+[general]
+reminder_months = 6
+"#
+    );
+    let none = apps_saved(text, |apps| apps.excluded_apps.clear());
+    assert!(!none.contains("excluded_apps"), "{none}");
+    assert!(none.contains("reminder_months = 6"), "{none}");
+}

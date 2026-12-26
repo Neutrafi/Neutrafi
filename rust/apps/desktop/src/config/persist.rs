@@ -1,6 +1,7 @@
 use super::{
-    fs, invalid_file, io_error, parse_config, ser_error, AtomicU64, ConfigProblem, DocumentMut,
-    Inner, Item, Ordering, Path, PathBuf, TableLike, UserConfig, Value, Write, TEMPLATE,
+    fs, invalid_file, io_error, parse_config, ser_error, Array, ArrayOfTables, AtomicU64,
+    ConfigProblem, DocumentMut, Inner, Item, Ordering, Path, PathBuf, RawString, Table, TableLike,
+    UserConfig, Value, Write, TEMPLATE,
 };
 #[cfg(windows)]
 use std::time::Duration;
@@ -93,56 +94,171 @@ pub(super) fn replace_item(user: &mut Item, new_item: &Item) {
     }
 }
 
+/// What an entry of a list stands for: an app, an output, or the text itself.
+fn identity(entry: &Value) -> Option<String> {
+    let Some(table) = entry.as_inline_table() else {
+        return entry.as_str().map(str::to_string);
+    };
+    ["identifier", "id", "name"]
+        .iter()
+        .find_map(|key| Some(format!("{key} {}", table.get(key)?.as_str()?)))
+}
+
+/// For each new entry, the place of the same entry in the old list. An entry that
+/// gains or loses a key, such as the id of an output, is another entry: the user's
+/// key must not stay with it.
+fn places_in(old: &Array, new: &Array) -> Vec<Option<usize>> {
+    let mut free: Vec<_> = old.iter().map(identity).collect();
+    let same_keys = |old: &Value, new: &Value| match (old.as_inline_table(), new.as_inline_table())
+    {
+        (Some(old), Some(new)) => {
+            old.len() == new.len() && old.iter().all(|(key, _)| new.contains_key(key))
+        }
+        (old, new) => old.is_none() && new.is_none(),
+    };
+    new.iter()
+        .map(|entry| {
+            let wanted = identity(entry)?;
+            let place = free.iter().position(|id| id.as_ref() == Some(&wanted))?;
+            free[place] = None;
+            same_keys(old.get(place)?, entry).then_some(place)
+        })
+        .collect()
+}
+
+/// Change a list entry by entry, so the comments and unknown keys of the entries
+/// that stay are kept. False when `user` does not hold the entries of `old`.
 pub(super) fn diff_array(user: &mut Item, old: &Item, new: &Item) -> bool {
-    let (Some(old_array), Some(new_array)) = (
+    let (Some(old), Some(new)) = (
         old.as_value().and_then(Value::as_array),
         new.as_value().and_then(Value::as_array),
     ) else {
         return false;
     };
-    if old_array.len() != new_array.len()
-        || !old_array.iter().all(Value::is_inline_table)
-        || !new_array.iter().all(Value::is_inline_table)
-    {
-        return false;
-    }
-    let old_entries: Vec<_> = old_array
-        .iter()
-        .filter_map(Value::as_inline_table)
-        .collect();
-    let new_entries: Vec<_> = new_array
-        .iter()
-        .filter_map(Value::as_inline_table)
-        .collect();
-    // An entry that gains or loses a key, such as the id of an output, is another
-    // entry: the user's key must not stay with it.
-    let same_keys = old_entries.iter().zip(&new_entries).all(|(old, new)| {
-        old.len() == new.len() && old.iter().all(|(key, _)| new.contains_key(key))
-    });
-    if !same_keys {
-        return false;
-    }
     match user {
-        Item::ArrayOfTables(tables) if tables.len() == old_entries.len() => {
-            for index in 0..tables.len() {
-                if let Some(table) = tables.get_mut(index) {
-                    diff_table(table, old_entries[index], new_entries[index]);
-                }
-            }
+        Item::ArrayOfTables(tables) if tables.len() == old.len() => {
+            merge_tables(tables, old, new);
             true
         }
-        Item::Value(Value::Array(array))
-            if array.len() == old_entries.len() && array.iter().all(Value::is_inline_table) =>
-        {
-            for index in 0..array.len() {
-                if let Some(table) = array.get_mut(index).and_then(Value::as_inline_table_mut) {
-                    diff_table(table, old_entries[index], new_entries[index]);
-                }
-            }
+        Item::Value(Value::Array(array)) if array.len() == old.len() => {
+            merge_values(array, old, new);
             true
         }
         _ => false,
     }
+}
+
+fn merge_tables(user: &mut ArrayOfTables, old: &Array, new: &Array) {
+    let written: Vec<Table> = user.iter().cloned().collect();
+    // One position for all: they are written in the order of the list then.
+    let position = written.iter().filter_map(Table::position).min();
+    user.clear();
+    for (entry, place) in new.iter().zip(places_in(old, new)) {
+        let Some(entry) = entry.as_inline_table() else {
+            continue;
+        };
+        let kept = place.and_then(|place| {
+            let old = old.get(place)?.as_inline_table()?;
+            let mut table = written.get(place)?.clone();
+            diff_table(&mut table, old, entry);
+            Some(table)
+        });
+        let mut table = kept.unwrap_or_else(|| entry.clone().into_table());
+        set_position(&mut table, position);
+        user.push(table);
+    }
+}
+
+/// With its sub-tables, which must follow it in the file.
+fn set_position(table: &mut Table, position: Option<isize>) {
+    table.set_position(position);
+    for (_, item) in table.iter_mut() {
+        match item {
+            Item::Table(table) => set_position(table, position),
+            Item::ArrayOfTables(tables) => {
+                for table in tables.iter_mut() {
+                    set_position(table, position);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Split at the end of the first line: what stands there belongs to the entry
+/// before, the rest to the entry after.
+fn split_line(text: &str) -> (&str, &str) {
+    text.split_at(text.find('\n').unwrap_or(0))
+}
+
+/// A comment needs a new line after it.
+fn joined(behind: &str, above: &str) -> String {
+    let line = if behind.contains('#') && !above.starts_with('\n') {
+        "\n"
+    } else {
+        ""
+    };
+    format!("{behind}{line}{above}")
+}
+
+fn merge_values(user: &mut Array, old: &Array, new: &Array) {
+    let text = |raw: Option<&RawString>| raw.and_then(RawString::as_str).unwrap_or("").to_string();
+    // What stands behind `[` or an entry on its line, and above each entry.
+    let mut behind = vec![String::new()];
+    let mut above = Vec::new();
+    let mut written: Vec<Value> = user.iter().cloned().collect();
+    for value in &mut written {
+        let prefix = text(value.decor().prefix());
+        let (before, own) = split_line(&prefix);
+        if let Some(last) = behind.last_mut() {
+            last.push_str(before);
+        }
+        above.push(own.to_string());
+        behind.push(String::new());
+    }
+    let mut rest = text(Some(user.trailing()));
+    if let (Some(last), false) = (written.last_mut(), user.trailing_comma()) {
+        rest.insert_str(0, &text(last.decor().suffix()));
+        last.decor_mut().set_suffix("");
+    }
+    let (before, end) = split_line(&rest);
+    if let Some(last) = behind.last_mut() {
+        last.push_str(before);
+    }
+
+    let first_above = above.first().filter(|text| !text.contains('\n')).cloned();
+    let line = above
+        .iter()
+        .find_map(|text| text.rfind('\n').map(|at| &text[at..]));
+    let new_above = match line {
+        Some(line) => line.to_string(),
+        None if end.contains('\n') => "\n  ".to_string(),
+        None => " ".to_string(),
+    };
+    user.clear();
+    let mut before = behind[0].clone();
+    for (index, (entry, place)) in new.iter().zip(places_in(old, new)).enumerate() {
+        let mut value = place.map_or_else(|| entry.clone(), |place| written[place].clone());
+        let mut own = place.map_or(&new_above, |place| &above[place]).clone();
+        if !own.contains('\n') {
+            own = match index {
+                0 => first_above.clone().unwrap_or_default(),
+                _ => " ".to_string(),
+            };
+        }
+        if let (Some(place), Some(table)) = (place, value.as_inline_table_mut()) {
+            if let (Some(old), Some(new)) = (
+                old.get(place).and_then(Value::as_inline_table),
+                entry.as_inline_table(),
+            ) {
+                diff_table(table, old, new);
+            }
+        }
+        value.decor_mut().set_prefix(joined(&before, &own));
+        user.push_formatted(value);
+        before = place.map_or_else(String::new, |place| behind[place + 1].clone());
+    }
+    user.set_trailing(joined(&before, end));
 }
 
 pub(super) fn diff_table(user: &mut dyn TableLike, old: &dyn TableLike, new: &dyn TableLike) {
@@ -159,10 +275,8 @@ pub(super) fn diff_table(user: &mut dyn TableLike, old: &dyn TableLike, new: &dy
                     continue;
                 }
             }
-            // shortcut: a list that adds or removes entries is replaced whole,
-            // dropping unknown keys in kept entries; merge by identity later.
-            if !diff_array(user_item, old_item, new_item)
-                && old_item.to_string() != new_item.to_string()
+            if old_item.to_string() != new_item.to_string()
+                && !diff_array(user_item, old_item, new_item)
             {
                 replace_item(user_item, new_item);
             }

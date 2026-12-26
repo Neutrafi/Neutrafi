@@ -131,7 +131,7 @@ Queries, `tools` and flags that are not an action are refused; `quit` is allowed
 
 ## Comments, unknown keys and saves
 
-The app reads the file again and saves only the values that changed since it last loaded, so edits already on disk are kept. Comments, key order and unknown keys stay in the file. Settings › General lists unknown keys as a warning, so a typing mistake is easy to spot. Saves are atomic, keep the file's permissions and keep a symlink by writing to its target.
+The app reads the file again and saves only the values that changed since it last loaded, so edits already on disk are kept. Comments, key order and unknown keys stay in the file, also in lists. When the app takes an entry out of a list, the comment and the unknown keys of that entry go with it. Settings › General lists unknown keys as a warning, so a typing mistake is easy to spot. Saves are atomic, keep the file's permissions and keep a symlink by writing to its target.
 
 Valid hand edits apply live: the theme changes in every open window, ducking, pinned, hidden and excluded apps reach the Apps list and the audio engine, volume keys and the volume display turn on or off, shortcuts register or unregister, the login item updates, and Remote starts or stops its LAN listener. The app ignores its own writes in the file watcher.
 

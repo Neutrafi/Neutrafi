@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
-use toml_edit::{DocumentMut, Item, TableLike, Value};
+use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, RawString, Table, TableLike, Value};
 pub const CONFIG_EVENT: &str = "config://changed";
 const CONFIG_VERSION: u32 = 1;
 /// Where the icon of the app sits, as this system calls it.
