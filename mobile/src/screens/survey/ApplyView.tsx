@@ -3,20 +3,26 @@ import { Card, Divider, Dot, StatusBadge, tinted } from '../../components/ui'
 import { useTheme } from '../../theme/ThemeProvider'
 import type { ApplyData } from '../../protocol/types'
 
-const APPLY_STAGES = ['Saving', 'Activating', 'Verifying at the seat'] as const
+const APPLY_STAGES = [
+  'Measuring the filter in use',
+  'Saving',
+  'Activating',
+  'Verifying at the seat',
+] as const
 const APPLY_STAGE_INDEX: Record<string, number> = {
-  saving: 0,
-  activating: 1,
-  verifying: 2,
-  verified: 3,
-  marginal: 3,
-  failed: 3,
-  worse: 3,
+  measuring: 0,
+  saving: 1,
+  activating: 2,
+  verifying: 3,
+  verified: 4,
+  marginal: 4,
+  failed: 4,
+  worse: 4,
 }
 
 export function ApplyView({ data }: { data: ApplyData }) {
   const { theme } = useTheme()
-  const status = data.status ?? 'saving'
+  const status = data.status ?? 'measuring'
   const stageIndex = APPLY_STAGE_INDEX[status] ?? 0
   const terminal = status === 'marginal' || status === 'failed' || status === 'worse'
   const terminalTone = status === 'marginal' ? theme.signal.warning : theme.signal.danger

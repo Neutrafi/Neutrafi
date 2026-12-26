@@ -133,6 +133,15 @@ describe('ApplyStep', () => {
     expect(accept).toHaveBeenCalledOnce()
   })
 
+  it('tells the phone that the filter in use is measured before anything is saved', () => {
+    const stages = [{ busy: 'verify' }, { busy: 'save' }, { savedProfile, busy: 'verify' }] as const
+    const shown = stages.map((patch) => {
+      renderStep(patch)
+      return phoneShows.mock.lastCall?.[0]?.data.status
+    })
+    expect(shown).toEqual(['measuring', 'saving', 'verifying'])
+  })
+
   it('lets the phone continue from a result, and not while the check runs', () => {
     const running = renderStep({ savedProfile, busy: 'verify' })
     const early = vi.spyOn(running, 'acceptVerification')

@@ -320,7 +320,7 @@ export function applyRemoteView(
       data: {
         title: 'Apply',
         body: state.error ? `${state.error} ${saved}` : saved,
-        status: state.savedProfile ? 'verifying' : 'saving',
+        status: state.savedProfile ? 'verifying' : 'measuring',
       },
     }
   }
@@ -332,7 +332,13 @@ export function applyRemoteView(
         title: 'Apply',
         body: 'Pause your music. Hold the phone at your main seat. The filter in use plays first, then the new one.',
         status:
-          phase !== 'checking' ? 'saving' : state.busy === 'verify' ? 'verifying' : 'activating',
+          phase === 'saving'
+            ? 'saving'
+            : phase !== 'checking'
+              ? 'measuring'
+              : state.busy === 'verify'
+                ? 'verifying'
+                : 'activating',
       },
     }
   }

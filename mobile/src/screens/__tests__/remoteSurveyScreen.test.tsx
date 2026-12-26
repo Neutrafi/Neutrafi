@@ -569,6 +569,12 @@ describe('remote survey screens', () => {
     expect(screen.texts).toContain('Activating')
     expect(screen.texts).toContain('Verifying at the seat')
     expect(screen.labels).toEqual([])
+    // The filter in use is measured first, and nothing is saved until that is done.
+    const ticks = (status: string) =>
+      renderView(viewOf('apply', { title: 'Apply', status })).texts.filter((text) => text === '✓')
+        .length
+    expect(screen.texts).toContain('Measuring the filter in use')
+    expect(['measuring', 'saving', 'activating', 'verifying'].map(ticks)).toEqual([0, 1, 2, 3])
   })
 
   test('apply with status worse offers Keep previous filter and Use new filter', () => {
