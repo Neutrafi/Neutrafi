@@ -106,16 +106,14 @@ test('Target keeps a change as it is made, also after another tab', async ({ pag
   await expect(page.getByRole('button', { name: /bass \+9\.0 dB/ })).toBeVisible()
 })
 
-test('Settings > General stops system audio once it is running', async ({ page }) => {
+test('Settings > General stops and starts system audio', async ({ page }) => {
   await page.getByRole('tab', { name: 'Home' }).click()
   await page.getByTestId('audio-start').click()
   await expect(page.getByTestId('audio-start')).toHaveCount(0)
   await page.getByTestId('settings-gear').click()
   await page.getByRole('button', { name: 'General' }).click()
-  const stop = page.getByTestId('stop-system-audio')
-  await expect(stop).toBeEnabled()
-  await stop.click()
-  await expect(stop).toBeDisabled()
+  await page.getByRole('button', { name: 'Stop system audio' }).click()
+  await expect(page.getByRole('button', { name: 'Start system audio' })).toBeEnabled()
   await page.getByRole('tab', { name: 'Home' }).click()
   await expect(page.getByTestId('audio-start')).toBeVisible()
 })

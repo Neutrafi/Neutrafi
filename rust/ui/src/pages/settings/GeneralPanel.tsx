@@ -14,7 +14,7 @@ import { SOUND_UNAVAILABLE } from '@/lib/hostApi'
 
 /** General: system audio, setup, volume keys, login item and preferences. */
 export function GeneralPanel() {
-  const systemAudio = useSystemAudio()
+  const { audio, busy, error, start, stop } = useSystemAudio()
   const perms = useHostPermissions()
   const [reminderMonths, setReminderMonths, reminderError] = useReminderMonths()
   return (
@@ -26,12 +26,10 @@ export function GeneralPanel() {
             <Button
               size="sm"
               variant="secondary"
-              disabled={!systemAudio.audio.running || systemAudio.busy}
-              title={systemAudio.audio.running ? undefined : 'System audio is not running.'}
-              onClick={() => void systemAudio.stop()}
-              data-testid="stop-system-audio"
+              disabled={busy || (!audio.running && (!perms?.liveCorrection || audio.measuring))}
+              onClick={() => void (audio.running ? stop() : start())}
             >
-              Stop system audio
+              {audio.running ? 'Stop system audio' : 'Start system audio'}
             </Button>
           }
         >
@@ -39,12 +37,12 @@ export function GeneralPanel() {
             ? 'Checking system audio…'
             : perms.liveCorrection === false
               ? SOUND_UNAVAILABLE
-              : systemAudio.audio.starting || systemAudio.audio.measuring
-                ? systemAudio.audio.message
-                : (systemAudio.error ??
-                  (systemAudio.audio.running
+              : audio.starting || audio.measuring
+                ? audio.message
+                : (error ??
+                  (audio.running
                     ? "Your computer's sound passes through Neutrafi. Stop it to hear the original sound."
-                    : 'System audio is idle. Start it on Home, under Neutrafi.'))}
+                    : 'System audio is idle. Start it to hear your correction and EQ.'))}
         </Row>
         <Row
           label="Setup guide"

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '@/App'
 import * as api from '@/lib/api'
@@ -22,13 +22,13 @@ describe('Check tab wiring', () => {
     await api.startAudio()
   })
 
-  it('shows only the live note, no stage controls, while audio is off', async () => {
+  it('shows only the note with its Start button, no stage controls, while audio is off', async () => {
     await api.stopAudio()
     await openCheck('Open Compare')
     // The shared snapshot may be stale until the mount refresh lands.
     await waitFor(() =>
-      expect(screen.getByTestId('check-live-note')).toHaveTextContent(
-        'System audio is not running through Neutrafi',
+      expect(screen.getByTestId('not-heard-notice')).toHaveTextContent(
+        'System audio is not running, so checks are not heard.',
       ),
     )
     expect(screen.queryByRole('switch', { name: 'Mono' })).toBeNull()
@@ -36,9 +36,12 @@ describe('Check tab wiring', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Check' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open Translation Check' }))
-    expect(await screen.findByTestId('check-live-note')).toBeInTheDocument()
+    const note = await screen.findByTestId('not-heard-notice')
     expect(screen.queryByRole('button', { name: /^Laptop/ })).toBeNull()
     expect((await backendCheck()).device).toBeNull()
+
+    fireEvent.click(within(note).getByRole('button', { name: 'Start' }))
+    await waitFor(async () => expect((await api.audioStatus()).running).toBe(true))
   })
 
   it('moves the focus to the heading of the page that opens', async () => {

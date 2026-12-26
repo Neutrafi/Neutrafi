@@ -192,6 +192,16 @@ describe('settings panels', () => {
     )
   })
 
+  it('General starts system audio where it says that it is stopped', async () => {
+    await api.stopAudio()
+    render(<GeneralPanel />)
+    const start = await screen.findByRole('button', { name: 'Start system audio' })
+    await waitFor(() => expect(start).toBeEnabled())
+    await userEvent.click(start)
+    expect(await screen.findByRole('button', { name: 'Stop system audio' })).toBeEnabled()
+    expect((await api.audioStatus()).running).toBe(true)
+  })
+
   it('General says why system audio did not start', async () => {
     const idle = await api.audioStatus()
     const status = vi.spyOn(api, 'audioStatus')
