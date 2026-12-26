@@ -1,7 +1,14 @@
 import { act } from 'react'
 import * as SecureStore from 'expo-secure-store'
 
-import { advance, dropCurrent, mountConnected, settle, STORED } from './connectionHarness'
+import {
+  advance,
+  dropCurrent,
+  joinSurvey,
+  mountConnected,
+  settle,
+  STORED,
+} from './connectionHarness'
 
 jest.mock('expo-secure-store', () => {
   const data = new Map<string, string>()
@@ -142,6 +149,32 @@ describe('a reconnect that goes wrong', () => {
     expect(harness.app.pairAgain).toBe(false)
     expect(harness.app.retryAt).toBeNull()
     expect(Object.fromEntries(stored)).toEqual(STORED)
+    act(() => harness.root.unmount())
+  })
+
+  test('a drop that ended a survey here is named once the link is back', async () => {
+    const { harness, transports } = await mountConnected()
+    await joinSurvey(harness, transports[0])
+    dropCurrent(transports)
+    await settle()
+    expect(harness.app.notice).toBe('Desktop disconnected')
+    await advance(1_000)
+    expect(harness.app.connection).toBe('connected')
+    expect(harness.app.notice).toBe(
+      'The connection dropped, so this phone left the survey. Open Calibrate and press Join survey to go on.',
+    )
+    act(() => harness.app.joinSurvey())
+    await settle()
+    expect(harness.app.surveyView).toBe('position')
+    expect(harness.app.notice).toBeNull()
+
+    // Without a survey there is nothing to join again.
+    act(() => harness.app.leaveSurvey())
+    dropCurrent(transports)
+    await settle()
+    await advance(1_000)
+    expect(harness.app.connection).toBe('connected')
+    expect(harness.app.notice).toBeNull()
     act(() => harness.root.unmount())
   })
 })

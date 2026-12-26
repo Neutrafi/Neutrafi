@@ -51,6 +51,9 @@ import type {
 } from './appStateTypes'
 import { DESKTOP_KEY, FORGOTTEN_REASON, TOKEN_KEY } from './appStateTypes'
 
+const LEFT_BY_DROP =
+  'The connection dropped, so this phone left the survey. Open Calibrate and press Join survey to go on.'
+
 const AppContext = createContext<AppContextValue | null>(null)
 
 export function AppStateProvider({
@@ -77,6 +80,8 @@ export function AppStateProvider({
   const reconnectAttemptRef = useRef<() => Promise<ReconnectResult>>(async () => 'stopped')
   // Set when the link drops, so the next good connection is logged as reconnected.
   const droppedRef = useRef(false)
+  // Set when that drop ended this phone's part in a survey, to say so once it is back.
+  const leftByDropRef = useRef(false)
   const [retryAt, setRetryAt] = useState<number | null>(null)
   const [reconnector] = useState(
     // eslint-disable-next-line react-hooks/refs -- Reconnector invokes attempt from events, not during render
@@ -149,6 +154,13 @@ export function AppStateProvider({
     setCaptureProgress(0)
   }, [clearCaptureTimer])
 
+  // `done` closes the survey, so a drop there takes nothing away.
+  const inSurveyRef = useRef(false)
+  const viewId = remote.view?.view
+  useEffect(() => {
+    inSurveyRef.current = surveyView !== 'idle' && surveyView !== 'ended' && viewId !== 'done'
+  }, [surveyView, viewId])
+
   /** Stop the microphone and leave the survey step on this phone. */
   const resetSurvey = useCallback(() => {
     stopRecording()
@@ -193,6 +205,7 @@ export function AppStateProvider({
     markOnline(false)
     droppedRef.current = true
     void logEvent('warn', 'connection.dropped')
+    leftByDropRef.current = inSurveyRef.current
     resetSurvey()
     setResume(null)
     // A bypass is never left shown offline. Only the desktop knows what plays without it.
@@ -212,7 +225,8 @@ export function AppStateProvider({
           stateSeq.current = -1
           markOnline(true)
           setPairAgain(false)
-          setNotice(null)
+          setNotice(leftByDropRef.current ? LEFT_BY_DROP : null)
+          leftByDropRef.current = false
           setPhase('ready')
           return
         case 'state':
@@ -335,7 +349,6 @@ export function AppStateProvider({
       if (!onlineRef.current) return 'failed'
       setDesktopName(info.desktopName)
       setPhase('ready')
-      setNotice(null)
       void logEvent('info', droppedRef.current ? 'connection.reconnected' : 'connection.opened')
       droppedRef.current = false
       return 'ok'

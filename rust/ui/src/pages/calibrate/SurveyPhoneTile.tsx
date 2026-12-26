@@ -45,7 +45,7 @@ export function SurveyPhoneTile({
                 (state.phone === 'paired'
                   ? 'The phone is the measurement microphone. Direct connection.'
                   : state.phone === 'failed'
-                    ? 'Measured spots are saved. Open Neutrafi Remote on the phone to rejoin; measuring continues when it is back.'
+                    ? 'Measured spots are saved. On the phone, open Calibrate and press Join survey.'
                     : 'A paired phone joins from Neutrafi Remote. A new phone needs the code.')}
             </p>
           </div>

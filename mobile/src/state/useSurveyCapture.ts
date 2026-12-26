@@ -102,6 +102,7 @@ export function useSurveyCapture({
       void logEvent('info', 'survey.join.finished')
       // A late message of the survey this phone left must not hide the new one.
       resetSurvey()
+      setNotice(null)
       const id = nextId('m')
       joinIdRef.current = id
       session.send(

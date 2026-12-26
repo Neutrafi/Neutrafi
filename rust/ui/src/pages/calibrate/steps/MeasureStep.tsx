@@ -533,7 +533,7 @@ export function MeasureStep({
           title={phoneDropped ? 'Phone disconnected' : 'Live locating stopped'}
           body={
             phoneDropped
-              ? 'The phone is your mic, so measuring is paused. Open Neutrafi Remote on the phone to reconnect. Measured spots are saved.'
+              ? 'The phone is your mic, so measuring is paused. On the phone, open Calibrate and press Join survey. Measured spots are saved.'
               : state.draft.setup.micSource === 'phone'
                 ? 'The phone is still your mic. Keep going here on your computer with numbered spots, or reconnect. Measured spots are saved.'
                 : 'Keep going with numbered spots, or restart locating. Measured spots are saved.'
