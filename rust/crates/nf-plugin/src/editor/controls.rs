@@ -293,6 +293,15 @@ pub(super) fn draw_monitor_column(
                 .color(theme.warning),
         );
     }
+    if state.params.neutrafi_enabled.value() {
+        ui.add_space(3.0);
+        // The correction fits this room, not the speakers the mix goes to.
+        ui.label(
+            RichText::new("Turn this plugin off before you export.")
+                .size(10.5)
+                .color(theme.text_tertiary),
+        );
+    }
 }
 
 pub(super) fn draw_output_column(

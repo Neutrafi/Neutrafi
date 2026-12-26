@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use nice_plug::prelude::EnumParam;
+use nice_plug::prelude::{BoolParam, EnumParam};
 
 use super::draw::drawn_texts;
 use super::*;
@@ -163,6 +163,25 @@ fn monitor_column_flags_latency_modes_that_are_not_built_yet() {
             .iter()
             .any(|text| text == "Not available yet. Zero latency is used.");
         assert_eq!(reserved, !mode.is_implemented(), "{mode:?}");
+    }
+}
+
+#[test]
+fn a_plugin_that_is_on_says_to_turn_it_off_before_an_export() {
+    for on in [true, false] {
+        let (mut state, _commands) = test_state();
+        Arc::get_mut(&mut state.params)
+            .expect("unique params")
+            .neutrafi_enabled = BoolParam::new("Neutrafi", on);
+        let setter = ParamSetter::new(&DummyGui);
+        let theme = Theme::resolve(state.appearance);
+        let texts = drawn_texts(220.0, 200.0, |ui| {
+            draw_monitor_column(ui, &mut state, &setter, &theme);
+        });
+        let says = texts
+            .iter()
+            .any(|text| text == "Turn this plugin off before you export.");
+        assert_eq!(says, on, "{texts:?}");
     }
 }
 
