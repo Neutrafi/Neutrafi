@@ -625,14 +625,17 @@ describe('remote survey screens', () => {
     expect(screen.labels).toEqual([])
   })
 
-  test('a view with no actions still offers Leave survey, and a notice shows above it', () => {
+  test.each([
+    ['error', 'Leave survey'],
+    ['done', 'Done'],
+  ] as const)('%s with no actions still offers %s, and a notice shows above it', (kind, label) => {
     const root: Root = createRoot()
     const left = jest.fn()
     const cleared = jest.fn()
     act(() => {
       root.render(
         <RemoteSurveyView
-          view={viewOf('done', { title: 'Finished', body: 'All spots are saved.' })}
+          view={viewOf(kind, { title: 'Finished', body: 'All spots are saved.' })}
           position={null}
           onAction={() => undefined}
           notice="Microphone access is off."
@@ -647,12 +650,9 @@ describe('remote survey screens', () => {
     expect(tree.texts.some((text) => text.includes('Microphone access is off.'))).toBe(true)
     expect(tree.labels).toContain('Open Settings')
     expect(tree.labels.some((label) => label.startsWith('Microphone access is off.'))).toBe(true)
-    const leave = root.container.queryAll(
-      (node) => node.props.accessibilityLabel === 'Leave survey',
-      {
-        includeSelf: true,
-      },
-    )
+    const leave = root.container.queryAll((node) => node.props.accessibilityLabel === label, {
+      includeSelf: true,
+    })
     expect(leave.length).toBeGreaterThan(0)
     let fiber = leave[0].unstable_fiber
     while (fiber && typeof (fiber.memoizedProps as { onPress?: unknown })?.onPress !== 'function') {

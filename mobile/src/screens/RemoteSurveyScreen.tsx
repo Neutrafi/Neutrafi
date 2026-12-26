@@ -309,7 +309,12 @@ export function RemoteSurveyView({
       {body}
       <ActionButtons view={view} onAction={onAction} />
       {onLeave ? (
-        <Button label="Leave survey" variant="secondary" height={48} onPress={onLeave} />
+        <Button
+          label={view.view === 'done' ? 'Done' : 'Leave survey'}
+          variant="secondary"
+          height={48}
+          onPress={onLeave}
+        />
       ) : null}
     </Screen>
   )
