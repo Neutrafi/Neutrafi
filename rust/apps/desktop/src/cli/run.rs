@@ -29,7 +29,10 @@ impl CliError {
     }
 
     pub(super) fn not_running() -> Self {
-        Self::new(CODE_NOT_RUNNING, "Neutrafi is not running.")
+        Self::new(
+            CODE_NOT_RUNNING,
+            "Neutrafi is not running. Start it with `neutrafi open`.",
+        )
     }
 
     pub(super) fn exit_code(&self) -> i32 {

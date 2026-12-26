@@ -270,7 +270,10 @@ pub(super) fn status_without_a_running_app_fails_without_starting_it() {
         },
     )
     .expect_err("not running");
-    assert_eq!(error.message, "Neutrafi is not running.");
+    assert_eq!(
+        error.message,
+        "Neutrafi is not running. Start it with `neutrafi open`."
+    );
     assert_eq!(error.exit_code(), EXIT_NOT_RUNNING);
     assert!(!launched.load(Ordering::SeqCst));
 }

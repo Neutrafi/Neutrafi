@@ -43,7 +43,7 @@ fn not_running_has_its_own_exit_code_and_a_stable_json_code() {
     assert_eq!(error.exit_code(), 3);
     assert_eq!(
         error_json(&error),
-        serde_json::json!({"error": {"code": "not_running", "message": "Neutrafi is not running."}})
+        serde_json::json!({"error": {"code": "not_running", "message": "Neutrafi is not running. Start it with `neutrafi open`."}})
     );
     assert!(!error.message.contains('/'), "no paths in CLI messages");
 }
