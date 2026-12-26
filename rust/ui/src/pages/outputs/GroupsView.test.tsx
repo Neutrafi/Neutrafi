@@ -96,3 +96,20 @@ describe('GroupsView sample rate mismatch', () => {
     expect(banner).not.toHaveTextContent('44.1 kHz')
   })
 })
+
+describe('GroupsView where groups do not exist', () => {
+  it('says so once and offers nothing that cannot work', () => {
+    const linux: OutputsState = {
+      ...state(),
+      platform: 'linux',
+      groups: [],
+      capabilities: { ...state().capabilities!, groups: false, groupPlayback: false },
+    }
+    render(<GroupsView state={linux} sound={() => null} onState={vi.fn()} onNotice={vi.fn()} />)
+    const notes = screen.getAllByRole('note')
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toHaveTextContent('Groups work on macOS only.')
+    expect(screen.queryByRole('button', { name: 'New group' })).not.toBeInTheDocument()
+    expect(screen.queryByText('No groups')).not.toBeInTheDocument()
+  })
+})

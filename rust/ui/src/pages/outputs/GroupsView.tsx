@@ -157,11 +157,9 @@ export function GroupsView({
   onNotice: (message: string) => void
 }) {
   const supported = supportsGroups(state.platform) && (state.capabilities?.groups ?? true)
-  const playbackSupported = state.capabilities?.groupPlayback ?? true
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<OutputGroup | null>(null)
   const [busy, setBusy] = useState(false)
-  const note = groupsNote(state.platform)
 
   const run = async (action: () => Promise<OutputsState>, notice?: string) => {
     try {
@@ -177,56 +175,45 @@ export function GroupsView({
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-[15px] font-semibold">Groups</h2>
-          <span className="nf-badge" data-tone="measuring">
-            <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-            Experimental
-          </span>
-          <p className="nf-meta">macOS only · devices must share a sample rate</p>
+          {supported && (
+            <>
+              <span className="nf-badge" data-tone="measuring">
+                <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                Experimental
+              </span>
+              <p className="nf-meta">macOS only · devices must share a sample rate</p>
+            </>
+          )}
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={!supported}
-          title={supported ? undefined : (note ?? 'Not supported on this platform')}
-          onClick={() => setCreating(true)}
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          New group
-        </Button>
+        {supported && (
+          <Button type="button" variant="secondary" size="sm" onClick={() => setCreating(true)}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            New group
+          </Button>
+        )}
       </div>
 
-      {note && (
-        <PlatformNote className="mt-3" tone={supported ? 'info' : 'warning'} title="Groups">
-          {note}
-        </PlatformNote>
-      )}
-
-      {!playbackSupported && (
-        <PlatformNote className="mt-3" tone="warning" title="Groups cannot play yet">
-          You can make a group and Neutrafi keeps it, but this version cannot play on several
-          devices at once.
+      {!supported && (
+        <PlatformNote className="mt-3" tone="warning" title="Groups are not available here">
+          {groupsNote(state.platform) ?? 'This version cannot play on several devices at once.'}
         </PlatformNote>
       )}
 
       {state.groups.length === 0 ? (
-        <div className="mt-3">
-          <EmptyState
-            title="No groups"
-            body="Groups play the same mix on several outputs. Pick two or more routes with a shared clock."
-            icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
-            action={
-              <Button
-                type="button"
-                size="sm"
-                disabled={!supported}
-                onClick={() => setCreating(true)}
-              >
-                New group
-              </Button>
-            }
-          />
-        </div>
+        supported && (
+          <div className="mt-3">
+            <EmptyState
+              title="No groups"
+              body="Groups play the same mix on several outputs. Pick two or more routes with a shared clock."
+              icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
+              action={
+                <Button type="button" size="sm" onClick={() => setCreating(true)}>
+                  New group
+                </Button>
+              }
+            />
+          </div>
+        )
       ) : (
         <div className="mt-3 grid gap-3">
           {state.groups.map((group) => (
@@ -236,8 +223,6 @@ export function GroupsView({
               sound={sound(group.id)}
               routes={state.routes}
               disabled={!supported}
-              playbackDisabled={!playbackSupported}
-              playbackReason="This version cannot play on several devices at once."
               onTogglePlaying={() => void run(() => setGroupPlaying(group.id, !group.playing))}
               onDestinationMuted={(routeId, muted) =>
                 void run(() => setGroupDestinationMuted(group.id, routeId, muted))
@@ -251,10 +236,12 @@ export function GroupsView({
         </div>
       )}
 
-      <PlatformNote className="mt-3" tone="warning" title="Experimental">
-        Playing for hours is not tested yet. All devices of a group must use the same sample rate.
-        Stop the group before you change it.
-      </PlatformNote>
+      {supported && (
+        <PlatformNote className="mt-3" tone="warning" title="Experimental">
+          Playing for hours is not tested yet. All devices of a group must use the same sample rate.
+          Stop the group before you change it.
+        </PlatformNote>
+      )}
 
       {creating && supported && (
         <CreateGroupDialog
