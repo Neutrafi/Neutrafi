@@ -35,8 +35,8 @@ import { PhoneCalibrationPanel } from './PhoneCalibrationPanel'
 export interface MicRowModel {
   /** The microphone the setup card names. */
   name: string
-  /** The toned status line under the name. */
-  detail: string
+  /** The toned status line under the name; null without a microphone. */
+  detail: string | null
   tone: 'live' | 'warn' | null
   /** Variant body, shown under the status line. */
   body: string | null
@@ -93,6 +93,7 @@ export function micRow(input: {
           offersUpload: false,
         }
   }
+  if (!deviceName) return { name, detail: null, tone: null, body: null, offersUpload: false }
   if (bassOnly) {
     return {
       name,
@@ -234,7 +235,8 @@ export function SetupStep({
   const bassOnly = !phoneMic && selectedDevice !== null && isBassOnlyInput(selectedDevice)
   const row = micRow({
     micSource: draft.setup.micSource ?? 'device',
-    deviceName: selectedDevice?.name || draft.setup.input || null,
+    // The name kept in the draft, until the list says that no microphone is there.
+    deviceName: selectedDevice?.name || (state.devicesError ? null : draft.setup.input) || null,
     knownMic: selectedDevice ? knownMicFromName(selectedDevice.name) : null,
     bassOnly,
     activeFile: importedActive ? imported : null,

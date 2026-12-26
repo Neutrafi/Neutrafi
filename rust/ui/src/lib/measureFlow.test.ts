@@ -212,7 +212,7 @@ describe('live measurement wizard flow', () => {
     engine.startSurvey()
     await engine.loadDevices()
     const state = engine.getState()
-    expect(state.devicesError).toContain('No microphone inputs')
+    expect(state.devicesError).toMatch(/choose your phone\.$/)
     expect(canContinue(state)).toBe(false)
     // "Check again" and "Refresh devices" wait while a check runs.
     expect(state.permissionBusy || state.devicesBusy).toBe(false)

@@ -218,6 +218,26 @@ describe('micRow', () => {
     phoneName: 'iPhone 15 Pro',
   }
 
+  it('asks nothing about a microphone that is not there', () => {
+    const row = micRow({ ...base, micSource: 'device', phoneName: null, phoneApproved: false })
+    expect(row).toEqual({
+      name: 'No input',
+      detail: null,
+      tone: null,
+      body: null,
+      offersUpload: false,
+    })
+  })
+
+  it('does not name the mic of a saved draft once no microphone is found', () => {
+    const state = setupState({}, { input: 'UMIK-1', inputUid: 'gone' })
+    renderSetup({ ...state, inputs: [], devicesError: 'No microphone found.' })
+    const mic = screen.getByTestId('setup-row-microphone')
+    expect(mic).toHaveTextContent('No input')
+    expect(mic).not.toHaveTextContent('Unknown mic')
+    expect(screen.queryByRole('button', { name: 'Upload calibration file' })).toBeNull()
+  })
+
   it('reads an approved phone model as compensated', () => {
     const row = micRow({ ...base, phoneApproved: true })
     expect(row.name).toBe('iPhone 15 Pro')

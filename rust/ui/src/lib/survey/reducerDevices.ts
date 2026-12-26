@@ -84,7 +84,7 @@ function devicesLoaded(state: SurveyState, action: ActionOf<'devicesLoaded'>): S
     permissionBusy: false,
     devicesError: selected
       ? null
-      : 'No microphone inputs were found. Connect a measurement mic or interface and refresh.',
+      : 'No microphone found. Connect one and press Refresh devices, or press Change and choose your phone.',
     pendingInput:
       vanished && selected
         ? { from: state.draft.setup.input, to: selected }
