@@ -77,8 +77,8 @@ impl Outputs {
     fn start(&self, platform: &dyn Platform, output: &str) -> Result<Armed, String> {
         let paths = OutputPaths::new(&platform.data_dir()?, output)?;
         // The lock comes first: another Neutrafi that holds it plays from the settings file.
-        let lock = platform::acquire_lock(platform, &paths.lock)
-            .map_err(|error| format!("Neutrafi could not start: {}", error.message()))?;
+        let lock =
+            platform::acquire_lock(platform, &paths.lock).map_err(|error| error.message())?;
         let bytes = settings_bytes(&(self.sound)(output))
             .map_err(|error| format!("Could not write the Neutrafi settings: {error}."))?;
         let first_error = platform.write_file(&paths.settings, &bytes).err();

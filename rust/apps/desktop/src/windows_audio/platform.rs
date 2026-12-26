@@ -24,6 +24,10 @@ pub enum LockAttempt {
     Failed(String),
 }
 
+/// An account runs Neutrafi once, but all accounts share the files of an output.
+const ANOTHER_ACCOUNT: &str =
+    "Neutrafi is running in another Windows account. Quit it there, or sign out of that account.";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LockError {
     /// The lock stayed busy for the whole retry window.
@@ -34,8 +38,8 @@ pub enum LockError {
 impl LockError {
     pub fn message(&self) -> String {
         match self {
-            Self::AnotherRuns => "Another Neutrafi is already running for this output.".to_string(),
-            Self::Failed(message) => message.clone(),
+            Self::AnotherRuns => ANOTHER_ACCOUNT.to_string(),
+            Self::Failed(message) => format!("Neutrafi could not start: {message}"),
         }
     }
 }
@@ -235,10 +239,7 @@ mod tests {
         .err()
         .expect("refused");
         assert_eq!(error, LockError::AnotherRuns);
-        assert_eq!(
-            error.message(),
-            "Another Neutrafi is already running for this output."
-        );
+        assert!(error.message().contains("in another Windows account"));
         assert!(platform.attempts.load(Ordering::SeqCst) >= 2);
     }
 
@@ -259,6 +260,7 @@ mod tests {
         .err()
         .expect("failed");
         assert_eq!(error, LockError::Failed("access denied".to_string()));
+        assert_eq!(error.message(), "Neutrafi could not start: access denied");
         assert_eq!(platform.attempts.load(Ordering::SeqCst), 1);
     }
 }

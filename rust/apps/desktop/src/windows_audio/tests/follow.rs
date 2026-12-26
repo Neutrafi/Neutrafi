@@ -259,7 +259,7 @@ fn a_second_neutrafi_leaves_the_settings_of_the_first_alone() {
     assert_eq!(session.info().state.code(), "fault");
     assert_eq!(
         session.info().state.message(),
-        "Neutrafi could not start: Another Neutrafi is already running for this output. Restart Neutrafi to try again."
+        "Neutrafi is running in another Windows account. Quit it there, or sign out of that account. Restart Neutrafi to try again."
     );
 
     // The other one quit.
