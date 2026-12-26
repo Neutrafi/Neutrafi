@@ -68,6 +68,17 @@ describe('Sound tab', () => {
     </CorrectionProvider>
   )
 
+  it('asks for no room measurement while a headphone correction is chosen', async () => {
+    const profile = { id: 'hd650', name: 'HD 650', meta: 'Headphones', kind: 'headphone' as const }
+    const list = vi
+      .spyOn(api, 'profileList')
+      .mockResolvedValue({ profiles: [profile], activeId: 'hd650' })
+    render(tab({}))
+    await waitFor(() => expect(screen.getByTestId('profile-chip')).toHaveTextContent('HD 650'))
+    expect(screen.queryByRole('button', { name: 'Measure' })).not.toBeInTheDocument()
+    list.mockRestore()
+  })
+
   it('says why the knob is off on a muted output too', () => {
     const reason = 'This output has no volume of its own.'
     render(tab({ writable: false, reason, muted: true }))

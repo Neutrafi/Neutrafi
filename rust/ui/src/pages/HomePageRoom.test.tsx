@@ -7,8 +7,10 @@ import { OutputViewProvider, type OutputView } from '@/hooks/useOutputView'
 import { defaultSettings } from '@/lib/eq'
 import { resetMockBackend } from '@/lib/mock'
 import { newSound } from '@/lib/outputView'
+import { seedProfiles } from '@/lib/profiles'
 import { saveRoomProfile, type SavedRoomProfile } from '@/lib/survey'
 import { DEFAULT_TARGET_VALUES } from '@/lib/target'
+import type { Profile } from '@/types'
 import { HomePage } from './HomePage'
 
 const room: SavedRoomProfile = {
@@ -48,7 +50,7 @@ function showing(id: string, correction: string | null): OutputView {
   }
 }
 
-function renderHome(view: OutputView) {
+function renderHome(view: OutputView, profile: Profile | null = null) {
   render(
     <AppearanceProvider>
       <CorrectionProvider enabled onEnabledChange={() => {}}>
@@ -61,6 +63,7 @@ function renderHome(view: OutputView) {
             targetPreset="preference"
             profileName="Room"
             profileMeta="Speaker & room"
+            profile={profile}
             onTabChange={() => {}}
           />
         </OutputViewProvider>
@@ -88,5 +91,15 @@ describe('Home room strip with two measured outputs', () => {
   it('reports no room for an output that was never measured', () => {
     renderHome(showing('headphones', null))
     expect(screen.getByTestId('home-room-strip')).toHaveTextContent('No room measured yet')
+  })
+
+  it('asks for no room measurement while a headphone correction is on screen', () => {
+    const headphones = {
+      ...seedProfiles()[0],
+      correction: { mode: 'headphone', filters: [] },
+    } as unknown as Profile
+    renderHome(showing('headphones', headphones.id), headphones)
+    expect(screen.getByRole('heading', { name: 'Room' })).toBeInTheDocument()
+    expect(screen.queryByTestId('home-room-strip')).not.toBeInTheDocument()
   })
 })

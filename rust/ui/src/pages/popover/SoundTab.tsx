@@ -87,6 +87,8 @@ export function SoundTab({
   headroomDb: number | null
 }) {
   const profiles = useProfiles()
+  const headphones =
+    profiles.profiles.find(({ id }) => id === profiles.activeId)?.kind === 'headphone'
   const { enabled } = useCorrection()
   const outputId = master.output?.id
   const room = useMemo(
@@ -189,30 +191,33 @@ export function SoundTab({
           </p>
         )}
 
-        <div className="mt-auto shrink-0 pb-5 pt-2">
-          <div
-            className="nf-pop-room flex h-[52px] shrink-0 items-center gap-2.5 rounded-[16px] pl-[13px] pr-[11px]"
-            data-tone={room ? 'neutral' : 'warning'}
-          >
-            <MeasureIcon className="nf-pop-room-icon shrink-0" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-medium leading-4">
-                {room ? 'Re-verify this room' : 'No room measured yet'}
-              </span>
-              {room && (
-                <span className="block truncate text-[11px] leading-[14px] text-[var(--nf-color-text-secondary)]">
-                  Last measured {formatAge(room.verifiedAt)}
-                </span>
-              )}
-            </span>
-            <Button
-              className="h-8 w-[72px] shrink-0 rounded-full px-0"
-              onClick={() => void openMain('calibrate', undefined, calibrateActionPath(room))}
+        {/* Headphones have no room to measure. */}
+        {!headphones && (
+          <div className="mt-auto shrink-0 pb-5 pt-2">
+            <div
+              className="nf-pop-room flex h-[52px] shrink-0 items-center gap-2.5 rounded-[16px] pl-[13px] pr-[11px]"
+              data-tone={room ? 'neutral' : 'warning'}
             >
-              {room ? 'Verify' : 'Measure'}
-            </Button>
+              <MeasureIcon className="nf-pop-room-icon shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium leading-4">
+                  {room ? 'Re-verify this room' : 'No room measured yet'}
+                </span>
+                {room && (
+                  <span className="block truncate text-[11px] leading-[14px] text-[var(--nf-color-text-secondary)]">
+                    Last measured {formatAge(room.verifiedAt)}
+                  </span>
+                )}
+              </span>
+              <Button
+                className="h-8 w-[72px] shrink-0 rounded-full px-0"
+                onClick={() => void openMain('calibrate', undefined, calibrateActionPath(room))}
+              >
+                {room ? 'Verify' : 'Measure'}
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </>
   )

@@ -271,44 +271,49 @@ export function HomePage({
               </div>
             </div>
 
-            {/* Room strip (28-liquid-glass popover): verification lives with the curve. */}
-            <div
-              className={cn(
-                'mt-3 flex items-center gap-3 rounded-[16px] border py-2.5 pl-3.5 pr-2.5 shadow-[inset_0_1px_0_var(--nf-glass-spec)]',
-                roomOk
-                  ? 'border-[var(--nf-glass-rim)] bg-[color-mix(in_srgb,var(--nf-color-text-primary)_4%,transparent)]'
-                  : 'nf-home-warn',
-              )}
-              data-testid="home-room-strip"
-            >
-              <AudioWaveform
-                className={cn(
-                  'h-5 w-5 shrink-0',
-                  roomOk
-                    ? 'text-[var(--nf-color-text-secondary)]'
-                    : 'text-[var(--nf-color-feedback-warning)]',
+            {/* Room strip (28-liquid-glass popover): verification lives with the curve.
+                Headphones have no room to measure. */}
+            {profile?.correction.mode !== 'headphone' && (
+              <>
+                <div
+                  className={cn(
+                    'mt-3 flex items-center gap-3 rounded-[16px] border py-2.5 pl-3.5 pr-2.5 shadow-[inset_0_1px_0_var(--nf-glass-spec)]',
+                    roomOk
+                      ? 'border-[var(--nf-glass-rim)] bg-[color-mix(in_srgb,var(--nf-color-text-primary)_4%,transparent)]'
+                      : 'nf-home-warn',
+                  )}
+                  data-testid="home-room-strip"
+                >
+                  <AudioWaveform
+                    className={cn(
+                      'h-5 w-5 shrink-0',
+                      roomOk
+                        ? 'text-[var(--nf-color-text-secondary)]'
+                        : 'text-[var(--nf-color-feedback-warning)]',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <p className="min-w-0 flex-1 text-[13px] font-medium leading-4">
+                    {!room
+                      ? 'No room measured yet'
+                      : room.stale
+                        ? `Room check failed ${formatAge(room.verifiedAt)}`
+                        : `Room ${room.rmsDb === null ? 'measured' : 'verified'} ${formatAge(room.verifiedAt)}`}
+                  </p>
+                  <Button
+                    className="shrink-0"
+                    disabled={!canMeasure}
+                    onClick={() => navigateTo('calibrate', undefined, calibrateActionPath(room))}
+                  >
+                    {room ? 'Verify' : 'Measure'}
+                  </Button>
+                </div>
+                {!canMeasure && (
+                  <p className="mt-2 text-[11px] leading-4 text-[var(--nf-color-text-tertiary)]">
+                    {ROOM_MEASUREMENT_UNAVAILABLE}
+                  </p>
                 )}
-                aria-hidden="true"
-              />
-              <p className="min-w-0 flex-1 text-[13px] font-medium leading-4">
-                {!room
-                  ? 'No room measured yet'
-                  : room.stale
-                    ? `Room check failed ${formatAge(room.verifiedAt)}`
-                    : `Room ${room.rmsDb === null ? 'measured' : 'verified'} ${formatAge(room.verifiedAt)}`}
-              </p>
-              <Button
-                className="shrink-0"
-                disabled={!canMeasure}
-                onClick={() => navigateTo('calibrate', undefined, calibrateActionPath(room))}
-              >
-                {room ? 'Verify' : 'Measure'}
-              </Button>
-            </div>
-            {!canMeasure && (
-              <p className="mt-2 text-[11px] leading-4 text-[var(--nf-color-text-tertiary)]">
-                {ROOM_MEASUREMENT_UNAVAILABLE}
-              </p>
+              </>
             )}
           </section>
         </div>
