@@ -49,14 +49,34 @@ async function saveWebp(
   await writeFile(path.join(landing, `${name}.webp`), webp.split(',')[1], 'base64')
 }
 
+/** An EQ beside the room correction, so the picture shows both halves of Home at work. */
+async function loadEq(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const api = (await import('/src/lib/api.ts' as string)) as typeof import('../src/lib/api')
+    const { settings } = await api.getState(null)
+    const bandsDb = [3, 2, 0.5, -1, -2, -0.5, 1.5, 3, 2.5, 1]
+    const eq = { ...settings, graphic: { enabled: true, bandsDb } }
+    await api.eqLibrarySave({ name: 'Vocal clarity', kind: 'my', eq })
+    window.dispatchEvent(new CustomEvent('neutrafi:eq-library-changed'))
+  })
+  await page.getByRole('button', { name: 'EQ: Flat' }).click()
+  await page.getByRole('menuitemradio', { name: 'Vocal clarity' }).click()
+  await expect(page.getByRole('heading', { name: 'Studio room + Vocal clarity' })).toBeVisible()
+  await page.mouse.move(0, 0)
+}
+
 for (const scheme of SCHEMES) {
   test(`landing window ${scheme}`, async ({ browser }) => {
     const page = await open(browser, scheme, 1180, 820)
     await page.goto('/')
     await page.getByTestId('audio-start').click()
     await expect(page.getByTestId('audio-start')).toHaveCount(0)
-    await page.getByText('Preview mode').evaluate((hint) => hint.remove())
-    await page.waitForTimeout(1_000)
+    await loadEq(page)
+    // The message about the loaded EQ goes by itself.
+    await page.waitForTimeout(6_000)
+    await page
+      .getByText('Preview mode')
+      .evaluateAll((hints) => hints.forEach((hint) => hint.remove()))
     await saveWebp(page, page, `window-${scheme}`)
     // Phones load this one.
     await saveWebp(page, page, `window-${scheme}-small`, 0.5)
