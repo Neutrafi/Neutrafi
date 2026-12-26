@@ -184,6 +184,12 @@ const APP_COMMANDS: &[&str] = &[
     "eq_export",
     "eq_export_file",
     "target_export_file",
+    "mics_list",
+    "mics_save",
+    "mics_delete",
+    "mics_set_default",
+    "mics_remember_input",
+    "mics_import",
     "log_ui_error",
 ];
 

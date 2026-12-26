@@ -31,7 +31,7 @@ import {
   type AfterTestCase,
   type LevelPromptId,
 } from '@/lib/levelPrompts'
-import { loadMicLibrary } from '@/lib/micLibrary'
+import { useMicLibrary } from '@/hooks/useMicLibrary'
 import { remoteFollows } from '@/lib/remoteView'
 // eslint-disable-next-line no-restricted-imports -- browser preview level scenario selector
 import { setMockLevelScenario } from '@/lib/mock'
@@ -126,7 +126,8 @@ export function LevelStep({ state, engine }: StepProps) {
   } | null>(null)
   const [failed, setFailed] = useState(false)
   const [scenario, setScenario] = useState<LevelState>('good')
-  const sensitivity = useMemo(() => micSensitivityDb(state.draft, loadMicLibrary()), [state.draft])
+  const library = useMicLibrary()
+  const sensitivity = useMemo(() => micSensitivityDb(state.draft, library), [state.draft, library])
   const live = state.levelLive !== null
   const reading: LevelReading | null =
     state.level === null

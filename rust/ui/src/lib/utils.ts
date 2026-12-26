@@ -7,7 +7,10 @@ export function formatCode(code: string): string {
 }
 
 /** What a list says about files it cannot show, or null when it shows them all. */
-export function unreadableNote(count: number, kind: 'profile' | 'EQ'): string | null {
+export function unreadableNote(
+  count: number,
+  kind: 'profile' | 'EQ' | 'microphone file',
+): string | null {
   if (count === 0) return null
   return count === 1
     ? `1 ${kind} could not be read. It is damaged or from a newer Neutrafi.`

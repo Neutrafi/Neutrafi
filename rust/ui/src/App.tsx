@@ -23,6 +23,7 @@ import { useSystemAudio } from '@/hooks/useSystemAudio'
 import * as api from '@/lib/api'
 import { syncExclusions } from '@/lib/appsApi'
 import { emulationSummary } from '@/lib/emulation'
+import { startMicLibrary } from '@/lib/micLibrary'
 import { subscribeOutputNotices } from '@/lib/outputsApi'
 import { switchStatus } from '@/lib/switchStatus'
 import { litStages } from '@/lib/signalStages'
@@ -115,6 +116,8 @@ function MainWindow() {
     // opens the Apps page in this run.
     void syncExclusions()
   }, [])
+
+  useEffect(startMicLibrary, [])
 
   useEffect(() => {
     let cancelled = false

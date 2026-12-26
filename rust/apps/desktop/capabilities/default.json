@@ -194,6 +194,12 @@
     "allow-eq-export",
     "allow-eq-export-file",
     "allow-target-export-file",
+    "allow-mics-list",
+    "allow-mics-save",
+    "allow-mics-delete",
+    "allow-mics-set-default",
+    "allow-mics-remember-input",
+    "allow-mics-import",
     "allow-log-ui-error"
   ]
 }

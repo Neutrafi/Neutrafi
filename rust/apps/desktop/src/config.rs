@@ -142,4 +142,4 @@ mod persist;
 pub(crate) use persist::*;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

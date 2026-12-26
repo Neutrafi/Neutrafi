@@ -5,7 +5,15 @@
  * step and fall back to the full pickers on "Change".
  */
 import type { MeasureInputDevice } from './measureApi'
-import { defaultMic, isPhoneCalibration, type MicLibrary, type SavedMic } from './micLibrary'
+import {
+  defaultMic,
+  isPhoneCalibration,
+  loadMicByDevice,
+  type MicLibrary,
+  type SavedMic,
+} from './micLibrary'
+
+export { loadMicByDevice, MIC_BY_DEVICE_KEY, rememberMicForDevice } from './micLibrary'
 
 export type InputKind = 'measurementMic' | 'interface' | 'other' | 'builtIn' | 'avoid'
 
@@ -165,34 +173,4 @@ export function calibrationFileFor(
       ? !madeFor && !isMiniDspFile(file)
       : madeFor !== undefined && madeFor === guess.knownMic?.id
   return belongs ? file : null
-}
-
-export const MIC_BY_DEVICE_KEY = 'neutrafi.micByDevice.v1'
-
-/** Never throws: a disabled or corrupt store reads as no memory. */
-export function loadMicByDevice(): Record<string, string> {
-  try {
-    const raw = window.localStorage.getItem(MIC_BY_DEVICE_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : null
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
-    return Object.fromEntries(
-      Object.entries(parsed).filter(
-        (entry): entry is [string, string] => typeof entry[1] === 'string',
-      ),
-    )
-  } catch {
-    return {}
-  }
-}
-
-/** Remember the user's "Which mic?" answer for an input; `null` forgets it. */
-export function rememberMicForDevice(deviceUid: string, micId: string | null): void {
-  try {
-    const map = loadMicByDevice()
-    if (micId) map[deviceUid] = micId
-    else delete map[deviceUid]
-    window.localStorage.setItem(MIC_BY_DEVICE_KEY, JSON.stringify(map))
-  } catch {
-    /* a disabled store never breaks the setup step */
-  }
 }
