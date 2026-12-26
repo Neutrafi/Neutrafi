@@ -34,15 +34,18 @@ pub(super) fn plain_action_change(action: &Action, value: &Value) -> Result<Vec<
 }
 
 fn plain_restore(value: &Value) -> Vec<String> {
-    let count = |of: &Value| of.as_u64().unwrap_or(0);
+    let count = |of: &Value, one: &str| match of.as_u64().unwrap_or(0) {
+        1 => format!("1 {one}"),
+        count => format!("{count} {one}s"),
+    };
     let restored = &value["restored"];
     let mut lines = vec![
         format!(
-            "Restored: {} profiles, {} EQs, {} microphone files, {} app settings",
-            count(&restored["profiles"]),
-            count(&restored["eqs"]),
-            count(&restored["microphones"]),
-            count(&value["settings"])
+            "Restored: {}, {}, {}, {}",
+            count(&restored["profiles"], "profile"),
+            count(&restored["eqs"], "EQ"),
+            count(&restored["microphones"], "microphone file"),
+            count(&value["settings"], "app setting")
         ),
         format!(
             "This computer as it was before: {}",

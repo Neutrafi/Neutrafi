@@ -308,7 +308,7 @@ fn a_restore_says_what_came_in_and_where_the_way_back_is() {
     assert_eq!(
         plain_action_change(&action, &value).unwrap(),
         [
-            "Restored: 2 profiles, 1 EQs, 0 microphone files, 3 app settings",
+            "Restored: 2 profiles, 1 EQ, 0 microphone files, 3 app settings",
             "This computer as it was before: /data/backups/before.neutrafi-backup",
             "“Bass” is not valid.",
         ]
