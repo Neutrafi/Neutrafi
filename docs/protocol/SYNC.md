@@ -154,6 +154,7 @@ never talks to Google or another provider itself.
    `state` and `iss` (RFC 9207), or with `error=access_denied`.
 5. The app checks `state` and `iss`, redirects the browser to
    `{issuer}/signed-in`, closes the listener and exchanges the code at `/token`.
+   After an `error` it redirects the browser to `{issuer}/not-signed-in`.
 
 A code works once, for 60 seconds. An unfinished sign-in ends after 10 minutes.
 The answer of `/token` is
@@ -161,6 +162,11 @@ The answer of `/token` is
 ```json
 { "access_token": "…", "token_type": "Bearer", "device_id": "…" }
 ```
+
+An error of `/token` or `/device_authorization` has the form of RFC 6749 section
+5.2, `{ "error": "invalid_grant" }`, and not the one of section 6.5. A code that
+is used a second time ends the token that came from it. An account that has as
+many computers as the server allows gets `access_denied`.
 
 The token is 32 random bytes in base64url. The server stores only its SHA-256.
 It does not expire; it ends when the computer signs out, when another computer
@@ -247,7 +253,7 @@ Clients ignore unknown fields.
 |---|---|
 | `GET /.well-known/neutrafi-sync` | `protocol`, `versions`, `issuer`, `server_name`, `server_version`, `sign_in` (`["password", "Google"]`) |
 | `GET /authorize`, `POST /token`, `POST /device_authorization` | Section 4 |
-| `GET /signed-in`, `/connect`, `/invite/{token}` | Pages |
+| `GET /signed-in`, `/not-signed-in`, `/connect`, `/invite/{token}` | Pages |
 | `GET /healthz` | `200` when the database answers |
 
 ### 6.2 Account and computers
@@ -305,7 +311,8 @@ its usual pace otherwise.
 
 Defaults: 10 MiB and 1000 documents for an account (deletions count as
 documents), 20 computers, 300 requests a minute for a computer, 5 wrong
-passwords a minute for a name.
+passwords a minute for a name. `used_bytes` counts the current envelopes; replaced
+versions have their own `max_bytes`.
 
 ---
 
