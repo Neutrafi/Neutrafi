@@ -36,7 +36,7 @@ pub struct HostPermissions {
     pub platform: String,
     /// True when `host_open_system_settings` can open a privacy pane here.
     pub can_open_settings: bool,
-    /// Live correction: macOS 14.2 or newer, PipeWire on Linux, or the Windows effect.
+    /// Live correction: macOS 14.2 or newer, Linux, or the Windows effect.
     pub live_correction: bool,
     /// Room measurement: the platforms with an installed measurement backend.
     pub room_measurement: bool,
@@ -241,26 +241,11 @@ pub(crate) fn macos_version() -> Option<&'static str> {
         .as_deref()
 }
 
-/// On Linux only a positive answer is kept: the sound server may start later.
+/// Always yes on Linux: without PipeWire a start fails and says so, and it is
+/// tried again once the sound server answers.
 pub(crate) fn live_correction_supported() -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        static PIPEWIRE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if PIPEWIRE.load(std::sync::atomic::Ordering::Relaxed) {
-            return true;
-        }
-        let available = nf_audio_linux::available();
-        PIPEWIRE.store(available, std::sync::atomic::Ordering::Relaxed);
-        available
-    }
-    #[cfg(target_os = "windows")]
-    {
-        true
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
-    {
-        macos_version().is_some_and(|version| version_at_least(version, 14, 2))
-    }
+    !cfg!(target_os = "macos")
+        || macos_version().is_some_and(|version| version_at_least(version, 14, 2))
 }
 
 /// Room measurement runs on the platforms with a measurement backend installed
@@ -670,6 +655,13 @@ mod tests {
             assert!(settings_link("systemAudio").is_none());
             assert!(settings_link("sound").is_some());
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_starts_audio_also_before_the_sound_server() {
+        // The test computers of CI have no PipeWire.
+        assert!(live_correction_supported());
     }
 
     #[test]
