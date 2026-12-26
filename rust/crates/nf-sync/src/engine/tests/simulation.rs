@@ -81,6 +81,10 @@ enum Step {
     ForgetState {
         on: usize,
     },
+    /// Set up the next computer from a copy of this one, with its memory.
+    CopyComputer {
+        on: usize,
+    },
     BackUpServer,
     RestoreServer,
     NewStart {
@@ -109,6 +113,7 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (on.clone(), any::<bool>(), any::<bool>())
             .prop_map(|(on, sound, settings)| Step::Choose { on, sound, settings }),
         1 => on.clone().prop_map(|on| Step::ForgetState { on }),
+        1 => on.clone().prop_map(|on| Step::CopyComputer { on }),
         2 => Just(Step::BackUpServer),
         2 => Just(Step::RestoreServer),
         1 => on.prop_map(|on| Step::NewStart { on }),
@@ -128,6 +133,8 @@ struct World {
     kept: BTreeSet<String>,
     contents: usize,
     seeds: u8,
+    /// Two computers have the same id, so they are one in the list.
+    is_copied: bool,
 }
 
 /// Always the same ones, so that a failing case fails again.
@@ -153,6 +160,7 @@ impl World {
             kept: BTreeSet::new(),
             contents: 0,
             seeds: 0,
+            is_copied: false,
         }
     }
 
@@ -269,11 +277,15 @@ impl World {
                 settings,
             } => self.computers[on].choose(sound, settings),
             Step::ForgetState { on } => self.computers[on].files.state = None,
+            Step::CopyComputer { on } => self.copy_computer(on),
             Step::BackUpServer => {
                 self.backup = Some((Rc::clone(&self.seed), self.cloud.borrow().account.clone()));
             }
             Step::RestoreServer => {
-                if let Some((seed, account)) = &self.backup {
+                // Both at once can lose the older of two changes: the numbers of
+                // two computers with one memory say nothing about their order.
+                let backup = self.backup.as_ref().filter(|_| !self.is_copied);
+                if let Some((seed, account)) = backup {
                     self.seed = Rc::clone(seed);
                     self.cloud.borrow_mut().account = account.clone();
                     self.last_seen = vec![account.clone(); COMPUTERS];
@@ -291,6 +303,24 @@ impl World {
                 self.let_in(on);
             }
         }
+    }
+
+    /// What was on the next computer is gone, as the person wanted.
+    fn copy_computer(&mut self, on: usize) {
+        let to = (on + 1) % COMPUTERS;
+        for doc in self.computers[to].texts().into_keys() {
+            self.let_go(to, &doc);
+        }
+        let from = &self.computers[on];
+        let mut copy = Computer::new(&from.this.name, &from.seed, &self.cloud);
+        copy.files.files.clone_from(&from.files.files);
+        copy.files.unreadable.clone_from(&from.files.unreadable);
+        copy.files.in_use.clone_from(&from.files.in_use);
+        copy.files.state.clone_from(&from.files.state);
+        copy.files.writes = self.computers[to].files.writes;
+        self.computers[to] = copy;
+        self.last_seen[to] = self.last_seen[on].clone();
+        self.is_copied = true;
     }
 
     fn delete(&mut self, on: usize, doc: &DocRef) {
@@ -392,7 +422,9 @@ impl World {
         let first = self.computers[0].texts();
         for computer in &self.computers {
             assert_eq!(computer.texts(), first, "on {}", computer.this.name);
-            assert_eq!(computer.engine().computers().count(), COMPUTERS - 1);
+            if !self.is_copied {
+                assert_eq!(computer.engine().computers().count(), COMPUTERS - 1);
+            }
             assert!(computer.engine().questions().is_empty());
         }
         let shown: BTreeSet<String> = self.computers[0]

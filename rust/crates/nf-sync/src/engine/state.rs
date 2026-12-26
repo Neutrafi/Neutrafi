@@ -31,7 +31,7 @@ impl Choices {
 pub struct SyncState {
     pub(super) key_id: String,
     /// Names the writes of this state in [`Seen`]. A new state gets a new one,
-    /// so that its numbers start at one without a clash.
+    /// because it does not know the numbers that were used.
     pub(super) writer: String,
     writes: u64,
     /// Whether the person knows what is in the account, or it was empty.
@@ -124,10 +124,13 @@ impl SyncState {
         self.met = true;
     }
 
-    /// Add a new write of this computer. Its number was never used before, also
-    /// if this state is an old copy of itself.
-    pub(super) fn add_write(&mut self, seen: &mut Seen) {
-        self.writes = self.writes.max(seen.of(&self.writer)).saturating_add(1);
+    /// Add a new write of this computer. The gap before its number is random, so
+    /// that a copy of this state on another computer never gives the same one.
+    pub(super) fn add_write(&mut self, seen: &mut Seen) -> Result<(), CryptoError> {
+        let gap = u64::from(u32::from_le_bytes(random()?));
+        let last = self.writes.max(seen.of(&self.writer));
+        self.writes = last.saturating_add(1 + gap);
         seen.add(&self.writer, self.writes);
+        Ok(())
     }
 }

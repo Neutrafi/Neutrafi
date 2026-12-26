@@ -203,8 +203,11 @@ impl Pass<'_> {
 
         let mut known = known.unwrap_or_else(|| Remembered::nothing(&payload.doc));
         if let Some(sent) = known.sent.take() {
-            if payload.seen.covers(&sent.seen) {
-                // Our upload arrived, only its answer did not.
+            let writer = &self.engine.state.writer;
+            let is_exact = payload.seen.of(writer) == sent.seen.of(writer);
+            // Our upload arrived, only its answer did not. A higher number is of
+            // a computer that was set up from a copy of this one.
+            if is_exact && payload.seen.covers(&sent.seen) {
                 known.seen = sent.seen;
                 known.hash = sent.hash;
             }
@@ -426,7 +429,7 @@ impl Pass<'_> {
     ) -> Result<(), SyncError> {
         let id = self.engine.id_of(doc);
         let version = over.saturating_add(1);
-        self.engine.state.add_write(&mut seen);
+        self.engine.state.add_write(&mut seen)?;
         let json = Payload {
             doc: doc.clone(),
             name: name.to_owned(),
