@@ -10,7 +10,7 @@
 use super::*;
 use crate::config::rename_replace;
 
-pub(super) fn copy_dir_all(source: &Path, destination: &Path) -> Result<(), RoomCommandError> {
+pub(crate) fn copy_dir_all(source: &Path, destination: &Path) -> Result<(), RoomCommandError> {
     fs::create_dir_all(destination).map_err(|error| io_error("create profile backup", error))?;
     for entry in fs::read_dir(source).map_err(|error| io_error("read profile backup", error))? {
         let entry = entry.map_err(|error| io_error("read profile backup", error))?;
@@ -34,18 +34,20 @@ fn slot_dir(app_data: &Path, profile_id: &str, version: &str) -> PathBuf {
         .join(format!("{profile_id}.{version}"))
 }
 
-/// Held while a live room folder is moved, so a reader never sees it halfway.
+/// Held while a live room folder is moved, so a reader never sees it halfway,
+/// and while a profile document is written, so a sync that compares one before
+/// it replaces it never replaces an edit of the person.
 static ROOM_FOLDERS: Mutex<()> = Mutex::new(());
 
-fn lock_room_folders() -> MutexGuard<'static, ()> {
+pub(crate) fn lock_room_folders() -> MutexGuard<'static, ()> {
     // The lock guards files, not memory, and every user re-checks them.
     ROOM_FOLDERS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Undo an [`StagedRoom::install`] that a crash stopped between its two renames
 /// or before its document was saved: the folder the document names is still in
-/// `<id>.old`.
-fn recover_room_dir(app_data: &Path, profile: &Profile) -> Result<(), RoomCommandError> {
+/// `<id>.old`. Hold [`lock_room_folders`].
+pub(crate) fn recover_room_dir(app_data: &Path, profile: &Profile) -> Result<(), RoomCommandError> {
     let Correction::Room(room) = &profile.correction else {
         return Ok(());
     };
@@ -106,8 +108,8 @@ fn sync_dir_all(dir: &Path) -> std::io::Result<()> {
 /// A new version of a room folder, built beside the live one. The live folder
 /// stays as it is until [`StagedRoom::install`], and an error or a crash on the
 /// way leaves the folder and its document of before.
-pub(super) struct StagedRoom {
-    pub(super) dir: PathBuf,
+pub(crate) struct StagedRoom {
+    pub(crate) dir: PathBuf,
     live: PathBuf,
     _guard: MutexGuard<'static, ()>,
 }
@@ -118,7 +120,7 @@ impl StagedRoom {
         Self::locked(app_data, id, lock_room_folders())
     }
 
-    fn locked(
+    pub(crate) fn locked(
         app_data: &Path,
         id: &str,
         guard: MutexGuard<'static, ()>,
@@ -139,7 +141,7 @@ impl StagedRoom {
 
     /// Put the folder in place and save the document that names it. When the
     /// document cannot be saved, the folder of before comes back.
-    pub(super) fn install(
+    pub(crate) fn install(
         self,
         store: &ProfileStore,
         profile: &Profile,
@@ -187,7 +189,7 @@ impl Drop for StagedRoom {
 }
 
 /// Let the document of a room profile name the file in its own room folder.
-pub(super) fn name_room_file(profile: &mut Profile, sha256: &str) {
+pub(crate) fn name_room_file(profile: &mut Profile, sha256: &str) {
     let Correction::Room(room) = &mut profile.correction else {
         return;
     };
@@ -205,7 +207,7 @@ pub(super) fn name_room_file(profile: &mut Profile, sha256: &str) {
 
 /// The other profile whose room folder `profile` reads. A duplicated profile
 /// starts that way.
-fn borrowed_folder(profile: &Profile) -> Option<&str> {
+pub(crate) fn borrowed_folder(profile: &Profile) -> Option<&str> {
     let Correction::Room(room) = &profile.correction else {
         return None;
     };
@@ -263,6 +265,15 @@ pub(crate) fn delete_with_room_files(
     // Held from before the delete: a save of this room that still runs would
     // bring the document back, and the folder must not go without it.
     let _guard = lock_room_folders();
+    delete_locked(app_data, store, id)
+}
+
+/// [`delete_with_room_files`] for a caller that holds [`lock_room_folders`].
+pub(crate) fn delete_locked(
+    app_data: &Path,
+    store: &ProfileStore,
+    id: &str,
+) -> Result<(), crate::profile_store::StoreError> {
     // Refuses an id that is not a plain name, so nothing outside `room` is met.
     store.delete(id)?;
     let room = app_data.join("room");

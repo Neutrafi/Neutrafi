@@ -43,7 +43,11 @@ pub(super) async fn profile_save(
     store: State<'_, ProfileStore>,
 ) -> Result<Profile, CommandError> {
     let store = store.inner().clone();
-    let saved = offload(move || store.save(&profile)).await;
+    let saved = offload(move || {
+        let _one = crate::room_commands::lock_room_folders();
+        store.save(&profile)
+    })
+    .await;
     let saved = announce_list_change(saved, || {
         let _ = app.emit(tray::PROFILE_EVENT, ());
     });
@@ -144,7 +148,10 @@ pub(super) fn create_profile_blocking(
     app_data: Option<&Path>,
     profile: &Profile,
 ) -> Result<Profile, CommandError> {
-    let created = store.create(profile)?;
+    let created = {
+        let _one = crate::room_commands::lock_room_folders();
+        store.create(profile)?
+    };
     let Some(app_data) = app_data else {
         return Ok(created);
     };

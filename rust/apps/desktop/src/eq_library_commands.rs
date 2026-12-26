@@ -16,8 +16,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::State;
+use tauri::{AppHandle, State};
 
 /// Largest EQ file the import sheet reads. Real EQ files are a few kilobytes.
 const MAX_IMPORT_BYTES: usize = 2 * 1024 * 1024;
@@ -49,6 +50,13 @@ pub struct EqLibraryEntry {
     pub created_at_ms: u64,
     pub updated_at_ms: u64,
     pub eq: GlobalEq,
+}
+
+impl EqLibraryEntry {
+    /// The text of its file.
+    pub(crate) fn to_text(&self) -> Result<String, serde_json::Error> {
+        Ok(format!("{}\n", serde_json::to_string_pretty(self)?))
+    }
 }
 
 /// The readable entries, sorted by name.
@@ -109,11 +117,22 @@ impl From<LibraryError> for CommandError {
 #[derive(Debug, Clone)]
 pub struct EqLibraryStore {
     root: PathBuf,
+    /// Shared by clones: held over each read, change and write, so a sync never
+    /// replaces an edit of the person.
+    one: Arc<Mutex<()>>,
 }
 
 impl EqLibraryStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            one: Arc::default(),
+        }
+    }
+
+    /// The lock guards files, and every user reads them again.
+    pub(crate) fn lock(&self) -> MutexGuard<'_, ()> {
+        self.one.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Every readable entry, sorted by name. A corrupt document is counted and
@@ -164,15 +183,7 @@ impl EqLibraryStore {
             .validate()
             .map_err(|error| LibraryError::Invalid(error.to_string()))?;
         if let Some(sha) = &draft.sha256 {
-            if sha.len() != 64
-                || !sha
-                    .bytes()
-                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-            {
-                return Err(LibraryError::Invalid(
-                    "sha256 must be 64 lowercase hex characters".to_string(),
-                ));
-            }
+            valid_sha256(sha)?;
         }
         // Keep only the file name; a full path never reaches the library.
         let file_name = draft.file_name.as_deref().and_then(|name| {
@@ -182,6 +193,7 @@ impl EqLibraryStore {
                 .map(str::to_string)
         });
         let now = now_ms();
+        let _one = self.lock();
         let (id, created_at_ms) = match draft.id {
             Some(id) => {
                 let created = match self.get(&id) {
@@ -210,6 +222,7 @@ impl EqLibraryStore {
     }
 
     pub fn rename(&self, id: &str, name: &str) -> Result<EqLibraryEntry, LibraryError> {
+        let _one = self.lock();
         let mut entry = self.get(id)?;
         entry.name = valid_name(name)?;
         entry.updated_at_ms = now_ms();
@@ -218,6 +231,12 @@ impl EqLibraryStore {
     }
 
     pub fn delete(&self, id: &str) -> Result<(), LibraryError> {
+        let _one = self.lock();
+        self.remove(id)
+    }
+
+    /// Hold the lock.
+    pub(crate) fn remove(&self, id: &str) -> Result<(), LibraryError> {
         let path = self.path(id)?;
         match fs::remove_file(path) {
             Ok(()) => Ok(()),
@@ -228,11 +247,10 @@ impl EqLibraryStore {
         }
     }
 
-    fn write(&self, entry: &EqLibraryEntry) -> Result<(), LibraryError> {
+    /// Hold the lock.
+    pub(crate) fn write(&self, entry: &EqLibraryEntry) -> Result<(), LibraryError> {
         fs::create_dir_all(&self.root)?;
-        let path = self.path(&entry.id)?;
-        let text = serde_json::to_string_pretty(entry)?;
-        write_atomic(&path, &format!("{text}\n"))?;
+        write_atomic(&self.path(&entry.id)?, &entry.to_text()?)?;
         Ok(())
     }
 
@@ -258,7 +276,17 @@ fn read_entry(path: &Path) -> Result<EqLibraryEntry, LibraryError> {
     Ok(entry)
 }
 
-fn valid_name(name: &str) -> Result<String, LibraryError> {
+pub(crate) fn valid_sha256(sha256: &str) -> Result<(), LibraryError> {
+    let hex = |byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
+    if sha256.len() != 64 || !sha256.bytes().all(hex) {
+        return Err(LibraryError::Invalid(
+            "sha256 must be 64 lowercase hex characters".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn valid_name(name: &str) -> Result<String, LibraryError> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
         return Err(LibraryError::Invalid(format!(
@@ -288,32 +316,46 @@ pub async fn eq_library_list(
     offload(move || store.list()).await
 }
 
+/// Run a change of the library and tell the other windows and the sync.
+async fn change<T: Send + 'static>(
+    app: &AppHandle,
+    work: impl FnOnce() -> Result<T, LibraryError> + Send + 'static,
+) -> Result<T, CommandError> {
+    let changed = offload(work).await;
+    crate::profile_commands::announce_list_change(changed, || {
+        crate::profile_commands::notify_profile_activated(app);
+    })
+}
+
 #[tauri::command]
 pub async fn eq_library_save(
     entry: EqLibraryDraft,
+    app: AppHandle,
     store: State<'_, EqLibraryStore>,
 ) -> Result<EqLibraryEntry, CommandError> {
     let store = store.inner().clone();
-    offload(move || store.save(entry)).await
+    change(&app, move || store.save(entry)).await
 }
 
 #[tauri::command]
 pub async fn eq_library_rename(
     id: String,
     name: String,
+    app: AppHandle,
     store: State<'_, EqLibraryStore>,
 ) -> Result<EqLibraryEntry, CommandError> {
     let store = store.inner().clone();
-    offload(move || store.rename(&id, &name)).await
+    change(&app, move || store.rename(&id, &name)).await
 }
 
 #[tauri::command]
 pub async fn eq_library_delete(
     id: String,
+    app: AppHandle,
     store: State<'_, EqLibraryStore>,
 ) -> Result<(), CommandError> {
     let store = store.inner().clone();
-    offload(move || store.delete(&id)).await
+    change(&app, move || store.delete(&id)).await
 }
 
 /// Detect and parse an EQ file for the import sheet. Changes nothing.
