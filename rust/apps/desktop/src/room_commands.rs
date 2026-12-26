@@ -174,7 +174,7 @@ pub use restore::room_restore_profile;
 use restore::{
     backup_previous_profile, copy_dir_all, name_room_file, recover_interrupted_restore, StagedRoom,
 };
-pub(crate) use restore::{delete_with_room_files, own_room_folder};
+pub(crate) use restore::{delete_with_room_files, lock_room_folders, own_room_folder};
 pub use save::__cmd__room_save_profile;
 pub use save::__tauri_command_name_room_save_profile;
 pub use save::room_save_profile;
