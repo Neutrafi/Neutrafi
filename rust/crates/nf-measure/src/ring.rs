@@ -61,18 +61,6 @@ impl SampleRing {
         )
     }
 
-    /// Channels per frame.
-    #[allow(dead_code)] // used by the ring tests and kept for diagnostics
-    pub fn channels(&self) -> usize {
-        self.channels
-    }
-
-    /// Rounded capacity in frames.
-    #[allow(dead_code)] // used by the ring tests and kept for diagnostics
-    pub fn capacity_frames(&self) -> usize {
-        self.capacity_frames
-    }
-
     /// Whether a push ever found the ring full.
     pub fn overran(&self) -> bool {
         self.overrun.load(Ordering::Acquire)
@@ -238,7 +226,7 @@ mod tests {
     #[test]
     fn ring_capacity_rounds_to_power_of_two_and_wraps() {
         let (producer, consumer) = SampleRing::new(1, 5);
-        assert_eq!(consumer.ring.capacity_frames(), 8);
+        assert_eq!(consumer.ring.capacity_frames, 8);
         for value in 0..8 {
             assert!(producer.push_interleaved(&[value as f32]));
         }
