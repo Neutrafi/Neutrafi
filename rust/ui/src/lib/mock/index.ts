@@ -57,4 +57,11 @@ export {
   mockSpotCurves,
 } from './curves'
 export { createMockSurveyEngine } from './engine'
+export {
+  MOCK_RECOVERY_KEY,
+  patchMockSync,
+  resetSyncMock,
+  setMockSync,
+  setMockSyncWait,
+} from './sync'
 export { LEVEL_READINGS } from './levels'

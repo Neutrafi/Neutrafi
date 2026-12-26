@@ -11,6 +11,7 @@ import { measureCommands } from './measure'
 import { eqOnlineCommands } from './eqOnline'
 import { updateCommands } from './updates'
 import { editSound, forgetProfile, setCorrection, snapshotOf, soundCommands } from './sounds'
+import { syncCommands } from './sync'
 import { mockState } from './mockState'
 import {
   emitMockAudio,
@@ -100,6 +101,7 @@ const domainCommandMaps = [
   eqOnlineCommands,
   updateCommands,
   soundCommands,
+  syncCommands,
 ]
 
 const domainCommand = (command: string) =>
