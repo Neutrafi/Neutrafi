@@ -2,6 +2,7 @@
 
 mod attacks;
 mod crashes;
+mod host;
 mod kinds;
 mod offers;
 mod races;
@@ -9,7 +10,7 @@ mod used;
 
 use super::*;
 use crate::config::tests::TempDir;
-use crate::correction_commands::SoundStore;
+use crate::correction_commands::{OutputSound, SoundStore};
 use crate::eq_library_commands::{EqLibraryDraft, EqLibraryKind};
 use crate::live_chain_tests::peak_eq;
 use nf_sync::engine::{Choices, Engine, Outcome, Report, Server, ServerError, ThisComputer};
@@ -20,8 +21,9 @@ use std::fs;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const SPEAKERS: &str = "speakers";
-const CREDIT: &str = "Jane Doe · CC BY-SA 4.0";
+/// The output that plays.
+pub(crate) const SPEAKERS: &str = "speakers";
+pub(crate) const CREDIT: &str = "Jane Doe · CC BY-SA 4.0";
 
 /// The version and the envelope of each document.
 type Stored = BTreeMap<String, (u64, Vec<u8>)>;
@@ -57,6 +59,46 @@ impl Server for Cloud {
     }
 }
 
+/// What the app of a computer holds while it runs, for all of its threads.
+#[derive(Clone)]
+struct Running {
+    app_data: PathBuf,
+    profiles: ProfileStore,
+    eqs: EqLibraryStore,
+    mics: MicStore,
+    config: ConfigManager,
+    control: Arc<Mutex<CorrectionControl>>,
+    busy: Arc<AtomicBool>,
+    phones: Arc<Mutex<Vec<String>>>,
+    told: Arc<Mutex<Vec<&'static str>>>,
+}
+
+impl Running {
+    fn files(&self) -> Files {
+        let here = self.clone();
+        let (busy, phones, told) = (here.busy, here.phones, here.told);
+        Files {
+            app_data: here.app_data,
+            profiles: here.profiles,
+            eqs: here.eqs,
+            mics: here.mics,
+            config: here.config,
+            control: here.control,
+            system: std::env::consts::OS,
+            tell: Box::new(move |what| {
+                told.lock().expect("told").push(match what {
+                    Told::Lists => "lists",
+                    Told::Sound => "sound",
+                    Told::Microphones => "microphones",
+                    Told::Settings(..) => "settings",
+                });
+            }),
+            is_busy: Box::new(move || busy.load(Ordering::Relaxed)),
+            phones: Box::new(move || phones.lock().expect("phones").clone()),
+        }
+    }
+}
+
 /// A computer. Its app starts again for each sync, from what was saved.
 pub(crate) struct Pc {
     pub(crate) store: FileStore,
@@ -64,9 +106,9 @@ pub(crate) struct Pc {
     seed: Rc<Seed>,
     cloud: Cloud,
     state: Arc<Mutex<Option<String>>>,
+    running: Running,
     pub(crate) busy: Arc<AtomicBool>,
     phones: Arc<Mutex<Vec<String>>>,
-    told: Arc<Mutex<Vec<&'static str>>>,
     pub(crate) dir: TempDir,
 }
 
@@ -90,7 +132,17 @@ impl Pc {
     }
 
     fn of(name: &'static str, seed: &Rc<Seed>, cloud: &Cloud) -> Self {
+        Self::on(TempDir::new(), name, seed, cloud)
+    }
+
+    /// Set up from a copy of everything that Neutrafi has on this computer.
+    pub(crate) fn copy(&self, name: &'static str) -> Self {
         let dir = TempDir::new();
+        copy_files(&self.dir.path, &dir.path);
+        Self::on(dir, name, &self.seed, &self.cloud)
+    }
+
+    fn on(dir: TempDir, name: &'static str, seed: &Rc<Seed>, cloud: &Cloud) -> Self {
         let profiles = ProfileStore::new(dir.path.join("profiles"));
         profiles.ensure_seeded().expect("profiles");
         let mut control = CorrectionControl::default();
@@ -99,58 +151,49 @@ impl Pc {
             profiles.clone(),
             Some(SPEAKERS),
         );
-        let busy = Arc::new(AtomicBool::new(false));
-        let phones = Arc::<Mutex<Vec<String>>>::default();
-        let told = Arc::<Mutex<Vec<&'static str>>>::default();
-        let state = Arc::<Mutex<Option<String>>>::default();
-        let (is_busy, paired, heard, saved) =
-            (busy.clone(), phones.clone(), told.clone(), state.clone());
-        let files = Files {
+        let running = Running {
             app_data: dir.path.clone(),
             profiles,
             eqs: EqLibraryStore::new(dir.path.join("eq-library")),
             mics: MicStore::new(&dir.path),
             config: ConfigManager::open(dir.path.join("config.toml")),
             control: Arc::new(Mutex::new(control)),
-            system: std::env::consts::OS,
-            tell: Box::new(move |what| {
-                heard.lock().expect("told").push(match what {
-                    Told::Lists => "lists",
-                    Told::Sound => "sound",
-                    Told::Microphones => "microphones",
-                    Told::Settings(..) => "settings",
-                });
-            }),
-            is_busy: Box::new(move || is_busy.load(Ordering::Relaxed)),
-            phones: Box::new(move || paired.lock().expect("phones").clone()),
+            busy: Arc::default(),
+            phones: Arc::default(),
+            told: Arc::default(),
         };
+        let state = Arc::<Mutex<Option<String>>>::default();
+        let saved = state.clone();
         let remember: Remember = Box::new(move |state| {
             let text = serde_json::to_string(state).map_err(|error| error.to_string())?;
             *saved.lock().expect("state") = Some(text);
             Ok(())
         });
         Self {
-            store: FileStore::on(files, None, remember).expect("store"),
+            store: FileStore::on(running.files(), None, remember).expect("store"),
             name,
             seed: Rc::clone(seed),
             cloud: cloud.clone(),
             state,
-            busy,
-            phones,
-            told,
+            busy: running.busy.clone(),
+            phones: running.phones.clone(),
+            running,
             dir,
+        }
+    }
+
+    fn this(&self) -> ThisComputer {
+        ThisComputer {
+            id: self.store.computer_id.clone(),
+            name: self.name.to_owned(),
+            system: self.files().system.to_owned(),
         }
     }
 
     fn engine(&self) -> Engine {
         let saved = self.state.lock().expect("state").clone();
-        let this = ThisComputer {
-            id: self.store.computer_id.clone(),
-            name: self.name.to_owned(),
-            system: self.files().system.to_owned(),
-        };
         let saved = saved.map(|state| serde_json::from_str(&state).expect("state"));
-        Engine::new(self.seed.keys().expect("keys"), this, saved).expect("engine")
+        Engine::new(self.seed.keys().expect("keys"), self.this(), saved).expect("engine")
     }
 
     /// Sync, and let both sides come together at the first contact.
@@ -207,12 +250,32 @@ impl Pc {
         doc(Kind::Eq, &entry.id)
     }
 
+    pub(crate) fn delete_eq(&self, eq: &DocRef) {
+        self.files().eqs.delete(eq.id()).expect("delete");
+    }
+
     /// The output plays an EQ of the library.
     pub(crate) fn load_eq(&self, output: &str, eq: &DocRef) {
         let entry = self.files().eqs.get(eq.id()).expect("entry");
         let mut control = self.files().control();
         control.set_eq_of(output, entry.eq);
         control.set_eq_entry_of(output, Some(entry.id));
+    }
+
+    pub(crate) fn sound_of(&self, output: &str) -> OutputSound {
+        self.files().control().sound_of(output)
+    }
+
+    /// What the app does when it sees the connected outputs.
+    pub(crate) fn name_outputs(&self, outputs: &[(&str, &str)]) {
+        let mut control = self.files().control();
+        control.name_outputs(outputs.iter().copied());
+    }
+
+    pub(crate) fn save_mic(&self, id: &str) -> DocRef {
+        let file = crate::mic_library::tests::mic(id, "2026-01-01T00:00:00.000Z");
+        self.files().mics.save(file).expect("save");
+        doc(Kind::Microphone, id)
     }
 
     pub(crate) fn save_room(&self, name: &str) -> DocRef {
@@ -245,7 +308,7 @@ impl Pc {
 
     /// What was told since the last call.
     fn told(&self) -> Vec<&'static str> {
-        std::mem::take(&mut *self.told.lock().expect("told"))
+        std::mem::take(&mut *self.running.told.lock().expect("told"))
     }
 
     /// Every file under the app data folder that is no choice of this computer.
@@ -257,6 +320,19 @@ impl Pc {
         let config = self.dir.path.join("config.toml");
         all.insert(config.clone(), fs::read(config).expect("config"));
         all
+    }
+}
+
+fn copy_files(from: &Path, to: &Path) {
+    fs::create_dir_all(to).expect("dir");
+    for item in fs::read_dir(from).expect("read") {
+        let item = item.expect("item");
+        let (path, to) = (item.path(), to.join(item.file_name()));
+        if path.is_dir() {
+            copy_files(&path, &to);
+        } else {
+            fs::copy(path, to).expect("copy");
+        }
     }
 }
 

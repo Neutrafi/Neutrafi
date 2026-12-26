@@ -1,6 +1,8 @@
 mod attacks;
+mod copied;
 mod every_day;
 mod letting_in;
+mod real_files;
 mod secrets;
 mod servers;
 mod signing_in;

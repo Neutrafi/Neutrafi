@@ -7,7 +7,7 @@ use nf_sync::keys::Seed;
 use std::sync::atomic::Ordering;
 use tauri::async_runtime::block_on;
 
-fn number_here(state: &SyncState) -> Option<String> {
+pub(super) fn number_here(state: &SyncState) -> Option<String> {
     match &state.phase {
         SyncPhase::Locked {
             join: Some(JoinHere::Compare { number, .. }),
@@ -16,7 +16,7 @@ fn number_here(state: &SyncState) -> Option<String> {
     }
 }
 
-fn number_there(state: &SyncState) -> Option<(String, String)> {
+pub(super) fn number_there(state: &SyncState) -> Option<(String, String)> {
     match &state.join_requests[..] {
         [JoinRequest::Compare { id, number, .. }] => Some((id.clone(), number.clone())),
         _ => None,

@@ -11,6 +11,7 @@ use nf_sync::payload::{DocRef, Document, Kind};
 use reqwest::{header, Client, Response, Url};
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::SocketAddr;
+use std::ops::Deref;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -142,6 +143,9 @@ impl Server {
     }
 }
 
+/// The addresses that an app opened in the browser.
+pub(super) type Pages = Arc<Mutex<Vec<String>>>;
+
 /// The files of a computer, and what the person sees of it.
 pub(super) struct Machine {
     pub(super) this: ThisComputer,
@@ -153,7 +157,7 @@ pub(super) struct Machine {
     /// An output with a sound that was chosen here.
     pub(super) own_sound: Mutex<Option<String>>,
     pub(super) window: AtomicBool,
-    pages: Mutex<Vec<String>>,
+    pages: Pages,
     pub(super) published: Mutex<Vec<SyncState>>,
 }
 
@@ -315,10 +319,25 @@ impl Host for TestHost {
     }
 }
 
+/// The running app of a computer, as a person uses it.
+pub(super) struct App {
+    pub(super) control: Arc<Control>,
+    pages: Pages,
+}
+
+/// A computer with its files in memory.
 pub(super) struct Computer {
     pub(super) machine: Arc<Machine>,
+    app: App,
     pub(super) dir: TempDir,
-    pub(super) control: Arc<Control>,
+}
+
+impl Deref for Computer {
+    type Target = App;
+
+    fn deref(&self) -> &App {
+        &self.app
+    }
 }
 
 impl Computer {
@@ -336,23 +355,23 @@ impl Computer {
             offers: Mutex::default(),
             own_sound: Mutex::default(),
             window: AtomicBool::new(true),
-            pages: Mutex::default(),
+            pages: Pages::default(),
             published: Mutex::default(),
         });
         let dir = tempfile::tempdir().expect("dir");
-        let control = Control::new(Box::new(TestHost(Arc::clone(&machine))), dir.path());
-        Self {
-            machine,
-            dir,
-            control,
-        }
+        let app = Self::app(&machine, &dir);
+        Self { machine, app, dir }
+    }
+
+    fn app(machine: &Arc<Machine>, dir: &TempDir) -> App {
+        let host = Box::new(TestHost(Arc::clone(machine)));
+        App::new(host, Arc::clone(&machine.pages), dir.path())
     }
 
     /// Quit the app and open it again.
     pub(super) fn restart(&mut self) {
         self.control.stop();
-        let host = Box::new(TestHost(Arc::clone(&self.machine)));
-        self.control = Control::new(host, self.dir.path());
+        self.app = Self::app(&self.machine, &self.dir);
         self.control.resume();
     }
 
@@ -383,6 +402,13 @@ impl Computer {
 
     pub(super) fn plays(&self, id: &str) {
         lock(&self.machine.playing).insert(eq(id));
+    }
+}
+
+impl App {
+    pub(super) fn new(host: Box<dyn Host>, pages: Pages, data_dir: &Path) -> Self {
+        let control = Control::new(host, data_dir);
+        Self { control, pages }
     }
 
     pub(super) fn ask<T: Send + 'static>(
@@ -432,7 +458,7 @@ impl Computer {
 
     /// The page that the app opened last.
     pub(super) fn page(&self) -> String {
-        lock(&self.machine.pages).last().expect("a page").clone()
+        lock(&self.pages).last().expect("a page").clone()
     }
 
     // --- Whole stories ---
@@ -477,7 +503,7 @@ impl Computer {
     }
 }
 
-impl Drop for Computer {
+impl Drop for App {
     fn drop(&mut self) {
         // The folder goes away after this.
         self.control.stop();
