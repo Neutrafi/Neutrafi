@@ -74,6 +74,11 @@ describe('surveyRemoteView', () => {
     expect(view?.view).toBe('setup_confirm')
     expect(view?.actions).toEqual(['confirm_setup'])
     expect(view?.data.rows).toContainEqual({ label: 'Channels', value: 'Left and right' })
+    // The same word as on the computer.
+    const state = stateAt(STEP_INDEX.setup)
+    const setup = { ...state.draft.setup, timing: 'none' as const }
+    const untimed = surveyRemoteView({ ...state, draft: { ...state.draft, setup } }, null, null)
+    expect(untimed?.data.rows).toContainEqual({ label: 'Timing', value: 'None' })
   })
 
   it('locks the area once a spot is measured', () => {

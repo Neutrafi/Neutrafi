@@ -147,7 +147,7 @@ const AREA_CHOICES: Array<{ area: SurveyArea; label: string; description: string
 const TIMING_LABEL = {
   loopback: 'Loopback cable',
   acoustic: 'Automatic (acoustic)',
-  none: 'Off',
+  none: 'None',
 } as const
 
 function plural(count: number, one: string): string {
