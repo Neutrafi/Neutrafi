@@ -23,6 +23,7 @@ members = [
     "crates/nf-audio-windows",
     "crates/nf-windows-effect",
     "apps/desktop",
+    "apps/sync-server",
 ]
 default-members = [
     "crates/nf-eq",

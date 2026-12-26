@@ -1,0 +1,33 @@
+[package]
+name = "neutrafi-sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Neutrafi Sync server: accounts, computers and documents that it cannot read"
+repository = "https://github.com/neutrafi/neutrafi"
+
+[dependencies]
+nf-sync.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap = { workspace = true, features = ["env"] }
+argon2 = "0.6"
+aws-lc-rs = "1"
+axum = { version = "0.8", default-features = false, features = ["form", "http1", "query", "tokio"] }
+base64 = "0.23"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["http1", "server-graceful", "service", "tokio"] }
+reqwest = { version = "0.13.3", default-features = false, features = ["form", "rustls"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "fallible_uint"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+[dev-dependencies]
+reqwest = { version = "0.13.3", default-features = false, features = ["form", "json"] }
+tempfile = "3"
+
+[lints]
+workspace = true
