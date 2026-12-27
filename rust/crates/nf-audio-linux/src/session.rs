@@ -6,6 +6,7 @@ use crate::conn::Conn;
 use crate::engine::apps::target_on;
 use crate::engine::{self, Command, OutputCallback, Setup};
 use crate::graph::{base_name, choose_target, FALLBACK_QUANTUM, FALLBACK_RATE};
+use crate::measurement::live;
 use crate::rt::Shared;
 use crate::volume::SinkVolume;
 use crate::{restore, LinuxAudioError, LiveInfo, StereoProcessor, SINK_NODE_NAME};
@@ -14,10 +15,18 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Only one session may run in this process.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// The commands of the session, and whether it still runs, for [`play_on`].
+type Live = (Sender<Command>, Arc<AtomicBool>);
+static LIVE: Mutex<Option<Live>> = Mutex::new(None);
+
+/// How long a move to another output may take. Longer than the time limits of
+/// the engine for its parts.
+const MOVE_TIME: Duration = Duration::from_secs(2);
 
 /// How long to wait for PipeWire: a server that hangs accepts the connection and
 /// never answers.
@@ -143,13 +152,16 @@ impl LinuxAudioSession {
             .spawn(move || engine::run(setup, command_rx, ready_tx))
             .map_err(|err| LinuxAudioError::Unavailable(err.to_string()))?;
         match ready_rx.recv_timeout(WAIT) {
-            Ok(Ok(_)) => Ok(Self {
-                shared,
-                info,
-                running,
-                commands: Some(command_tx),
-                thread: Some(thread),
-            }),
+            Ok(Ok(_)) => {
+                set_live(Some((command_tx.clone(), running.clone())));
+                Ok(Self {
+                    shared,
+                    info,
+                    running,
+                    commands: Some(command_tx),
+                    thread: Some(thread),
+                })
+            }
             Ok(Err(err)) => {
                 let _ = thread.join();
                 Err(err)
@@ -199,6 +211,7 @@ impl LinuxAudioSession {
 
 impl Drop for LinuxAudioSession {
     fn drop(&mut self) {
+        set_live(None);
         if let Some(commands) = self.commands.take() {
             let _ = commands.send(Command::Stop);
         }
@@ -207,6 +220,33 @@ impl Drop for LinuxAudioSession {
         }
         ACTIVE.store(false, Ordering::Release);
     }
+}
+
+fn set_live(live: Option<Live>) {
+    *LIVE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = live;
+}
+
+/// Moves the sound of the running session to `output` and waits until it plays
+/// there. The apps notice nothing, which a new system default cannot promise.
+/// Returns false when no session runs or the sound did not move: the caller then
+/// sets the default output.
+pub fn play_on(output: &str) -> bool {
+    let live = LIVE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    let Some((commands, running)) = live else {
+        return false;
+    };
+    let _ = commands.send(Command::PlayOn(output.to_owned()));
+    let until = Instant::now() + MOVE_TIME;
+    while running.load(Ordering::Acquire) && Instant::now() < until {
+        if live::target().as_deref() == Some(base_name(output)) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    false
 }
 
 /// True when a PipeWire server answers.

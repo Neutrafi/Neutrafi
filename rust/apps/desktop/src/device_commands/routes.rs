@@ -212,6 +212,10 @@ pub(super) fn switch_output(
     if backend.default_output_uid().ok().flatten().as_deref() != Some(uid) {
         routes_first(routes_in_use::of(settings, devices));
     }
+    #[cfg(target_os = "linux")]
+    if nf_audio_linux::play_on(uid) {
+        return Ok(());
+    }
     backend.set_default_output(uid)?;
     Ok(())
 }

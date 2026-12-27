@@ -28,7 +28,7 @@ pub fn waits_for_output() -> bool {
 }
 
 /// The output the live engine plays to, if it runs.
-pub(super) fn target() -> Option<String> {
+pub(crate) fn target() -> Option<String> {
     TARGET
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())

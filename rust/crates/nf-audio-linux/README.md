@@ -114,6 +114,12 @@ While running:
   `previous` in the restore file, and the default is set back to `neutrafi`.
   Setting it to `neutrafi` itself is ignored,
   since Neutrafi is never a real sink.
+- `play_on` is the same move, asked for by Neutrafi. The engine then writes
+  `default.configured.audio.sink` twice in a row: the new sink, then `neutrafi`.
+  WirePlumber looks for a default after both, so the apps stay on `neutrafi`, and
+  it remembers the new sink for the time after a crash. When another program
+  writes the new sink, WirePlumber can move the apps there before the engine
+  answers. They then play there raw for up to about 0.1 s and come back.
 - When the target sink is removed, the playback stream moves to `previous` when
   that sink is there, otherwise to the highest-priority remaining real sink.
   With none left it keeps running silent and reports an empty target until a

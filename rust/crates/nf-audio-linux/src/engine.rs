@@ -49,6 +49,8 @@ pub enum Command {
     Stop,
     /// Mirror a device volume onto the Neutrafi sink.
     SetVolume(SinkVolume),
+    /// Move the sound to the output with this name.
+    PlayOn(String),
 }
 
 /// Gets the node name of an output, without a duplicate suffix such as `.2`,
@@ -195,6 +197,7 @@ pub fn run(
         commands.attach(conn.ml.loop_(), move |command| match command {
             Command::Stop => state.borrow_mut().shutdown(),
             Command::SetVolume(volume) => state.borrow().set_volume(volume),
+            Command::PlayOn(name) => state.borrow_mut().play_on(name),
         })
     };
     run_until(&conn, &state, &stopped);
@@ -529,6 +532,23 @@ impl State {
         if let Err(err) = self.defaults.write_configured(Some(&neutrafi)) {
             tracing::warn!(%err, "could not set the default back to neutrafi");
         }
+    }
+
+    /// Neutrafi itself moves the sound to `name`. The session manager gets that
+    /// name and Neutrafi's in one go. So it remembers the output for the time
+    /// after Neutrafi, and the apps stay where they are. When the name comes from
+    /// another program, it can move the apps there before [`follow`](Self::follow)
+    /// answers, and back again.
+    fn play_on(&mut self, name: String) {
+        let known = self.graph.borrow().sink(&name).is_some();
+        if self.stopping || self.recovering || !known {
+            return;
+        }
+        let full = self.graph.borrow().full_name(&name);
+        if let Err(err) = self.defaults.write_configured(Some(&full)) {
+            tracing::warn!(%err, "could not name the next output");
+        }
+        self.follow(name);
     }
 
     /// Stops the streams and gives the default back. The loop then quits once
