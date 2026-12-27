@@ -14,8 +14,8 @@ use pipewire::spa::pod::{serialize::PodSerializer, Object, Pod, Value};
 use pipewire::spa::utils::Direction;
 use pipewire::stream::{Stream, StreamFlags, StreamListener, StreamRc, StreamState};
 use std::io::Cursor;
-use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// One group for both streams, as module-loopback does: the graph then
 /// schedules the sink side with the output's driver, and the session manager
@@ -173,13 +173,51 @@ pub fn capture_process(stream: &Stream, rt: &Shared) {
     }
 }
 
-/// Playback callback: takes the newest capture block (queueing older ones
-/// back), renders one playback block from it and queues both buffers.
-pub fn playback_process(out_stream: &Stream, render: &mut Render, rt: &Shared) {
+/// Playback callback of a stream with `channels`: takes the newest capture block
+/// (queueing older ones back), renders one playback block from it and queues
+/// both buffers. A stream that does not have the sound plays silence.
+pub fn playback_process(
+    out_stream: &Stream,
+    render: &Mutex<Render>,
+    channels: &AtomicU32,
+    rt: &Shared,
+) {
     let _guard = CallbackGuard::enter();
     let Some(mut out) = out_stream.dequeue_buffer() else {
         return;
     };
+    let requested = out.requested() as usize;
+    let Some(data) = out.datas_mut().first_mut() else {
+        return;
+    };
+    let Some(bytes) = data.data() else {
+        return;
+    };
+    let channels = channels.load(Ordering::Relaxed) as usize;
+    let stride = channels * SAMPLE_BYTES;
+    let capacity = bytes.len() / stride;
+    let frames = if requested == 0 {
+        capacity
+    } else {
+        requested.min(capacity)
+    };
+    let block = &mut bytes[..frames * stride];
+    // Both streams run on the one data thread, so the lock is always free; and
+    // `try_lock` would not wait for it.
+    match render.try_lock() {
+        Ok(mut render) if rt.playback.load(Ordering::Acquire) == out_stream.as_raw_ptr() => {
+            render_newest(&mut render, block, channels, rt);
+            rt.buffer_frames.store(frames as u32, Ordering::Relaxed);
+        }
+        _ => block.fill(0),
+    }
+    let chunk = data.chunk_mut();
+    *chunk.offset_mut() = 0;
+    *chunk.stride_mut() = stride as i32;
+    *chunk.size_mut() = (frames * stride) as u32;
+}
+
+fn render_newest(render: &mut Render, block: &mut [u8], channels: usize, rt: &Shared) {
     let mut newest: Option<Buffer<'_>> = None;
     // SAFETY: `rt.capture` is set before the capture stream connects and is
     // cleared only after it disconnects. This callback runs only while the
@@ -205,27 +243,7 @@ pub fn playback_process(out_stream: &Stream, render: &mut Render, rt: &Shared) {
         }
         None => &[],
     };
-    let requested = out.requested() as usize;
-    let Some(data) = out.datas_mut().first_mut() else {
-        return;
-    };
-    let Some(bytes) = data.data() else {
-        return;
-    };
-    let channels = rt.channels.load(Ordering::Relaxed) as usize;
-    let stride = channels * SAMPLE_BYTES;
-    let capacity = bytes.len() / stride;
-    let frames = if requested == 0 {
-        capacity
-    } else {
-        requested.min(capacity)
-    };
-    render.render(&rt.faulted, input, &mut bytes[..frames * stride], channels);
-    rt.buffer_frames.store(frames as u32, Ordering::Relaxed);
-    let chunk = data.chunk_mut();
-    *chunk.offset_mut() = 0;
-    *chunk.stride_mut() = stride as i32;
-    *chunk.size_mut() = (frames * stride) as u32;
+    render.render(rt, input, block, channels);
 }
 
 /// Sets the sink's channel volume and mute on the capture stream, with the
@@ -269,18 +287,19 @@ pub fn capture_listener(
         .map_err(|err| LinuxAudioError::PipeWire(err.to_string()))
 }
 
-/// Registers the playback stream's callbacks, moving the renderer in.
+/// Registers the callbacks of a playback stream with `channels`.
 pub fn playback_listener(
     stream: &StreamRc,
-    render: Render,
+    render: Arc<Mutex<Render>>,
+    channels: Arc<AtomicU32>,
     rt: Arc<Shared>,
-    on_state: impl FnMut(StreamState) + 'static,
-) -> Result<StreamListener<Render>, LinuxAudioError> {
+    on_state: impl FnMut(&Stream, StreamState) + 'static,
+) -> Result<StreamListener<()>, LinuxAudioError> {
     let mut on_state = on_state;
     stream
-        .add_local_listener_with_user_data(render)
-        .state_changed(move |_, _, _, new| on_state(new))
-        .process(move |stream, render| playback_process(stream, render, &rt))
+        .add_local_listener_with_user_data(())
+        .state_changed(move |stream, _, _, new| on_state(stream, new))
+        .process(move |stream, _| playback_process(stream, &render, &channels, &rt))
         .register()
         .map_err(|err| LinuxAudioError::PipeWire(err.to_string()))
 }

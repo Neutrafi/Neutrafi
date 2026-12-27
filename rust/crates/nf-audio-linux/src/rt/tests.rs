@@ -88,24 +88,24 @@ fn f32_round_trip_and_zero_fill_for_missing_input() {
 fn processed_block_is_written_to_the_output_bytes() {
     let (proc_box, _) = gain(0.5);
     let mut render = Render::new(proc_box, 48_000.0);
-    let faulted = AtomicBool::new(false);
+    let shared = Shared::new();
     let input = bytes(&[1.0, -1.0, 0.5, 0.25]);
     let mut output = vec![0_u8; 16];
-    render.render(&faulted, &input, &mut output, 2);
+    render.render(&shared, &input, &mut output, 2);
     let mut got = [0.0_f32; 4];
     read_f32le(&output, &mut got);
     assert_eq!(got, [0.5, -0.5, 0.25, 0.125]);
-    assert!(!faulted.load(Ordering::Relaxed));
+    assert!(!shared.faulted.load(Ordering::Relaxed));
 }
 
 #[test]
 fn missing_input_frames_are_processed_as_silence() {
     let (proc_box, _) = gain(1.0);
     let mut render = Render::new(proc_box, 48_000.0);
-    let faulted = AtomicBool::new(false);
+    let shared = Shared::new();
     let input = bytes(&[0.5, 0.5]);
     let mut output = vec![0xff_u8; 16];
-    render.render(&faulted, &input, &mut output, 2);
+    render.render(&shared, &input, &mut output, 2);
     let mut got = [0.0_f32; 4];
     read_f32le(&output, &mut got);
     assert_eq!(got, [0.5, 0.5, 0.0, 0.0]);
@@ -115,7 +115,7 @@ fn missing_input_frames_are_processed_as_silence() {
 /// frames that arrive and the frames the output takes.
 fn ramp_through(blocks: &[(usize, usize)]) -> Vec<f32> {
     let mut render = Render::new(Box::new(Scale(1.0)), 48_000.0);
-    let faulted = AtomicBool::new(false);
+    let shared = Shared::new();
     let (mut played, mut next) = (Vec::new(), 1_usize);
     for (arrive, take) in blocks {
         let frames = next..next + arrive;
@@ -123,7 +123,7 @@ fn ramp_through(blocks: &[(usize, usize)]) -> Vec<f32> {
         let input = bytes(&frames.flat_map(|at| [at as f32; 2]).collect::<Vec<_>>());
         let mut output = vec![0_u8; take * BYTES_PER_FRAME];
         nf_test_support::counting_alloc::assert_no_alloc(|| {
-            render.render(&faulted, &input, &mut output, 2);
+            render.render(&shared, &input, &mut output, 2);
         });
         let mut got = vec![0.0_f32; take * 2];
         read_f32le(&output, &mut got);
@@ -155,11 +155,11 @@ fn a_block_far_too_long_is_cut_and_adds_no_delay() {
 fn long_blocks_run_in_chunks_of_max_frames() {
     let (proc_box, calls) = gain(1.0);
     let mut render = Render::new(proc_box, 48_000.0);
-    let faulted = AtomicBool::new(false);
+    let shared = Shared::new();
     let frames = MAX_FRAMES * 2 + 5;
     let input = vec![0_u8; frames * BYTES_PER_FRAME];
     let mut output = vec![0_u8; frames * BYTES_PER_FRAME];
-    render.render(&faulted, &input, &mut output, 2);
+    render.render(&shared, &input, &mut output, 2);
     assert_eq!(
         *calls.lock().expect("calls"),
         vec![MAX_FRAMES, MAX_FRAMES, 5]
@@ -169,11 +169,11 @@ fn long_blocks_run_in_chunks_of_max_frames() {
 #[test]
 fn panic_sets_faulted_and_passes_input_through() {
     let mut render = Render::new(Box::new(Panics), 48_000.0);
-    let faulted = AtomicBool::new(false);
+    let shared = Shared::new();
     let input = bytes(&[0.1, 0.2, 0.3, 0.4]);
     let mut output = vec![0_u8; 16];
-    render.render(&faulted, &input, &mut output, 2);
-    assert!(faulted.load(Ordering::Relaxed));
+    render.render(&shared, &input, &mut output, 2);
+    assert!(shared.faulted.load(Ordering::Relaxed));
     let mut got = [0.0_f32; 4];
     read_f32le(&output, &mut got);
     assert_eq!(got, [0.1, 0.2, 0.3, 0.4]);
@@ -183,10 +183,11 @@ fn panic_sets_faulted_and_passes_input_through() {
 fn faulted_engine_never_calls_the_processor_again() {
     let (proc_box, calls) = gain(0.0);
     let mut render = Render::new(proc_box, 48_000.0);
-    let faulted = AtomicBool::new(true);
+    let shared = Shared::new();
+    shared.faulted.store(true, Ordering::Relaxed);
     let input = bytes(&[0.7, 0.7]);
     let mut output = vec![0_u8; 8];
-    render.render(&faulted, &input, &mut output, 2);
+    render.render(&shared, &input, &mut output, 2);
     let mut got = [0.0_f32; 2];
     read_f32le(&output, &mut got);
     assert_eq!(got, [0.7, 0.7]);
@@ -210,17 +211,17 @@ impl StereoProcessor for Quiet {
 fn a_faulted_engine_keeps_the_software_volume_and_the_mute() {
     let volume = Arc::new(AtomicU32::new(0.25_f32.to_bits()));
     let mut render = Render::new(Box::new(Quiet(volume.clone())), 48_000.0);
-    let faulted = AtomicBool::new(false);
+    let shared = Shared::new();
     let input = bytes(&[0.5, -0.5]);
     let mut output = vec![0_u8; 8];
     let mut got = [0.0_f32; 2];
-    render.render(&faulted, &input, &mut output, 2);
+    render.render(&shared, &input, &mut output, 2);
     read_f32le(&output, &mut got);
     assert_eq!(got, [0.125, -0.125], "the block that failed");
     for (level, wanted) in [(0.5_f32, [0.25, -0.25]), (0.0, [0.0, 0.0])] {
         volume.store(level.to_bits(), Ordering::Relaxed);
         nf_test_support::counting_alloc::assert_no_alloc(|| {
-            render.render(&faulted, &input, &mut output, 2);
+            render.render(&shared, &input, &mut output, 2);
         });
         read_f32le(&output, &mut got);
         assert_eq!(got, wanted, "a later block at {level}");
@@ -230,28 +231,28 @@ fn a_faulted_engine_keeps_the_software_volume_and_the_mute() {
 #[test]
 fn normal_block_does_not_allocate() {
     let mut render = Render::new(Box::new(Scale(0.5)), 48_000.0);
-    let faulted = AtomicBool::new(false);
+    let shared = Shared::new();
     let input = vec![0_u8; 256 * BYTES_PER_FRAME];
     let mut output = vec![0_u8; 256 * BYTES_PER_FRAME];
     nf_test_support::counting_alloc::assert_no_alloc(|| {
-        render.render(&faulted, &input, &mut output, 2);
+        render.render(&shared, &input, &mut output, 2);
     });
 }
 
 #[test]
 fn short_or_empty_input_counts_underruns_and_a_panic_counts() {
     let mut render = Render::new(Box::new(Scale(1.0)), 48_000.0);
-    let faulted = AtomicBool::new(false);
+    let shared = Shared::new();
     let full = vec![0_u8; 16];
     let mut output = vec![0_u8; 16];
     let before = crate::dropout_snapshot();
-    render.render(&faulted, &full, &mut output, 2);
-    render.render(&faulted, &[], &mut output, 2);
+    render.render(&shared, &full, &mut output, 2);
+    render.render(&shared, &[], &mut output, 2);
     let after = crate::dropout_snapshot();
     assert!(after.underruns > before.underruns);
 
     let mut panicking = Render::new(Box::new(Panics), 48_000.0);
-    panicking.render(&faulted, &full, &mut output, 2);
+    panicking.render(&shared, &full, &mut output, 2);
     let after_panic = crate::dropout_snapshot();
     assert!(after_panic.panics > after.panics);
 }
@@ -278,11 +279,12 @@ fn callback_flag_follows_the_guard_and_restores_on_drop() {
 fn on_device(processor: Box<dyn StereoProcessor>, faulted: bool, channels: usize) -> Vec<f32> {
     let mut render = Render::new(processor, 48_000.0);
     render.pair = [2, 5];
-    let faulted = AtomicBool::new(faulted);
+    let shared = Shared::new();
+    shared.faulted.store(faulted, Ordering::Relaxed);
     let input = bytes(&[0.1, 0.2, 0.3, 0.4]);
     let mut output = vec![0xff_u8; 2 * channels * SAMPLE_BYTES];
     nf_test_support::counting_alloc::assert_no_alloc(|| {
-        render.render(&faulted, &input, &mut output, channels);
+        render.render(&shared, &input, &mut output, channels);
     });
     let mut got = vec![0.0_f32; 2 * channels];
     read_f32le(&output, &mut got);
@@ -332,4 +334,89 @@ fn a_faulted_engine_keeps_the_last_pair() {
     let got = on_device(Box::new(Scale(0.0)), true, 6);
     let wanted = [0.0, 0.0, 0.1, 0.0, 0.0, 0.2, 0.0, 0.0, 0.3, 0.0, 0.0, 0.4];
     assert_eq!(got, wanted);
+}
+
+/// Gives every frame back `N` frames later.
+struct Late<const N: usize>([[f32; 2]; N]);
+
+impl<const N: usize> StereoProcessor for Late<N> {
+    fn process(&mut self, input: &[f32], output: &mut [f32], _: usize) {
+        let output = output.as_chunks_mut::<2>().0.iter_mut();
+        for (frame, out) in input.as_chunks::<2>().0.iter().zip(output) {
+            *out = self.0[0];
+            self.0.rotate_left(1);
+            self.0[N - 1] = *frame;
+        }
+    }
+    fn latency(&self) -> usize {
+        N
+    }
+}
+
+fn late_render() -> Render {
+    Render::new(Box::new(Late([[0.0; 2]; 77])), 48_000.0)
+}
+
+/// The left samples of one block of `input`.
+fn next_block(render: &mut Render, shared: &Shared, input: &[f32]) -> Vec<f32> {
+    let stereo: Vec<f32> = input.iter().flat_map(|sample| [*sample; 2]).collect();
+    let mut output = vec![0xff_u8; input.len() * BYTES_PER_FRAME];
+    render.render(shared, &bytes(&stereo), &mut output, 2);
+    let mut got = vec![0.0_f32; stereo.len()];
+    read_f32le(&output, &mut got);
+    got.into_iter().step_by(2).collect()
+}
+
+fn steps_softly(samples: &[f32], fade: usize) -> bool {
+    let step = 1.01 / fade as f32;
+    samples.windows(2).all(|at| (at[0] - at[1]).abs() < step)
+}
+
+#[test]
+fn the_sound_fades_out_at_the_end_of_a_block_and_stays_silent() {
+    for frames in [1024, 64] {
+        let (mut render, shared) = (late_render(), Shared::new());
+        let mut out = next_block(&mut render, &shared, &[1.0; 512])[500..].to_vec();
+        shared.set_fade(Fade::Out);
+        out.extend(next_block(&mut render, &shared, &vec![1.0; frames]));
+        assert!(steps_softly(&out, FADE_FRAMES.min(frames)), "{frames}");
+        assert_eq!(out.last(), Some(&0.0));
+        assert_eq!(shared.fade(), Fade::Silent);
+        let silent = next_block(&mut render, &shared, &[1.0; 64]);
+        assert!(silent.iter().all(|sample| *sample == 0.0));
+        assert_eq!(shared.fade(), Fade::Silent);
+    }
+}
+
+/// The processor still has the end of the sound from before, which must not be
+/// heard, and gives the new one back late.
+#[test]
+fn a_fade_in_begins_where_the_sound_comes_out() {
+    for frames in [1024, 64] {
+        for silence in [1500, 0] {
+            let (mut render, shared) = (late_render(), Shared::new());
+            next_block(&mut render, &shared, &[1.0; 512]);
+            shared.set_fade(Fade::In);
+            let mut input = [1.0; 4096];
+            input[..silence].fill(0.0);
+            let mut out = Vec::new();
+            for block in input.chunks_exact(frames) {
+                out.extend(next_block(&mut render, &shared, block));
+                assert!(out.len() > silence + 77 || shared.fade() == Fade::In);
+            }
+            assert!(steps_softly(&out, FADE_FRAMES), "{frames}");
+            let (quiet, sound) = out.split_at(silence + 77);
+            assert!(quiet.iter().all(|sample| *sample == 0.0));
+            assert!(sound[FADE_FRAMES..].iter().all(|sample| *sample == 1.0));
+            assert_eq!(shared.fade(), Fade::Play);
+        }
+    }
+}
+
+#[test]
+fn a_fade_asked_for_while_a_block_is_made_is_kept() {
+    let shared = Shared::new();
+    shared.set_fade(Fade::In);
+    shared.faded(Fade::Out);
+    assert_eq!(shared.fade(), Fade::In);
 }

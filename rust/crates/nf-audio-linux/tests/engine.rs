@@ -111,6 +111,7 @@ fn a_user_default_change_moves_the_output_and_neutrafi_takes_the_default_back() 
         "output moved to fake-headphones and neutrafi is the default again",
         |snap| {
             snap.linked("neutrafi-output", "fake-headphones")
+                && !snap.linked("neutrafi-output", "fake-speakers")
                 && snap.configured().as_deref() == Some("neutrafi")
         },
     );
@@ -134,9 +135,7 @@ fn each_output_is_named_once_before_it_plays() {
         .expect("start the session");
     assert_eq!(*named.lock().expect("names"), ["fake-speakers"]);
     client.set_configured(Some("fake-headphones"));
-    await_graph("the output moved to fake-headphones", |snap| {
-        snap.linked("neutrafi-output", "fake-headphones")
-    });
+    pipe::wait_for(WAIT, || session.info().target == "fake-headphones").expect("the output moved");
     assert_eq!(
         *named.lock().expect("names"),
         ["fake-speakers", "fake-headphones"]

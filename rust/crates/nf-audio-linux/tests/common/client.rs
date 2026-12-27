@@ -355,6 +355,21 @@ pub fn record_channels(target: &str, seconds: u64, channels: u32) -> Vec<f32> {
 }
 
 fn record(target: &str, seconds: u64, positions: &[u32]) -> Vec<f32> {
+    let blocks = record_blocks(target, seconds, positions);
+    blocks.into_iter().flat_map(|(_, block)| block).collect()
+}
+
+/// Records the left side of the monitor of sink `target`, with the time at which
+/// each block came.
+pub fn record_times(target: &str, seconds: u64) -> Vec<(Instant, Vec<f32>)> {
+    let mut blocks = record_blocks(target, seconds, &STEREO);
+    for (_, block) in &mut blocks {
+        *block = block.iter().copied().step_by(2).collect();
+    }
+    blocks
+}
+
+fn record_blocks(target: &str, seconds: u64, positions: &[u32]) -> Vec<(Instant, Vec<f32>)> {
     let client = Client::connect();
     let stream = StreamBox::new(
         &client.core,
@@ -366,11 +381,14 @@ fn record(target: &str, seconds: u64, positions: &[u32]) -> Vec<f32> {
             "stream.capture.sink" => "true",
             *pipewire::keys::STREAM_DONT_REMIX => "true",
             *pipewire::keys::TARGET_OBJECT => target,
+            // Without these the session manager moves it to another monitor later.
+            *pipewire::keys::NODE_DONT_RECONNECT => "true",
+            "node.dont-fallback" => "true",
         },
     )
     .expect("recorder stream");
-    let samples: Rc<RefCell<Vec<f32>>> = Rc::new(RefCell::new(Vec::new()));
-    let sink = samples.clone();
+    let blocks = Rc::new(RefCell::new(Vec::new()));
+    let sink = blocks.clone();
     let listener = stream
         .add_local_listener_with_user_data(())
         .process(move |stream, _| {
@@ -385,12 +403,9 @@ fn record(target: &str, seconds: u64, positions: &[u32]) -> Vec<f32> {
                 (chunk.offset() as usize, chunk.size() as usize)
             };
             if let Some(bytes) = data.data() {
-                let mut out = sink.borrow_mut();
-                for sample in bytes[offset..offset + size].as_chunks::<4>().0 {
-                    out.push(f32::from_le_bytes([
-                        sample[0], sample[1], sample[2], sample[3],
-                    ]));
-                }
+                let samples = bytes[offset..offset + size].as_chunks::<4>().0;
+                let block = samples.iter().map(|s| f32::from_le_bytes(*s)).collect();
+                sink.borrow_mut().push((Instant::now(), block));
             }
         })
         .register()
@@ -408,7 +423,7 @@ fn record(target: &str, seconds: u64, positions: &[u32]) -> Vec<f32> {
     run_for(&client.ml, Duration::from_secs(seconds));
     drop(listener);
     drop(stream);
-    let out = samples.borrow().clone();
+    let out = blocks.borrow().clone();
     out
 }
 

@@ -78,6 +78,11 @@ impl StereoProcessor for LiveEqProcessor {
         self.0.channels()
     }
 
+    #[cfg(target_os = "linux")]
+    fn latency(&self) -> usize {
+        self.0.latency_samples()
+    }
+
     fn volume(&self) -> f32 {
         self.0.volume()
     }

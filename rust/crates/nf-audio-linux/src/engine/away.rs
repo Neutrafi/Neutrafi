@@ -8,7 +8,7 @@
 //! looks at. Nothing blocks it.
 
 use super::State;
-use crate::graph::choose_target;
+use crate::graph::{base_name, choose_target};
 use std::time::{Duration, Instant};
 
 /// How long an output may be away and still get the sound back.
@@ -40,9 +40,20 @@ impl Away {
 }
 
 impl State {
+    /// A sink went away. That matters when the sound plays there or moves there.
+    pub(super) fn sink_removed(&mut self, name: String, bluetooth: bool) {
+        let wanted = self.wanted();
+        if wanted.as_deref() == Some(name.as_str()) {
+            self.target_removed(name, bluetooth);
+        } else if self.target.as_deref() == Some(name.as_str()) {
+            // The sound was about to leave it.
+            self.retarget(wanted);
+        }
+    }
+
     /// The output in use went away. The sound moves on at once, except when a
     /// Bluetooth device left: that one gets a moment to come back.
-    pub(super) fn target_removed(&mut self, name: String, bluetooth: bool) {
+    fn target_removed(&mut self, name: String, bluetooth: bool) {
         self.note_away(name, bluetooth && self.live);
         self.disconnect_playback();
         self.look_for_output();
@@ -50,7 +61,7 @@ impl State {
 
     /// The session manager went away, and its devices go with it.
     pub(super) fn manager_gone(&mut self) {
-        if let Some(target) = self.target.clone() {
+        if let Some(target) = self.wanted() {
             self.note_away(target, false);
         }
     }
@@ -70,7 +81,7 @@ impl State {
             .away
             .take()
             .map(|away| away.name)
-            .or_else(|| self.target.clone())
+            .or_else(|| self.wanted())
             .or_else(|| self.previous.clone());
         let missing = wanted
             .clone()
@@ -105,7 +116,14 @@ impl State {
     pub(super) fn play_choice(&mut self, name: String) {
         if self.graph.borrow().has_usable(&name) {
             self.set_away(None);
-            self.retarget(Some(name));
+            let chosen = Some(base_name(&name));
+            if self.wanted().as_deref() == chosen {
+                // The sound is there, or on its way.
+            } else if self.target.as_deref() == chosen {
+                self.cancel_switch();
+            } else {
+                self.retarget(Some(name));
+            }
         } else {
             self.set_away(Some(Away::new(name, false)));
         }
@@ -123,7 +141,7 @@ impl State {
         if self.recovering {
             return self.routes_changed();
         }
-        let unplugged = self.target.clone().filter(|name| {
+        let unplugged = self.wanted().filter(|name| {
             let graph = self.graph.borrow();
             !graph.has_usable(name)
                 && choose_target(&graph, self.previous.clone()).as_ref() != Some(name)
@@ -159,7 +177,7 @@ impl State {
             return self.stop_by;
         }
         let hold = self.away.as_ref().and_then(|away| away.hold_until);
-        let next = [hold, self.relink_at, self.routes_at];
+        let next = [hold, self.relink_at, self.routes_at, self.switch_deadline()];
         next.into_iter().flatten().min()
     }
 
@@ -178,8 +196,9 @@ impl State {
         if due(self.routes_at) {
             self.check_routes();
         }
+        self.go_on_with_switch();
         if due(self.relink_at) {
-            self.retarget(self.target.clone());
+            self.retarget(self.wanted());
         }
     }
 

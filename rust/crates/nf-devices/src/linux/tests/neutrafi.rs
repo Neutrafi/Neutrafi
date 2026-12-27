@@ -77,6 +77,18 @@ fn default_output_is_the_device_the_output_stream_plays_to() {
 }
 
 #[test]
+fn during_a_switch_the_newer_output_stream_names_the_device() {
+    let sinks = parse_sinks(SINKS).expect("fixture parses");
+    let old = SINK_INPUTS.replace("16256", "1").replace("201", "200");
+    let mut inputs = parse_sink_inputs(&old).expect("fixture parses");
+    inputs.extend(parse_sink_inputs(SINK_INPUTS).expect("fixture parses"));
+    assert_eq!(
+        live_output_uid(&sinks, &inputs).as_deref(),
+        Some("alsa_output.pci-0000_00_1f.3.iec958-stereo")
+    );
+}
+
+#[test]
 fn no_output_stream_means_no_default_output_yet() {
     let sinks = without_neutrafi(parse_sinks(SINKS).expect("fixture parses"));
     let only_apps = parse_sink_inputs(SINK_INPUTS).expect("fixture parses");

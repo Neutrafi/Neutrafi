@@ -288,9 +288,11 @@ pub(super) fn without_neutrafi(mut sinks: Vec<Sink>) -> Vec<Sink> {
 
 /// The device the live engine plays to: the sink its output stream is
 /// connected to, else the sink its `target.object` names while it is being
-/// relinked. `None` while no output stream exists.
+/// relinked. `None` while no output stream exists. For a moment of a switch
+/// there are two streams: the newer one is on the output the sound moves to.
 pub(super) fn live_output_uid(sinks: &[Sink], inputs: &[SinkInput]) -> Option<String> {
-    let output = inputs.iter().find(|input| input.is_engine_output())?;
+    let engine = inputs.iter().filter(|input| input.is_engine_output());
+    let output = engine.max_by_key(|input| input.index)?;
     if let Some(index) = output.sink {
         if let Some(sink) = sinks.iter().find(|sink| sink.index == Some(index)) {
             return Some(super::pw_format::base_name(&sink.name).to_string());

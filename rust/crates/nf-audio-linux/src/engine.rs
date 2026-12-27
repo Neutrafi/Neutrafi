@@ -15,13 +15,9 @@ use crate::conn::{Change, Conn, Defaults};
 use crate::format::Kind;
 use crate::graph::{base_name, check_target, choose_target, Graph, FALLBACK_RATE};
 use crate::rt::{Render, Shared};
-use crate::streams::{
-    capture_flags, capture_listener, connect_with_format, playback_listener, playback_props,
-};
+use crate::streams::{capture_flags, capture_listener, connect_with_format};
 use crate::volume::SinkVolume;
-use crate::{
-    restore, LinuxAudioError, LiveInfo, StereoProcessor, OUTPUT_NODE_NAME, SINK_NODE_NAME,
-};
+use crate::{restore, LinuxAudioError, LiveInfo, StereoProcessor, SINK_NODE_NAME};
 use pipewire::channel::Receiver;
 use pipewire::core::{CoreRc, Listener as CoreListener, PW_ID_CORE};
 use pipewire::loop_::Timeout;
@@ -134,15 +130,18 @@ struct State {
     confirmed: Rc<Cell<bool>>,
     stopped: Rc<Cell<bool>>,
     capture: Option<StreamRc>,
-    playback: Option<StreamRc>,
+    /// The stream with the sound, then the one that connects to the next output.
+    outputs: Vec<playback::Output>,
+    /// The move to another output that is under way.
+    switch: Option<playback::Switch>,
     sync: Option<CoreListener>,
     recover_sync: Option<CoreListener>,
 }
 
 /// Stream listeners. They must drop before the streams they belong to.
 struct Listeners {
-    _capture: StreamListener<()>,
-    _playback: StreamListener<Render>,
+    _capture: Option<StreamListener<()>>,
+    _playback: Vec<StreamListener<()>>,
 }
 
 /// Runs one session on this thread until the `Stop` command, or until
@@ -303,8 +302,8 @@ fn on_change(state: &Rc<RefCell<State>>, change: Change) {
         }
         Change::Configured(_) | Change::DefaultsGone | Change::DefaultsBack => {}
         Change::SinkRemoved { name, bluetooth } => {
-            if !st.recovering && st.target.as_deref() == Some(name.as_str()) {
-                st.target_removed(name, bluetooth);
+            if !st.recovering {
+                st.sink_removed(name, bluetooth);
             }
         }
         Change::SinkChannels(name) => st.match_channels(name),
@@ -324,6 +323,7 @@ fn on_change(state: &Rc<RefCell<State>>, change: Change) {
         Change::Stream(id) => st.reconcile(id),
         Change::Unpinned(id) => st.follow_default(id),
         Change::StreamRemoved(id) => st.forget(id),
+        Change::Linked(id) => st.output_linked(id),
     }
     st.publish_streams();
 }
@@ -388,7 +388,8 @@ impl State {
             confirmed: Rc::new(Cell::new(false)),
             stopped: Rc::new(Cell::new(false)),
             capture: None,
-            playback: None,
+            outputs: Vec::new(),
+            switch: None,
             sync: None,
             recover_sync: None,
         }
@@ -455,11 +456,10 @@ impl State {
             crate::streams::capture_props(),
         )
         .map_err(|err| LinuxAudioError::PipeWire(err.to_string()))?;
-        let playback = StreamRc::new(self.core.clone(), OUTPUT_NODE_NAME, playback_props(&target))
-            .map_err(|err| LinuxAudioError::PipeWire(err.to_string()))?;
         self.capture = Some(capture.clone());
-        self.playback = Some(playback.clone());
-        let capture_listener = {
+        let render = Render::new(processor, f64::from(rate));
+        let mut listeners = self.create_outputs(&ml, &state, watch, render, &target)?;
+        listeners._capture = Some({
             let (watch, ml, running) = (watch.clone(), ml.clone(), self.running.clone());
             let volume = self.volume.clone();
             let state = state.clone();
@@ -474,32 +474,14 @@ impl State {
                 },
                 move |stream, id, param| sink_volume::on_param(&volume, stream, id, param),
             )?
-        };
+        });
         self.shared
             .capture
             .store(capture.as_raw_ptr(), Ordering::Release);
-        let playback_listener = {
-            let (watch, ml, running) = (watch.clone(), ml.clone(), self.running.clone());
-            let state = state.clone();
-            playback_listener(
-                &playback,
-                Render::new(processor, f64::from(rate)),
-                self.shared.clone(),
-                move |new| {
-                    on_stream_state(&watch, &ml, &running, Side::Playback, &new);
-                    if let Ok(mut state) = state.try_borrow_mut() {
-                        state.on_playback_state(&new);
-                    }
-                },
-            )?
-        };
         // Playback first, so it is active before capture triggers it.
         self.connect_playback(&target)?;
         connect_with_format(&capture, Direction::Input, capture_flags(), rate, 2)?;
-        Ok(Listeners {
-            _capture: capture_listener,
-            _playback: playback_listener,
-        })
+        Ok(listeners)
     }
 
     /// The start is linked: mirror the device volume, make Neutrafi the default

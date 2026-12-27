@@ -43,6 +43,11 @@ pub trait StereoProcessor: Send {
     fn channels(&self) -> [u16; 2] {
         [0, 1]
     }
+    /// The frames by which the last block came out later than it went in. Realtime,
+    /// as `process`.
+    fn latency(&self) -> usize {
+        0
+    }
     /// The gain of the software volume and mute, for a block that goes past
     /// `process` after a fault. Reads atomics only.
     fn volume(&self) -> f32 {

@@ -41,6 +41,9 @@ app ──► neutrafi (Audio/Sink, capture stream, Input)
   prepared rate. PipeWire resamples each stream on its own then, so a capture
   block can be one frame longer or shorter than the playback block. The odd
   frame waits for the next block.
+- There are two playback streams (`src/engine/playback.rs`). One plays, the other
+  is idle until the output changes. Only the one in `Shared::playback` is
+  triggered, and both share one `Render` through a `try_lock`.
 - The playback stream never targets `neutrafi` itself. `check_target`
   refuses that name with `NoOutput`, which removes the feedback loop.
 
@@ -120,6 +123,15 @@ While running:
   it remembers the new sink for the time after a crash. When another program
   writes the new sink, WirePlumber can move the apps there before the engine
   answers. They then play there raw for up to about 0.1 s and come back.
+- For such a move the second playback stream connects to the new sink with
+  `StreamFlags::INACTIVE` while the first still plays. Once it has a link, the
+  sound fades out over the last 5 ms of a block, the first stream disconnects,
+  the second starts, and the sound fades in where it begins. The second one can
+  start while the old sink still plays that last block. The second stream
+  does not run before: the new sink could then become the driver of the group,
+  and the old one would lose about two blocks. If the link takes longer than 1 s,
+  or the old sink is gone, the first stream disconnects and then connects to the
+  new sink.
 - When the target sink is removed, the playback stream moves to `previous` when
   that sink is there, otherwise to the highest-priority remaining real sink.
   With none left it keeps running silent and reports an empty target until a
@@ -291,7 +303,7 @@ cargo test -p nf-audio-linux
 Unit tests need no PipeWire. Integration tests (`tests/engine.rs`,
 `tests/volume.rs`, `tests/apps.rs`, `tests/app_pins.rs`, `tests/recovery.rs`,
 `tests/output_return.rs`, `tests/unplugged.rs`, `tests/slow_server.rs`,
-`tests/clock_rate.rs`, `tests/route.rs`) start a **private** PipeWire and WirePlumber for each test:
+`tests/clock_rate.rs`, `tests/route.rs`, `tests/switch.rs`) start a **private** PipeWire and WirePlumber for each test:
 
 - A new temp folder holds the runtime, state and config directories. The
   harness sets `XDG_RUNTIME_DIR`, `PIPEWIRE_RUNTIME_DIR`, `XDG_STATE_HOME` and

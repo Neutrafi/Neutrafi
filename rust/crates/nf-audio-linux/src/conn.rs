@@ -45,6 +45,8 @@ pub enum Change {
     Unpinned(u32),
     /// An application stream went away.
     StreamRemoved(u32),
+    /// The output of this node has a link now.
+    Linked(u32),
     /// The `default` metadata went away: the session manager restarted.
     DefaultsGone,
     /// A `default` metadata came back after it had gone.
@@ -302,6 +304,12 @@ fn on_global(shared: &Shared, global: &GlobalObject<&DictRef>) {
             on_port(shared, global, props);
         }
         ObjectType::Metadata => on_metadata(shared, global, props),
+        ObjectType::Link => {
+            let from = props.get("link.output.node").map(str::parse);
+            if let Some(Ok(node)) = from {
+                notify(&shared.observer, Change::Linked(node));
+            }
+        }
         _ => {}
     }
 }
