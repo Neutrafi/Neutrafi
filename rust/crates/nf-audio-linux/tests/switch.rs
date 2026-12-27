@@ -76,6 +76,8 @@ fn remembered_outputs() -> Vec<String> {
         .filter(|(key, _)| key.starts_with("default.configured.audio.sink"))
         .collect();
     outputs.sort_unstable();
+    // WirePlumber 0.4 also has the current one at the top of the list.
+    outputs.dedup_by_key(|(_, name)| *name);
     outputs.iter().map(|(_, name)| (*name).to_owned()).collect()
 }
 
