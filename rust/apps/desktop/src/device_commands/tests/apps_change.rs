@@ -206,3 +206,18 @@ fn removing_an_idle_app_level_does_not_apply_it_when_it_plays_again() {
     assert!(!row.muted);
     assert!(!row.changed);
 }
+
+#[test]
+fn a_burst_of_app_changes_is_one_update_and_ends_with_the_monitor() {
+    let backend = FakeBackend::with_devices(Vec::new());
+    let mut monitor = backend.monitor().expect("monitor");
+    let changes = monitor.apps.take().expect("the fake tells of apps");
+    for _ in 0..5 {
+        backend.emit_apps();
+    }
+    drop(monitor);
+    drop(backend);
+    let mut updates = 0;
+    crate::device_commands::volume::forward_app_changes(&changes, || updates += 1);
+    assert_eq!(updates, 1);
+}

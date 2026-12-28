@@ -160,3 +160,16 @@ fn monitor_reports_volume_changes_from_outside() {
         .expect("restore mute");
     wait_for_volume_event(&monitor.receiver);
 }
+
+#[test]
+fn the_apps_listener_starts_and_ends_with_its_monitor() {
+    let (changes, stop) = apps::listen();
+    // Other processes may report a change here at any time.
+    assert_ne!(
+        changes.recv_timeout(std::time::Duration::from_millis(100)),
+        Err(mpsc::RecvTimeoutError::Disconnected)
+    );
+    stop();
+    let _ = changes.try_iter().count();
+    assert_eq!(changes.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+}

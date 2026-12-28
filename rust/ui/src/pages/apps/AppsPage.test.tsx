@@ -10,6 +10,7 @@ vi.mock('@/lib/appsApi', async (importOriginal) => {
   return {
     ...actual,
     getAppsState: vi.fn(),
+    subscribeAppsChanges: vi.fn(),
     setAppLevel: vi.fn(),
     setAppMuted: vi.fn(),
     setDuckLevel: vi.fn(),
@@ -54,6 +55,18 @@ const slack: AppLevel = {
   changed: true,
 }
 
+let appsChanged: () => void = () => {}
+
+/** What the desktop does when an app starts, stops or changes. */
+async function changeApps() {
+  await act(async () => appsChanged())
+}
+
+function setVisibility(value: DocumentVisibilityState) {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
 function state(
   platform: AppsState['platform'],
   apps: AppLevel[],
@@ -86,30 +99,71 @@ function state(
 describe('AppsPage live reload and system mixer rows', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(appsApi.subscribeAppsChanges).mockImplementation(async (onChange) => {
+      appsChanged = onChange
+      return () => {}
+    })
   })
 
   afterEach(() => {
+    setVisibility('visible')
+  })
+
+  it('shows an app as soon as it plays and asks for nothing in between', async () => {
+    vi.useFakeTimers()
+    vi.mocked(appsApi.getAppsState).mockResolvedValue(state('mac', [], false, 200))
+    render(<AppsPage />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
     vi.useRealTimers()
+    expect(appsApi.getAppsState).toHaveBeenCalledTimes(1)
+    vi.mocked(appsApi.getAppsState).mockResolvedValue(state('mac', [chrome], false, 200))
+    await changeApps()
+    expect(screen.getByRole('slider', { name: 'Chrome level' })).toBeInTheDocument()
+  })
+
+  it('waits with a change until a hidden window shows again', async () => {
+    vi.mocked(appsApi.getAppsState).mockResolvedValue(state('mac', [], false, 200))
+    render(<AppsPage />)
+    await screen.findByText('0 apps')
+    setVisibility('hidden')
+    await changeApps()
+    await changeApps()
+    expect(appsApi.getAppsState).toHaveBeenCalledTimes(1)
+    vi.mocked(appsApi.getAppsState).mockResolvedValue(state('mac', [chrome], false, 200))
+    await act(async () => setVisibility('visible'))
+    expect(screen.getByRole('slider', { name: 'Chrome level' })).toBeInTheDocument()
+    expect(appsApi.getAppsState).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads once more after changes during a read, not once for each', async () => {
+    let answer: (next: AppsState) => void = () => {}
+    vi.mocked(appsApi.getAppsState).mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    )
+    render(<AppsPage />)
+    await changeApps()
+    await changeApps()
+    expect(appsApi.getAppsState).toHaveBeenCalledTimes(1)
+    await act(async () => answer(state('mac', [], false, 200)))
+    expect(appsApi.getAppsState).toHaveBeenCalledTimes(2)
+    await act(async () => answer(state('mac', [chrome], false, 200)))
+    expect(screen.getByRole('slider', { name: 'Chrome level' })).toBeInTheDocument()
+    expect(appsApi.getAppsState).toHaveBeenCalledTimes(2)
   })
 
   it('keeps a dragged slider where the user left it through a reload', async () => {
-    vi.useFakeTimers()
     const snapshot = state('mac', [chrome], false, 200)
     vi.mocked(appsApi.getAppsState).mockResolvedValue(snapshot)
     vi.mocked(appsApi.setAppLevel).mockResolvedValue(snapshot)
     render(<AppsPage />)
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1)
-    })
-    const slider = screen.getByRole('slider', { name: 'Chrome level' })
+    const slider = await screen.findByRole('slider', { name: 'Chrome level' })
     expect(slider).toHaveValue('80')
     fireEvent.change(slider, { target: { value: '40' } })
     expect(slider).toHaveValue('40')
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000)
-    })
+    await changeApps()
     expect(slider).toHaveValue('40')
-    vi.useRealTimers()
   })
 
   it('disables controls for a listed app that does not play on a system mixer', async () => {

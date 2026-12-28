@@ -74,6 +74,17 @@ fn devices() -> Vec<AudioDevice> {
 }
 
 #[test]
+fn a_stream_change_is_news_about_apps_and_not_about_outputs() {
+    for kind in ["new", "change", "remove"] {
+        let line = format!("Event '{kind}' on sink-input #141");
+        assert!(is_app_event(&line), "{line}");
+        assert_eq!(parse_events(&line), [None, None]);
+    }
+    assert!(!is_app_event("Event 'change' on sink #56"));
+    assert!(!is_app_event("Event 'new' on source-output #7"));
+}
+
+#[test]
 fn sinks_map_to_output_devices() {
     let devices = devices();
     assert_eq!(devices.len(), 3);

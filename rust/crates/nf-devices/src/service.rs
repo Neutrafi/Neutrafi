@@ -10,6 +10,10 @@ use std::sync::mpsc::Receiver;
 /// listeners alive; dropping it removes them.
 pub struct DeviceMonitor {
     pub receiver: Receiver<DeviceEvent>,
+    /// A message each time an app starts or stops playing or its level changes.
+    /// Its own channel, because an app is no reason to look at the outputs.
+    /// `None` once it was taken, or on a backend that cannot tell.
+    pub apps: Option<Receiver<()>>,
     stop: Option<Box<dyn FnOnce() + Send + 'static>>,
 }
 
@@ -17,8 +21,15 @@ impl DeviceMonitor {
     pub fn new(receiver: Receiver<DeviceEvent>, stop: impl FnOnce() + Send + 'static) -> Self {
         Self {
             receiver,
+            apps: None,
             stop: Some(Box::new(stop)),
         }
+    }
+
+    #[must_use]
+    pub fn with_apps(mut self, apps: Receiver<()>) -> Self {
+        self.apps = Some(apps);
+        self
     }
 
     /// A subscription with no platform cleanup, used by the fake backend.

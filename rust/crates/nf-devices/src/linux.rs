@@ -59,6 +59,12 @@ fn parse_events(line: &str) -> [Option<DeviceEvent>; 2] {
     }
 }
 
+/// Whether a line of `pactl subscribe` says that an app started, stopped or
+/// changed its level.
+fn is_app_event(line: &str) -> bool {
+    line.starts_with("Event '") && line.contains("' on sink-input #")
+}
+
 fn spawn_error(error: io::Error) -> DeviceError {
     if error.kind() == io::ErrorKind::NotFound {
         DeviceError::platform_unsupported(
@@ -362,6 +368,7 @@ impl DeviceBackend for LinuxBackend {
             ));
         };
         let (sender, receiver) = mpsc::channel();
+        let (apps, apps_changed) = mpsc::channel();
         let stop = Arc::new((Mutex::new(false), Condvar::new()));
         let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(Some(first)));
         let thread_stop = Arc::clone(&stop);
@@ -375,6 +382,9 @@ impl DeviceBackend for LinuxBackend {
                 loop {
                     if let Some(reader) = lines.take() {
                         for line in reader.lines().map_while(Result::ok) {
+                            if is_app_event(&line) {
+                                let _ = apps.send(());
+                            }
                             for event in parse_events(&line).into_iter().flatten() {
                                 if sender.send(event).is_err() {
                                     disconnected = true;
@@ -412,6 +422,7 @@ impl DeviceBackend for LinuxBackend {
                                 *slot = Some(child);
                                 drop(slot);
                                 lines = stdout.map(BufReader::new);
+                                let _ = apps.send(());
                                 if sender.send(DeviceEvent::Devices).is_err() {
                                     break;
                                 }
@@ -449,7 +460,8 @@ impl DeviceBackend for LinuxBackend {
                 let _ = child.wait();
             }
             let _ = reader.join();
-        }))
+        })
+        .with_apps(apps_changed))
     }
 }
 

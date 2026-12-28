@@ -96,3 +96,8 @@ bool nf_dev_can_replace_format(const AudioStreamBasicDescription *current,
 
 // The monitor event for a changed property of the output in use.
 uint32_t nf_dev_output_event(AudioObjectPropertySelector selector);
+
+typedef void (*NFAppsChangedFn)(void *context);
+int nf_devices_apps_listen_start(NFAppsChangedFn changed, void *context);
+void nf_devices_apps_listen_refresh(void);
+void nf_devices_apps_listen_stop(void);

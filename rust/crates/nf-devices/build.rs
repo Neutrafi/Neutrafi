@@ -2,6 +2,7 @@ fn main() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     println!("cargo:rerun-if-changed=src/macos/shim.m");
     println!("cargo:rerun-if-changed=src/macos/shim_volume.m");
+    println!("cargo:rerun-if-changed=src/macos/shim_apps.m");
     println!("cargo:rerun-if-changed=src/macos/shim_processes.m");
     println!("cargo:rerun-if-changed=src/macos/shim_monitor.m");
     println!("cargo:rerun-if-changed=src/macos/shim_format.m");
@@ -17,6 +18,7 @@ fn main() {
     cc::Build::new()
         .file("src/macos/shim.m")
         .file("src/macos/shim_volume.m")
+        .file("src/macos/shim_apps.m")
         .file("src/macos/shim_processes.m")
         .file("src/macos/shim_monitor.m")
         .file("src/macos/shim_format.m")

@@ -1,5 +1,5 @@
 import { CircleAlert, Info, Plus, Volume2, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AddAppDialog } from '@/components/apps/AddAppDialog'
 import { AppIcon } from '@/components/apps/AppIcon'
 import { AppLevelRow } from '@/components/apps/AppLevelRow'
@@ -10,6 +10,7 @@ import { MockPlatformSwitch } from '@/components/apps/MockPlatformSwitch'
 import { PlatformNote } from '@/components/apps/PlatformNote'
 import { EmptyState } from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
+import { useAppsState } from '@/hooks/useAppsState'
 import { getConfig, subscribeConfigChanges } from '@/lib/configApi'
 import { isTauri } from '@/lib/api'
 import {
@@ -24,7 +25,6 @@ import {
   setCallApp,
   setDuckLevel,
   setDuckingEnabled,
-  subscribeAppsChanges,
   unhideApp,
   unpinApp,
   type AppLevel,
@@ -42,9 +42,8 @@ import { messageOf } from '@/lib/utils'
 type AppsView = 'levels' | 'exclusions'
 
 export function AppsPage() {
-  const [state, setState] = useState<AppsState | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const { state, error, update, refresh } = useAppsState()
+  const loading = !state && !error
   const [view, setView] = useState<AppsView>('levels')
   const [addOpen, setAddOpen] = useState(false)
   const [pickerError, setPickerError] = useState<string | null>(null)
@@ -58,37 +57,9 @@ export function AppsPage() {
   const platform = state?.platform ?? resolvePlatform()
   const platformNote = perAppNote(platform)
 
-  const refresh = useCallback(async () => {
-    try {
-      setState(await getAppsState())
-      setError(null)
-    } catch (caught) {
-      setError(messageOf(caught))
-    }
-  }, [])
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      setState(await getAppsState())
-    } catch (caught) {
-      setError(messageOf(caught))
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      void load()
-    }, 0)
-    return () => window.clearTimeout(handle)
-  }, [load])
-
   useEffect(() => {
     let cancelled = false
-    const offs: Array<() => void> = []
+    let unlisten: (() => void) | undefined
     void getConfig().then(
       ({ config }) => {
         if (!cancelled) setCallApps(config.apps.talk_apps)
@@ -103,44 +74,11 @@ export function AppsPage() {
       void refresh()
     }).then((off) => {
       if (cancelled) off()
-      else offs.push(off)
-    })
-    void subscribeAppsChanges(() => {
-      if (!cancelled) void refresh()
-    }).then((off) => {
-      if (cancelled) off()
-      else offs.push(off)
+      else unlisten = off
     })
     return () => {
       cancelled = true
-      for (const off of offs) off()
-    }
-  }, [refresh])
-
-  useEffect(() => {
-    let timer: number | undefined
-    const stop = () => {
-      if (timer !== undefined) {
-        window.clearInterval(timer)
-        timer = undefined
-      }
-    }
-    const start = () => {
-      if (timer === undefined && document.visibilityState === 'visible') {
-        timer = window.setInterval(() => {
-          void refresh()
-        }, 2000)
-      }
-    }
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') start()
-      else stop()
-    }
-    start()
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      stop()
-      document.removeEventListener('visibilitychange', onVisibility)
+      unlisten?.()
     }
   }, [refresh])
 
@@ -171,12 +109,11 @@ export function AppsPage() {
     }
   }, [activityMeter])
 
-  const update = (next: AppsState) => setState(next)
   // The picker lists apps playing right now, so fetch a fresh list on open.
   const openAdd = () => {
     setAddOpen(true)
     setPickerError(null)
-    getAppsState().then(setState, (caught: unknown) => setPickerError(messageOf(caught)))
+    getAppsState().then(update, (caught: unknown) => setPickerError(messageOf(caught)))
   }
 
   const run = async (action: () => Promise<AppsState>) => {
@@ -277,7 +214,7 @@ export function AppsPage() {
         <div role="alert" className="nf-note mt-3 flex-wrap items-center" data-tone="danger">
           <CircleAlert aria-hidden="true" />
           <span className="min-w-0 flex-1 text-[var(--nf-color-text-primary)]">{error}</span>
-          <Button type="button" variant="secondary" size="sm" onClick={() => void load()}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void refresh()}>
             Retry
           </Button>
         </div>

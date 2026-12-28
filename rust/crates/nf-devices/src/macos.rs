@@ -11,6 +11,7 @@ use crate::types::{
 use std::ffi::{c_char, c_void, CStr};
 use std::sync::mpsc;
 
+mod apps;
 mod format;
 mod midi;
 mod usb;
@@ -640,7 +641,9 @@ impl DeviceBackend for MacOsBackend {
             let _ = unsafe { Box::leak(Box::from_raw(context)) };
             return Err(mapped_error(code, last_error(&err), None));
         }
+        let (apps, stop_apps) = apps::listen();
         Ok(DeviceMonitor::new(receiver, move || {
+            stop_apps();
             // SAFETY: DeviceMonitor runs this closure at most once (it is FnOnce), so the context
             // is leaked exactly once. nf_devices_monitor_stop removes the HAL listeners first.
             unsafe {
@@ -650,7 +653,8 @@ impl DeviceBackend for MacOsBackend {
                 // free; the monitor is started once per process.
                 let _ = Box::leak(Box::from_raw(context_addr as *mut MonitorContext));
             }
-        }))
+        })
+        .with_apps(apps))
     }
 }
 

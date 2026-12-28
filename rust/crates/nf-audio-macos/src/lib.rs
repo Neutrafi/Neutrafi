@@ -74,7 +74,8 @@ use audio_callback::AudioCallbackGuard;
 use check_sweep::CHECK;
 use exclusions::{current_plan, note_applied, resolve_bundles, stage, APP_TAPS_DEGRADED};
 pub use exclusions::{
-    excluded_bundles, exclusions_supported, probe_tap_description, set_excluded_bundles,
+    excluded_bundles, exclusions_supported, on_app_taps_changed, probe_tap_description,
+    set_excluded_bundles,
 };
 use shim::{
     nf_live_follow_buffer, nf_live_is_running, nf_live_list_processes, nf_live_output_changed,

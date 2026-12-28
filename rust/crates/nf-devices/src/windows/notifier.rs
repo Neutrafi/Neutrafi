@@ -15,6 +15,10 @@ use windows::Win32::Media::Audio::{
 /// all endpoint registration (Windows forbids registering from a callback).
 pub(super) enum Control {
     Event(DeviceEvent),
+    /// An app started, stopped or changed its level.
+    Apps,
+    /// An app opened a session that nothing listens to yet.
+    Sessions,
     Stop,
 }
 

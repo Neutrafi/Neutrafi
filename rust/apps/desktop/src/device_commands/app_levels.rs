@@ -150,8 +150,8 @@ pub(super) fn set_app_level(
     if let Some(mixer) = service.backend().app_mixer() {
         mixer.set_app_level(identifier, percent)?;
     }
-    let process = running_process(service, identifier);
-    let name = resolve_app_name(service, settings, apps_config, identifier);
+    // First, because a drag comes here many times a second and the rest lists
+    // every process.
     if let Some(entry) = settings
         .apps
         .iter_mut()
@@ -160,6 +160,8 @@ pub(super) fn set_app_level(
         entry.level = percent;
         return Ok(());
     }
+    let process = running_process(service, identifier);
+    let name = resolve_app_name(service, settings, apps_config, identifier);
     settings.apps.push(StoredAppLevel {
         identifier: identifier.to_string(),
         name,
@@ -182,8 +184,6 @@ pub(super) fn set_app_muted(
     if let Some(mixer) = service.backend().app_mixer() {
         mixer.set_app_mute(identifier, muted)?;
     }
-    let process = running_process(service, identifier);
-    let name = resolve_app_name(service, settings, apps_config, identifier);
     if let Some(entry) = settings
         .apps
         .iter_mut()
@@ -192,6 +192,8 @@ pub(super) fn set_app_muted(
         entry.muted = muted;
         return Ok(());
     }
+    let process = running_process(service, identifier);
+    let name = resolve_app_name(service, settings, apps_config, identifier);
     settings.apps.push(StoredAppLevel {
         identifier: identifier.to_string(),
         name,

@@ -173,6 +173,22 @@ pub async fn outputs_set_device_mute(
     .await
 }
 
+/// An app that starts to play reports several changes within this time.
+const APPS_BURST: std::time::Duration = std::time::Duration::from_millis(60);
+
+/// Call `changed` once for each burst of app changes, after its last one, until
+/// the monitor ends.
+pub(super) fn forward_app_changes(
+    changes: &std::sync::mpsc::Receiver<()>,
+    mut changed: impl FnMut(),
+) {
+    while changes.recv().is_ok() {
+        std::thread::sleep(APPS_BURST);
+        while changes.try_recv().is_ok() {}
+        changed();
+    }
+}
+
 /// Start one CoreAudio listener and forward every change as `device://changed`.
 ///
 /// The frontend only uses the event as a refresh trigger; the payload is the
@@ -182,12 +198,21 @@ pub fn devices_watch_start(app: AppHandle) -> Result<(), CommandError> {
     if WATCHER.get().is_some() {
         return Ok(());
     }
-    let monitor = match service().backend().monitor() {
+    let mut monitor = match service().backend().monitor() {
         Ok(monitor) => monitor,
         Err(error) if error.is_unsupported() => return Ok(()),
         Err(error) => return Err(error.into()),
     };
     let _ = WATCHER.set(app.clone());
+    #[cfg(target_os = "macos")]
+    {
+        let taps_app = app.clone();
+        nf_audio_macos::on_app_taps_changed(move || emit_apps_changed(&taps_app));
+    }
+    if let Some(changes) = monitor.apps.take() {
+        let apps_app = app.clone();
+        std::thread::spawn(move || forward_app_changes(&changes, || emit_apps_changed(&apps_app)));
+    }
     crate::output_fallback::initialize(service());
     let event_app = app.clone();
     let volume_app = app.clone();

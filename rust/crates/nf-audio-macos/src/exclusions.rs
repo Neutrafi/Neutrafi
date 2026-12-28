@@ -10,7 +10,7 @@ use crate::watcher::wake_watcher;
 use crate::{c_string, last_error, list_processes, lock, mix_callback, MacAudioError};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 /// True while the running session wanted app taps but runs without them.
 pub(crate) static APP_TAPS_DEGRADED: AtomicBool = AtomicBool::new(false);
@@ -45,7 +45,20 @@ where
     }
 }
 pub(crate) fn note_applied(wanted: &TapPlan, applied: &TapPlan) {
-    APP_TAPS_DEGRADED.store(applied.apps != wanted.apps, Ordering::Relaxed);
+    let degraded = applied.apps != wanted.apps;
+    if APP_TAPS_DEGRADED.swap(degraded, Ordering::Relaxed) != degraded {
+        if let Some(changed) = APP_TAPS_CHANGED.get() {
+            changed();
+        }
+    }
+}
+
+static APP_TAPS_CHANGED: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// Call `changed` each time `app_taps_degraded` has another answer. Only the
+/// first call counts. It runs on an audio control thread, so it must not wait.
+pub fn on_app_taps_changed(changed: impl Fn() + Send + Sync + 'static) {
+    let _ = APP_TAPS_CHANGED.set(Box::new(changed));
 }
 /// True when this macOS build can exclude processes from the tap.
 pub fn exclusions_supported() -> bool {

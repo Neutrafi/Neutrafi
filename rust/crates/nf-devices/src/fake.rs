@@ -16,6 +16,7 @@ struct FakeState {
     default_output: Option<String>,
     processes: Vec<AudioProcess>,
     monitor_senders: Vec<(u64, Sender<DeviceEvent>)>,
+    apps_senders: Vec<mpsc::Sender<()>>,
     next_monitor_id: u64,
     formats: HashMap<String, OutputFormat>,
     /// Devices whose level nobody wrote yet, see `volume_known`.
@@ -151,6 +152,16 @@ impl FakeBackend {
         state
             .monitor_senders
             .retain(|(_, sender)| sender.send(event).is_ok());
+    }
+
+    /// Tell every live monitor that an app started or stopped. Used by tests.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the fake's state lock was poisoned by an earlier panic.
+    pub fn emit_apps(&self) {
+        let mut state = self.state.lock().expect("fake state");
+        state.apps_senders.retain(|sender| sender.send(()).is_ok());
     }
 
     fn with_state<T>(&self, f: impl FnOnce(&FakeState) -> T) -> T {
@@ -368,11 +379,13 @@ impl DeviceBackend for FakeBackend {
 
     fn monitor(&self) -> Result<DeviceMonitor, DeviceError> {
         let (sender, receiver) = mpsc::channel();
+        let (apps, apps_changed) = mpsc::channel();
         let id = {
             let mut state = self.state.lock().expect("fake state");
             let id = state.next_monitor_id;
             state.next_monitor_id += 1;
             state.monitor_senders.push((id, sender));
+            state.apps_senders.push(apps);
             id
         };
         let state = Arc::clone(&self.state);
@@ -380,7 +393,8 @@ impl DeviceBackend for FakeBackend {
             if let Ok(mut state) = state.lock() {
                 state.monitor_senders.retain(|(entry, _)| *entry != id);
             }
-        }))
+        })
+        .with_apps(apps_changed))
     }
 }
 

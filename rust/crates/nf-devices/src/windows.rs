@@ -8,9 +8,11 @@
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
 mod names;
 mod notifier;
+mod session_watch;
 mod sessions;
 
 use notifier::{Control, Notifier, VolumeCallback};
+use session_watch::SessionWatch;
 use sessions::for_each_session;
 pub use sessions::output_playing;
 
@@ -47,6 +49,8 @@ const E_NOTFOUND: HRESULT = HRESULT(0x8007_0490_u32 as i32);
 const APP_MAX_LEVEL: u32 = 100;
 /// How often the monitor checks that it still hears volume changes.
 const LISTENER_CHECK: Duration = Duration::from_secs(2);
+/// Windows reports a new session a moment before it lists it.
+const SESSION_LISTED: Duration = Duration::from_millis(50);
 const MIXER_DETAIL: &str = "Levels and mute use Windows' own volume mixer.";
 
 /// Undocumented but long-stable interface Windows' own Sound settings and
@@ -483,6 +487,7 @@ impl DeviceBackend for WindowsBackend {
 
     fn monitor(&self) -> Result<DeviceMonitor, DeviceError> {
         let (sender, receiver) = mpsc::channel();
+        let (apps, apps_changed) = mpsc::channel();
         let (commands, command_events) = mpsc::channel::<Control>();
         let stop_commands = commands.clone();
         let (ready, started) = mpsc::channel();
@@ -505,6 +510,7 @@ impl DeviceBackend for WindowsBackend {
                         VolumeCallback(commands.clone()).into();
                     let mut endpoint = None;
                     listen_to_volume(enumerator, &volume_callback, &mut endpoint);
+                    let mut watch = SessionWatch::new(enumerator, &commands);
                     let _ = ready.send(Ok(()));
                     loop {
                         let event = match command_events.recv_timeout(LISTENER_CHECK) {
@@ -512,7 +518,22 @@ impl DeviceBackend for WindowsBackend {
                                 if matches!(event, DeviceEvent::DefaultOutput) {
                                     listen_to_volume(enumerator, &volume_callback, &mut endpoint);
                                 }
+                                if matches!(event, DeviceEvent::Devices) {
+                                    // Another output may be there, with sessions of its own.
+                                    watch = SessionWatch::new(enumerator, &commands);
+                                    let _ = apps.send(());
+                                }
                                 event
+                            }
+                            Ok(Control::Sessions) => {
+                                thread::sleep(SESSION_LISTED);
+                                watch = SessionWatch::new(enumerator, &commands);
+                                let _ = apps.send(());
+                                continue;
+                            }
+                            Ok(Control::Apps) => {
+                                let _ = apps.send(());
+                                continue;
                             }
                             // A restart of the audio service ends the registration without any
                             // event: the endpoint then answers AUDCLNT_E_DEVICE_INVALIDATED.
@@ -524,6 +545,8 @@ impl DeviceBackend for WindowsBackend {
                                 if endpoint.is_none() {
                                     continue;
                                 }
+                                watch = SessionWatch::new(enumerator, &commands);
+                                let _ = apps.send(());
                                 // The level may have changed while nothing listened.
                                 DeviceEvent::Volume
                             }
@@ -531,6 +554,7 @@ impl DeviceBackend for WindowsBackend {
                         };
                         let _ = sender.send(event);
                     }
+                    drop(watch);
                     stop_listening(&volume_callback, &mut endpoint);
                     // SAFETY: this undoes the registration made above on the same enumerator and
                     // thread. The register call only reaches here on success, and `client` is still
@@ -551,7 +575,8 @@ impl DeviceBackend for WindowsBackend {
         Ok(DeviceMonitor::new(receiver, move || {
             let _ = stop_commands.send(Control::Stop);
             let _ = thread.join();
-        }))
+        })
+        .with_apps(apps_changed))
     }
 }
 
