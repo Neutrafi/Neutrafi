@@ -4,10 +4,9 @@ import { clickLike, glide, openApp, record, zoomOut, zoomTo } from './record'
 test('eq-parametric', async ({ page }) => {
   await openApp(page, 'EQ')
   await expect(page.getByTestId('eq-graph')).toBeVisible()
-  await expect(page.getByTestId('eq-inspector')).toContainText('No bands yet')
+  await expect(page.getByText('Double-click the graph to add your first band.')).toBeVisible()
 
   const node = page.getByTestId('eq-node-0')
-  const bandCard = page.getByTestId('band-card-0')
   const gain = page.getByLabel('Gain (dB)')
   const frequency = page.getByLabel('Frequency (Hz)')
 
@@ -17,11 +16,7 @@ test('eq-parametric', async ({ page }) => {
     await zoomTo(page, addBand, { scale: 1.8, say: 'Press Add band' })
     await clickLike(page, addBand)
     await expect(node).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Band 1' })).toBeVisible()
-    await page.waitForTimeout(400)
-
-    await clickLike(page, bandCard)
-    await expect(bandCard).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('heading', { name: 'Band 1 of 1' })).toBeVisible()
     await page.waitForTimeout(400)
 
     await zoomTo(page, node, { scale: 1.9, say: 'Drag the band on the graph' })

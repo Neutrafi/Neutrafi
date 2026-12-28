@@ -131,13 +131,13 @@ describe('App', () => {
   it('switches to the EQ tab and adds a band from the inspector empty state', async () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('tab', { name: 'EQ' }))
-    expect(await screen.findByRole('heading', { name: 'EQ' })).toBeInTheDocument()
+    expect(await screen.findByTestId('eq-workspace')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Graphic' }))
     expect(screen.getByText('Graphic EQ')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Parametric' }))
     const addBand = await screen.findByRole('button', { name: /add band/i })
     fireEvent.click(addBand)
-    expect(await screen.findByRole('heading', { name: 'Band 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Band 1 of 1' })).toBeInTheDocument()
     expect(screen.getByLabelText('Type')).toBeInTheDocument()
   })
 

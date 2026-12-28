@@ -26,6 +26,11 @@ interface MenuButtonProps {
   align?: 'left' | 'right'
   disabled?: boolean
   className?: string
+  /**
+   * Opens beside the positioned box around the button, not under the button, so
+   * a list that scrolls does not cut the menu.
+   */
+  flyout?: boolean
 }
 
 /** A button that opens a short list of actions. Escape, a click outside or Tab closes it. */
@@ -38,8 +43,10 @@ export function MenuButton({
   align = 'right',
   disabled,
   className,
+  flyout = false,
 }: MenuButtonProps) {
   const [open, setOpen] = useState(false)
+  const [top, setTop] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
@@ -47,7 +54,7 @@ export function MenuButton({
   useOpenMenu(open, rootRef, triggerRef, setOpen)
 
   return (
-    <div ref={rootRef} className="relative inline-flex min-w-0">
+    <div ref={rootRef} className={cn('inline-flex min-w-0', !flyout && 'relative')}>
       <Button
         ref={triggerRef}
         type="button"
@@ -59,7 +66,16 @@ export function MenuButton({
         aria-controls={open ? menuId : undefined}
         disabled={disabled}
         className={className}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          const button = triggerRef.current
+          if (flyout && button?.offsetParent) {
+            const host = button.offsetParent.getBoundingClientRect().top
+            // Beside the button, but never below the window.
+            const at = Math.min(button.getBoundingClientRect().top, window.innerHeight - 240)
+            setTop(at - host)
+          }
+          setOpen((value) => !value)
+        }}
       >
         {children}
       </Button>
@@ -69,9 +85,12 @@ export function MenuButton({
           role="menu"
           aria-label={label}
           onKeyDown={moveInMenu}
+          style={flyout ? { top } : undefined}
           className={cn(
-            'nf-menu absolute top-full z-20 mt-1.5 max-h-[232px] overflow-y-auto [&>*]:shrink-0',
-            align === 'right' ? 'right-0' : 'left-0',
+            'nf-menu absolute z-20 max-h-[232px] overflow-y-auto [&>*]:shrink-0',
+            flyout
+              ? 'left-[calc(100%+8px)] w-max'
+              : ['top-full mt-1.5', align === 'right' ? 'right-0' : 'left-0'],
           )}
         >
           {items.map((item) => (

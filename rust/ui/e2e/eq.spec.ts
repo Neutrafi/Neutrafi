@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: 'EQ' }).click()
-  await expect(page.getByRole('heading', { name: 'EQ', exact: true })).toBeVisible()
+  await expect(page.getByTestId('eq-workspace')).toBeVisible()
   await expect(page.locator('canvas[aria-label="EQ frequency response"]')).toBeVisible()
 })
 
@@ -79,10 +79,11 @@ test('the target sub-view computes presets and fine-tune values client-side', as
   await useFlatProfile(page)
   await page.getByRole('button', { name: 'Target', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Flat' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Flat The correction/ })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Flat', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
+  await expect(page.getByText('The correction as it is. The default.')).toBeVisible()
 
   await page.getByRole('button', { name: /More bass/ }).click()
   await expect(page.getByRole('button', { name: /More bass/ })).toHaveAttribute(
@@ -115,4 +116,69 @@ test('Settings > General stops and starts system audio', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Start system audio' })).toBeEnabled()
   await page.getByRole('tab', { name: 'Home' }).click()
   await expect(page.getByTestId('audio-start')).toBeVisible()
+})
+
+test('loads, renames and deletes in the library at the name of the EQ', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add band' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const name = page.getByTitle(/· EQ library$/)
+  await expect(name).toBeFocused()
+  await name.click()
+  const library = page.getByTestId('eq-library')
+  await expect(library.getByRole('searchbox', { name: 'Search EQs' })).toBeFocused()
+
+  await library.getByRole('button', { name: /^More actions for / }).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await menu.getByRole('menuitem', { name: 'Rename…' }).click()
+  await library.getByRole('textbox').fill('Evening')
+  await library.getByRole('textbox').press('Enter')
+  await expect(library.getByRole('button', { name: 'Evening', exact: true })).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(library).toHaveCount(0)
+  await expect(name).toBeFocused()
+  await expect(name).toHaveText('Evening')
+
+  await name.click()
+  await library.getByRole('button', { name: 'New EQ' }).click()
+  await expect(name).toHaveText('Untitled EQ')
+  await name.click()
+  await library.getByRole('button', { name: 'Evening', exact: true }).click()
+  await expect(name).toHaveText('Evening')
+
+  await name.click()
+  await library.getByRole('button', { name: 'More actions for Evening' }).click()
+  await page.getByRole('menuitem', { name: 'Delete…' }).click()
+  await library.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(library.getByRole('button', { name: 'Evening', exact: true })).toHaveCount(0)
+})
+
+for (const view of ['EQ', 'Target']) {
+  test(`${view} is whole without scrolling in the usual window`, async ({ page }) => {
+    await page.setViewportSize({ width: 1180, height: 820 })
+    await page.getByRole('button', { name: view, exact: true }).click()
+    if (view === 'EQ') {
+      await page.getByRole('button', { name: 'Add band' }).click()
+      const graph = (await page.getByTestId('eq-graph').boundingBox())!
+      expect(graph.height).toBeGreaterThan(280)
+    } else {
+      await expect(page.getByTestId('room-target-bar')).toBeVisible()
+    }
+    const beyond = () =>
+      page.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)
+    await expect.poll(beyond).toBeLessThanOrEqual(0)
+  })
+}
+
+test('the graph follows the height of the window', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add band' }).click()
+  const height = async () => (await page.getByTestId('eq-graph').boundingBox())!.height
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await expect.poll(height).toBeGreaterThan(300)
+  const usual = await height()
+  await page.setViewportSize({ width: 1180, height: 1000 })
+  await expect.poll(height).toBeGreaterThan(usual + 150)
+  await page.setViewportSize({ width: 960, height: 560 })
+  await expect.poll(height).toBeLessThan(usual)
 })

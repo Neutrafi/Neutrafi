@@ -14,7 +14,7 @@ describe('The EQ and Target pages while their sound is not heard', () => {
   })
 
   it.each([
-    ['User EQ', 'your EQ is not heard'],
+    ['EQ', 'your EQ is not heard'],
     ['Target', 'this target is not heard'],
   ])('%s says why, and one button brings the sound back', async (view, effect) => {
     await api.neutrafiSetEnabled(false)

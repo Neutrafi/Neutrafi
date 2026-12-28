@@ -52,6 +52,13 @@ export const TARGET_PRESETS: ReadonlyArray<TargetPreset> = [
   },
 ]
 
+/** What each target slider can set. */
+export const TARGET_RANGES = {
+  bassDb: { min: -6, max: 12 },
+  tiltDb: { min: -9, max: 0 },
+  trebleDb: { min: -3, max: 3 },
+}
+
 export const DEFAULT_TARGET_VALUES: TargetValues = { ...TARGET_PRESETS[0].values }
 
 export const TARGET_FREQUENCIES = [

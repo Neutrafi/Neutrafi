@@ -4,6 +4,7 @@ import { approximateResponse, formatHz } from '../lib/eq'
 import { GRAPH } from '../lib/eqGraph'
 import { GRAPHIC_FREQUENCIES, type GlobalEq, type ResponsePoint } from '../types'
 import { parseHex } from '../lib/theme'
+import { cn } from '../lib/utils'
 
 export interface ResponseCurveProps {
   settings?: GlobalEq
@@ -19,7 +20,8 @@ export interface ResponseCurveProps {
   /** The spread across spots, filled between `low` and `high`. */
   band?: { low: ResponsePoint[]; high: ResponsePoint[] } | null
   headroomLabel?: string
-  height?: number
+  /** Pixels, or '100%' to fill a container that has a size. */
+  height?: number | '100%'
   compact?: boolean
   /** Why the curve is not in the sound now, laid over it. */
   overlay?: string
@@ -370,7 +372,7 @@ export function ResponseCurve({
   ])
 
   return (
-    <figure className="m-0">
+    <figure className={cn('m-0', height === '100%' && 'h-full')}>
       {title && (
         <figcaption className="mb-2 flex items-baseline justify-between gap-2">
           <span className="text-[13px] font-medium">{title}</span>

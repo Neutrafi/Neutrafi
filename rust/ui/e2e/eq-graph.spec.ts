@@ -12,11 +12,12 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('double-click empty graph adds a peaking band and selects it', async ({ page }) => {
-  await expect(page.getByTestId('eq-inspector')).toContainText('No bands yet')
+  await expect(page.getByText('Double-click the graph to add your first band.')).toBeVisible()
   const box = (await page.getByTestId('eq-graph').boundingBox())!
-  await page.mouse.dblclick(box.x + box.width * 0.5, box.y + box.height * 0.3)
+  // Beside the buttons of the first use.
+  await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.3)
   await expect(page.getByTestId('eq-node-0')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Band 1' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Band 1 of 1' })).toBeVisible()
   await expect(page.getByLabel('Type')).toContainText('Peaking')
   // Above the 0 dB line, so a boost.
   const gain = Number(await page.getByLabel('Gain (dB)').inputValue())
@@ -95,7 +96,7 @@ test('double-clicking a node resets its gain; adds up to 16 bands', async ({ pag
 
   const add = page.getByRole('button', { name: 'Add band' })
   for (let index = 1; index < 16; index += 1) await add.click()
-  await expect(page.getByTestId('eq-inspector')).toContainText('16 / 16 bands')
+  await expect(page.getByTestId('eq-inspector')).toContainText('Band 16 of 16')
   await expect(add).toBeDisabled()
 })
 

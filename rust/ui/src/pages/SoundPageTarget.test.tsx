@@ -41,7 +41,7 @@ const catalog: roomApi.RoomCurveInfo[] = [
 
 const roomProfile = (): Profile => seedProfiles()[0]
 
-function renderPage(profile: Profile, onRoomProfile = vi.fn()) {
+function renderPage(profile: Profile, onRoomProfile = vi.fn(), overrides = {}) {
   const props = {
     view: 'target',
     onViewChange: vi.fn(),
@@ -52,6 +52,7 @@ function renderPage(profile: Profile, onRoomProfile = vi.fn()) {
     onTargetValues: vi.fn(),
     activeProfile: profile,
     onRoomProfile,
+    ...overrides,
   } as unknown as ComponentProps<typeof SoundPage>
   render(
     <AppearanceProvider>
@@ -108,6 +109,29 @@ describe('SoundPage room target', () => {
     expect(screen.getByTestId('room-target-finished')).toHaveTextContent('finished correction')
     expect(screen.queryByRole('button', { name: /Studio flat/ })).not.toBeInTheDocument()
     expect(roomApi.roomRedesign).not.toHaveBeenCalled()
+  })
+
+  it('marks the applied target in words and keeps what is known about the chosen one', async () => {
+    vi.mocked(roomApi.roomTargetCatalog).mockResolvedValue([
+      { ...catalog[0], description: 'Falls gently. After a published study.' },
+      catalog[1],
+    ])
+    renderPage(roomProfile())
+    const warm = await screen.findByRole('button', { name: /Living-room warm/ })
+    expect(warm).toHaveTextContent('Applied')
+    expect(warm).toHaveTextContent('Default')
+    expect(screen.getByText('Falls gently. After a published study.')).toBeInTheDocument()
+    expect(screen.getByText(/Dolby are trademarks of their owners/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Studio flat/ })).not.toHaveTextContent('Applied')
+  })
+
+  it('keeps a preset as soon as it is picked, without Apply', async () => {
+    const onTargetPreset = vi.fn()
+    renderPage(seedProfiles()[1], vi.fn(), { onTargetPreset })
+    await userEvent.click(screen.getByRole('button', { name: 'More bass' }))
+    expect(onTargetPreset).toHaveBeenCalledWith('more-bass')
+    expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument()
+    expect(screen.getByText(/No published target points are bundled\./)).toBeInTheDocument()
   })
 
   it('saves the current target by name into savedTargets', async () => {

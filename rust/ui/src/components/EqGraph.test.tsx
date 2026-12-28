@@ -162,3 +162,28 @@ describe('EqGraph edits', () => {
     expect(shown().gainDb).toBeCloseTo(gainDb - 1, 0)
   })
 })
+
+describe('EqGraph size', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('follows its container', () => {
+    const settings = defaultUiState().settings
+    render(
+      <AppearanceProvider>
+        <EqGraph
+          settings={settings}
+          response={[]}
+          selected={null}
+          onSelect={() => {}}
+          onPreview={() => {}}
+          onCommit={() => {}}
+          onAdd={() => {}}
+          onRemove={() => {}}
+        />
+      </AppearanceProvider>,
+    )
+    const box = screen.getByRole('img', { name: 'EQ frequency response' }).parentElement!
+    expect(box.style.height).toBe('100%')
+    expect(box.parentElement).toHaveClass('h-full')
+  })
+})

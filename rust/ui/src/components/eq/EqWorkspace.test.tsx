@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EqWorkspace, type EqWorkspaceProps } from './EqWorkspace'
@@ -11,6 +11,19 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   eqLibraryList: vi.fn(),
 }))
+
+/** Opens the library at the name of the EQ. */
+async function openLibrary(user = userEvent.setup()) {
+  await user.click(screen.getByTitle(/· EQ library$/))
+  return screen.getByRole('dialog', { name: 'EQ library' })
+}
+
+/** A state with one band, so the page shows the band row and Reset. */
+function oneBand() {
+  const snapshot = defaultUiState()
+  snapshot.settings.parametric.bands = [defaultBand()]
+  return snapshot
+}
 
 const savedEntry: EqLibraryEntry = {
   id: 'eq-1',
@@ -46,7 +59,7 @@ function renderWorkspace(onReset = vi.fn(), overrides: Partial<EqWorkspaceProps>
     onEntry: vi.fn(async () => {}),
     onAudition: vi.fn(async () => {}),
     onSaveHeadphoneProfile: vi.fn(async () => ({})),
-    targetPreset: 'flat',
+    viewSwitch: null,
     onTarget: vi.fn(),
     ...overrides,
   } as unknown as EqWorkspaceProps
@@ -61,6 +74,7 @@ function renderWorkspace(onReset = vi.fn(), overrides: Partial<EqWorkspaceProps>
 it('says how many saved EQs could not be read', async () => {
   vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: [savedEntry], unreadable: 1 })
   renderWorkspace()
+  await openLibrary()
   expect(
     await screen.findByText('1 EQ could not be read. It is damaged or from a newer Neutrafi.'),
   ).toBeInTheDocument()
@@ -69,7 +83,7 @@ it('says how many saved EQs could not be read', async () => {
 describe('EqWorkspace reset', () => {
   it('asks before it resets the EQ to flat', async () => {
     const user = userEvent.setup()
-    const onReset = renderWorkspace()
+    const onReset = renderWorkspace(vi.fn(), { snapshot: oneBand() })
 
     await user.click(screen.getByRole('button', { name: 'Reset' }))
     expect(onReset).not.toHaveBeenCalled()
@@ -93,7 +107,8 @@ describe('EqWorkspace reset', () => {
       }),
     })
 
-    await user.click((await screen.findAllByRole('button', { name: /Bright night/ }))[0])
+    await openLibrary(user)
+    await user.click(await screen.findByRole('button', { name: /^Bright night/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load Bright night: engine refused the EQ',
@@ -172,9 +187,10 @@ describe('EqWorkspace library state', () => {
     })
     renderWorkspace(vi.fn(), { snapshot: at(withBand(-9)) })
     await screen.findByRole('heading', { name: 'Bright night' })
-    expect(screen.getByText(/1 band · Preamp .* · saved$/)).toBeInTheDocument()
+    expect(screen.getByText('1 band · saved')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByText('1 stage · curve at 48 kHz')).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Preamp dB' })).toHaveValue(0)
     cleanup()
 
     renderWorkspace(vi.fn(), { snapshot: at(withBand(-3)) })
@@ -241,7 +257,7 @@ describe('EqWorkspace library state', () => {
       snapshot: { ...defaultUiState(), settings: withBand(-3) },
     })
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Untitled EQ' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Untitled EQ' })).toHaveFocus())
   })
 
   it('suggests and sets the preamp that the backend works out from every layer', async () => {
@@ -269,7 +285,8 @@ describe('EqWorkspace library state', () => {
     })
     await screen.findByRole('heading', { name: 'Bright night' })
     await user.click(screen.getByRole('button', { name: /A · saved/ }))
-    await user.click(screen.getByRole('button', { name: /Bright night/, expanded: false }))
+    await openLibrary(user)
+    await user.click(screen.getByRole('button', { name: 'More actions for Bright night' }))
     await user.click(screen.getByRole('menuitem', { name: /Delete/ }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(onEntry).toHaveBeenCalledWith(null))
@@ -278,6 +295,7 @@ describe('EqWorkspace library state', () => {
 
   it('ends the drop highlight when the file lands in the open import sheet', async () => {
     renderWorkspace()
+    // With nothing saved the graph offers the import.
     await userEvent.click(screen.getByRole('button', { name: 'Import…' }))
     const zone = screen.getByText('Drop an EQ file here')
     const dataTransfer = { types: ['Files'], files: [new File(['Preamp: -3 dB'], 'mine.txt')] }
@@ -285,5 +303,132 @@ describe('EqWorkspace library state', () => {
     fireEvent.drop(zone, { dataTransfer })
     await screen.findByText(/mine\.txt/)
     expect(screen.getByTestId('eq-workspace')).not.toHaveClass('ring-2')
+  })
+})
+
+describe('EqWorkspace library popover', () => {
+  const entries = () => [savedEntry, { ...savedEntry, id: 'eq-2', name: 'Late night' }]
+
+  beforeEach(() => {
+    vi.mocked(api.eqLibraryList).mockResolvedValue({ entries: entries(), unreadable: 0 })
+  })
+
+  it('takes the focus, searches, and gives the focus back on Escape', async () => {
+    const user = userEvent.setup()
+    renderWorkspace()
+    const library = await openLibrary(user)
+    expect(screen.getByRole('searchbox', { name: 'Search EQs' })).toHaveFocus()
+    await user.type(screen.getByRole('searchbox'), 'late')
+    expect(within(library).getByRole('button', { name: 'Late night' })).toBeInTheDocument()
+    expect(within(library).queryByRole('button', { name: 'Bright night' })).not.toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'EQ library' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Untitled EQ' })).toHaveFocus()
+  })
+
+  it('closes only the menu of an entry on the first Escape', async () => {
+    const user = userEvent.setup()
+    renderWorkspace()
+    await openLibrary(user)
+    await user.click(await screen.findByRole('button', { name: 'More actions for Late night' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'EQ library' })).toBeInTheDocument()
+  })
+
+  it('loads an EQ and closes', async () => {
+    const user = userEvent.setup()
+    const onLoadEntry = vi.fn(async () => {})
+    renderWorkspace(vi.fn(), { onLoadEntry })
+    await openLibrary(user)
+    await user.click(await screen.findByRole('button', { name: 'Late night' }))
+    await waitFor(() =>
+      expect(onLoadEntry).toHaveBeenCalledWith(savedEntry.eq, 'eq-2', 'Loaded Late night.'),
+    )
+    expect(screen.queryByRole('dialog', { name: 'EQ library' })).not.toBeInTheDocument()
+  })
+
+  it('renames in place', async () => {
+    const user = userEvent.setup()
+    const rename = vi
+      .spyOn(api, 'eqLibraryRename')
+      .mockResolvedValue({ ...savedEntry, name: 'Early night' })
+    renderWorkspace()
+    await openLibrary(user)
+    await user.click(await screen.findByRole('button', { name: 'More actions for Bright night' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    await user.clear(screen.getByRole('textbox', { name: 'New name for Bright night' }))
+    await user.keyboard('Early night{Enter}')
+    await waitFor(() => expect(rename).toHaveBeenCalledWith('eq-1', 'Early night'))
+    expect(await screen.findByRole('button', { name: 'Early night' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'EQ library' })).toBeInTheDocument()
+  })
+})
+
+describe('EqWorkspace band row', () => {
+  const threeBands = () => {
+    const snapshot = defaultUiState()
+    snapshot.settings.parametric.bands = [100, 1000, 5000].map((frequencyHz) => ({
+      ...defaultBand(),
+      frequencyHz,
+    }))
+    return snapshot
+  }
+  const frequency = () => screen.getByRole('spinbutton', { name: 'Frequency (Hz)' })
+
+  it('steps through the bands and stops at the ends', async () => {
+    const user = userEvent.setup()
+    renderWorkspace(vi.fn(), { snapshot: threeBands() })
+    const previous = screen.getByRole('button', { name: 'Previous band' })
+    const next = screen.getByRole('button', { name: 'Next band' })
+    expect(screen.getByRole('heading', { name: 'Band 1 of 3' })).toBeInTheDocument()
+    expect(previous).toHaveAttribute('aria-disabled', 'true')
+    await user.click(next)
+    await user.click(next)
+    expect(screen.getByRole('heading', { name: 'Band 3 of 3' })).toBeInTheDocument()
+    expect(frequency()).toHaveValue(5000)
+    expect(next).toHaveAttribute('aria-disabled', 'true')
+    await user.click(previous)
+    expect(frequency()).toHaveValue(1000)
+  })
+
+  it('changes and removes the selected band', async () => {
+    const user = userEvent.setup()
+    const onBand = vi.fn()
+    const onRemoveBand = vi.fn()
+    renderWorkspace(vi.fn(), { snapshot: threeBands(), onBand, onRemoveBand })
+    await user.click(screen.getByRole('button', { name: 'Next band' }))
+    await user.clear(frequency())
+    await user.type(frequency(), '1200{Enter}')
+    expect(onBand).toHaveBeenLastCalledWith(1, { frequencyHz: 1200 })
+    await user.click(screen.getByRole('switch', { name: 'Band enabled' }))
+    expect(onBand).toHaveBeenLastCalledWith(1, { enabled: false })
+    await user.click(screen.getByRole('button', { name: 'Remove band' }))
+    expect(onRemoveBand).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('EqWorkspace first use', () => {
+  it('offers the first band, an import and the target presets', async () => {
+    const user = userEvent.setup()
+    const onAddBand = vi.fn()
+    const onTarget = vi.fn()
+    renderWorkspace(vi.fn(), { onAddBand, onTarget })
+    expect(screen.getByText('Double-click the graph to add your first band.')).toBeInTheDocument()
+    expect(screen.queryByTestId('eq-inspector')).not.toBeInTheDocument()
+    for (const name of ['Save', 'Reset', 'Export EQ']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+    await user.click(screen.getByRole('button', { name: /^More bass/ }))
+    expect(onTarget).toHaveBeenCalledWith('more-bass')
+    await user.click(screen.getByRole('button', { name: 'Add band' }))
+    expect(onAddBand).toHaveBeenCalled()
+  })
+
+  it('leaves the presets out where the room correction holds the target', () => {
+    renderWorkspace(vi.fn(), { onTarget: undefined })
+    expect(screen.getByText('Double-click the graph to add your first band.')).toBeInTheDocument()
+    expect(screen.queryByText('Or start from a target')).not.toBeInTheDocument()
   })
 })

@@ -8,7 +8,9 @@ test('eq-import', async ({ page }) => {
   await openApp(page, 'EQ')
 
   const library = page.getByTestId('eq-library')
-  const importButton = library.getByRole('button', { name: 'Import…' })
+  // With nothing saved yet, the graph offers the import.
+  const importButton = page.getByRole('button', { name: 'Import…' })
+  const name = page.getByTitle(/· EQ library$/)
   const sheet = page.getByTestId('eq-import-sheet')
   const confirm = sheet.getByRole('button', { name: 'Import 2 filters' })
   const more = library.getByRole('button', { name: 'More actions for autoeq-parametric' })
@@ -34,9 +36,11 @@ test('eq-import', async ({ page }) => {
     await expect(sheet).toHaveCount(0)
     await zoomOut(page)
 
+    await zoomTo(page, name, { scale: 1.6, say: 'The name of the EQ opens the library' })
+    await clickLike(page, name)
     await zoomTo(page, more.locator('xpath=ancestor::li'), {
       scale: 1.6,
-      say: 'The EQ is in the Library, ready to export',
+      say: 'The EQ is here, ready to export',
     })
     await clickLike(page, more)
     await expect(

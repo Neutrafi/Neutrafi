@@ -1,28 +1,22 @@
-import { useState, type ReactNode } from 'react'
-import { CircleCheck, MoreHorizontal, Plus, Search, Upload } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ChevronDown, CircleCheck, MoreHorizontal, Plus, Search, Upload } from 'lucide-react'
 import { MenuButton } from '@/components/eq/MenuButton'
+import { PAGE_TITLE } from '@/components/eq/SoundHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  entryMeta,
-  EXPORT_FORMATS,
-  filterEntries,
-  FORMAT_BADGE,
-  matchesQuery,
-} from '@/lib/eqLibrary'
-import { TARGET_PRESETS, type TargetPresetId } from '@/lib/target'
+import { entryMeta, EXPORT_FORMATS, filterEntries, FORMAT_BADGE } from '@/lib/eqLibrary'
 import { cn, messageOf, unreadableNote } from '@/lib/utils'
 import type { EqExportFormat, EqLibraryEntry } from '@/types'
 
-interface LibraryRailProps {
+interface LibraryMenuProps {
+  /** The name of the EQ on screen: the page title and the button. */
+  name: string
+  triggerRef: RefObject<HTMLButtonElement | null>
   entries: EqLibraryEntry[]
   /** Saved files that are not in `entries` because they cannot be read. */
   unreadable: number
   error: string | null
   selectedId: string | null
-  targetPreset: TargetPresetId
-  /** Absent where the room correction holds the target, so these would not be heard. */
-  onTarget?: (id: TargetPresetId) => void
   onSelect: (entry: EqLibraryEntry) => void
   onImport: () => void
   onNewEq: () => void
@@ -31,34 +25,127 @@ interface LibraryRailProps {
   onExport: (entry: EqLibraryEntry, format: EqExportFormat) => void
 }
 
-/** Targets, saved and imported EQs. Selecting an entry loads it into the editor. */
-export function LibraryRail({
+/**
+ * The EQ's name as the page title. It opens the library: saved and imported EQs.
+ * Selecting an entry loads it into the editor.
+ */
+export function LibraryMenu({ name, triggerRef, ...library }: LibraryMenuProps) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    // A menu of an entry takes its own Escape first and stops it.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, triggerRef])
+
+  /** Closes on the name, where the focus belongs after a choice. */
+  const close = () => {
+    setOpen(false)
+    triggerRef.current?.focus({ preventScroll: true })
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative flex min-w-0"
+      onBlur={(event) => {
+        // No target: the window lost the focus, or the focused item was removed.
+        const next = event.relatedTarget
+        if (next && !event.currentTarget.contains(next)) setOpen(false)
+      }}
+    >
+      <h1 className={PAGE_TITLE}>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          title={`${name} · EQ library`}
+          onClick={() => setOpen((value) => !value)}
+          className="flex max-w-full items-center gap-2 rounded-control px-2 text-left hover:bg-[var(--nf-color-action-ghost-bg-hover)] aria-expanded:bg-[var(--nf-color-action-ghost-bg-hover)]"
+        >
+          <span className="truncate">{name}</span>
+          <ChevronDown
+            className="h-4 w-4 shrink-0 text-[var(--nf-color-text-secondary)]"
+            aria-hidden="true"
+          />
+        </button>
+      </h1>
+      {open && (
+        <Library
+          {...library}
+          onSelect={(entry) => {
+            close()
+            library.onSelect(entry)
+          }}
+          onImport={() => {
+            close()
+            library.onImport()
+          }}
+          onNewEq={() => {
+            close()
+            library.onNewEq()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function Library({
   entries,
   unreadable,
   error,
   selectedId,
-  targetPreset,
-  onTarget,
   onSelect,
   onImport,
   onNewEq,
   onRename,
   onDelete,
   onExport,
-}: LibraryRailProps) {
+}: Omit<LibraryMenuProps, 'name' | 'triggerRef'>) {
   const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
   const searching = query.trim() !== ''
-  const targets = TARGET_PRESETS.filter((preset) => matchesQuery(preset.name, query))
   const mine = filterEntries(entries, 'my', query)
   const imported = filterEntries(entries, 'imported', query)
+  const row = (entry: EqLibraryEntry) => (
+    <EntryRow
+      key={entry.id}
+      entry={entry}
+      selected={entry.id === selectedId}
+      onSelect={onSelect}
+      onRename={onRename}
+      onDelete={onDelete}
+      onExport={onExport}
+      // The row's field or question goes away and would drop the focus.
+      onDone={() => searchRef.current?.focus()}
+    />
+  )
+
+  useEffect(() => searchRef.current?.focus(), [])
 
   return (
-    <nav
+    <div
+      role="dialog"
       aria-label="EQ library"
-      className="nf-card flex min-w-0 flex-col gap-3 p-3"
+      className="nf-menu absolute left-0 top-full z-30 mt-1.5 max-h-[min(440px,calc(100dvh-180px))] w-[320px] !gap-3 !p-3"
       data-testid="eq-library"
     >
-      <h2 className="px-1 pt-1 text-[15px] font-semibold leading-5">Library</h2>
       <label className="relative block">
         <span className="sr-only">Search EQs</span>
         <Search
@@ -66,6 +153,7 @@ export function LibraryRail({
           aria-hidden="true"
         />
         <Input
+          ref={searchRef}
           type="search"
           value={query}
           placeholder="Search EQs"
@@ -74,48 +162,12 @@ export function LibraryRail({
         />
       </label>
 
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1">
-        {onTarget && (
-          <Section title="Targets" empty={targets.length === 0 ? 'No match' : null}>
-            {targets.map((preset) => {
-              const active = preset.id === targetPreset
-              return (
-                <li key={preset.id} className="flex">
-                  <button
-                    type="button"
-                    aria-current={active ? 'true' : undefined}
-                    onClick={() => onTarget(preset.id)}
-                    className={cn('nf-list-row', active && 'text-[var(--nf-color-text-primary)]')}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{preset.name}</span>
-                    {active && (
-                      <CircleCheck
-                        className="h-4 w-4 shrink-0 text-[var(--nf-color-text-primary)] opacity-90"
-                        aria-label="Active target"
-                      />
-                    )}
-                  </button>
-                </li>
-              )
-            })}
-          </Section>
-        )}
-
+      <div className="-mx-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-1">
         <Section
           title="My EQ"
           empty={mine.length === 0 ? (searching ? 'No match' : 'Saved EQs appear here.') : null}
         >
-          {mine.map((entry) => (
-            <EntryRow
-              key={entry.id}
-              entry={entry}
-              selected={entry.id === selectedId}
-              onSelect={onSelect}
-              onRename={onRename}
-              onDelete={onDelete}
-              onExport={onExport}
-            />
-          ))}
+          {mine.map(row)}
         </Section>
 
         <Section
@@ -124,17 +176,7 @@ export function LibraryRail({
             imported.length === 0 ? (searching ? 'No match' : 'Imported files appear here.') : null
           }
         >
-          {imported.map((entry) => (
-            <EntryRow
-              key={entry.id}
-              entry={entry}
-              selected={entry.id === selectedId}
-              onSelect={onSelect}
-              onRename={onRename}
-              onDelete={onDelete}
-              onExport={onExport}
-            />
-          ))}
+          {imported.map(row)}
         </Section>
         {unreadable > 0 && (
           <p className="px-2.5 text-[12px] text-[var(--nf-color-text-secondary)]">
@@ -148,7 +190,7 @@ export function LibraryRail({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex justify-between gap-2 border-t border-[var(--nf-ink-line)] pt-3">
         <Button variant="secondary" onClick={onImport}>
           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
           Import…
@@ -158,7 +200,7 @@ export function LibraryRail({
           New EQ
         </Button>
       </div>
-    </nav>
+    </div>
   )
 }
 
@@ -190,6 +232,7 @@ function EntryRow({
   onRename,
   onDelete,
   onExport,
+  onDone,
 }: {
   entry: EqLibraryEntry
   selected: boolean
@@ -197,16 +240,21 @@ function EntryRow({
   onRename: (entry: EqLibraryEntry, name: string) => Promise<void>
   onDelete: (entry: EqLibraryEntry) => Promise<void>
   onExport: (entry: EqLibraryEntry, format: EqExportFormat) => void
+  onDone: () => void
 }) {
   const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view')
   const [name, setName] = useState(entry.name)
   const [error, setError] = useState('')
 
+  const view = () => {
+    setMode('view')
+    onDone()
+  }
   const run = async (action: () => Promise<void>) => {
     setError('')
     try {
       await action()
-      setMode('view')
+      view()
     } catch (caught) {
       setError(messageOf(caught))
     }
@@ -228,7 +276,10 @@ function EntryRow({
             value={name}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') setMode('view')
+              if (event.key !== 'Escape') return
+              // The library stays open.
+              event.stopPropagation()
+              view()
             }}
             className="h-8 rounded-control text-[12.5px]"
           />
@@ -251,7 +302,7 @@ function EntryRow({
           <Button size="xs" variant="destructive" onClick={() => void run(() => onDelete(entry))}>
             Delete
           </Button>
-          <Button size="xs" variant="secondary" onClick={() => setMode('view')}>
+          <Button size="xs" variant="secondary" autoFocus onClick={view}>
             Cancel
           </Button>
         </div>
@@ -270,6 +321,10 @@ function EntryRow({
         data-selected={selected}
         className="nf-list-row"
       >
+        <CircleCheck
+          className={cn('h-4 w-4 shrink-0', !selected && 'invisible')}
+          aria-hidden="true"
+        />
         <span className="min-w-0 flex-1 truncate">{entry.name}</span>
         {entry.kind === 'imported' && entry.sourceFormat && (
           <span className="nf-tag">{FORMAT_BADGE[entry.sourceFormat]}</span>
@@ -279,6 +334,7 @@ function EntryRow({
         label={`More actions for ${entry.name}`}
         variant="ghost"
         size="icon-sm"
+        flyout
         items={[
           {
             label: 'Rename…',

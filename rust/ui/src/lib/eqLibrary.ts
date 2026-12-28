@@ -62,7 +62,7 @@ function fileStem(name: string): string {
 }
 
 /** "6 bands · Preamp −3.0 dB" */
-export function eqSummary(eq: GlobalEq): string {
+function eqSummary(eq: GlobalEq): string {
   const bands = eq.parametric.bands.length
   const graphic = eq.graphic.enabled && eq.graphic.bandsDb.some((gain) => Math.abs(gain) > 0.05)
   const preamp = formatDb(eq.preampDb).replace('-', '−')

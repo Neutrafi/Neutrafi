@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { CircleAlert } from 'lucide-react'
+import { PAGE_TITLE, SoundHeader } from '@/components/eq/SoundHeader'
 import { Button } from '@/components/ui/button'
 import * as api from '@/lib/api'
 import { roomApplyTarget, roomRedesign, type RoomDesignResult } from '@/lib/roomApi'
@@ -21,16 +23,20 @@ import { useRoomTargetCatalog } from './useRoomTargetCatalog'
 const drafts = new Map<string, CustomTargetDraft & { base: RoomTarget }>()
 
 /**
- * Sound › Target for a room profile: pick a card, preview the re-design from
+ * Sound › Target for a room profile: pick a target in the list, preview the re-design from
  * the stored measurement, then apply it or save it by name. Nothing is
  * measured again.
  */
 export function RoomTargetSection({
   profile,
   onProfile,
+  viewSwitch,
+  soundNotice,
 }: {
   profile: Profile
   onProfile: (profile: Profile) => void
+  viewSwitch: ReactNode
+  soundNotice?: ReactNode
 }) {
   const correction = profile.correction.mode === 'room' ? profile.correction : null
   const storedKey = JSON.stringify(correction?.target ?? null)
@@ -126,13 +132,39 @@ export function RoomTargetSection({
     )
   }
 
+  /** The title line of the page, with the notices under it. */
+  const head = (title: string, state?: string, tools?: ReactNode) => (
+    <>
+      <SoundHeader
+        title={
+          <h1 className={cn(PAGE_TITLE, 'truncate')} title={title} data-testid="target-graph-title">
+            {title}
+          </h1>
+        }
+        state={state}
+        viewSwitch={viewSwitch}
+        tools={tools}
+      />
+      {soundNotice}
+      {previewError && (
+        <p role="alert" className="nf-note" data-tone="danger">
+          <CircleAlert aria-hidden="true" />
+          Could not preview this target: {previewError}
+        </p>
+      )}
+    </>
+  )
+
   if (!correction) return null
   if (finished) {
     return (
-      <p className="nf-note mt-5" data-testid="room-target-finished">
-        This Profile is a finished correction, so it has no Target. To aim for one, measure the room
-        or import a room measurement.
-      </p>
+      <>
+        {head('Target')}
+        <p className="nf-note" data-testid="room-target-finished">
+          This Profile is a finished correction, so it has no Target. To aim for one, measure the
+          room or import a room measurement.
+        </p>
+      </>
     )
   }
   const cardName = (preset: RoomTarget['preset']) =>
@@ -143,7 +175,8 @@ export function RoomTargetSection({
 
   if (editing) {
     return (
-      <div className="mt-5" data-testid="room-target-section">
+      <div className="flex flex-1 flex-col gap-2.5" data-testid="room-target-section">
+        {head('Target')}
         <CustomTargetEditor
           base={target}
           baseName={cardName(target.preset)}
@@ -158,12 +191,7 @@ export function RoomTargetSection({
   }
 
   return (
-    <div className="mt-5 flex flex-col gap-4" data-testid="room-target-section">
-      {previewError && (
-        <p role="alert" className="text-[12px] text-[var(--nf-color-feedback-danger)]">
-          Could not preview this target: {previewError}
-        </p>
-      )}
+    <div className="flex flex-1 flex-col gap-2.5" data-testid="room-target-section">
       <TargetLibrary
         catalog={catalog}
         catalogError={catalogError}
@@ -175,39 +203,44 @@ export function RoomTargetSection({
         onSaveAs={(name) => saveAs(name)}
         onDeleteSaved={deleteSaved}
         onCustom={() => setEditing(true)}
-      />
-      <div
-        data-testid="room-target-bar"
-        data-bottom-bar
-        className="nf-card sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 !bg-[var(--nf-color-surface-overlay)] px-5 py-3 backdrop-blur-xl"
-      >
-        <div className="min-w-0">
-          <p className="text-[13px] font-semibold">
-            {dirty ? 'Previewing · not applied' : `Applied · ${appliedName}`}
-          </p>
-          <p className="text-[12px] text-[var(--nf-color-text-secondary)]">
-            Switching targets redesigns the filter from your measurement. It does not measure again.
-          </p>
-          {(applyState === 'error' || (applyState === 'applied' && !dirty)) && (
-            <p
-              role={applyState === 'error' ? 'alert' : 'status'}
-              className={cn(
-                'mt-0.5 text-[11px]',
-                applyState === 'error'
-                  ? 'text-[var(--nf-color-feedback-danger)]'
-                  : 'text-[var(--nf-color-feedback-live)]',
+        applied={stored}
+        header={(title, compare) =>
+          head(title, dirty ? 'previewing · not applied' : 'applied', compare)
+        }
+        footer={
+          <div
+            data-testid="room-target-bar"
+            className="nf-card flex flex-wrap items-center justify-between gap-3 !px-4 !py-2.5"
+          >
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold">
+                {dirty ? 'Previewing · not applied' : `Applied · ${appliedName}`}
+              </p>
+              <p className="text-[11.5px] text-[var(--nf-color-text-secondary)]">
+                Applying does not measure again.
+              </p>
+              {(applyState === 'error' || (applyState === 'applied' && !dirty)) && (
+                <p
+                  role={applyState === 'error' ? 'alert' : 'status'}
+                  className={cn(
+                    'mt-0.5 text-[11px]',
+                    applyState === 'error'
+                      ? 'text-[var(--nf-color-feedback-danger)]'
+                      : 'text-[var(--nf-color-feedback-live)]',
+                  )}
+                >
+                  {applyState === 'error'
+                    ? `Could not apply: ${applyError}`
+                    : `Applied to ${profile.name}.`}
+                </p>
               )}
-            >
-              {applyState === 'error'
-                ? `Could not apply: ${applyError}`
-                : `Applied to ${profile.name}.`}
-            </p>
-          )}
-        </div>
-        <Button onClick={() => void apply()} disabled={!dirty || applyState === 'applying'}>
-          {applyState === 'applying' ? 'Applying…' : 'Apply'}
-        </Button>
-      </div>
+            </div>
+            <Button onClick={() => void apply()} disabled={!dirty || applyState === 'applying'}>
+              {applyState === 'applying' ? 'Applying…' : 'Apply'}
+            </Button>
+          </div>
+        }
+      />
     </div>
   )
 }

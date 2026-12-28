@@ -6,7 +6,10 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react'
+import { CircleHelp } from 'lucide-react'
 import { ResponseCurve } from '@/components/ResponseCurve'
+import { Button } from '@/components/ui/button'
+import { useOpenMenu } from '@/hooks/useOpenMenu'
 import { formatDb } from '@/lib/eq'
 import {
   bandAtPoint,
@@ -42,12 +45,11 @@ export interface EqGraphProps {
   onCommit: () => void
   onAdd: (band: ParametricBand) => void
   onRemove: (index: number) => void
-  height?: number
 }
 
 const COMMIT_DELAY_MS = 250
 
-export function describeBand(band: ParametricBand, index: number): string {
+function describeBand(band: ParametricBand, index: number): string {
   const kind = KIND_NAMES[band.kind]
   const gain = kindUsesGain(band.kind) ? `, ${formatDb(band.gainDb)} dB` : ''
   return `Band ${index + 1}, ${kind}, ${formatHzFull(band.frequencyHz)}${gain}, Q ${band.q.toFixed(2)}`
@@ -85,7 +87,6 @@ export function EqGraph({
   onCommit,
   onAdd,
   onRemove,
-  height = 300,
 }: EqGraphProps) {
   const bands = settings.parametric.bands
   const overlayRef = useRef<HTMLDivElement>(null)
@@ -397,7 +398,7 @@ export function EqGraph({
       settings={settings}
       response={response}
       responseRight={responseRight}
-      height={height}
+      height="100%"
       ariaLabel="EQ frequency response"
       showNodes={false}
       fill="zero"
@@ -479,7 +480,7 @@ export function EqGraph({
             <span>{formatHzFull(tipBand.frequencyHz)}</span>
             {kindUsesGain(tipBand.kind) && <span>{signedDb(tipBand.gainDb)} dB</span>}
             <span className="font-medium text-[var(--nf-color-text-secondary)]">
-              Q {tipBand.q.toFixed(1)}
+              Q {tipBand.q.toFixed(2)}
             </span>
           </div>
         )}
@@ -488,13 +489,40 @@ export function EqGraph({
   )
 }
 
-export function EqGraphHelp() {
+/**
+ * The "?" of the graph: how to use it, and what the engine plays. The text is
+ * always there for screen readers, which the graph points to.
+ */
+export function EqGraphHelp({ engine }: { engine: string }) {
   const alt = modifierName('Alt')
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  useOpenMenu(open, rootRef, triggerRef, setOpen)
+
   return (
-    <p id="eq-graph-help" className="nf-meta leading-4">
-      Drag a node to set frequency and gain. Scroll or pinch over a node, or hold {alt} while
-      dragging, to change Q. Double-click empty space to add a band; double-click a node to reset
-      its gain. Arrow keys nudge (Shift for fine steps, {alt} for Q); Delete removes.
-    </p>
+    <div ref={rootRef}>
+      <Button
+        ref={triggerRef}
+        variant="ghost"
+        size="icon-sm"
+        aria-label="About this graph"
+        aria-expanded={open}
+        title={`About this graph · ${engine}`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <CircleHelp className="h-4 w-4" aria-hidden="true" />
+      </Button>
+      <div
+        className={open ? 'nf-menu absolute left-0 top-full z-20 mt-1.5 w-[320px] !p-3' : 'sr-only'}
+      >
+        <p id="eq-graph-help" className="nf-meta leading-4">
+          Drag a node to set frequency and gain. Scroll or pinch over a node, or hold {alt} while
+          dragging, to change Q. Double-click empty space to add a band; double-click a node to
+          reset its gain. Arrow keys nudge (Shift for fine steps, {alt} for Q); Delete removes.
+        </p>
+        <p className="nf-meta">{engine}</p>
+      </div>
+    </div>
   )
 }

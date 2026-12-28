@@ -89,12 +89,17 @@ danger. Status badges always include text.
   headroom. `HomeStart` stands there while nothing is set up: two equal ways in,
   correct or shape. `useEqEntry` is shared with the EQ page, so both name, save
   and import the same EQ.
-- `SoundPage` — the `User EQ` / `Target` views. `NotHeardNotice` says why the EQ
-  or target is not heard, with the one button that brings it back. User EQ hosts
-  the interactive graph, band inspector, graphic and parametric controls,
-  preamp, APO import / export and the EQ library. Target hosts the room target
-  cards, compare overlay, fine-tune controls, custom target editor with REW/CSV
-  import and export, and saved targets.
+- `SoundPage` — the `EQ` / `Target` views, each with one title line
+  (`SoundHeader`): the name, the switch and the tools. `NotHeardNotice` says why
+  the EQ or target is not heard, with the one button that brings it back. EQ is
+  one graph that takes the height left (`data-fill-page`), with the row of the
+  selected band (`BandRow`) and the row of preamp, A/B, Reset and Save
+  (`EqFooter`) under it. The name opens the library (`LibraryMenu`); first use
+  offers the first band, an import and the target presets. Graphic and Text
+  stand where the graph does. Target is a list of targets at the left and the
+  curve with its sliders at the right: the presets without a room correction,
+  and with one the room targets, previewed and then applied from the bar under
+  the sliders. The custom target editor has REW/CSV import and export.
 - `CalibrateHub` + `CalibratePage` — hub with done, partly, empty, stale and
   draft states; full-window adaptive room survey (`RoomSurvey` and
   `pages/calibrate/steps/*`): Setup, Speakers, Levels, Area, Measure, Results,

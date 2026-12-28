@@ -24,7 +24,7 @@ test('navigates the top tabs by pointer and keyboard', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'Calibrate' })).toBeFocused()
 
   await page.keyboard.press('Control+3')
-  await expect(page.getByRole('heading', { name: 'EQ', exact: true })).toBeVisible()
+  await expect(page.getByTestId('eq-workspace')).toBeVisible()
   await expect(page.getByRole('tab', { name: 'EQ' })).toHaveAttribute('aria-selected', 'true')
 
   await page.keyboard.press('Control+7')

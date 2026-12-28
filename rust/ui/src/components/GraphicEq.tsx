@@ -10,15 +10,15 @@ interface GraphicEqProps {
 
 export function GraphicEq({ settings, enabled, onChange }: GraphicEqProps) {
   return (
-    <section>
+    <section className="flex h-full flex-col">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-[13px] font-semibold">Graphic EQ</h3>
         <span className="nf-meta">10 bands · ±12 dB</span>
       </div>
 
-      <div className="mt-4 grid grid-cols-[26px_minmax(0,1fr)] gap-3 max-[720px]:grid-cols-1">
+      <div className="mt-4 grid flex-1 grid-cols-[26px_minmax(0,1fr)] gap-3 max-[720px]:grid-cols-1">
         <div
-          className="mt-7 flex h-[168px] flex-col items-end justify-between text-[11px] tabular-nums text-[var(--nf-color-text-tertiary)] max-[720px]:hidden"
+          className="mb-[23px] mt-7 flex flex-col items-end justify-between text-[11px] tabular-nums text-[var(--nf-color-text-tertiary)] max-[720px]:hidden"
           aria-hidden="true"
         >
           <span>+12</span>
@@ -27,7 +27,7 @@ export function GraphicEq({ settings, enabled, onChange }: GraphicEqProps) {
         </div>
 
         <div className="overflow-x-auto">
-          <div className="grid min-w-[400px] grid-cols-10 gap-0 pt-2 max-[720px]:min-w-0 max-[720px]:grid-cols-5 max-[720px]:gap-y-6">
+          <div className="grid h-full min-w-[400px] grid-cols-10 gap-0 pt-2 max-[720px]:min-w-0 max-[720px]:grid-cols-5 max-[720px]:gap-y-6">
             {GRAPHIC_FREQUENCIES.map((frequency, index) => {
               const value = settings.bandsDb[index] ?? 0
               return (
@@ -38,7 +38,7 @@ export function GraphicEq({ settings, enabled, onChange }: GraphicEqProps) {
                   >
                     {formatDb(value)}
                   </div>
-                  <div className="flex h-[168px] w-7 items-center justify-center">
+                  <div className="flex min-h-[140px] w-7 flex-1 items-center justify-center">
                     <Slider
                       orientation="vertical"
                       min={-12}
@@ -48,7 +48,7 @@ export function GraphicEq({ settings, enabled, onChange }: GraphicEqProps) {
                       disabled={!enabled}
                       onValueChange={([next]) => onChange(index, next)}
                       thumbLabel={`${formatHz(frequency)} Hz gain`}
-                      className="h-[168px] w-6"
+                      className="h-full w-6"
                     />
                   </div>
                   <div className="text-[11px] tabular-nums text-[var(--nf-color-text-tertiary)]">

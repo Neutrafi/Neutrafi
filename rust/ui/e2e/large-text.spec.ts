@@ -41,3 +41,17 @@ test('the names of the survey phases do not cover each other', async ({ page }) 
     }
   }
 })
+
+for (const view of ['EQ', 'Target']) {
+  test(`${view} is not wider than the window`, async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('tab', { name: 'EQ', exact: true }).click()
+    await page.getByRole('button', { name: view, exact: true }).last().click()
+    if (view === 'EQ') await page.getByRole('button', { name: 'Add band' }).click()
+    else await expect(page.getByTestId('room-target-bar')).toBeAttached()
+    const beside = await page
+      .locator('main')
+      .evaluate((main) => main.scrollWidth - main.clientWidth)
+    expect(beside).toBe(0)
+  })
+}

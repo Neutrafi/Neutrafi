@@ -112,6 +112,15 @@ test('Sound > EQ (graph, inspector, Advanced) has no serious or critical violati
   await expect(page.getByTestId('eq-graph')).toBeVisible()
   await expectNoSeriousViolations(page)
 
+  await page.getByTitle(/· EQ library$/).click()
+  await expect(page.getByRole('dialog', { name: 'EQ library' })).toBeVisible()
+  await expectNoSeriousViolations(page)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Target', exact: true }).click()
+  await expect(page.getByTestId('room-target-section')).toBeVisible()
+  await expectNoSeriousViolations(page)
+  await page.getByRole('button', { name: 'EQ', exact: true }).click()
+
   await page.getByRole('button', { name: 'Add band' }).click()
   await expect(page.getByTestId('eq-node-0')).toBeVisible()
   await page.getByRole('button', { name: 'Graphic', exact: true }).click()

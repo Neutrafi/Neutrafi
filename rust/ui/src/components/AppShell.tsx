@@ -220,7 +220,8 @@ export function AppShell({
         aria-labelledby={hideTabs ? undefined : `shell-tab-${activeTab}`}
         aria-label={hideTabs ? 'Speaker and room measurement' : undefined}
         // A focused control scrolls clear of a bar that stays at the bottom.
-        className="min-h-0 flex-1 overflow-y-auto has-[[data-bottom-bar]]:scroll-pb-28"
+        // A page with `data-fill-page` takes the height that is left.
+        className="min-h-0 flex-1 overflow-y-auto has-[[data-bottom-bar]]:scroll-pb-28 has-[[data-fill-page]]:flex has-[[data-fill-page]]:flex-col"
       >
         {children}
       </main>

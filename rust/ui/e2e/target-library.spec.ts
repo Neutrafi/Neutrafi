@@ -97,25 +97,25 @@ test('makes a custom target from a REW file in the survey', async ({ page }) => 
   await expect(page.getByTestId('survey-primary')).toBeEnabled()
 })
 
-test('keeps the focused control above the bar with Apply', async ({ page }) => {
+test('covers no focused control, also not with the bar with Apply', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 750 })
   await page.goto('/')
   await page.getByRole('tab', { name: 'EQ' }).click()
   await page.getByRole('button', { name: 'Target', exact: true }).click()
   await page.getByRole('button', { name: /Studio flat/ }).press('Enter')
-  const bar = page.getByTestId('room-target-bar')
   const focused: (string | null)[] = []
   while (!focused.includes('Apply') && focused.length < 20) {
     await page.keyboard.press('Tab')
-    const [name, covered] = await bar.evaluate((element) => {
+    const [name, covered] = await page.evaluate(() => {
       const control = document.activeElement as HTMLElement
-      const covers = control.getBoundingClientRect().bottom > element.getBoundingClientRect().top
+      const box = control.getBoundingClientRect()
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
       return [
         control.getAttribute('aria-label') ?? control.textContent,
-        covers && !element.contains(control),
+        !control.contains(top) && !top?.contains(control),
       ] as const
     })
-    expect(covered, `${name} is behind the bar`).toBe(false)
+    expect(covered, `${name} is covered`).toBe(false)
     focused.push(name)
   }
   expect(focused).toEqual(expect.arrayContaining(['Bass', 'Treble', 'Save as…', 'Apply']))

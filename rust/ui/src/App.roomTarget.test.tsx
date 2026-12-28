@@ -49,20 +49,24 @@ describe('App room target apply', () => {
     expect(screen.getByTestId('headroom-value')).toHaveTextContent('−9.0 dB')
   })
 
-  it('lists the targets in the EQ library only where they are heard', async () => {
+  it('offers each target only where it is heard', async () => {
     const user = userEvent.setup()
     render(<App />)
     const chip = screen.getByTestId('profile-chip')
     await waitFor(() => expect(chip).toHaveTextContent('Studio room'))
     await user.click(screen.getByRole('tab', { name: 'EQ' }))
-    expect(await screen.findByRole('region', { name: 'My EQ' })).toBeInTheDocument()
-    await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Targets' })).not.toBeInTheDocument(),
-    )
+    const start = () => screen.queryByRole('region', { name: 'Start from a target' })
+    expect(await screen.findByTestId('eq-graph')).toBeInTheDocument()
+    await waitFor(() => expect(start()).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Target' }))
+    await screen.findByTestId('room-target-section')
+    expect(screen.queryByRole('group', { name: 'Target presets' })).not.toBeInTheDocument()
 
     await user.click(chip)
     await user.click(await screen.findByRole('menuitemradio', { name: /^Flat/ }))
-    expect(await screen.findByRole('region', { name: 'Targets' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Target presets' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'EQ' }))
+    await waitFor(() => expect(start()).toBeInTheDocument())
   })
 
   it('keeps an unsaved custom target while another tab is open', async () => {

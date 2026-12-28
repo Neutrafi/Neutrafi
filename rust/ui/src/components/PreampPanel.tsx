@@ -18,7 +18,7 @@ export function PreampPanel({ preampDb, suggestedDb, onChange, onAuto }: PreampP
 
   return (
     <section
-      className="flex flex-wrap items-center gap-x-3 gap-y-2"
+      className="flex min-w-0 flex-[1_1_440px] flex-wrap items-center gap-x-3 gap-y-2"
       aria-labelledby="eq-preamp-title"
     >
       <h3 id="eq-preamp-title" className="w-[60px] text-[13px] font-semibold">
@@ -31,7 +31,7 @@ export function PreampPanel({ preampDb, suggestedDb, onChange, onAuto }: PreampP
         value={[preampDb]}
         onValueChange={([value]) => onChange(value)}
         thumbLabel="Preamp"
-        className="min-w-[140px] max-w-[320px] flex-1"
+        className="min-w-[100px] max-w-[260px] flex-1"
       />
       <div className="flex items-center gap-1.5">
         <NumberInput
@@ -48,7 +48,9 @@ export function PreampPanel({ preampDb, suggestedDb, onChange, onAuto }: PreampP
       <Button variant="secondary" size="sm" onClick={onAuto}>
         Auto
       </Button>
-      <p className="ml-auto text-[12px] text-[var(--nf-color-text-secondary)]">{suggestion}</p>
+      <p className="max-w-[112px] text-[11px] leading-[13px] text-[var(--nf-color-text-secondary)]">
+        {suggestion}
+      </p>
     </section>
   )
 }
