@@ -8,8 +8,10 @@
 //!   Its header is metadata and is ignored; `Filter N: ON None` slots are empty.
 //! * AutoEQ ParametricEQ: only `Preamp` and numbered `Filter N:` lines.
 //! * GraphicEQ (AutoEQ, Wavelet): only `GraphicEQ` and `Preamp` lines.
-//! * Two-column CSV: `frequency,gain` rows, or a headphone measurement with
-//!   `frequency,raw` rows, which becomes the correction made from it.
+//! * CSV/text response table: `frequency,gain` rows, or a headphone measurement
+//!   with a `raw` column, which becomes the correction made from it. Named
+//!   multi-column tables such as an AutoEQ result `.csv` read their first
+//!   `frequency` column and their `raw` column.
 //!
 //! JSON (for example eqMac) and INI-style (for example Peace `.peace`) presets
 //! are recognised and refused as not supported yet: their layouts are not
@@ -152,8 +154,8 @@ pub fn detect_eq_format(text: &str) -> Result<EqFileFormat, ImportError> {
         }
     } else {
         Err(ImportError::Message(
-            "unrecognised file: expected an Equalizer APO, REW, AutoEQ, GraphicEQ or two-column \
-             CSV file"
+            "unrecognised file: expected an Equalizer APO, REW, AutoEQ, GraphicEQ or CSV/text \
+             response table"
                 .to_string(),
         ))
     }

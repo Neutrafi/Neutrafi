@@ -71,6 +71,7 @@ Neutrafi reads these files:
 
 - AutoEQ-style `ParametricEQ.txt` with `Preamp:` and `Filter N: ON PK|LSC|HSC` lines. `LSC` and `HSC` map to the engine's `LS` and `HS` vocabulary.
 - AutoEQ-style `GraphicEQ.txt`.
+- AutoEQ result `.csv` files with a header row. Neutrafi reads the `frequency` column and the column named `raw`.
 - Two-column `frequency,gain` CSV or text files. Neutrafi uses the gains as they are.
 - Two-column `frequency,raw` CSV or text files. They hold a measurement, and Neutrafi makes the correction from it.
 

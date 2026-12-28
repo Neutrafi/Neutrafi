@@ -111,7 +111,7 @@ pub(crate) fn parse_response_table(
     })
 }
 
-/// A two-column table, before the correction caps are applied.
+/// A response table, before the correction caps are applied.
 pub(crate) struct Table {
     /// The gains to play. For a `raw` table, the correction made from it.
     pub(crate) points: Vec<ResponsePoint>,
@@ -126,6 +126,8 @@ pub(crate) fn read_table(text: &str) -> Result<Table, ImportError> {
     let mut raw_mode = false;
     let mut saw_header = false;
     let mut saw_data = false;
+    let mut columns = 2_usize;
+    let mut value_column = 1_usize;
 
     for (index, raw) in text.lines().enumerate() {
         let line_number = index + 1;
@@ -147,6 +149,14 @@ pub(crate) fn read_table(text: &str) -> Result<Table, ImportError> {
             if named && !saw_header && !saw_data {
                 saw_header = true;
                 raw_mode = fields[1].to_ascii_lowercase().contains("raw");
+                if fields.len() > 2 {
+                    // An AutoEQ result file: the measurement is one of many columns.
+                    value_column = raw_column(&fields).ok_or_else(|| {
+                        ImportError::line(line_number, "table header has no `raw` column")
+                    })?;
+                    raw_mode = true;
+                    columns = fields.len();
+                }
                 continue;
             }
             return Err(ImportError::line(
@@ -155,14 +165,18 @@ pub(crate) fn read_table(text: &str) -> Result<Table, ImportError> {
             ));
         }
         saw_data = true;
-        if fields.len() != 2 {
+        if fields.len() != columns {
+            let expected = match columns {
+                2 => "two".to_string(),
+                more => more.to_string(),
+            };
             return Err(ImportError::line(
                 line_number,
-                format!("expected two columns, got {}", fields.len()),
+                format!("expected {expected} columns, got {}", fields.len()),
             ));
         }
         let frequency = parse_finite(&fields[0], line_number, "frequency")?;
-        let gain = parse_finite(&fields[1], line_number, "gain")?;
+        let gain = parse_finite(&fields[value_column], line_number, "gain")?;
         // A raw value is an absolute level. The caps are for the gains.
         push_point_allow_raw(&mut points, &mut point_lines, line_number, frequency, gain)?;
     }
@@ -183,6 +197,19 @@ pub(crate) fn read_table(text: &str) -> Result<Table, ImportError> {
     })
 }
 
+/// The place of the column named `raw`, after the frequency column.
+fn raw_column(header: &[String]) -> Option<usize> {
+    header
+        .iter()
+        .skip(1)
+        .position(|name| {
+            name.trim_matches(['"', '\''])
+                .trim()
+                .eq_ignore_ascii_case("raw")
+        })
+        .map(|index| index + 1)
+}
+
 /// Turn the measured response of a headphone into its correction: the
 /// difference to [`nf_target::headphone_reference_db`], 0 dB at 1 kHz.
 fn correct_measurement(points: &mut [ResponsePoint]) -> Result<(), ImportError> {
@@ -192,8 +219,8 @@ fn correct_measurement(points: &mut [ResponsePoint]) -> Result<(), ImportError> 
         .iter()
         .map(|point| f64::from(point.db) - nf_target::headphone_reference_db(point.hz.into()))
         .collect();
-    // Half an octave: ten bands play this, and a narrow notch at the centre of
-    // one must not boost all of it.
+    // Half an octave: a narrow notch in a measurement must not become a wide
+    // boost.
     let excess = nf_room::fractional_octave_smoothing(&frequencies, &excess, 2.0)
         .map_err(|error| ImportError::Message(error.to_string()))?;
     for (point, excess) in points.iter_mut().zip(excess) {

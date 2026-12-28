@@ -8,13 +8,15 @@ Supported inputs:
 
 - AutoEQ `ParametricEQ.txt`. Parsing is delegated to `nf-apo`.
 - AutoEQ `GraphicEQ.txt`. The correction keeps every point.
+- AutoEQ result `.csv` with a header row. The first `frequency` column and the
+  column named `raw` are read as a measurement.
 - Two-column `frequency,gain` CSV or text.
 - Two-column `frequency,raw` CSV or text: the measured response of a headphone.
   The correction is the difference to `nf_target::headphone_reference_db`,
   averaged over half an octave, with at most +6 dB of boost.
 
-The Correction stage plays a `GraphicEQ` or table curve with ten bands. They
-are exact at their own frequencies and approximate between them.
+The Correction stage fits ten bands to a `GraphicEQ` or table curve: one low
+shelf, eight peaking bands and one high shelf.
 
 Parse errors carry a line number where one exists. The crate stores the SHA-256
 of the original bytes and keeps no copy of the file. It bundles no headphone

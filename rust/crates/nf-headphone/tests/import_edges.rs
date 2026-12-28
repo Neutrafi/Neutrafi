@@ -6,6 +6,7 @@ use nf_eq::{Channel, FilterKind, GlobalEq, ParametricBand};
 use nf_headphone::eq_file::{detect_eq_format, export_eq, import_eq_text, EqExportFormat};
 use nf_headphone::{import_file, import_text, ImportError};
 use nf_profile::HeadphoneCorrectionKind;
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 const SHA: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -185,6 +186,87 @@ fn table_rows_must_have_exactly_two_columns() {
     let (line, message) = line_error(import("20,0\n100,1,2\n"));
     assert_eq!(line, 2);
     assert_eq!(message, "expected two columns, got 3");
+}
+
+#[test]
+fn a_named_multi_column_raw_table_reads_as_a_measurement() {
+    let header = "frequency,raw,smoothed,error,error_smoothed,equalization,parametric_eq,\
+                  fixed_band_eq,equalized_raw,equalized_smoothed,target";
+    let rows = [
+        (20.0, 91.5, 91.0, 1.0, 1.0, 2.0, 2.0, 1.0, 89.5, 89.0, 90.0),
+        (100.0, 95.2, 95.0, 2.0, 2.0, 1.0, 1.0, 1.0, 94.2, 94.0, 93.0),
+        (
+            1_000.0, 90.0, 90.5, 0.5, 0.5, 0.0, 0.0, 0.0, 90.0, 90.0, 89.5,
+        ),
+        (
+            10_000.0, 84.0, 84.5, -1.0, -1.0, 3.0, 3.0, 2.0, 87.0, 87.5, 88.0,
+        ),
+        (
+            20_000.0, 78.0, 78.5, -2.0, -2.0, 4.0, 4.0, 3.0, 82.0, 82.5, 83.0,
+        ),
+    ];
+    let mut full = format!("{header}\n");
+    let mut two = String::from("frequency,raw\n");
+    for row in rows {
+        writeln!(
+            full,
+            "{},{},{},{},{},{},{},{},{},{},{}",
+            row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10
+        )
+        .unwrap();
+        writeln!(two, "{},{}", row.0, row.1).unwrap();
+    }
+    let p =
+        |text: &str| import_text(text, "Model", "file.csv", SHA).expect("named raw table imports");
+    let from_full = p(&full);
+    let from_two = p(&two);
+    assert_eq!(from_full.kind, HeadphoneCorrectionKind::Response);
+    assert_eq!(from_full, from_two);
+    assert_eq!(
+        detect_eq_format(&full).expect("format"),
+        nf_headphone::eq_file::EqFileFormat::Csv
+    );
+    let eq = import_eq_text(&full, "file.csv").expect("eq import");
+    assert_eq!(eq.format_label, "Headphone measurement");
+    assert_eq!(eq.correction.expect("correction").points, from_full.points);
+
+    // Quotes, case and spaces in the header are allowed.
+    let quoted = format!(
+        " \"Frequency\" , \"RAW\" , other\n{}\n",
+        "20,91.5,x\n100,95.2,y\n1000,90,z\n10000,84,a\n20000,78,b"
+    );
+    assert_eq!(p(&quoted), from_full);
+}
+
+#[test]
+fn a_multi_column_table_needs_a_header_and_a_raw_column() {
+    let (line, message) = line_error(import("frequency,gain,smoothed\n20,1,0\n1000,0,0\n"));
+    assert_eq!(line, 1);
+    assert!(message.contains("`raw`"), "{message}");
+
+    let header = "frequency,raw,smoothed,error,error_smoothed,equalization,parametric_eq,\
+                  fixed_band_eq,equalized_raw,equalized_smoothed,target";
+    let (line, message) = line_error(import(&format!(
+        "{header}\n20,90,90,1,1,0,0,0,90,90,90\n1000,90,90,1,1,0,0,0,90,90\n"
+    )));
+    assert_eq!(line, 3);
+    assert!(message.contains("expected 11"), "{message}");
+
+    let (line, message) = line_error(import(&format!(
+        "{header}\n20,90,90,1,1,0,0,0,90,90,90\n1000,,90,1,1,0,0,0,90,90,90\n"
+    )));
+    assert_eq!(line, 3);
+    assert!(message.contains("columns"), "{message}");
+
+    let (line, _) = line_error(import("20,90,1\n1000,90,0\n"));
+    assert_eq!(line, 1, "a headerless multi-column table is refused");
+
+    let (line, message) = line_error(import("frequency,raw\n20,90\n1000,\n"));
+    assert_eq!(line, 3);
+    assert!(message.contains("columns"), "{message}");
+    let (line, message) = line_error(import("frequency,gain\n20,0\n1000,0,1\n"));
+    assert_eq!(line, 3);
+    assert!(message.contains("two columns"), "{message}");
 }
 
 #[test]

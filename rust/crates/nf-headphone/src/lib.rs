@@ -10,10 +10,12 @@
 //!   `Filter N: ON PK|LSC|HSC Fc … Hz Gain … dB Q …` lines, parsed by `nf-apo`.
 //! * AutoEQ-style `GraphicEQ.txt`: `GraphicEQ: f g; f g; …`, optionally with a
 //!   `Preamp:` line. Points are kept as a response table, so the imported curve
-//!   is stored exactly; ten graphic bands approximate it when it plays.
-//! * Two-column CSV/text: `frequency,gain` or `frequency,raw`. Headerless files
-//!   are treated as gain tables. A `raw` table is the measured response of a
-//!   headphone. The correction made from it is the difference to
+//!   is stored exactly; the correction stage fits ten bands to it when it plays.
+//! * CSV/text response tables: `frequency,gain` or `frequency,raw`, with two
+//!   columns. A named table with more columns, such as an AutoEQ result `.csv`,
+//!   uses the first `frequency` column and the column named `raw`. Headerless
+//!   files are treated as gain tables. A `raw` table is the measured response of
+//!   a headphone. The correction made from it is the difference to
 //!   [`nf_target::headphone_reference_db`], 0 dB at 1 kHz, which must lie
 //!   inside the measured range (no extrapolation).
 //!
@@ -169,7 +171,7 @@ pub fn detect_format(text: &str) -> Result<HeadphoneCorrectionKind, ImportError>
         ));
     }
     Err(ImportError::Message(
-        "unrecognized file: expected AutoEQ ParametricEQ, GraphicEQ, or two-column CSV/text"
+        "unrecognized file: expected AutoEQ ParametricEQ, GraphicEQ, or a CSV/text response table"
             .to_string(),
     ))
 }

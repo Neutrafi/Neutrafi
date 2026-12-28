@@ -13,7 +13,7 @@ configuration surface, the **Profile document**, Neutrafi's authored
 | `crates/nf-apo` | Equalizer APO-compatible parser/exporter for the supported IIR subset |
 | `crates/nf-target` | Neutrafi's authored Preference target curve: bass/tilt/treble parametric stages plus a configurable ear-gain placeholder; presets Preference, Flat, Gentle tilt, Bass-forward |
 | `crates/nf-profile` | Versioned Profile document (output + correction + EQ + safety + provenance), validation, caps, SHA-256 sidecar references, JSON load/save/migration hook |
-| `crates/nf-headphone` | Import user-supplied AutoEQ `ParametricEQ`/`GraphicEQ` or two-column CSV; line-numbered errors, original file SHA-256, no extrapolation |
+| `crates/nf-headphone` | Import user-supplied AutoEQ `ParametricEQ`/`GraphicEQ` or CSV/text response tables; line-numbered errors, original file SHA-256, no extrapolation |
 | `crates/nf-room` | Room-correction offline bench (R0): ESS sweep/deconvolution, synthetic image-source rooms, IR analysis, WAV/REW and mic-calibration import, IIR designer preview, versioned room-profile schema |
 | `crates/nf-correction` | Dedicated room and headphone correction stage, before the EQ |
 | `crates/nf-devices` | Platform-neutral audio device and per-app audio plumbing |
@@ -175,8 +175,10 @@ the user supplies:
 
 - AutoEQ-style `ParametricEQ.txt` (`Preamp:` plus `Filter N: ON PK|LSC|HSC …`);
   `LSC`/`HSC` map to the engine's `LS`/`HS` vocabulary.
-- AutoEQ-style `GraphicEQ.txt`, kept as a response table that ten bands play.
-- Two-column `frequency,gain` or `frequency,raw` CSV/text. A raw table is a
+- AutoEQ-style `GraphicEQ.txt`, kept as a response table that ten fitted bands
+  play.
+- `frequency,gain` or `frequency,raw` CSV/text tables, including a named
+  multi-column AutoEQ result `.csv` with a `raw` column. A raw table is a
   measurement: the correction is its difference to
   `nf_target::headphone_reference_db`. It must cover 1 kHz.
 
