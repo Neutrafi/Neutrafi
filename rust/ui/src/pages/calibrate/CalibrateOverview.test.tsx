@@ -1,11 +1,13 @@
-import { render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearStorage } from '@/lib/capturePersistence'
 import { resetMockBackend, saveMockCapture } from '@/lib/mock'
-import { saveMicLibrary } from '@/lib/micLibrary'
+import { addMic, saveMicLibrary } from '@/lib/micLibrary'
 import { MIC_BY_DEVICE_KEY } from '@/lib/deviceHints'
-import { CalibrateHub } from './CalibrateHub'
+import { SIDE_CHOICE_KEY } from './useCalibrateSide'
+import { CalibrateOverview } from './CalibrateOverview'
 import * as api from '@/lib/api'
 import * as hostApi from '@/lib/hostApi'
 import { OutputViewProvider, useOutputView } from '@/hooks/useOutputView'
@@ -19,11 +21,24 @@ import {
 } from '@/lib/survey'
 import { ROOM_MEASUREMENT_UNAVAILABLE } from '@/lib/measureApi'
 
+function Page(props: Partial<ComponentProps<typeof CalibrateOverview>>) {
+  return (
+    <CalibrateOverview
+      headphonesAddress={false}
+      onNavigate={vi.fn()}
+      onDiscardDraft={async () => undefined}
+      onSaveProfile={vi.fn()}
+      onActivate={vi.fn()}
+      activeProfileId={null}
+      {...props}
+    />
+  )
+}
+
 function renderHub() {
   const onNavigate = vi.fn()
-  const onDiscardDraft = vi.fn()
-  render(<CalibrateHub onNavigate={onNavigate} onDiscardDraft={onDiscardDraft} />)
-  return { onNavigate, onDiscardDraft }
+  render(<Page onNavigate={onNavigate} />)
+  return { onNavigate }
 }
 
 beforeEach(() => {
@@ -31,39 +46,68 @@ beforeEach(() => {
   saveMicLibrary({ mics: [], defaultId: null })
   window.localStorage.removeItem(MIC_BY_DEVICE_KEY)
   window.localStorage.removeItem('neutrafi.survey.draft.v1')
+  window.sessionStorage.removeItem(SIDE_CHOICE_KEY)
 })
 
 describe('Calibrate start', () => {
-  it('leads with the Calibrate speakers card and what you need', async () => {
+  it('leads with the Speakers side and what to measure with', async () => {
     const user = userEvent.setup()
     const { onNavigate } = renderHub()
 
     expect(screen.getByRole('heading', { name: /^Calibrate$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Speakers' })).toHaveAttribute('aria-pressed', 'true')
     expect(
-      screen.getByText(
-        'Measure your speakers and room. Correction then aims for a target you choose.',
-      ),
+      screen.getByText('Measure at your seat, then listen to the difference.'),
     ).toBeInTheDocument()
 
     const card = screen.getByTestId('hub-room')
     expect(document.querySelectorAll('#hub-room-title')).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: 'Calibrate speakers' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Hear your speakers, not your room' }),
+    ).toBeInTheDocument()
     expect(card).toHaveTextContent(
-      'Hold the mic at each speaker, set your level, then measure a few spots around your seat.',
+      'You sit down, Neutrafi plays test sounds, and you hold a microphone at a few spots. About 10 minutes.',
     )
-    expect(screen.getByText('What you need')).toBeInTheDocument()
-    expect(screen.getByText('A measurement mic, or your phone')).toBeInTheDocument()
-    expect(screen.getByText('Speakers at your usual volume')).toBeInTheDocument()
-    expect(screen.getByText('A quiet room')).toBeInTheDocument()
+    expect(screen.getByText('Measure with')).toBeInTheDocument()
+    expect(screen.getByTestId('hub-mic')).toHaveTextContent(
+      'A measurement microphoneOptional calibration file',
+    )
+    expect(screen.getByTestId('hub-phone')).toHaveTextContent(
+      'Your phoneAlso shows each step at your seat',
+    )
     expect(
       screen.getByText('Your current Correction stays on until you apply a new one.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Calibration files stay in Neutrafi’s data folder. Nothing is uploaded.'),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Calibrate speakers' }))
     expect(onNavigate).toHaveBeenCalledWith('survey')
 
-    await user.click(screen.getByRole('button', { name: 'Try with a demo room' }))
+    await user.click(screen.getByRole('button', { name: 'Try a demo room' }))
     expect(onNavigate).toHaveBeenCalledWith('survey-demo')
+
+    await user.click(screen.getByRole('button', { name: 'Add file' }))
+    expect(onNavigate).toHaveBeenCalledWith('microphones')
+    await user.click(screen.getByRole('button', { name: 'Import a .wav' }))
+    expect(onNavigate).toHaveBeenCalledWith('import-ir')
+  })
+
+  it('names the saved default microphone and keeps a button to change it', () => {
+    addMic({
+      model: 'UMIK-1',
+      serial: null,
+      orientation: null,
+      sensitivityDb: null,
+      range: '20 Hz to 20 kHz',
+      points: 2,
+      fileName: 'umik.txt',
+      calibrationText: '20 0\n20000 0',
+    })
+    renderHub()
+    expect(screen.getByTestId('hub-mic')).toHaveTextContent('UMIK-1Default calibration file')
+    expect(screen.getByRole('button', { name: 'Change' })).toBeInTheDocument()
   })
 
   it('on Linux offers room measurement with no unavailable reason', async () => {
@@ -74,64 +118,51 @@ describe('Calibrate start', () => {
     window.history.replaceState({}, '', '/')
   })
 
-  it('says how to measure with a phone that is connected', async () => {
+  it('offers the demo room and the imports where rooms cannot be measured', async () => {
+    const host = vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue({
+      microphone: 'unsupported',
+      systemAudio: 'unsupported',
+      platform: 'windows',
+      canOpenSettings: true,
+      liveCorrection: false,
+      roomMeasurement: false,
+      bitPerfect: false,
+    })
+    const user = userEvent.setup()
+    const { onNavigate } = renderHub()
+    await waitFor(() =>
+      expect(screen.getByTestId('hub-room')).toHaveTextContent(ROOM_MEASUREMENT_UNAVAILABLE),
+    )
+    expect(screen.queryByRole('button', { name: 'Calibrate speakers' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Try a demo room' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'import a headphone profile' }))
+    expect(onNavigate).toHaveBeenCalledWith('headphones')
+    host.mockRestore()
+  })
+
+  it('says that a phone is connected', async () => {
     const status = await api.remoteStatus()
     vi.spyOn(api, 'remoteStatus').mockResolvedValue({ ...status, connectedPhones: 1 })
     renderHub()
-    const card = screen.getByTestId('hub-phone')
-    await waitFor(() => expect(card).toHaveTextContent('Phone connected'))
-    expect(card).toHaveTextContent('choose the phone as the microphone')
-    expect(screen.getByRole('button', { name: 'Pair another phone' })).toBeInTheDocument()
+    const row = screen.getByTestId('hub-phone')
+    await waitFor(() => expect(row).toHaveTextContent('Phone connected'))
+    expect(screen.getByRole('button', { name: 'Pair another' })).toBeInTheDocument()
     vi.mocked(api.remoteStatus).mockRestore()
   })
 
-  it('offers phone pairing from the phone card', async () => {
+  it('pairs a phone in a dialog, only after the person asks', async () => {
     const user = userEvent.setup()
     renderHub()
 
-    const card = screen.getByTestId('hub-phone')
-    expect(screen.getByRole('heading', { name: 'Use your phone as the mic' })).toBeInTheDocument()
-    expect(card).toHaveTextContent('Optional')
-    expect(card).toHaveTextContent(
-      'A USB or interface mic works on its own. With your phone you can also follow each step from your seat.',
-    )
-    expect(card).toHaveTextContent('Direct connection. Nothing is uploaded.')
-
-    // The code shows in the card, not in a sheet, once the person asks for it.
-    expect(screen.queryByTestId('phone-pairing-inline')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Pair phone' }))
-    const inline = await screen.findByTestId('phone-pairing-inline')
-    expect(inline).toHaveTextContent('Scan with Neutrafi Remote')
-    const title = screen.getByRole('heading', { name: 'Use your phone as the mic' })
-    expect(title).toHaveFocus()
-    expect(await screen.findByText(/Expires in/)).toBeInTheDocument()
     expect(screen.queryByTestId('phone-handoff-sheet')).not.toBeInTheDocument()
+    const pair = screen.getByRole('button', { name: 'Pair' })
+    await user.click(pair)
+    const dialog = await screen.findByRole('dialog', { name: 'Pair a phone' })
+    expect(dialog).toHaveTextContent('Open Neutrafi Remote on the phone')
+    expect(await screen.findByText(/Expires in/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.getByRole('button', { name: 'Pair phone' })).toBeInTheDocument()
-    expect(title).toHaveFocus()
-  })
-})
-
-describe('the Headphones tile', () => {
-  it('still leads to the import once a headphone profile is saved', async () => {
-    const user = userEvent.setup()
-    await api.profileSave({
-      ...(await api.profileGet('studio-room')),
-      id: 'hd-650',
-      name: 'HD 650',
-      correction: {
-        mode: 'headphone',
-        ...(await api.headphoneImportText(
-          'Filter 1: ON PK Fc 3000 Hz Gain 3.0 dB Q 1.2',
-          'HD 650',
-        )),
-      },
-    })
-    const { onNavigate } = renderHub()
-    const tile = within(screen.getByTestId('hub-tile-headphones'))
-    expect(await tile.findByRole('button', { name: 'Manage' })).toBeInTheDocument()
-    await user.click(tile.getByRole('link', { name: 'Import…' }))
-    expect(onNavigate).toHaveBeenCalledWith('headphones')
+    expect(screen.queryByTestId('phone-handoff-sheet')).not.toBeInTheDocument()
+    expect(pair).toHaveFocus()
   })
 })
 
@@ -158,7 +189,7 @@ function keepSurvey(profileId: string) {
   saveMockCapture(draft.id, { handle: `${draft.id}/p0/left` } as SurveyCapture)
 }
 
-describe('CalibrateHub with two measured outputs', () => {
+describe('the Speakers side: with two measured outputs', () => {
   beforeEach(() => window.localStorage.clear())
 
   it('shows, refines and verifies the room of the output on screen', async () => {
@@ -179,7 +210,7 @@ describe('CalibrateHub with two measured outputs', () => {
     const view = { ...renderHook(() => useOutputView()).result.current, shown: monitors }
     render(
       <OutputViewProvider value={view}>
-        <CalibrateHub onNavigate={onNavigate} onDiscardDraft={async () => undefined} />
+        <Page onNavigate={onNavigate} />
       </OutputViewProvider>,
     )
 
@@ -191,7 +222,7 @@ describe('CalibrateHub with two measured outputs', () => {
   })
 })
 
-describe('CalibrateHub Refine', () => {
+describe('the Speakers side: Refine', () => {
   beforeEach(() => window.localStorage.clear())
 
   it('shows Refine on the room profile that kept its survey', async () => {
@@ -199,7 +230,7 @@ describe('CalibrateHub Refine', () => {
     const onNavigate = vi.fn()
     saveProfile()
     keepSurvey('room-den')
-    render(<CalibrateHub onNavigate={onNavigate} onDiscardDraft={async () => undefined} />)
+    render(<Page onNavigate={onNavigate} />)
 
     await user.click(screen.getByTestId('hub-refine'))
     expect(onNavigate).toHaveBeenCalledWith('survey-refine', 'room-den')
@@ -209,7 +240,7 @@ describe('CalibrateHub Refine', () => {
     saveProfile()
     keepSurvey('room-den')
     await clearStorage()
-    render(<CalibrateHub onNavigate={vi.fn()} onDiscardDraft={async () => undefined} />)
+    render(<Page />)
 
     await waitFor(() => expect(screen.getByTestId('hub-refine')).toBeDisabled())
     expect(screen.getByTestId('hub-refine')).toHaveAccessibleDescription(
@@ -219,19 +250,19 @@ describe('CalibrateHub Refine', () => {
 
   it('has no Refine when the profile kept no survey', () => {
     saveProfile()
-    render(<CalibrateHub onNavigate={vi.fn()} onDiscardDraft={async () => undefined} />)
+    render(<Page />)
     expect(screen.queryByTestId('hub-refine')).toBeNull()
   })
 })
 
-describe('CalibrateHub Re-verify', () => {
+describe('the Speakers side: Re-verify', () => {
   beforeEach(() => window.localStorage.clear())
 
   it('disables Re-verify with the reason and New measurement without a kept survey', async () => {
     const user = userEvent.setup()
     const onNavigate = vi.fn()
     saveProfile()
-    render(<CalibrateHub onNavigate={onNavigate} onDiscardDraft={async () => undefined} />)
+    render(<Page onNavigate={onNavigate} />)
 
     expect(screen.getByRole('button', { name: 'Re-verify' })).toBeDisabled()
     expect(screen.getByTestId('hub-reverify-reason')).toHaveTextContent(
@@ -256,7 +287,7 @@ describe('CalibrateHub Re-verify', () => {
       profileId: 'room-den',
     })
     saveRefineRecord('room-den', { draft: createDraft() })
-    render(<CalibrateHub onNavigate={vi.fn()} onDiscardDraft={async () => undefined} />)
+    render(<Page />)
 
     expect(screen.getByRole('button', { name: 'Re-verify' })).toBeDisabled()
     expect(screen.getByTestId('hub-reverify-reason')).toHaveTextContent('demo room has no seat')
@@ -270,7 +301,7 @@ describe('CalibrateHub Re-verify', () => {
     const onNavigate = vi.fn()
     saveProfile()
     saveRefineRecord('room-den', { draft: createDraft() })
-    render(<CalibrateHub onNavigate={onNavigate} onDiscardDraft={async () => undefined} />)
+    render(<Page onNavigate={onNavigate} />)
 
     await user.click(screen.getByRole('button', { name: 'Re-verify' }))
     expect(onNavigate).toHaveBeenCalledWith('verify', 'room-den')
@@ -280,7 +311,7 @@ describe('CalibrateHub Re-verify', () => {
     const check = vi.spyOn(api, 'roomHasDesignInput').mockResolvedValue(false)
     saveProfile()
     saveRefineRecord('room-den', { draft: createDraft() })
-    render(<CalibrateHub onNavigate={vi.fn()} onDiscardDraft={async () => undefined} />)
+    render(<Page />)
 
     await waitFor(() =>
       expect(screen.getByTestId('hub-reverify-reason')).toHaveTextContent(
@@ -303,7 +334,7 @@ describe('CalibrateHub Re-verify', () => {
     })
     saveProfile()
     saveRefineRecord('room-den', { draft: createDraft() })
-    render(<CalibrateHub onNavigate={vi.fn()} onDiscardDraft={async () => undefined} />)
+    render(<Page />)
 
     await waitFor(() =>
       expect(screen.getByTestId('hub-reverify-reason')).toHaveTextContent(
@@ -327,7 +358,7 @@ describe('CalibrateHub Re-verify', () => {
       stale: false,
       profileId: 'room-den',
     })
-    render(<CalibrateHub onNavigate={vi.fn()} onDiscardDraft={async () => undefined} />)
+    render(<Page />)
     const card = screen.getByTestId('hub-room')
     expect(card).toHaveTextContent('RMS error')
     expect(card).not.toHaveTextContent('1.4 dB')
@@ -335,6 +366,6 @@ describe('CalibrateHub Re-verify', () => {
     expect(screen.queryByText('Verified')).toBeNull()
     expect(card).toHaveTextContent('Not verified')
     expect(screen.getByText(/not checked at your seat yet/)).toBeInTheDocument()
-    expect(screen.getByText(/^7 spots · /)).toBeInTheDocument()
+    expect(screen.getByText(/^Measured .* · 7 spots$/)).toBeInTheDocument()
   })
 })

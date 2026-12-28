@@ -87,6 +87,18 @@ test('calibrate and emulation surfaces have no serious or critical violations', 
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
   await expectNoSeriousViolations(page)
 
+  // The Headphones side: search off, the results, a chosen correction and it in use.
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Turn on search' })).toBeVisible()
+  await expectNoSeriousViolations(page)
+  await page.getByRole('button', { name: 'Turn on search' }).click()
+  await page.getByRole('combobox', { name: 'Search headphones' }).fill('hd 650')
+  await page.getByRole('option', { name: /HD 650/ }).click()
+  await page.getByRole('button', { name: /^Use on / }).click()
+  await expect(page.getByText(/^On for /)).toBeVisible()
+  await expectNoSeriousViolations(page)
+  await page.getByRole('button', { name: 'Speakers', exact: true }).click()
+
   await startSurvey(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
   await expectNoSeriousViolations(page)

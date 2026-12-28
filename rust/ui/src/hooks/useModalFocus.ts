@@ -9,13 +9,9 @@ const openDialogs: HTMLElement[] = []
 /**
  * Keyboard and focus of a modal dialog: Escape closes it, Tab cycles inside it,
  * focus returns to the invoking control on unmount, and the background scroll
- * is locked while it is open. Nothing happens while `active` is false.
+ * is locked while it is open.
  */
-export function useModalFocus(
-  dialogRef: RefObject<HTMLDivElement | null>,
-  onClose: () => void,
-  active = true,
-) {
+export function useModalFocus(dialogRef: RefObject<HTMLDivElement | null>, onClose: () => void) {
   const closeRef = useRef(onClose)
   const previousFocus = useRef<HTMLElement | null>(null)
 
@@ -24,7 +20,6 @@ export function useModalFocus(
   }, [onClose])
 
   useEffect(() => {
-    if (!active) return
     previousFocus.current = document.activeElement as HTMLElement | null
     const dialog = dialogRef.current
     const preferred = dialog?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
@@ -37,11 +32,11 @@ export function useModalFocus(
       document.body.style.overflow = previousOverflow
       previousFocus.current?.focus()
     }
-  }, [active, dialogRef])
+  }, [dialogRef])
 
   useEffect(() => {
     const dialog = dialogRef.current
-    if (!active || !dialog) return
+    if (!dialog) return
     openDialogs.push(dialog)
     const onKeyDown = (event: KeyboardEvent) => {
       // An open list inside the dialog takes its own Escape.
@@ -78,17 +73,17 @@ export function useModalFocus(
       // The control to go back to may have left the dialog below in the meantime.
       if (document.activeElement === document.body) openDialogs.at(-1)?.focus()
     }
-  }, [active, dialogRef])
+  }, [dialogRef])
 
   // A control that goes away when it is pressed, such as Rename, takes the focus with it.
   useEffect(() => {
     const dialog = dialogRef.current
-    if (!active || !dialog) return
+    if (!dialog) return
     const observer = new MutationObserver(() => {
       if (openDialogs.at(-1) !== dialog || document.activeElement !== document.body) return
       ;(dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog).focus()
     })
     observer.observe(dialog, { childList: true, subtree: true })
     return () => observer.disconnect()
-  }, [active, dialogRef])
+  }, [dialogRef])
 }

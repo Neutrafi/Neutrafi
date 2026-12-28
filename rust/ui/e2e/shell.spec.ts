@@ -12,7 +12,9 @@ test('navigates the top tabs by pointer and keyboard', async ({ page }) => {
 
   await page.getByRole('tab', { name: 'Calibrate' }).click()
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Calibrate speakers' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Hear your speakers, not your room' }),
+  ).toBeVisible()
 
   await page.getByRole('tab', { name: 'Home' }).click()
   await page.getByRole('tab', { name: 'Home' }).focus()

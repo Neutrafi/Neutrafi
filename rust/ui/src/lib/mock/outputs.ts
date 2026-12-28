@@ -216,9 +216,18 @@ export function seed(platform: Platform, scenario: OutputsScenario): OutputsStat
     }
   }
 
+  // ?outputs=headphone: the output that plays is named after a headphone.
+  const devices =
+    scenario === 'headphone'
+      ? set.devices.map((device) =>
+          device.id === 'out-main'
+            ? { ...device, name: 'Sony WH-1000XM5', transport: 'bluetooth' as const }
+            : device,
+        )
+      : set.devices
   return {
     ...base,
-    devices: set.devices,
+    devices,
     routes: seedRoutes(false),
     groups: seedGroups(scenario),
     activeOutputId: set.activeOutputId,

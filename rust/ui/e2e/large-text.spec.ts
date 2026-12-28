@@ -55,3 +55,14 @@ for (const view of ['EQ', 'Target']) {
     expect(beside).toBe(0)
   })
 }
+
+test('the two sides of Calibrate are not wider than the window', async ({ page }) => {
+  for (const path of ['/calibrate', '/calibrate/headphones']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
+    const beside = await page
+      .locator('main')
+      .evaluate((main) => main.scrollWidth - main.clientWidth)
+    expect(beside).toBe(0)
+  }
+})

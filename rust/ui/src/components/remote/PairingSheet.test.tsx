@@ -22,8 +22,8 @@ describe('PairingSheet', () => {
     expect(screen.getByText(/Remote needs that access/)).toBeInTheDocument()
   })
 
-  it.each([false, true])('says where the phone app comes from (inline: %s)', async (inline) => {
-    render(<PairingSheet variant="pair" inline={inline} onClose={() => {}} />)
+  it('says where the phone app comes from', async () => {
+    render(<PairingSheet variant="pair" onClose={() => {}} />)
     expect(
       await screen.findByText(
         'Neutrafi Remote is not in an app store yet. The guide says how to build it.',

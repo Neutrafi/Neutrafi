@@ -4,18 +4,16 @@ import { AccessibleDialog } from '@/components/apps/AccessibleDialog'
 import { Button } from '@/components/ui/button'
 import * as api from '@/lib/api'
 import { releaseRefine } from '@/lib/capturePersistence'
-import { getOutputsState } from '@/lib/outputsApi'
-import { outputEntries } from '@/lib/outputView'
 import {
   deleteBlockedReason,
   duplicateProfile,
   importedProfile,
+  outputsUsing,
   profileFileName,
   profileHandoffPath,
   renameProfile,
   type ProfileRequest,
 } from '@/lib/profileManage'
-import { outputSounds } from '@/lib/soundsApi'
 import { unreadableNote } from '@/lib/utils'
 import { isPopoverRoute, openMain } from '@/popover/trayApi'
 import type { ProfileList } from '@/types'
@@ -185,14 +183,7 @@ export function ProfileManagerSheet({
   const profiles = list?.profiles ?? []
   // Read here: the popover shows this sheet too, and it keeps no list of the outputs.
   const askDelete = async (id: string) => {
-    const usedOn = await Promise.all([getOutputsState(), outputSounds()]).then(
-      ([state, sounds]) =>
-        outputEntries(state, sounds)
-          .filter((output) => output.sound.correction === id)
-          .map((output) => output.name)
-          .join(', '),
-      () => 'Every output that uses it',
-    )
+    const usedOn = await outputsUsing(id)
     setConfirmDelete({ id, usedOn })
   }
 

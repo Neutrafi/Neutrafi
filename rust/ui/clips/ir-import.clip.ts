@@ -8,7 +8,7 @@ test('ir-import', async ({ page }) => {
   await openApp(page, 'Calibrate')
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
 
-  const tile = page.getByTestId('hub-tile-impulse')
+  const link = page.getByRole('button', { name: 'Import a .wav' })
   const kind = page.getByRole('group', { name: 'This file is' })
   const save = page.getByRole('button', { name: 'Save correction' })
   const useNow = page.getByRole('button', { name: 'Use now' })
@@ -16,8 +16,8 @@ test('ir-import', async ({ page }) => {
 
   await record(page, 'ir-import', async () => {
     await page.waitForTimeout(400)
-    await zoomTo(page, tile, { scale: 1.8, say: 'Press Import… and choose the file' })
-    await clickLike(page, tile.getByRole('button', { name: 'Import…' }), { postMs: 120 })
+    await zoomTo(page, link, { scale: 1.8, say: 'Press Import a .wav and choose the file' })
+    await clickLike(page, link, { postMs: 120 })
     await expect(page.getByRole('heading', { name: 'Import correction' })).toBeVisible()
     await zoomOut(page)
 

@@ -1,4 +1,7 @@
 import type { Profile } from '../types'
+import { getOutputsState } from './outputsApi'
+import { outputEntries } from './outputView'
+import { outputSounds } from './soundsApi'
 import { FLAT_PROFILE_ID } from './profiles'
 
 const MAX_ID = 64
@@ -57,6 +60,17 @@ export function profileFileName(name: string): string {
 export function renameProfile(profile: Profile, name: string): Profile {
   return { ...profile, name: name.trim() }
 }
+
+/** The names of the outputs that play a profile, for the question before it is deleted. */
+export const outputsUsing = (id: string): Promise<string> =>
+  Promise.all([getOutputsState(), outputSounds()]).then(
+    ([state, sounds]) =>
+      outputEntries(state, sounds)
+        .filter((output) => output.sound.correction === id)
+        .map((output) => output.name)
+        .join(', '),
+    () => 'Every output that uses it',
+  )
 
 /** Why a profile cannot be deleted, or null when it can. */
 export function deleteBlockedReason(id: string): string | null {

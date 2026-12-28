@@ -58,9 +58,9 @@ export function OnlineSearchRow() {
         />
       }
     >
-      Off by default. When on, Import EQ can search OPRA by Roon for headphone corrections. Search
-      downloads OPRA&apos;s list (about 1.3 MB) from opra.roonlabs.net. What you type stays on this
-      computer.
+      Off by default. When on, Calibrate and Import EQ can search OPRA by Roon for corrections.
+      Search downloads OPRA&apos;s list (about 1.3 MB) from opra.roonlabs.net. What you type stays
+      on this computer.
       {error && (
         <span role="alert" className="block text-[var(--nf-color-feedback-danger)]">
           {error}

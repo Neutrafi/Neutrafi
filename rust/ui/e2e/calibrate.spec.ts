@@ -110,22 +110,24 @@ test('goes back with Tab to a finished phase and keeps a cancelled draft', async
 })
 
 test('imports a synthetic ParametricEQ file and shows it in the profile chip', async ({ page }) => {
-  await page.getByTestId('hub-tile-headphones').getByRole('link').click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Headphones' })).toBeVisible()
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click()
+  await expect(page).toHaveURL(/\/calibrate\/headphones$/)
 
-  await page.getByLabel('Model name').fill('Synthetic Import')
   await page.getByTestId('headphone-file').setInputFiles({
     name: 'synthetic-parametric.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from(SYNTHETIC_PARAMETRIC),
   })
 
-  await expect(page.getByTestId('import-preview')).toBeVisible()
-  await expect(page.getByText('2 parametric bands')).toBeVisible()
+  await expect(page.getByTestId('import-preview')).toContainText('2 parametric bands')
   await expect(page.locator('canvas[aria-label="Imported headphone correction"]')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Save as profile' }).click()
-  await expect(page.getByTestId('import-saved')).toContainText('Headphones · Synthetic Import')
+  await page.getByLabel('Model name').fill('Synthetic Import')
+  await page.getByRole('button', { name: /^Use on / }).click()
+  await expect(page.getByText(/^On for /)).toBeVisible()
+  await expect(page.getByTestId('headphone-saved-item')).toContainText(
+    'Headphones · Synthetic Import',
+  )
   await expect(page.getByTestId('profile-chip')).toContainText('Headphones · Synthetic Import')
 
   await page.getByTestId('profile-chip').click()
@@ -135,10 +137,8 @@ test('imports a synthetic ParametricEQ file and shows it in the profile chip', a
 })
 
 test('shows the line-numbered import error in the browser mock', async ({ page }) => {
-  await page.getByTestId('hub-tile-headphones').getByRole('link').click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Headphones' })).toBeVisible()
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click()
 
-  await page.getByLabel('Model name').fill('Broken file')
   await page.getByTestId('headphone-file').setInputFiles({
     name: 'broken.txt',
     mimeType: 'text/plain',
@@ -153,7 +153,7 @@ test('shows the line-numbered import error in the browser mock', async ({ page }
 })
 
 test('runs the simulated demo room through nf-room and saves it', async ({ page }) => {
-  await page.getByRole('button', { name: 'Try with a demo room' }).click()
+  await page.getByRole('button', { name: 'Try a demo room' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Results' })).toBeVisible()
   await expect(page.getByTestId('room-analysis')).toBeVisible()
   await expect(page.getByTestId('room-analysis')).toContainText('RT60 bands')
@@ -180,7 +180,7 @@ test('runs the simulated demo room through nf-room and saves it', async ({ page 
 })
 
 test('analyses an imported REW text export with the room bridge', async ({ page }) => {
-  await page.getByTestId('hub-tile-impulse').getByRole('button', { name: 'Import…' }).click()
+  await page.getByRole('button', { name: 'Import a .wav' }).click()
   await expect(page.getByRole('heading', { name: 'Import correction' })).toBeVisible()
 
   await page.getByTestId('ir-file-input').setInputFiles({
@@ -196,4 +196,19 @@ test('analyses an imported REW text export with the room bridge', async ({ page 
   await expect(analysis).toContainText('Room analysis')
   await expect(analysis).toContainText('smoothed points')
   await expect(analysis).toContainText('magnitude only')
+})
+
+test('fits the window without scrolling on both sides', async ({ page }) => {
+  const overflow = () =>
+    page.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await expect.poll(overflow).toBeLessThanOrEqual(0)
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click()
+  await page.getByTestId('headphone-file').setInputFiles({
+    name: 'synthetic-parametric.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(SYNTHETIC_PARAMETRIC),
+  })
+  await expect(page.getByTestId('import-preview')).toBeVisible()
+  await expect.poll(overflow).toBeLessThanOrEqual(0)
 })

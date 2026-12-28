@@ -15,7 +15,7 @@ import { ROOM_MEASUREMENT_UNAVAILABLE } from '@/lib/measureApi'
 import { useHostPermissions } from '@/hooks/useHostPermissions'
 import { useMediaKeysStatus } from '@/hooks/useMediaKeysStatus'
 import { connectionPrefix, getOutputsState, selectOutput, type AudioDevice } from '@/lib/outputsApi'
-import { navigateTo } from './navigation'
+import { HEADPHONES_PATH, navigateTo } from './navigation'
 import { closeWizard, getOnboarding, updateOnboarding } from './onboardingStore'
 import { VolumeKeysStep } from './VolumeKeysStep'
 import { messageOf } from '@/lib/utils'
@@ -100,7 +100,16 @@ export function OnboardingWizard() {
       {last ? (
         <Button
           onClick={() =>
-            finish(effectiveChoice === 'skip' ? undefined : () => navigateTo('calibrate'))
+            finish(
+              effectiveChoice === 'skip'
+                ? undefined
+                : () =>
+                    navigateTo(
+                      'calibrate',
+                      undefined,
+                      effectiveChoice === 'headphones' ? HEADPHONES_PATH : undefined,
+                    ),
+            )
           }
           data-testid="wizard-finish"
         >

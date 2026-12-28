@@ -34,7 +34,7 @@ describe('browser mock online search', () => {
       query: 'hd 650',
     })
     expect(hits.map((hit) => hit.model)).toContain('HD 650')
-    expect(hits.find((hit) => hit.model === 'HD 650')?.corrections).toBe(3)
+    expect(hits.find((hit) => hit.model === 'HD 650')?.corrections).toBe(4)
 
     const corrections = await mockInvoke<OnlineCorrection[]>('eq_online_corrections', {
       sourceId: 'opra',
@@ -44,6 +44,7 @@ describe('browser mock online search', () => {
       'Harman Target',
       'Harman Target • 10 Band Graphic EQ',
       'Measured by oratory1990',
+      'Measured by crinacle',
     ])
     expect(corrections[0].correction.source).toBe('oratory1990 · OPRA')
     expect(corrections[0].preview.format).toBe('autoEq')

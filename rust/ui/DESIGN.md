@@ -100,12 +100,14 @@ danger. Status badges always include text.
   curve with its sliders at the right: the presets without a room correction,
   and with one the room targets, previewed and then applied from the bar under
   the sliders. The custom target editor has REW/CSV import and export.
-- `CalibrateHub` + `CalibratePage` — hub with done, partly, empty, stale and
-  draft states; full-window adaptive room survey (`RoomSurvey` and
+- `CalibrateOverview` + `CalibratePage` — one page with a Speakers/Headphones
+  switch; `SpeakersSide` has not-measured, measured, draft and unavailable
+  states, `HeadphonesSide` has search, file, saved and chosen states;
+  full-window adaptive room survey (`RoomSurvey` and
   `pages/calibrate/steps/*`): Setup, Speakers, Levels, Area, Measure, Results,
   Target, Strength, Listen and Apply in four phases. It supports phone pairing
   and follow-along, wired-mic and phone live locating, auto-capture, refine,
-  saved drafts, the microphone library, headphone import, IR/REW import and
+  saved drafts, the microphone library, IR/REW import and
   Verify. The survey is keyboard navigable and has one step bar, `SurveyPhases`:
   it shows the four phases and goes back to a finished one.
 - `EmulationPage` — one page, no sub-pages: the devices with your sound first

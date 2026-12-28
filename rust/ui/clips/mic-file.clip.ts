@@ -8,13 +8,13 @@ test('mic-file', async ({ page }) => {
   await openApp(page, 'Calibrate')
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
 
-  const add = page.getByRole('button', { name: 'Add calibration file' })
+  const add = page.getByRole('button', { name: 'Add file' })
   const choose = page.getByRole('button', { name: 'Import file' })
   const save = page.getByRole('button', { name: 'Save microphone' })
 
   await record(page, 'mic-file', async () => {
     await page.waitForTimeout(400)
-    await zoomTo(page, add, { scale: 1.8, say: 'Press Add calibration file' })
+    await zoomTo(page, add, { scale: 1.8, say: 'Press Add file' })
     await clickLike(page, add, { postMs: 120 })
     await expect(page.getByRole('heading', { name: 'Microphones' })).toBeVisible()
     await zoomOut(page)

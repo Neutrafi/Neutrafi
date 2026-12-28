@@ -171,6 +171,11 @@ function suggestedCorrectionHeadroom(correction: HeadphoneCorrection): number {
   return Math.min(24, Math.max(0, maxBoost))
 }
 
+/** One profile per correction text, so saving it again does not add another. */
+export function headphoneProfileId(correction: HeadphoneCorrection): string {
+  return `headphone-${correction.fileSha256.slice(0, 12)}`
+}
+
 export function makeHeadphoneProfile(
   correction: HeadphoneCorrection,
   now: Date = new Date(),
@@ -187,7 +192,7 @@ export function makeHeadphoneProfile(
   return {
     schemaVersion: 1,
     kind: 'neutrafi.profile',
-    id: `headphone-${correction.fileSha256.slice(0, 12)}`,
+    id: headphoneProfileId(correction),
     name: `Headphones · ${correction.modelName}`,
     output: {
       platform: 'any',
@@ -210,6 +215,29 @@ export function makeHeadphoneProfile(
   }
 }
 
+const CONVERTED = 'Neutrafi converted OPRA parametric EQ to AutoEQ'
+
+/** Reads back what `onlineCredit` wrote, or null for a file of the person's own. */
+export function parseOnlineCredit(source: string, licence: string): OnlineAttribution | null {
+  const parts = source.split(' · ')
+  if (parts.pop() !== CONVERTED || parts.length < 4) return null
+  const address = (part: string | undefined) => part?.startsWith('http') === true
+  const link = address(parts.at(-1)) && address(parts.at(-2)) ? parts.pop()! : null
+  const sourceUrl = parts.pop()!
+  const sourceName = parts.pop()!
+  const [author, ...details] = parts
+  const split = licence.lastIndexOf(' · ')
+  return {
+    author,
+    details: details.join(' · '),
+    link,
+    sourceName,
+    sourceUrl,
+    licenceName: licence.slice(0, split),
+    licenceUrl: licence.slice(split + 3),
+  }
+}
+
 /** The credit that is saved with a correction or EQ from an online source. */
 export function onlineCredit(online: OnlineAttribution): { source: string; licence: string } {
   return {
@@ -219,7 +247,7 @@ export function onlineCredit(online: OnlineAttribution): { source: string; licen
       online.sourceName,
       online.sourceUrl,
       ...(online.link ? [online.link] : []),
-      'Neutrafi converted OPRA parametric EQ to AutoEQ',
+      CONVERTED,
     ].join(' · '),
     licence: `${online.licenceName} · ${online.licenceUrl}`,
   }

@@ -221,6 +221,9 @@ export function parseHeadphoneCorrection(text: string, name: string): HeadphoneC
       return
     }
 
+    // The column names of a table.
+    if (/^(?:freq|frequency|hz)\b/i.test(line)) return
+
     const csv = line.split(/[,\s]+/).filter(Boolean)
     if (csv.length >= 2 && Number.isFinite(Number(csv[0])) && Number.isFinite(Number(csv[1]))) {
       hasCsv = true

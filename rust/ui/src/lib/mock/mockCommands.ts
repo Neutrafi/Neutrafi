@@ -489,11 +489,13 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     }
     case 'eq_import_preview': {
       const text = String(args?.text ?? '')
-      if (!/^\s*(Preamp:|Filter\s*\d+:)/im.test(text)) {
+      // A table with a "raw" column is a measurement of a headphone.
+      const measured = /^\s*freq[a-z]*\b.*\braw\b/im.test(text)
+      if (!measured && !/^\s*(Preamp:|Filter\s*\d+:)/im.test(text)) {
         mockError('eq.import.unrecognized', 'This does not look like an EQ file.')
       }
       const changed: EqLineNote[] = []
-      const eq = parseMockApo(text, changed)
+      const eq = measured ? defaultSettings() : parseMockApo(text, changed)
       // As in the app, only numbered filters make an AutoEQ file.
       const autoEq = !/^\s*(?!Preamp:|Filter\s+\d+:|#)\S/im.test(text)
       const stem = String(args?.fileName ?? '').replace(/\.[^.]*$/, '')
@@ -501,7 +503,7 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
         format: autoEq ? 'autoEq' : 'apo',
         formatLabel: autoEq ? 'AutoEQ ParametricEQ' : 'Equalizer APO config',
         sha256: fakeSha256(text),
-        measured: false,
+        measured,
         eq,
         filterCount: eq.parametric.bands.length,
         pointCount: 0,

@@ -139,25 +139,22 @@ test('offers a restart for a draft that cannot resume', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
 })
 
-test('the hub leads with one measurement and counts headphone profiles', async ({ page }) => {
+test('the page leads with one measurement and lists saved headphones', async ({ page }) => {
   await expect(
     page.getByTestId('hub-room').getByRole('button', { name: 'Calibrate speakers' }),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: /Quick|Detailed/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Try with a demo room' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Try a demo room' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Demo room (simulated)' })).toHaveCount(0)
-  await expect(page.getByTestId('hub-tile-headphones')).toContainText('Set up')
 
-  await page.getByTestId('hub-tile-headphones').getByRole('link').click()
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click()
   await expect(page.getByTestId('headphone-saved-item')).toHaveCount(0)
-  await page.getByLabel('Model name').fill('Count Test')
+  await expect(page.getByText('Your headphones')).toHaveCount(0)
   await page.getByTestId('headphone-file').setInputFiles({
     name: 'p.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from('Preamp: -6.0 dB\nFilter 1: ON PK Fc 3000 Hz Gain 3.0 dB Q 1.200'),
   })
-  await page.getByRole('button', { name: 'Save as profile' }).click()
+  await page.getByRole('button', { name: /^Use on / }).click()
   await expect(page.getByTestId('headphone-saved-item')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Calibrate' }).first().click()
-  await expect(page.getByTestId('hub-tile-headphones')).toContainText('1 saved')
 })

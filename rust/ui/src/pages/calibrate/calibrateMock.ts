@@ -12,7 +12,7 @@ import {
   type SurveyDraft,
 } from '@/lib/survey'
 
-export type HubStateTone = 'done' | 'partly' | 'empty' | 'stale' | 'draft'
+export type HubStateTone = 'done' | 'stale' | 'draft'
 
 export interface HubRoomModel {
   /** Null until a measurement has been saved. */
@@ -53,7 +53,3 @@ export function mockDraft(now = Date.now()): HubDraftModel {
     ageLabel: formatAge(draft.updatedAt, now),
   }
 }
-
-export const HUB_IR_IMPORT = {
-  note: 'Saves a normal correction Profile that plays like any other.',
-} as const

@@ -19,7 +19,7 @@ function openWithDraft(path: string) {
   draft.points = draft.points.map((point, index) => ({ ...point, captured: index < 2 }))
   window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft))
   window.history.replaceState(null, '', path)
-  render(<CalibratePage onSaveAsProfile={vi.fn()} onMakeActive={vi.fn()} activeProfileId={null} />)
+  render(<CalibratePage onSaveProfile={vi.fn()} onActivate={vi.fn()} activeProfileId={null} />)
   return draft
 }
 
@@ -31,6 +31,7 @@ const openFromTray = () =>
 beforeEach(() => {
   resetMockBackend()
   window.localStorage.clear()
+  window.sessionStorage.clear()
   release.mockClear()
 })
 
@@ -38,7 +39,7 @@ describe('the pages of Calibrate', () => {
   it('give the focus to their heading, and so does the hub on the way back', async () => {
     const user = userEvent.setup()
     openWithDraft('/calibrate')
-    await user.click(screen.getByRole('button', { name: /calibration file/ }))
+    await user.click(screen.getByRole('button', { name: 'Add file' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Microphones' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Calibrate' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Calibrate' })).toHaveFocus()
@@ -73,5 +74,23 @@ describe('a new measurement while a draft is kept', () => {
     expect(window.location.search).toBe('?mode=new')
     expect(screen.getByText('Survey: resume')).toBeInTheDocument()
     expect(question()).toBeNull()
+  })
+})
+
+describe('the addresses of the two sides', () => {
+  const pressed = (name: string) =>
+    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+
+  it('always shows Headphones at its address, and the switch changes the address', async () => {
+    const user = userEvent.setup()
+    window.history.replaceState(null, '', '/calibrate/headphones')
+    render(<CalibratePage onSaveProfile={vi.fn()} onActivate={vi.fn()} activeProfileId={null} />)
+    pressed('Headphones')
+    await user.click(screen.getByRole('button', { name: 'Speakers' }))
+    expect(window.location.pathname).toBe('/calibrate')
+    pressed('Speakers')
+    await user.click(screen.getByRole('button', { name: 'Headphones' }))
+    expect(window.location.pathname).toBe('/calibrate/headphones')
+    expect(screen.getByRole('button', { name: 'Headphones' })).toHaveFocus()
   })
 })

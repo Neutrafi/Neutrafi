@@ -10,7 +10,7 @@ export const SAMPLE_RATES = [44_100, 48_000, 88_200, 96_000, 192_000] as const
  * `?outputs=empty|loading|error|missing|group-error|survey`.
  */
 export type OutputsScenario =
-  'default' | 'empty' | 'loading' | 'error' | 'missing' | 'group-error' | 'survey'
+  'default' | 'empty' | 'loading' | 'error' | 'missing' | 'group-error' | 'survey' | 'headphone'
 type Transport =
   | 'usb'
   | 'builtin'

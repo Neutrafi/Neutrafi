@@ -214,11 +214,11 @@ function MainWindow() {
     [activate],
   )
 
-  const onMakeHeadphoneActive = useCallback(
-    async (profile: Profile) => {
-      await activate(profile.id)
-    },
-    [activate],
+  /** Saves a headphone correction without turning it on. */
+  const onSaveCorrection = useCallback(
+    (imported: HeadphoneCorrection, online?: OnlineAttribution) =>
+      api.profileSave(makeHeadphoneProfile(imported, new Date(), online)),
+    [],
   )
 
   const shownSummary =
@@ -257,7 +257,8 @@ function MainWindow() {
           shownProfile={shownProfile}
           onRoomProfile={onRoomProfile}
           onSaveHeadphoneProfile={onSaveHeadphoneProfile}
-          onMakeHeadphoneActive={onMakeHeadphoneActive}
+          onSaveCorrection={onSaveCorrection}
+          onActivate={activate}
           eq={eq}
           notice={notice}
         />
@@ -287,7 +288,8 @@ function MainShell({
   shownProfile,
   onRoomProfile,
   onSaveHeadphoneProfile,
-  onMakeHeadphoneActive,
+  onSaveCorrection,
+  onActivate,
   eq,
   notice,
 }: {
@@ -312,7 +314,11 @@ function MainShell({
     correction: HeadphoneCorrection,
     online?: OnlineAttribution,
   ) => Promise<Profile>
-  onMakeHeadphoneActive: (profile: Profile) => Promise<void>
+  onSaveCorrection: (
+    correction: HeadphoneCorrection,
+    online?: OnlineAttribution,
+  ) => Promise<Profile>
+  onActivate: (profileId: string) => Promise<Profile>
   eq: EqController
   notice: DockMessage
 }) {
@@ -457,8 +463,8 @@ function MainShell({
       {activeTab === 'calibrate' && (
         <CalibratePage
           onImmersiveChange={setCalibrateImmersive}
-          onSaveAsProfile={onSaveHeadphoneProfile}
-          onMakeActive={onMakeHeadphoneActive}
+          onSaveProfile={onSaveCorrection}
+          onActivate={onActivate}
           activeProfileId={shownProfile?.id ?? null}
         />
       )}

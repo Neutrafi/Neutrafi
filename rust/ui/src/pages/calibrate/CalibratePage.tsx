@@ -3,8 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useHostPermissions } from '@/hooks/useHostPermissions'
-import { CalibrateHub, type CalibrateRoute } from '@/pages/calibrate/CalibrateHub'
-import { HeadphonesRoute } from '@/pages/calibrate/HeadphonesRoute'
+import {
+  CalibrateOverview,
+  type CalibrateRoute,
+  type HeadphoneActions,
+} from '@/pages/calibrate/CalibrateOverview'
 import { IrImportPage } from '@/pages/calibrate/IrImportPage'
 import { MicrophonePage } from '@/pages/calibrate/MicrophonePage'
 import { RoomSurvey } from '@/pages/calibrate/RoomSurvey'
@@ -21,23 +24,20 @@ import {
   type RefineRecord,
 } from '@/lib/survey'
 import { mockDraft } from '@/pages/calibrate/calibrateMock'
-import type { HeadphoneCorrection, Profile } from '@/types'
 
-type View = 'hub' | 'survey' | 'microphones' | 'import-ir' | 'verify' | 'headphones'
+type View = 'hub' | 'survey' | 'microphones' | 'import-ir' | 'verify'
 
-interface CalibratePageProps {
+interface CalibratePageProps extends HeadphoneActions {
   /** The survey is full-window, so the shell hides the tab row while it runs. */
   onImmersiveChange?: (immersive: boolean) => void
-  /** Persist W8-2's imported headphone correction as a profile. */
-  onSaveAsProfile: (correction: HeadphoneCorrection) => Promise<Profile>
-  onMakeActive: (profile: Profile) => Promise<void>
-  activeProfileId: string | null
 }
 
 function viewFromLocation(): {
   view: View
   resume: boolean
   demo: boolean
+  /** /calibrate/headphones, the hub with that side shown. */
+  headphones?: boolean
   /** A new measurement would replace a draft with measured spots, so the hub asks first. */
   askDiscard?: boolean
   /** Refine: the saved profile and the survey it kept. */
@@ -72,7 +72,9 @@ function viewFromLocation(): {
     const verifyId = params.get('profile') ?? undefined
     return { view: 'verify', resume: false, demo: false, verifyId }
   }
-  if (path === '/calibrate/headphones') return { view: 'headphones', resume: false, demo: false }
+  if (path === '/calibrate/headphones') {
+    return { view: 'hub', resume: false, demo: false, headphones: true }
+  }
   return { view: 'hub', resume: false, demo: false }
 }
 
@@ -105,8 +107,8 @@ function pathForRoute(route: CalibrateRoute, profileId?: string): string {
  */
 export function CalibratePage({
   onImmersiveChange,
-  onSaveAsProfile,
-  onMakeActive,
+  onSaveProfile,
+  onActivate,
   activeProfileId,
 }: CalibratePageProps) {
   const [location, setLocation] = useState(viewFromLocation)
@@ -226,20 +228,15 @@ export function CalibratePage({
           />
         )
       }
-      case 'headphones':
-        return (
-          <HeadphonesRoute
-            onBack={() => navigate('hub')}
-            onSaveAsProfile={onSaveAsProfile}
-            onMakeActive={onMakeActive}
-            activeProfileId={activeProfileId}
-          />
-        )
       default:
         return (
-          <CalibrateHub
+          <CalibrateOverview
             revision={revision}
             askDiscard={location.askDiscard}
+            headphonesAddress={location.headphones === true}
+            onSaveProfile={onSaveProfile}
+            onActivate={onActivate}
+            activeProfileId={activeProfileId}
             onNavigate={navigate}
             onDiscardDraft={async () => {
               const id = savedDraftId()
@@ -255,14 +252,15 @@ export function CalibratePage({
     finishSurvey,
     location.askDiscard,
     location.demo,
+    location.headphones,
     location.refine,
     location.verifyId,
     location.resume,
     location.view,
     measurementAvailable,
     navigate,
-    onMakeActive,
-    onSaveAsProfile,
+    onActivate,
+    onSaveProfile,
     revision,
     surveyRun,
   ])

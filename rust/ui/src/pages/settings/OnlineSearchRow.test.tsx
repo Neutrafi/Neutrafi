@@ -27,7 +27,7 @@ describe('OnlineSearchRow', () => {
     const toggle = await screen.findByTestId('online-search-switch')
     await waitFor(() => expect(toggle).toBeEnabled())
     expect(
-      screen.getByText(/When on, Import EQ can search OPRA by Roon for headphone corrections/),
+      screen.getByText(/When on, Calibrate and Import EQ can search OPRA by Roon for corrections/),
     ).toBeInTheDocument()
     fireEvent.click(toggle)
     await waitFor(() =>

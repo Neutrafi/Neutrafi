@@ -57,6 +57,13 @@ const PRODUCTS: MockProduct[] = [
         link: null,
         text: 'Preamp: -6.0 dB\nFilter 1: ON LSC Fc 110 Hz Gain 5.8 dB Q 0.7\nFilter 2: ON PK Fc 2200 Hz Gain -2.9 dB Q 2.1\nFilter 3: ON HSC Fc 9000 Hz Gain -1.5 dB Q 0.7\n',
       },
+      {
+        id: 'mock-hd650-autoeq-crinacle',
+        author: 'AutoEQ',
+        details: 'Measured by crinacle',
+        link: null,
+        text: 'Preamp: -5.4 dB\nFilter 1: ON LSC Fc 100 Hz Gain 5.1 dB Q 0.7\nFilter 2: ON PK Fc 3000 Hz Gain -2.5 dB Q 2.4\n',
+      },
     ],
   },
   {
@@ -185,12 +192,14 @@ export const eqOnlineCommands: Record<string, (args: Record<string, unknown>) =>
   eq_online_search: (args) => {
     refuseOffline()
     downloaded = true
-    const words = fold(String(args.query ?? ''))
+    // As in the app, spaces and hyphens do not count.
+    const words = String(args.query ?? '')
       .split(/\s+/)
+      .map(foldAlnum)
       .filter(Boolean)
     if (words.length === 0) return []
     return PRODUCTS.filter((product) => {
-      const name = fold(`${product.vendor} ${product.model}`)
+      const name = foldAlnum(`${product.vendor} ${product.model}`)
       return words.every((word) => name.includes(word))
     }).map(hitOf)
   },
@@ -212,6 +221,17 @@ export const eqOnlineCommands: Record<string, (args: Record<string, unknown>) =>
       }
     }
     return best && !tied ? hitOf(best.product) : null
+  },
+  eq_online_open_link: (args) => {
+    const entry = PRODUCTS.flatMap((product) => product.corrections).find(
+      (item) => item.id === args.correctionId,
+    )
+    if (!entry?.link) {
+      throw new ApiError({
+        code: 'eq.online.no_link',
+        message: 'This correction has no page to open.',
+      })
+    }
   },
   eq_online_corrections: (args) => {
     refuseOffline()

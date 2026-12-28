@@ -21,6 +21,7 @@ function outputsScenario(search?: string): OutputsScenario {
     case 'missing':
     case 'group-error':
     case 'survey':
+    case 'headphone':
       return value
     default:
       return 'default'

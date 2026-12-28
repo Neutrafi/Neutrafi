@@ -26,8 +26,6 @@ export interface PairingSheetProps {
   outputRoute?: [number, number]
   /** Wizard draft this measurement belongs to, so a restart can resume it. */
   draftId?: string
-  /** Draw the QR and code in place, inside a card, instead of a modal sheet. */
-  inline?: boolean
   onClose: () => void
 }
 
@@ -57,7 +55,6 @@ export function PairingSheet({
   pointCount = 9,
   outputRoute,
   draftId,
-  inline = false,
   onClose,
 }: PairingSheetProps) {
   const surveyMode = variant === 'survey'
@@ -119,7 +116,7 @@ export function PairingSheet({
     void start()
   }, [start])
 
-  useModalFocus(dialogRef, close, !inline)
+  useModalFocus(dialogRef, close)
 
   useEffect(() => {
     let cancelled = false
@@ -281,10 +278,7 @@ export function PairingSheet({
   const qrBox = (
     <div className="relative shrink-0 self-start rounded-panel border border-[var(--nf-glass-rim)] bg-white p-2.5 shadow-[var(--nf-shadow-1)]">
       <div
-        className={cn(
-          'flex items-center justify-center',
-          inline ? 'h-[120px] w-[120px]' : 'h-[156px] w-[156px]',
-        )}
+        className="flex h-[156px] w-[156px] items-center justify-center"
         data-testid="phone-handoff-qr"
         role="img"
         aria-label="Phone pairing QR code"
@@ -307,53 +301,6 @@ export function PairingSheet({
       </div>
     </div>
   )
-
-  if (inline) {
-    return (
-      <div data-testid="phone-pairing-inline" className="space-y-3">
-        {errorNotice}
-        <div className={cn('flex items-start gap-4', codeUsed && 'hidden')}>
-          {qrBox}
-          <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] font-semibold leading-[17px]">Scan with Neutrafi Remote</p>
-            <p className="mt-2 text-[11.5px] text-[var(--nf-color-text-secondary)]">
-              or enter this code
-            </p>
-            <p
-              className="font-mono text-[26px] font-semibold leading-8 tabular-nums"
-              data-testid="phone-handoff-code"
-            >
-              {activePairing ? formatCode(activePairing.code) : '— — —'}
-            </p>
-            <p
-              className="text-[11px] text-[var(--nf-color-text-secondary)]"
-              aria-live="polite"
-              data-testid="phone-handoff-countdown"
-            >
-              {countdown}
-            </p>
-          </div>
-        </div>
-        {codeUsed ? null : appSource}
-        <p className="flex items-center gap-2 text-[12px]" role="status">
-          <StatusIcon
-            className={cn('h-3.5 w-3.5 shrink-0', connection.spin && 'animate-spin')}
-            style={{ color: connection.color }}
-            aria-hidden="true"
-          />
-          <span data-testid="phone-handoff-connection">{connection.title}</span>
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => close()}>
-            Done
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => void newCode()} disabled={busy}>
-            {codeUsed ? 'Pair another phone' : 'New code'}
-          </Button>
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className="fixed inset-0 z-[var(--nf-z-dialog)] flex items-center justify-center p-4">
