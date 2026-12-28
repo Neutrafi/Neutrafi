@@ -95,6 +95,10 @@ int nf_devices_list_processes(NFProcessInfo *out, uint32_t capacity, uint32_t *c
                 if (app == getpid() || info.bundle_id[0] == '\0') {
                     continue;
                 }
+                // Plays the alert sounds of macOS for every app, so it is no app.
+                if (strcmp(info.bundle_id, "systemsoundserverd") == 0) {
+                    continue;
+                }
 
                 UInt32 running_output = 0;
                 UInt32 running_input = 0;

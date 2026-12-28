@@ -402,6 +402,17 @@ fn wine_programs_are_told_apart_by_their_stream_name() {
 }
 
 #[test]
+fn alert_sounds_are_not_apps() {
+    for role in ["event", "Notification"] {
+        let json = format!(
+            r#"[{{"index":1,"properties":{{"application.name":"libcanberra","media.role":"{role}"}}}}]"#
+        );
+        let input = parse_sink_inputs(&json).expect("fixture parses").remove(0);
+        assert!(input.into_process().is_none(), "{role}");
+    }
+}
+
+#[test]
 fn own_pid_stream_is_skipped() {
     let json = format!(
         r#"[{{"index":1,"properties":{{"application.name":"pw-play","application.process.id":"{}"}}}}]"#,
