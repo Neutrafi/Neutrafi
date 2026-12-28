@@ -14,7 +14,7 @@ use nf_profile::{
     Correction, HeadphoneCorrection, HeadphoneCorrectionKind, LatencyMode, OutputBinding, Profile,
     ProfileEq, ProvenanceEntry, Safety, TargetRef, PROFILE_KIND, SCHEMA_VERSION,
 };
-use nf_target::{sample, TargetParams, TargetPreset};
+use nf_target::{sample, HeadphoneKind, TargetParams, TargetPreset};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::fs;
@@ -175,6 +175,9 @@ pub enum HeadphoneCommand {
         /// Comma-separated channel labels.
         #[arg(long, value_delimiter = ',', default_value = "L,R")]
         channel_map: Vec<String>,
+        /// Treat a raw measurement as an in-ear headphone instead of over-ear.
+        #[arg(long)]
+        in_ear: bool,
     },
 }
 
@@ -374,8 +377,14 @@ impl ToolsCommand {
                     device_uid,
                     sample_rate,
                     channel_map,
+                    in_ear,
                 } => {
-                    let correction = import_file(&file, &name)
+                    let kind = if in_ear {
+                        HeadphoneKind::InEar
+                    } else {
+                        HeadphoneKind::OverEar
+                    };
+                    let correction = import_file(&file, &name, kind)
                         .with_context(|| format!("importing {}", file.display()))?;
                     let profile = build_imported_profile(
                         name,

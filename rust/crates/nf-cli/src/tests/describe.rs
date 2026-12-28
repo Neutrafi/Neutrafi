@@ -13,7 +13,7 @@ fn describe_correction_names_each_mode() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures/headphones")
             .join(fixture);
-        let correction = import_file(&path, "Model X").unwrap();
+        let correction = import_file(&path, "Model X", nf_target::HeadphoneKind::OverEar).unwrap();
         let text = describe_correction(&Correction::Headphone(correction));
         assert!(
             text.starts_with(&format!(

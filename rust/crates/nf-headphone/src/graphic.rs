@@ -5,6 +5,7 @@ use super::{
 use nf_profile::{
     HeadphoneCorrection, HeadphoneCorrectionKind, ResponsePoint, MIN_HEADPHONE_CORRECTION_GAIN_DB,
 };
+use nf_target::HeadphoneKind;
 
 /// Most boost a correction made from a measurement asks for. Headphones fall
 /// away steeply at both ends, and boosting all of that back only distorts.
@@ -96,8 +97,9 @@ pub(crate) fn parse_response_table(
     model_name: &str,
     source: &str,
     sha256: &str,
+    kind: HeadphoneKind,
 ) -> Result<HeadphoneCorrection, ImportError> {
-    let Table { points, lines, .. } = read_table(text)?;
+    let Table { points, lines, .. } = read_table(text, kind)?;
     validate_points(&points, &lines)?;
 
     Ok(HeadphoneCorrection {
@@ -120,7 +122,7 @@ pub(crate) struct Table {
     pub(crate) measured: bool,
 }
 
-pub(crate) fn read_table(text: &str) -> Result<Table, ImportError> {
+pub(crate) fn read_table(text: &str, kind: HeadphoneKind) -> Result<Table, ImportError> {
     let mut points: Vec<ResponsePoint> = Vec::new();
     let mut point_lines: Vec<usize> = Vec::new();
     let mut raw_mode = false;
@@ -187,7 +189,7 @@ pub(crate) fn read_table(text: &str) -> Result<Table, ImportError> {
         ));
     }
     if raw_mode {
-        correct_measurement(&mut points)?;
+        correct_measurement(&mut points, kind)?;
         validate_points(&points, &point_lines)?;
     }
     Ok(Table {
@@ -212,12 +214,15 @@ fn raw_column(header: &[String]) -> Option<usize> {
 
 /// Turn the measured response of a headphone into its correction: the
 /// difference to [`nf_target::headphone_reference_db`], 0 dB at 1 kHz.
-fn correct_measurement(points: &mut [ResponsePoint]) -> Result<(), ImportError> {
+fn correct_measurement(
+    points: &mut [ResponsePoint],
+    kind: HeadphoneKind,
+) -> Result<(), ImportError> {
     validate_point_count(points)?;
     let frequencies: Vec<f64> = points.iter().map(|point| f64::from(point.hz)).collect();
     let excess: Vec<f64> = points
         .iter()
-        .map(|point| f64::from(point.db) - nf_target::headphone_reference_db(point.hz.into()))
+        .map(|point| f64::from(point.db) - nf_target::headphone_reference_db(point.hz.into(), kind))
         .collect();
     // Half an octave: a narrow notch in a measurement must not become a wide
     // boost.

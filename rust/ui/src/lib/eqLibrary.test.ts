@@ -76,6 +76,7 @@ describe('import apply', () => {
     format: 'apo',
     formatLabel: 'Equalizer APO config',
     sha256: 'a'.repeat(64),
+    measured: false,
     eq,
     filterCount: 1,
     pointCount: 0,

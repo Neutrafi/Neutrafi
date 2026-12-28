@@ -10,6 +10,7 @@ use crate::{config::write_atomic, offload, CommandError};
 use nf_eq::GlobalEq;
 use nf_headphone::eq_file::{self, EqExportFormat, EqFileFormat, EqImport};
 use nf_target::curve_file::CustomCurve;
+use nf_target::HeadphoneKind;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -314,6 +315,7 @@ pub async fn eq_library_delete(
 pub async fn eq_import_preview(
     text: String,
     file_name: Option<String>,
+    headphone_kind: Option<HeadphoneKind>,
 ) -> Result<EqImport, CommandError> {
     if text.len() > MAX_IMPORT_BYTES {
         return Err(CommandError::new(
@@ -322,7 +324,8 @@ pub async fn eq_import_preview(
         ));
     }
     let source = file_name.unwrap_or_else(|| "Pasted text".to_string());
-    offload(move || eq_file::import_eq_text(&text, &source)).await
+    let kind = headphone_kind.unwrap_or_default();
+    offload(move || eq_file::import_eq_text_with_kind(&text, &source, kind)).await
 }
 
 #[tauri::command]
@@ -554,6 +557,7 @@ mod tests {
     fn import_preview_refuses_oversized_text() {
         let error = tauri::async_runtime::block_on(eq_import_preview(
             "#".repeat(MAX_IMPORT_BYTES + 1),
+            None,
             None,
         ))
         .unwrap_err();

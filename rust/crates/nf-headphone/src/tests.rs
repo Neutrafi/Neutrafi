@@ -50,6 +50,7 @@ fn imports_parametric_aliases_and_shape() {
         "My HD 600",
         "synthetic-parametric.txt",
         PARAMETRIC_SHA,
+        nf_target::HeadphoneKind::OverEar,
     )
     .expect("import");
     assert_eq!(correction.kind, HeadphoneCorrectionKind::Parametric);
@@ -72,6 +73,7 @@ fn imports_graphic_points_without_fitting() {
         "Graphic test",
         "synthetic-graphic.txt",
         PARAMETRIC_SHA,
+        nf_target::HeadphoneKind::OverEar,
     )
     .expect("import");
     assert_eq!(correction.kind, HeadphoneCorrectionKind::Graphic);
@@ -91,20 +93,35 @@ fn measurement(error: impl Fn(f64) -> f64) -> String {
     let mut text = "frequency,raw\n".to_string();
     for step in 0..=119 {
         let hz = 20.0 * 2.0_f64.powf(f64::from(step) / 12.0);
-        let level = 90.0 + nf_target::headphone_reference_db(hz) + error(hz);
+        let level = 90.0
+            + nf_target::headphone_reference_db(hz, nf_target::HeadphoneKind::OverEar)
+            + error(hz);
         writeln!(text, "{hz:.3},{level:.3}").unwrap();
     }
     text
 }
 
 fn import_measurement(error: impl Fn(f64) -> f64) -> HeadphoneCorrection {
-    import_text(&measurement(error), "Test", "file", &"a".repeat(64)).expect("import")
+    import_text(
+        &measurement(error),
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .expect("import")
 }
 
 #[test]
 fn imports_a_raw_csv_as_the_correction_of_the_measurement() {
-    let correction =
-        import_text(RAW_CSV, "Raw test", "synthetic-raw.csv", PARAMETRIC_SHA).expect("import");
+    let correction = import_text(
+        RAW_CSV,
+        "Raw test",
+        "synthetic-raw.csv",
+        PARAMETRIC_SHA,
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .expect("import");
     assert_eq!(correction.kind, HeadphoneCorrectionKind::Response);
     assert!(correction.bands.is_empty());
     assert_eq!(correction.points.len(), 11);
@@ -162,9 +179,15 @@ fn a_narrow_notch_in_a_measurement_is_not_boosted() {
 #[test]
 fn raw_tables_that_cannot_be_corrected_are_refused() {
     let refused = |text: &str| {
-        import_text(text, "Test", "file", &"a".repeat(64))
-            .unwrap_err()
-            .to_string()
+        import_text(
+            text,
+            "Test",
+            "file",
+            &"a".repeat(64),
+            nf_target::HeadphoneKind::OverEar,
+        )
+        .unwrap_err()
+        .to_string()
     };
     assert!(refused("frequency,raw\n1000,90\n").contains("between 2 and"));
     assert!(refused("frequency,raw\n500,90\n1000,1e300\n2000,90\n").contains("finite"));
@@ -177,8 +200,14 @@ fn raw_tables_that_cannot_be_corrected_are_refused() {
 
 #[test]
 fn imports_gain_csv_verbatim() {
-    let correction =
-        import_text(GAIN_CSV, "Gain test", "synthetic-gain.csv", PARAMETRIC_SHA).expect("import");
+    let correction = import_text(
+        GAIN_CSV,
+        "Gain test",
+        "synthetic-gain.csv",
+        PARAMETRIC_SHA,
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .expect("import");
     assert_eq!(correction.kind, HeadphoneCorrectionKind::Response);
     assert!((correction.point_response_db(20.0).unwrap() - 5.0).abs() < 1e-6);
     assert!((correction.point_response_db(20_000.0).unwrap() + 5.0).abs() < 1e-6);
@@ -186,8 +215,12 @@ fn imports_gain_csv_verbatim() {
 
 #[test]
 fn import_file_hashes_exact_bytes() {
-    let correction =
-        import_file(fixture_path("synthetic-parametric.txt"), "File test").expect("import file");
+    let correction = import_file(
+        fixture_path("synthetic-parametric.txt"),
+        "File test",
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .expect("import file");
     assert_eq!(correction.file_sha256, PARAMETRIC_SHA);
     assert_eq!(correction.source, "synthetic-parametric.txt");
     assert_eq!(correction.bands.len(), 4);
@@ -196,7 +229,14 @@ fn import_file_hashes_exact_bytes() {
 #[test]
 fn parametric_boost_cap_is_line_numbered() {
     let text = "Preamp: -6.0 dB\nFilter 1: ON PK Fc 100 Hz Gain 21.0 dB Q 1.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     let message = error.to_string();
     assert!(message.contains("line 2"), "{message}");
     assert!(
@@ -208,8 +248,14 @@ fn parametric_boost_cap_is_line_numbered() {
 #[test]
 fn parametric_headphone_caps_accept_plus_and_minus_twenty() {
     let text = "Preamp: -20.0 dB\nFilter 1: ON PK Fc 100 Hz Gain 20.0 dB Q 1.0\nFilter 2: ON PK Fc 3000 Hz Gain -20.0 dB Q 1.0\n";
-    let correction =
-        import_text(text, "Test", "file", &"a".repeat(64)).expect("within headphone caps");
+    let correction = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .expect("within headphone caps");
     assert_eq!(correction.bands.len(), 2);
     assert_eq!(correction.bands[0].gain_db, 20.0);
     assert_eq!(correction.bands[1].gain_db, -20.0);
@@ -218,7 +264,14 @@ fn parametric_headphone_caps_accept_plus_and_minus_twenty() {
 #[test]
 fn parametric_cut_cap_is_line_numbered() {
     let text = "Preamp: -6.0 dB\nFilter 1: ON PK Fc 100 Hz Gain -21.0 dB Q 1.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 2"), "{error}");
     assert!(
         error
@@ -231,12 +284,26 @@ fn parametric_cut_cap_is_line_numbered() {
 #[test]
 fn graphic_non_monotonic_and_duplicate_are_rejected() {
     let text = "# header\nGraphicEQ: 100 0.0; 50 1.0; 1000 0.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 2"), "{error}");
     assert!(error.to_string().contains("strictly increasing"), "{error}");
 
     let text = "# header\nGraphicEQ: 100 0.0; 100 1.0; 1000 0.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 2"), "{error}");
     assert!(error.to_string().contains("strictly increasing"), "{error}");
 }
@@ -244,12 +311,26 @@ fn graphic_non_monotonic_and_duplicate_are_rejected() {
 #[test]
 fn graphic_nan_and_out_of_range_are_line_numbered() {
     let text = "GraphicEQ: 20 NaN; 1000 0.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 1"), "{error}");
     assert!(error.to_string().contains("finite"), "{error}");
 
     let text = "GraphicEQ: 20 21.0; 1000 0.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 1"), "{error}");
     assert!(
         error.to_string().contains("headphone correction range"),
@@ -260,12 +341,26 @@ fn graphic_nan_and_out_of_range_are_line_numbered() {
 #[test]
 fn csv_errors_are_line_numbered() {
     let text = "frequency,gain\n20,0.0\n10,1.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 3"), "{error}");
     assert!(error.to_string().contains("strictly increasing"), "{error}");
 
     let text = "frequency,gain\n20,21.0\n1000,0.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 2"), "{error}");
     assert!(
         error.to_string().contains("headphone correction range"),
@@ -276,7 +371,14 @@ fn csv_errors_are_line_numbered() {
 #[test]
 fn raw_csv_must_cover_one_khz_and_never_extrapolates() {
     let text = "frequency,raw\n20,90.0\n100,89.0\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 1"), "{error}");
     assert!(error.to_string().contains("1 kHz"), "{error}");
 }
@@ -284,29 +386,78 @@ fn raw_csv_must_cover_one_khz_and_never_extrapolates() {
 #[test]
 fn positive_preamp_is_rejected_with_a_line() {
     let text = "# header\nGraphicEQ: 20 0.0; 1000 0.0\nPreamp: 2.0 dB\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("line 3"), "{error}");
     assert!(error.to_string().contains("preamp"), "{error}");
 }
 
 #[test]
 fn unsupported_and_empty_inputs_are_rejected() {
-    assert!(import_text("Hello world", "Test", "file", &"a".repeat(64)).is_err());
-    assert!(import_text("Preamp: -6 dB\n", "Test", "file", &"a".repeat(64)).is_err());
-    assert!(import_text(PARAMETRIC, "", "file", &"a".repeat(64)).is_err());
-    assert!(import_text(PARAMETRIC, "Test", "", &"a".repeat(64)).is_err());
+    assert!(import_text(
+        "Hello world",
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar
+    )
+    .is_err());
+    assert!(import_text(
+        "Preamp: -6 dB\n",
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar
+    )
+    .is_err());
+    assert!(import_text(
+        PARAMETRIC,
+        "",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar
+    )
+    .is_err());
+    assert!(import_text(
+        PARAMETRIC,
+        "Test",
+        "",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar
+    )
+    .is_err());
 }
 
 #[test]
 fn mixed_graphic_and_parametric_is_rejected() {
     let text = "GraphicEQ: 20 0.0; 1000 0.0\nFilter 1: ON PK Fc 100 Hz Gain 1 dB Q 1\n";
-    let error = import_text(text, "Test", "file", &"a".repeat(64)).unwrap_err();
+    let error = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("mixes"), "{error}");
 }
 
 #[test]
 fn invalid_sha_is_reported_by_profile_validation() {
-    let error = import_text(PARAMETRIC, "Test", "file", "not-a-hash").unwrap_err();
+    let error = import_text(
+        PARAMETRIC,
+        "Test",
+        "file",
+        "not-a-hash",
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .unwrap_err();
     assert!(matches!(
         error,
         ImportError::Profile(nf_profile::ProfileError::InvalidSha256 { .. })
@@ -316,7 +467,14 @@ fn invalid_sha_is_reported_by_profile_validation() {
 #[test]
 fn headerless_two_column_csv_is_a_gain_table() {
     let text = "20,1.0\n1000,0.0\n20000,-2.0\n";
-    let correction = import_text(text, "Test", "file", &"a".repeat(64)).expect("import");
+    let correction = import_text(
+        text,
+        "Test",
+        "file",
+        &"a".repeat(64),
+        nf_target::HeadphoneKind::OverEar,
+    )
+    .expect("import");
     assert_eq!(correction.kind, HeadphoneCorrectionKind::Response);
     assert!((correction.point_response_db(20.0).unwrap() - 1.0).abs() < 1e-6);
 }
@@ -358,7 +516,13 @@ fn mutated_text(sample: &str) -> impl Strategy<Value = String> {
 fn exercise_importers(text: &str) {
     let hash = "a".repeat(64);
     let _ = detect_format(text);
-    let _ = import_text(text, "Parser test", "sample.txt", &hash);
+    let _ = import_text(
+        text,
+        "Parser test",
+        "sample.txt",
+        &hash,
+        nf_target::HeadphoneKind::OverEar,
+    );
     let _ = crate::eq_file::detect_eq_format(text);
     let _ = crate::eq_file::import_eq_text(text, "sample.txt");
 }

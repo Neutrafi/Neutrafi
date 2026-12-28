@@ -81,7 +81,10 @@ Neutrafi reads these files:
 
 A `raw` table says how the headphone sounds, not how to correct it. Neutrafi compares it with a reference curve and corrects the difference:
 
-- The reference is the ear's own response to sound from all directions, close to ISO 11904-1, with +6 dB of bass and a tilt of −3 dB at 20 kHz. It is made of Neutrafi's own filters and contains no published Harman or AutoEQ points.
+- The Import EQ sheet asks <Ui>Over-ear</Ui> or <Ui>In-ear</Ui> only for a raw measurement. Choose the type of your headphones. It changes the reference, and so the correction.
+- For over-ear headphones the reference is the ear's own response to sound from all directions, close to ISO 11904-1, with +6 dB of bass and a tilt of −3 dB at 20 kHz.
+- For in-ear headphones the same ear response has +12 dB of bass, no tilt and −4 dB treble. This follows the published preference for more bass and less upper treble in in-ear headphones.
+- Both references are made of Neutrafi's own filters and contain no published points.
 - The difference is averaged over half an octave, so a narrow notch in the measurement does not become a wide boost.
 - The correction is 0 dB at 1 kHz, so the table must cover 1 kHz. It boosts by up to +6 dB and cuts by up to −20 dB.
 - Use a measurement from an ear simulator of the 711 type (IEC 60318-4). One from another kind of rig, or from a plain microphone, gives a wrong correction.

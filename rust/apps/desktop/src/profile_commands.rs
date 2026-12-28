@@ -5,6 +5,7 @@ use super::{
     offload, profile_store, tray, AppHandle, CommandError, Emitter, HeadphoneCorrection, Profile,
     ProfileList, ProfileStore, State, TargetParams, TargetShape,
 };
+use nf_target::HeadphoneKind;
 
 #[tauri::command]
 pub(super) async fn profile_list(
@@ -197,9 +198,12 @@ pub(super) fn target_sample(
 pub(super) fn headphone_import_text(
     text: String,
     name: String,
+    headphone_kind: Option<HeadphoneKind>,
 ) -> Result<HeadphoneCorrection, CommandError> {
     let sha256 = nf_headphone::sha256_hex(text.as_bytes());
-    nf_headphone::import_text(&text, &name, "imported file", &sha256).map_err(CommandError::from)
+    let kind = headphone_kind.unwrap_or_default();
+    nf_headphone::import_text(&text, &name, "imported file", &sha256, kind)
+        .map_err(CommandError::from)
 }
 
 #[cfg(test)]

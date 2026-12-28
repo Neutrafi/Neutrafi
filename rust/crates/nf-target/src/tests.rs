@@ -121,11 +121,12 @@ fn ear_gain_magnitude_is_configurable() {
 
 #[test]
 fn headphone_reference_has_the_resonances_of_the_ear() {
-    assert!(headphone_reference_db(REFERENCE_HZ).abs() < 1e-9);
+    let kind = HeadphoneKind::OverEar;
+    assert!(headphone_reference_db(REFERENCE_HZ, kind).abs() < 1e-9);
     // The ear alone: the reference without its bass and tilt.
     let taste = params(6.0, -3.0, 0.0);
     let ear = |hz| {
-        headphone_reference_db(hz)
+        headphone_reference_db(hz, kind)
             - response_db_with_shape(&taste, &TargetShape { ear_gain_db: 0.0 }, hz)
     };
     for (hz, expected) in [
@@ -138,10 +139,23 @@ fn headphone_reference_has_the_resonances_of_the_ear() {
     ] {
         assert!((ear(hz) - expected).abs() < 0.2, "{hz} Hz: {}", ear(hz));
     }
-    assert_eq!(headphone_reference_db(f64::NAN), 0.0);
+    assert_eq!(headphone_reference_db(f64::NAN, kind), 0.0);
     assert_eq!(
-        headphone_reference_db(24_000.0),
-        headphone_reference_db(20_000.0)
+        headphone_reference_db(24_000.0, kind),
+        headphone_reference_db(20_000.0, kind)
+    );
+}
+
+#[test]
+fn in_ear_reference_has_more_bass_and_less_treble() {
+    let over = HeadphoneKind::OverEar;
+    let in_ear = HeadphoneKind::InEar;
+    assert!(headphone_reference_db(REFERENCE_HZ, in_ear).abs() < 1e-9);
+    assert!(headphone_reference_db(20.0, in_ear) > headphone_reference_db(20.0, over) + 5.0);
+    assert!(headphone_reference_db(16_000.0, in_ear) < headphone_reference_db(16_000.0, over));
+    assert_eq!(
+        headphone_reference_db(24_000.0, in_ear),
+        headphone_reference_db(20_000.0, in_ear)
     );
 }
 

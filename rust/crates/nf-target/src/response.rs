@@ -1,5 +1,7 @@
 use std::f64::consts::PI;
 
+use serde::{Deserialize, Serialize};
+
 use super::{
     TargetError, BASS_SHELF_HZ, BASS_SHELF_Q, EAR_GAIN_GATE_END_HZ, EAR_GAIN_GATE_START_HZ,
     EAR_GAIN_HZ, EAR_GAIN_Q, MAX_FREQ_HZ, MIN_FREQ_HZ, REFERENCE_HZ, TILT_GATE_END_HZ,
@@ -33,16 +35,36 @@ pub fn response_db_with_shape(
     value - reference
 }
 
+/// Which kind of headphone a measured response is for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HeadphoneKind {
+    #[default]
+    OverEar,
+    InEar,
+}
+
 /// What a headphone should measure at an ear simulator, in dB relative to 1 kHz.
 ///
-/// The ear's own response to sound from all directions, with +6 dB of bass and
-/// a tilt of -3 dB at 20 kHz. Not a room target and not the Preference Target:
-/// only the difference to a measured headphone uses it.
-pub fn headphone_reference_db(frequency_hz: f64) -> f64 {
-    let taste = TargetParams {
-        bass_db: 6.0,
-        tilt_db_at_20k: -3.0,
-        treble_db: 0.0,
+/// Both are Neutrafi's own filters: the ear's response to sound from all
+/// directions plus a bass shelf, a tilt and a treble shelf. Over-ear has +6 dB
+/// bass, a tilt of -3 dB at 20 kHz and 0 dB treble. In-ear has +12 dB bass, no
+/// tilt and -4 dB treble. The in-ear curve follows the published preference
+/// for more bass and less upper treble in in-ear headphones; no published
+/// points are used. Not a room target and not the Preference Target: only the
+/// difference to a measured headphone uses it.
+pub fn headphone_reference_db(frequency_hz: f64, kind: HeadphoneKind) -> f64 {
+    let taste = match kind {
+        HeadphoneKind::OverEar => TargetParams {
+            bass_db: 6.0,
+            tilt_db_at_20k: -3.0,
+            treble_db: 0.0,
+        },
+        HeadphoneKind::InEar => TargetParams {
+            bass_db: 12.0,
+            tilt_db_at_20k: 0.0,
+            treble_db: -4.0,
+        },
     };
     if !frequency_hz.is_finite() {
         return 0.0;

@@ -26,7 +26,13 @@ fn message_error(result: Result<impl std::fmt::Debug, ImportError>) -> String {
 }
 
 fn import(text: &str) -> Result<nf_profile::HeadphoneCorrection, ImportError> {
-    import_text(text, "Model", "model.txt", SHA)
+    import_text(
+        text,
+        "Model",
+        "model.txt",
+        SHA,
+        nf_target::HeadphoneKind::OverEar,
+    )
 }
 
 /// A fresh directory for one test, removed and recreated on each run. Tests
@@ -166,7 +172,8 @@ fn a_byte_order_mark_changes_nothing_but_the_hash() {
         let marked = format!("\u{feff}{plain}");
         let path = dir.join("marked.txt");
         std::fs::write(&path, &marked).expect("write");
-        let mut correction = import_file(&path, "Model").expect(plain);
+        let mut correction =
+            import_file(&path, "Model", nf_target::HeadphoneKind::OverEar).expect(plain);
         assert_eq!(
             correction.file_sha256,
             nf_headphone::sha256_hex(marked.as_bytes())
@@ -216,8 +223,16 @@ fn a_named_multi_column_raw_table_reads_as_a_measurement() {
         .unwrap();
         writeln!(two, "{},{}", row.0, row.1).unwrap();
     }
-    let p =
-        |text: &str| import_text(text, "Model", "file.csv", SHA).expect("named raw table imports");
+    let p = |text: &str| {
+        import_text(
+            text,
+            "Model",
+            "file.csv",
+            SHA,
+            nf_target::HeadphoneKind::OverEar,
+        )
+        .expect("named raw table imports")
+    };
     let from_full = p(&full);
     let from_two = p(&two);
     assert_eq!(from_full.kind, HeadphoneCorrectionKind::Response);
@@ -291,9 +306,16 @@ fn import_text_refuses_blank_labels() {
         "  ",
         "a.txt",
         SHA,
+        nf_target::HeadphoneKind::OverEar,
     );
     assert_eq!(message_error(blank_model), "model name must not be empty");
-    let blank_source = import_text("Filter 1: ON PK Fc 1000 Hz Gain -2 dB Q 1\n", "M", "", SHA);
+    let blank_source = import_text(
+        "Filter 1: ON PK Fc 1000 Hz Gain -2 dB Q 1\n",
+        "M",
+        "",
+        SHA,
+        nf_target::HeadphoneKind::OverEar,
+    );
     assert_eq!(
         message_error(blank_source),
         "source label must not be empty"
@@ -306,7 +328,8 @@ fn import_file_reads_the_exact_bytes_and_keeps_only_the_file_name() {
     let path = dir.join("headphone.txt");
     let bytes = b"Filter 1: ON PK Fc 1000 Hz Gain -2 dB Q 1\n";
     std::fs::write(&path, bytes).expect("write");
-    let correction = import_file(&path, "Model").expect("import");
+    let correction =
+        import_file(&path, "Model", nf_target::HeadphoneKind::OverEar).expect("import");
     assert_eq!(correction.source, "headphone.txt");
     assert_eq!(correction.file_sha256, nf_headphone::sha256_hex(bytes));
 }
@@ -317,11 +340,15 @@ fn import_file_reports_non_utf8_and_missing_files() {
     let path = dir.join("binary.txt");
     std::fs::write(&path, [0xff_u8, 0xfe, 0x00]).expect("write");
     assert!(matches!(
-        import_file(&path, "Model"),
+        import_file(&path, "Model", nf_target::HeadphoneKind::OverEar),
         Err(ImportError::Utf8(_))
     ));
     assert!(matches!(
-        import_file(dir.join("absent.txt"), "Model"),
+        import_file(
+            dir.join("absent.txt"),
+            "Model",
+            nf_target::HeadphoneKind::OverEar
+        ),
         Err(ImportError::Io(_))
     ));
 }

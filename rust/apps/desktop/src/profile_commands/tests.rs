@@ -92,8 +92,9 @@ fn out_of_range_ear_gain_is_rejected_with_target_invalid() {
 
 #[test]
 fn headphone_text_import_reports_the_bad_line() {
-    let imported = headphone_import_text(VALID_PARAMETRIC.to_string(), "Test Cans".to_string())
-        .expect("valid parametric text");
+    let imported =
+        headphone_import_text(VALID_PARAMETRIC.to_string(), "Test Cans".to_string(), None)
+            .expect("valid parametric text");
     assert_eq!(imported.model_name, "Test Cans");
     assert_eq!(imported.bands.len(), 1);
     assert!(imported.points.is_empty());
@@ -103,7 +104,7 @@ fn headphone_text_import_reports_the_bad_line() {
     );
 
     let boosted = "Preamp: -6.0 dB\nFilter 1: ON PK Fc 100 Hz Gain 21.0 dB Q 1.0\n";
-    let error = headphone_import_text(boosted.to_string(), "Test Cans".to_string())
+    let error = headphone_import_text(boosted.to_string(), "Test Cans".to_string(), None)
         .expect_err("boost over the cap");
     assert!(
         error
@@ -117,9 +118,9 @@ fn headphone_text_import_reports_the_bad_line() {
 
 #[test]
 fn headphone_text_import_refuses_empty_names_and_unknown_formats() {
-    let empty_name = headphone_import_text(VALID_PARAMETRIC.to_string(), "  ".to_string());
+    let empty_name = headphone_import_text(VALID_PARAMETRIC.to_string(), "  ".to_string(), None);
     assert!(empty_name.is_err());
-    let unknown = headphone_import_text("Hello world".to_string(), "Test Cans".to_string());
+    let unknown = headphone_import_text("Hello world".to_string(), "Test Cans".to_string(), None);
     assert!(unknown.is_err());
 }
 

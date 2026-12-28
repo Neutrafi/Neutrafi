@@ -43,6 +43,7 @@ function previewWith(overrides: Partial<EqImport>): EqImport {
     format: 'apo',
     formatLabel: 'Equalizer APO config',
     sha256: 'a'.repeat(64),
+    measured: false,
     eq,
     filterCount: 2,
     pointCount: 0,
@@ -80,7 +81,7 @@ describe('ImportSheet', () => {
     expect(screen.getByText('Desk speakers.txt')).toBeInTheDocument()
     expect(screen.getByTestId('eq-import-skipped')).toHaveTextContent('1 line skipped')
     expect(screen.getByText('Line 3 · Include: other files are not read')).toBeInTheDocument()
-    expect(api.eqImportPreview).toHaveBeenCalledWith(source.text, 'Desk speakers.txt')
+    expect(api.eqImportPreview).toHaveBeenCalledWith(source.text, 'Desk speakers.txt', 'overEar')
   })
 
   it('does not call a line skipped that is used with another value', async () => {
@@ -165,6 +166,43 @@ describe('ImportSheet', () => {
     expect(onImport).not.toHaveBeenCalled()
     expect(api.setSettings).not.toHaveBeenCalled()
     expect(api.eqLibrarySave).not.toHaveBeenCalled()
+  })
+
+  it('asks Over-ear or In-ear only for a raw measurement and reads the text again', async () => {
+    vi.mocked(api.eqImportPreview).mockResolvedValue(
+      previewWith({
+        format: 'csv',
+        formatLabel: 'Headphone measurement',
+        measured: true,
+        correction,
+      }),
+    )
+    renderSheet({ initial: source, onClose: vi.fn(), onImport: vi.fn(async () => undefined) })
+    await screen.findByTestId('eq-import-format')
+    const overEar = screen.getByRole('button', { name: 'Over-ear' })
+    const inEar = screen.getByRole('button', { name: 'In-ear' })
+    expect(overEar).toHaveAttribute('aria-pressed', 'true')
+    expect(inEar).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(screen.getByRole('radio', { name: /Correction/ }))
+    fireEvent.click(inEar)
+    await waitFor(() =>
+      expect(api.eqImportPreview).toHaveBeenLastCalledWith(
+        source.text,
+        'Desk speakers.txt',
+        'inEar',
+      ),
+    )
+    await waitFor(() => expect(inEar).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByRole('radio', { name: /Correction/ })).toBeChecked()
+  })
+
+  it('does not ask the headphone type for an EQ or gain file', async () => {
+    vi.mocked(api.eqImportPreview).mockResolvedValue(previewWith({}))
+    renderSheet({ initial: source, onClose: vi.fn(), onImport: vi.fn() })
+    await screen.findByTestId('eq-import-format')
+    expect(screen.queryByRole('button', { name: 'Over-ear' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'In-ear' })).toBeNull()
   })
 
   it('shows the backend error with its line and does not offer Apply', async () => {

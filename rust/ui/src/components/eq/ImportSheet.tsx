@@ -11,7 +11,13 @@ import { ApiError } from '@/lib/api'
 import type { ImportChoice, ImportSource, ImportTarget } from '@/lib/eqLibrary'
 import { defaultBand, formatDb, responseCurves, suggestedPreamp, usesGain } from '@/lib/eq'
 import { cn, messageOf } from '@/lib/utils'
-import { FILTER_TYPES, GRAPHIC_FREQUENCIES, type EqImport, type EqLineNote } from '@/types'
+import {
+  FILTER_TYPES,
+  GRAPHIC_FREQUENCIES,
+  type EqImport,
+  type EqLineNote,
+  type HeadphoneKind,
+} from '@/types'
 import { OnlineSearch } from './OnlineSearch'
 
 interface ImportSheetProps {
@@ -26,7 +32,7 @@ type Status =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'error'; message: string; line?: number }
-  | { kind: 'preview'; preview: EqImport }
+  | { kind: 'preview'; preview: EqImport; headphoneKind: HeadphoneKind }
 
 const TARGETS: ReadonlyArray<{ id: ImportTarget; title: string; detail: string }> = [
   {
@@ -99,14 +105,16 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
 
-  const preview = async (next: ImportSource) => {
+  // Reading the same text again for the other headphone type keeps the shown
+  // preview and the "Apply as" choice until the answer arrives.
+  const preview = async (next: ImportSource, kind: HeadphoneKind = 'overEar', again = false) => {
     setSource(next)
-    setStatus({ kind: 'loading' })
+    if (!again) setStatus({ kind: 'loading' })
     setImportError('')
     try {
-      const result = await api.eqImportPreview(next.text, next.name ?? undefined)
-      setTarget('eq')
-      setStatus({ kind: 'preview', preview: result })
+      const result = await api.eqImportPreview(next.text, next.name ?? undefined, kind)
+      if (!again) setTarget('eq')
+      setStatus({ kind: 'preview', preview: result, headphoneKind: kind })
     } catch (error) {
       setStatus({
         kind: 'error',
@@ -128,6 +136,10 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
     if (file) await preview(await readSource(file, origin))
   }
 
+  const changeHeadphoneKind = (kind: HeadphoneKind) => {
+    if (source) void preview(source, kind, true)
+  }
+
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     event.stopPropagation()
@@ -142,6 +154,7 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
   }
 
   const ready = status.kind === 'preview' ? status.preview : null
+  const headphoneKind = status.kind === 'preview' ? status.headphoneKind : 'overEar'
   const correctionAvailable = Boolean(ready?.correction)
   const canImport =
     ready !== null && !importing && !ready.overBudget && (target === 'eq' || correctionAvailable)
@@ -310,6 +323,8 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
           preview={ready}
           target={target}
           onTarget={setTarget}
+          headphoneKind={headphoneKind}
+          onHeadphoneKind={changeHeadphoneKind}
           autoPreamp={autoPreamp}
           onAutoPreamp={setAutoPreamp}
         />
@@ -329,12 +344,16 @@ function PreviewBody({
   preview,
   target,
   onTarget,
+  headphoneKind,
+  onHeadphoneKind,
   autoPreamp,
   onAutoPreamp,
 }: {
   preview: EqImport
   target: ImportTarget
   onTarget: (target: ImportTarget) => void
+  headphoneKind: HeadphoneKind
+  onHeadphoneKind: (kind: HeadphoneKind) => void
   autoPreamp: boolean
   onAutoPreamp: (value: boolean) => void
 }) {
@@ -452,6 +471,36 @@ function PreviewBody({
         </div>
 
         <div className="flex flex-col gap-3">
+          {preview.measured && (
+            <div className="flex flex-col gap-1.5">
+              <span id="eq-import-headphone-kind" className="nf-group-label">
+                Headphone type
+              </span>
+              <div
+                className="nf-segmented"
+                role="group"
+                aria-labelledby="eq-import-headphone-kind"
+                data-testid="eq-import-headphone-kind"
+              >
+                {(
+                  [
+                    ['overEar', 'Over-ear'],
+                    ['inEar', 'In-ear'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="nf-segment"
+                    aria-pressed={headphoneKind === id}
+                    onClick={() => onHeadphoneKind(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <fieldset className="flex flex-col gap-2">
             <legend className="nf-group-label mb-1.5">Apply as</legend>
             {TARGETS.map((option) => {

@@ -499,11 +499,15 @@ export interface EqLineNote {
   reason: string
 }
 
+export type HeadphoneKind = 'overEar' | 'inEar'
+
 /** What an EQ file becomes, previewed before anything changes. */
 export interface EqImport {
   format: EqFileFormat
   formatLabel: string
   sha256: string
+  /** The file is a raw measurement of a headphone. */
+  measured: boolean
   /** Every filter in the file, even past the band budget (see `overBudget`). */
   eq: GlobalEq
   filterCount: number

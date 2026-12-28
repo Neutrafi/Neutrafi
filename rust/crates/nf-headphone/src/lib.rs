@@ -29,6 +29,7 @@
 //! provenance entry says so explicitly.
 use nf_apo::ApoError;
 use nf_profile::{HeadphoneCorrection, HeadphoneCorrectionKind};
+use nf_target::HeadphoneKind;
 
 use sha2::{Digest, Sha256};
 
@@ -70,6 +71,7 @@ impl ImportError {
 pub fn import_file(
     path: impl AsRef<Path>,
     model_name: &str,
+    kind: HeadphoneKind,
 ) -> Result<HeadphoneCorrection, ImportError> {
     let path = path.as_ref();
     let bytes = std::fs::read(path)?;
@@ -80,7 +82,7 @@ pub fn import_file(
         .and_then(|name| name.to_str())
         .unwrap_or("your file")
         .to_string();
-    import_text(&text, model_name, &source, &sha256)
+    import_text(&text, model_name, &source, &sha256, kind)
 }
 
 /// Import correction text with an explicit source label and SHA-256.
@@ -92,6 +94,7 @@ pub fn import_text(
     model_name: &str,
     source: &str,
     sha256: &str,
+    headphone_kind: HeadphoneKind,
 ) -> Result<HeadphoneCorrection, ImportError> {
     if model_name.trim().is_empty() {
         return Err(ImportError::Message(
@@ -109,7 +112,7 @@ pub fn import_text(
         HeadphoneCorrectionKind::Parametric => parse_parametric(text, model_name, source, sha256)?,
         HeadphoneCorrectionKind::Graphic => parse_graphic(text, model_name, source, sha256)?,
         HeadphoneCorrectionKind::Response => {
-            parse_response_table(text, model_name, source, sha256)?
+            parse_response_table(text, model_name, source, sha256, headphone_kind)?
         }
     };
     correction.validate()?;
@@ -192,7 +195,7 @@ mod points;
 #[cfg(test)]
 mod tests;
 mod text;
-use graphic::{parse_graphic, parse_response_table, read_table, Table};
+use graphic::{parse_graphic, parse_response_table, read_table};
 use parametric::{parametric_correction, parse_parametric};
 use points::{
     interpolate_points, push_point, push_point_allow_raw, validate_point_count, validate_points,

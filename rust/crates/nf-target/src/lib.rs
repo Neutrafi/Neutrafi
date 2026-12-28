@@ -52,6 +52,7 @@ pub use params::{TargetParams, TargetPreset, TargetShape};
 use response::{clamp_finite, validate_range};
 pub use response::{
     headphone_reference_db, response_db, response_db_with_shape, sample, sample_with_shape,
+    HeadphoneKind,
 };
 
 /// Bass shelving frequency.

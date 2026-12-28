@@ -125,7 +125,7 @@ fn demo_file_is_stereo_f32() {
 fn imported_profile_is_valid_and_uses_the_file_hash() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/headphones/synthetic-parametric.txt");
-    let correction = import_file(&path, "My HD 600").unwrap();
+    let correction = import_file(&path, "My HD 600", nf_target::HeadphoneKind::OverEar).unwrap();
     let profile = build_imported_profile(
         "My HD 600".to_string(),
         correction,

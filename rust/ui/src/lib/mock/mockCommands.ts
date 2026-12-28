@@ -498,6 +498,7 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
         format: autoEq ? 'autoEq' : 'apo',
         formatLabel: autoEq ? 'AutoEQ ParametricEQ' : 'Equalizer APO config',
         sha256: fakeSha256(text),
+        measured: false,
         eq,
         filterCount: eq.parametric.bands.length,
         pointCount: 0,

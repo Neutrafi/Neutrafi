@@ -14,6 +14,7 @@ import type {
   EqLibraryList,
   GlobalEq,
   HeadphoneCorrection,
+  HeadphoneKind,
   Profile,
   ProfileList,
   RemoteDevices,
@@ -175,8 +176,12 @@ export const targetSample = (
   shape?: TargetShape,
 ): Promise<number[]> => call<number[]>('target_sample', { params, points, shape })
 
-export const headphoneImportText = (text: string, name: string): Promise<HeadphoneCorrection> =>
-  call<HeadphoneCorrection>('headphone_import_text', { text, name })
+export const headphoneImportText = (
+  text: string,
+  name: string,
+  headphoneKind?: HeadphoneKind,
+): Promise<HeadphoneCorrection> =>
+  call<HeadphoneCorrection>('headphone_import_text', { text, name, headphoneKind })
 
 /** The Correction stage as it plays, or as it would play on `output`. */
 export const getCorrection = (output: string | null = null): Promise<CorrectionSnapshot> =>
@@ -293,8 +298,12 @@ export const eqLibraryDelete = (id: string): Promise<void> =>
   call<void>('eq_library_delete', { id })
 
 /** Detect and parse an EQ file for the import sheet. Changes nothing. */
-export const eqImportPreview = (text: string, fileName?: string): Promise<EqImport> =>
-  call<EqImport>('eq_import_preview', { text, fileName })
+export const eqImportPreview = (
+  text: string,
+  fileName?: string,
+  headphoneKind?: HeadphoneKind,
+): Promise<EqImport> =>
+  call<EqImport>('eq_import_preview', { text, fileName, headphoneKind })
 
 export const eqExport = (eq: GlobalEq, format: EqExportFormat): Promise<string> =>
   call<string>('eq_export', { eq, format })

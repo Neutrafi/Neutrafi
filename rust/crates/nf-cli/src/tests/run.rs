@@ -191,7 +191,12 @@ fn profile_validate_accepts_saved_profile_and_rejects_garbage() {
     let dir = temp_dir();
     let profile = build_imported_profile(
         "Test".to_string(),
-        import_file(fixture("synthetic-parametric.txt"), "Test").unwrap(),
+        import_file(
+            fixture("synthetic-parametric.txt"),
+            "Test",
+            nf_target::HeadphoneKind::OverEar,
+        )
+        .unwrap(),
         "any".to_string(),
         "any".to_string(),
         48_000,
@@ -253,6 +258,7 @@ fn headphone_import_writes_profile_and_reports_bad_source() {
             device_uid: "any".to_string(),
             sample_rate: 48_000,
             channel_map: vec!["L".to_string(), "R".to_string()],
+            in_ear: false,
         },
     }
     .run()
@@ -270,6 +276,7 @@ fn headphone_import_writes_profile_and_reports_bad_source() {
             device_uid: "any".to_string(),
             sample_rate: 48_000,
             channel_map: vec!["L".to_string()],
+            in_ear: false,
         },
     });
     assert!(err.starts_with("importing "), "{err}");
