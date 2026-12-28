@@ -1,6 +1,5 @@
 // Per-process listing and exclusion support for Core Audio taps.
 
-#import <AppKit/AppKit.h>
 #import <AudioToolbox/AudioHardwareService.h>
 #import <CoreAudio/AudioHardware.h>
 #import <CoreAudio/CoreAudio.h>
@@ -76,28 +75,27 @@ int nf_devices_list_processes(NFProcessInfo *out, uint32_t capacity, uint32_t *c
             uint32_t written = 0;
             for (uint32_t index = 0; index < total; index++) {
                 AudioObjectID process = processes[index];
+                UInt32 pid = 0;
+                if (nf_dev_get_uint32(process, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal,
+                               &pid) != noErr) {
+                    continue;
+                }
                 CFStringRef bundle = NULL;
-                if (nf_dev_get_cfstring(process, kAudioProcessPropertyBundleID,
-                                 kAudioObjectPropertyScopeGlobal, &bundle) != noErr ||
-                    !bundle) {
-                    continue;
-                }
+                nf_dev_get_cfstring(process, kAudioProcessPropertyBundleID,
+                                    kAudioObjectPropertyScopeGlobal, &bundle);
                 NSString *bundle_string = (__bridge_transfer NSString *)bundle;
-                const char *bundle_id = bundle_string.UTF8String;
-                if (!bundle_id || bundle_id[0] == '\0') {
-                    continue;
-                }
 
                 NFProcessInfo info;
                 memset(&info, 0, sizeof(info));
                 info.object_id = (uint32_t)process;
-                strlcpy(info.bundle_id, bundle_id, sizeof(info.bundle_id));
-
-                UInt32 pid = 0;
-                if (nf_dev_get_uint32(process, kAudioProcessPropertyPID, kAudioObjectPropertyScopeGlobal,
-                               &pid) == noErr) {
-                    info.pid = (int32_t)pid;
+                info.pid = (int32_t)pid;
+                pid_t app = nf_dev_app_of_process((pid_t)pid, bundle_string.UTF8String, info.bundle_id,
+                                                  sizeof(info.bundle_id), info.name, sizeof(info.name));
+                // Neutrafi plays what the others give it; it is not one of them.
+                if (app == getpid() || info.bundle_id[0] == '\0') {
+                    continue;
                 }
+
                 UInt32 running_output = 0;
                 UInt32 running_input = 0;
                 nf_dev_get_uint32(process, kAudioProcessPropertyIsRunningOutput,
@@ -106,15 +104,6 @@ int nf_devices_list_processes(NFProcessInfo *out, uint32_t capacity, uint32_t *c
                            kAudioObjectPropertyScopeGlobal, &running_input);
                 info.running_output = running_output ? 1 : 0;
                 info.running_input = running_input ? 1 : 0;
-
-                NSRunningApplication *application =
-                    [NSRunningApplication runningApplicationWithProcessIdentifier:(pid_t)pid];
-                NSString *localized = application.localizedName;
-                if (localized.length > 0) {
-                    strlcpy(info.name, localized.UTF8String, sizeof(info.name));
-                } else {
-                    strlcpy(info.name, bundle_id, sizeof(info.name));
-                }
 
                 out[written++] = info;
             }

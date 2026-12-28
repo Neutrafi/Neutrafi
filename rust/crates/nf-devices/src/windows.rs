@@ -464,7 +464,7 @@ impl DeviceBackend for WindowsBackend {
                 processes.push(AudioProcess {
                     pid: session.pid as i32,
                     bundle_id: session.identifier.clone(),
-                    name: session.name.clone(),
+                    name: session.name(),
                     running_output: session.active,
                     running_input: false,
                     object_id: 0,

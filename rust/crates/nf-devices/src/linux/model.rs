@@ -1,11 +1,13 @@
 //! `pactl` JSON models and the volume and process arithmetic built on them.
 
+use super::owner::owner;
 use super::VOLUME_NORM;
 use crate::types::{
     AudioDevice, AudioProcess, DeviceError, DeviceKind, DeviceMute, DeviceVolume, Transport,
 };
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use crate::{LINUX_OUTPUT_NODE_NAME, LINUX_SINK_NODE_NAME};
 
@@ -193,6 +195,16 @@ impl SinkInput {
         ordered_volumes(&self.channel_map, &self.volume)
     }
 
+    fn pid(&self) -> Option<u32> {
+        self.text("application.process.id")?.parse().ok()
+    }
+
+    /// The app that a shared program, like Electron, runs here.
+    fn owner(&self) -> Option<String> {
+        let binary = self.text("application.process.binary")?;
+        owner(Path::new("/proc"), self.pid()?, binary)
+    }
+
     pub(super) fn identifier(&self) -> Option<String> {
         // Every Wine program runs in the same loader; Wine names the stream
         // after the program.
@@ -207,10 +219,13 @@ impl SinkInput {
                 return Some(name.to_string());
             }
         }
-        APP_ID_KEYS
-            .iter()
-            .find_map(|key| self.text(key))
+        // The first two keys name an app, the others only a program.
+        let (app, program) = APP_ID_KEYS.split_at(2);
+        let first = |keys: &[&str]| keys.iter().find_map(|key| self.text(key));
+        first(app)
             .map(str::to_string)
+            .or_else(|| self.owner())
+            .or_else(|| first(program).map(str::to_string))
     }
 
     /// The engine's output stream: it plays Neutrafi's output to the device,
@@ -226,12 +241,13 @@ impl SinkInput {
         {
             return true;
         }
-        self.text("application.process.id")
-            .and_then(|pid| pid.parse::<u32>().ok())
-            .is_some_and(|pid| pid == std::process::id())
+        self.pid() == Some(std::process::id()) || self.owner().as_deref() == Some("neutrafi")
     }
 
     pub(super) fn name(&self, identifier: &str) -> String {
+        if let Some(owner) = self.owner() {
+            return owner;
+        }
         let app_name = self.text("application.name").unwrap_or("");
         let binary = self.text("application.process.binary").unwrap_or("");
         let generic = app_name.is_empty()
@@ -258,10 +274,7 @@ impl SinkInput {
             return None;
         }
         let identifier = self.identifier()?;
-        let pid = self
-            .text("application.process.id")
-            .and_then(|pid| pid.parse::<i32>().ok())
-            .unwrap_or(0);
+        let pid = self.pid().and_then(|pid| pid.try_into().ok()).unwrap_or(0);
         let name = self.name(&identifier);
         let level = self.level_percent();
         let mute = self.mute;

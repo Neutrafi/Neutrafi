@@ -175,7 +175,10 @@ pub(super) struct AppsSettings {
 
 impl AppsSettings {
     pub(super) fn load(path: &Path) -> Result<Self, SettingsError> {
-        load_json(path)
+        let mut settings: Self = load_json(path)?;
+        settings.apps =
+            crate::config::move_to_apps(settings.apps, |app| (&mut app.identifier, &mut app.name));
+        Ok(settings)
     }
 
     pub(super) fn save(&self, path: &Path) -> Result<(), SettingsError> {

@@ -1,7 +1,7 @@
 //! App audio sessions on the render endpoints: who plays, and each app's own
 //! level and mute in the Windows mixer.
 
-use super::names::{file_description, file_name, process_exe, session_display_name, without_exe};
+use super::names::{app_process, file_description, file_name, session_display_name, without_exe};
 use super::{os, render_device, with_enumerator, WindowsBackend, APP_MAX_LEVEL};
 use crate::service::AppMixer;
 use crate::types::DeviceError;
@@ -17,12 +17,23 @@ use windows::Win32::System::Com::CLSCTX_ALL;
 
 pub(super) struct SessionInfo {
     pub(super) identifier: String,
-    pub(super) name: String,
+    display_name: Option<String>,
+    path: String,
     pub(super) pid: u32,
     pub(super) active: bool,
     pub(super) level: u32,
     pub(super) muted: bool,
     pub(super) peak: f32,
+}
+
+impl SessionInfo {
+    /// Reads the program file, so only the list asks for it, not the meters.
+    pub(super) fn name(&self) -> String {
+        self.display_name
+            .clone()
+            .or_else(|| file_description(&self.path))
+            .unwrap_or_else(|| without_exe(&self.identifier).to_string())
+    }
 }
 
 /// Visits every live session on every active render endpoint.
@@ -99,9 +110,12 @@ fn visit_sessions(
         if pid == 0 || pid == std::process::id() {
             continue;
         }
-        let Some(path) = process_exe(pid) else {
+        let Some((app, path)) = app_process(pid) else {
             continue;
         };
+        if app == std::process::id() {
+            continue;
+        }
         let Some(identifier) = file_name(&path) else {
             continue;
         };
@@ -125,12 +139,13 @@ fn visit_sessions(
         let Ok(muted) = (unsafe { volume.GetMute() }) else {
             continue;
         };
-        let name = session_display_name(&control)
-            .or_else(|| file_description(&path))
-            .unwrap_or_else(|| without_exe(identifier).to_string());
         let info = SessionInfo {
             identifier: identifier.to_string(),
-            name,
+            // A web view names the page or itself, not the app.
+            display_name: (app == pid)
+                .then(|| session_display_name(&control))
+                .flatten(),
+            path: path.clone(),
             pid,
             active: state == AudioSessionStateActive,
             level: (master.clamp(0.0, 1.0) * 100.0).round() as u32,

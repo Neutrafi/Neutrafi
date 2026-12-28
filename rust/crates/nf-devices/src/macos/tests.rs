@@ -161,6 +161,51 @@ fn monitor_reports_volume_changes_from_outside() {
     wait_for_volume_event(&monitor.receiver);
 }
 
+unsafe extern "C" {
+    fn nf_dev_app_of_process(
+        pid: i32,
+        bundle_id: *const c_char,
+        id: *mut c_char,
+        id_len: usize,
+        name: *mut c_char,
+        name_len: usize,
+    ) -> i32;
+}
+
+fn app_of(pid: i32, bundle_id: Option<&CStr>) -> (i32, String, String) {
+    let (mut id, mut name) = ([0; NAME_MAX], [0; NAME_MAX]);
+    // SAFETY: the bundle id is null or a live C string, and both buffers go with their length.
+    let app = unsafe {
+        nf_dev_app_of_process(
+            pid,
+            bundle_id.map_or(std::ptr::null(), CStr::as_ptr),
+            id.as_mut_ptr(),
+            id.len(),
+            name.as_mut_ptr(),
+            name.len(),
+        )
+    };
+    (app, c_string(&id), c_string(&name))
+}
+
+#[test]
+fn a_process_that_belongs_to_no_app_keeps_its_own_identifier() {
+    // No process has this number.
+    let gone = i32::MAX - 1;
+    let same = "com.example.player".to_string();
+    assert_eq!(
+        app_of(gone, Some(c"com.example.player")),
+        (gone, same.clone(), same)
+    );
+    assert_eq!(app_of(gone, None), (gone, String::new(), String::new()));
+}
+
+#[test]
+fn a_program_without_a_bundle_still_has_an_identifier() {
+    let (app, id, name) = app_of(std::process::id() as i32, None);
+    assert!(app > 0 && !id.is_empty() && !name.is_empty());
+}
+
 #[test]
 fn the_apps_listener_starts_and_ends_with_its_monitor() {
     let (changes, stop) = apps::listen();

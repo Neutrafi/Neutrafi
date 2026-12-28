@@ -1,13 +1,74 @@
-// Listeners for apps that start or stop playing.
+// Which app a process belongs to, and listeners for apps that start or stop
+// playing.
 
+#import <AppKit/AppKit.h>
 #import <CoreAudio/CoreAudio.h>
 #import <Foundation/Foundation.h>
 
+#include <dlfcn.h>
+#include <libproc.h>
 #include <stdatomic.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #include "shim_private.h"
+
+// The process macOS holds responsible for `pid`: Safari for its WebKit GPU
+// process, the browser for a Chromium helper. The function has no public
+// header, so it is looked up; without it every process stands for itself.
+static pid_t responsible_process(pid_t pid) {
+    static pid_t (*lookup)(pid_t) = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        lookup = (pid_t(*)(pid_t))dlsym(RTLD_DEFAULT, "responsibility_get_pid_responsible_for_pid");
+    });
+    return lookup ? lookup(pid) : pid;
+}
+
+// An app of its own that another app only started, like a game from a
+// launcher. A helper is not an .app, or lies inside the one of its owner.
+static bool stands_alone(NSRunningApplication *app, NSRunningApplication *owner) {
+    NSString *path = app.bundleURL.path;
+    NSString *owner_path = owner.bundleURL.path;
+    if (![path.pathExtension isEqualToString:@"app"]) {
+        return false;
+    }
+    return !owner_path || ![path hasPrefix:[owner_path stringByAppendingString:@"/"]];
+}
+
+pid_t nf_dev_app_of_process(pid_t pid, const char *bundle_id, char *id, size_t id_len, char *name,
+                            size_t name_len) {
+    @autoreleasepool {
+        NSRunningApplication *app =
+            [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+        NSString *identifier = bundle_id ? [NSString stringWithUTF8String:bundle_id] : nil;
+        pid_t owner_pid = responsible_process(pid);
+        if (owner_pid > 0 && owner_pid != pid) {
+            NSRunningApplication *owner =
+                [NSRunningApplication runningApplicationWithProcessIdentifier:owner_pid];
+            if (owner.bundleIdentifier.length > 0 && !stands_alone(app, owner)) {
+                app = owner;
+                identifier = owner.bundleIdentifier;
+                pid = owner_pid;
+            }
+        }
+        if (identifier.length == 0) {
+            identifier = app.bundleIdentifier;
+        }
+        // A command-line program has no bundle: its file name stands for it.
+        char path[PROC_PIDPATHINFO_MAXSIZE] = {0};
+        if (identifier.length == 0 && proc_pidpath(pid, path, sizeof(path)) > 0) {
+            identifier = [NSString stringWithUTF8String:path].lastPathComponent;
+        }
+        strlcpy(id, identifier.UTF8String ?: "", id_len);
+        if (name) {
+            NSString *shown = app.localizedName.length > 0 ? app.localizedName : identifier;
+            strlcpy(name, shown.UTF8String ?: "", name_len);
+        }
+        return pid;
+    }
+}
 
 static const AudioObjectPropertyAddress g_system_addresses[] = {
     {kAudioHardwarePropertyProcessObjectList, kAudioObjectPropertyScopeGlobal,

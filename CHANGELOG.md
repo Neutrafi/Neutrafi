@@ -252,7 +252,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Apps shows the app that plays and not its helper process: Safari has its own row on macOS, and so has each app that plays through WebKit, Chromium, Electron or WebView2. Before, Safari and every other WebKit app shared one row with the name of one of them, so a level, mute or exclusion for one was for all. Saved entries for the helper of a browser move to the browser. The shared WebKit row goes away; set the level or exclusion again for the app you want.
 - Apps shows an app at once when it starts or stops playing. The page no longer asks every 2 seconds, and does nothing while the window is hidden.
+- On macOS, Apps no longer lists Neutrafi itself, and it lists programs that have no bundle identifier.
 - Headphone search answers at once. Its list downloads the first time Neutrafi starts instead of with the first word, a list older than 7 days still answers while the new one downloads, and the page says when it is downloading.
 - AutoEQ's own `.csv` result file can be imported as a headphone measurement. Neutrafi reads its `frequency` and `raw` columns.
 - GraphicEQ files and tables play much closer to their curve.

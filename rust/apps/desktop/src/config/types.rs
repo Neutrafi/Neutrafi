@@ -1,7 +1,7 @@
 use super::{
     de, de_accent, de_identifier, de_non_empty, de_optional_id, de_percent, de_reminder_months,
-    de_talk_apps, de_version, fmt, BTreeMap, ConfigProblem, Deserialize, Deserializer, Serialize,
-    CONFIG_VERSION,
+    de_saved_apps, de_talk_apps, de_version, fmt, BTreeMap, ConfigProblem, Deserialize,
+    Deserializer, Serialize, CONFIG_VERSION,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,8 +139,11 @@ pub struct AppsConfig {
     pub duck_level: u8,
     #[serde(deserialize_with = "de_talk_apps")]
     pub talk_apps: Vec<String>,
+    #[serde(deserialize_with = "de_saved_apps")]
     pub pinned_apps: Vec<ExcludedApp>,
+    #[serde(deserialize_with = "de_saved_apps")]
     pub hidden_apps: Vec<ExcludedApp>,
+    #[serde(deserialize_with = "de_saved_apps")]
     pub excluded_apps: Vec<ExcludedApp>,
 }
 

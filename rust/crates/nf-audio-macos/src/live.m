@@ -22,6 +22,10 @@
 extern void nf_dropout_note_overload(void);
 extern void nf_dropout_note_underrun(void);
 
+// nf-devices/src/macos/shim_apps.m: the app that a helper process plays for.
+extern pid_t nf_dev_app_of_process(pid_t pid, const char *bundle_id, char *id, size_t id_len, char *name,
+                                   size_t name_len);
+
 typedef void (*NFLiveProcessFn)(void *ctx, float *input, float *output, uint32_t frames);
 
 typedef struct {
@@ -641,22 +645,21 @@ int nf_live_list_processes(NFLiveProcess *out,
             uint32_t written = 0;
             for (uint32_t index = 0; index < total; index++) {
                 AudioObjectID process = processes[index];
+                UInt32 pid = 0;
+                if (nf_process_pid(process, &pid) != noErr) {
+                    continue;
+                }
                 CFStringRef bundle = NULL;
-                if (get_process_bundle(process, &bundle) != noErr || !bundle) {
-                    continue;
-                }
+                get_process_bundle(process, &bundle);
                 NSString *bundle_string = (__bridge_transfer NSString *)bundle;
-                const char *bundle_id = bundle_string.UTF8String;
-                if (!bundle_id || bundle_id[0] == '\0') {
-                    continue;
-                }
                 NFLiveProcess info;
                 memset(&info, 0, sizeof(info));
                 info.object_id = (uint32_t)process;
-                strlcpy(info.bundle_id, bundle_id, sizeof(info.bundle_id));
-                UInt32 pid = 0;
-                if (nf_process_pid(process, &pid) == noErr) {
-                    info.pid = (int32_t)pid;
+                info.pid = (int32_t)pid;
+                nf_dev_app_of_process((pid_t)pid, bundle_string.UTF8String, info.bundle_id,
+                                      sizeof(info.bundle_id), NULL, 0);
+                if (info.bundle_id[0] == '\0') {
+                    continue;
                 }
                 out[written++] = info;
             }

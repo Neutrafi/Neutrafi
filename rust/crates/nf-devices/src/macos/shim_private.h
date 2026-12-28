@@ -97,6 +97,13 @@ bool nf_dev_can_replace_format(const AudioStreamBasicDescription *current,
 // The monitor event for a changed property of the output in use.
 uint32_t nf_dev_output_event(AudioObjectPropertySelector selector);
 
+// The app that process `pid` plays for: a helper process answers with the app
+// that owns it. Writes its identifier and, unless `name` is null, its name.
+// Returns the process of that app. Also used by nf-audio-macos, so the live
+// tap and the app list agree.
+pid_t nf_dev_app_of_process(pid_t pid, const char *bundle_id, char *id, size_t id_len, char *name,
+                            size_t name_len);
+
 typedef void (*NFAppsChangedFn)(void *context);
 int nf_devices_apps_listen_start(NFAppsChangedFn changed, void *context);
 void nf_devices_apps_listen_refresh(void);

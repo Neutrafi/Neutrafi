@@ -5,6 +5,9 @@ use windows::Win32::Storage::FileSystem::{
     GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+};
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
@@ -163,4 +166,53 @@ pub(super) fn process_exe(pid: u32) -> Option<String> {
     }
     .ok()?;
     Some(String::from_utf16_lossy(&buffer[..size as usize]))
+}
+
+/// Apps that show web pages play through this program of Windows.
+const WEBVIEW: &str = "msedgewebview2.exe";
+
+fn is_webview(path: &str) -> bool {
+    file_name(path).is_some_and(|name| name.eq_ignore_ascii_case(WEBVIEW))
+}
+
+fn parent_process(pid: u32) -> Option<u32> {
+    // SAFETY: the call takes no pointers. The snapshot it returns is owned by ProcessHandle,
+    // which closes it.
+    let snapshot = ProcessHandle(unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.ok()?);
+    let mut entry = PROCESSENTRY32W {
+        dwSize: size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: the snapshot is open, and `entry` is a live record with its size set.
+    let mut found = unsafe { Process32FirstW(snapshot.0, &mut entry) };
+    while found.is_ok() {
+        if entry.th32ProcessID == pid {
+            return Some(entry.th32ParentProcessID);
+        }
+        // SAFETY: as above.
+        found = unsafe { Process32NextW(snapshot.0, &mut entry) };
+    }
+    None
+}
+
+/// The process and program that `pid` plays for: the app that shows the page
+/// for WebView2, else the process itself.
+pub(super) fn app_process(pid: u32) -> Option<(u32, String)> {
+    let own = process_exe(pid)?;
+    if !is_webview(&own) {
+        return Some((pid, own));
+    }
+    let mut above = pid;
+    for _ in 0..4 {
+        let Some((parent, path)) =
+            parent_process(above).and_then(|parent| Some((parent, process_exe(parent)?)))
+        else {
+            break;
+        };
+        if !is_webview(&path) {
+            return Some((parent, path));
+        }
+        above = parent;
+    }
+    Some((pid, own))
 }
