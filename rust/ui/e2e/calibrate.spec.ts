@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 
 test('completes the mock speaker and room survey end to end', async ({ page }) => {
   await startSurvey(page)
-  await expect(page.getByRole('heading', { level: 1, name: 'Confirm your setup' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
 
   // The survey hides the tab row; Exit measurement is always available.
   await expect(page.getByRole('tab', { name: 'Home' })).toHaveCount(0)
@@ -52,16 +52,21 @@ test('completes the mock speaker and room survey end to end', async ({ page }) =
   await expect(page.getByTestId('hub-draft')).toHaveCount(0)
 })
 
-test('shows the v2 window chrome on the setup step', async ({ page }) => {
+test('shows the one step bar and the setup card', async ({ page }) => {
   await startSurvey(page)
-  await expect(page.getByRole('heading', { level: 1, name: 'Confirm your setup' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Exit measurement' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Exit measurement' })).toHaveText('Exit')
   await expect(page.getByText('Draft saved', { exact: true })).toBeVisible()
-  await expect(page.getByText('Draft saved after every spot.')).toBeVisible()
-  await expect(page.getByText('Step 1 of 10', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('Found automatically')).toBeVisible()
-  await expect(page.getByTestId('survey-primary')).toHaveText('Confirm')
+  await expect(page.getByText('About 10 minutes', { exact: true })).toBeVisible()
+  await expect(page.getByText('Nothing plays until you press Start.')).toBeVisible()
+  await expect(page.getByTestId('survey-primary')).toHaveText('Start')
   await expect(page.getByTestId('survey-phase-apply')).toContainText('Listen & apply')
+  await expect(page.getByTestId('survey-phase-setup')).toHaveAttribute('aria-current', 'step')
+  await expect(page.getByTestId('survey-phase-setup')).toContainText('Setup · 1 of 3')
+  await expect(page.getByTestId('survey-phases').getByRole('button')).toHaveCount(0)
+  await expect(page.getByText(/Step 1 of/)).toHaveCount(0)
+  await expect(page.getByText('What happens next')).toHaveCount(0)
 })
 
 test('a wired mic measures on the computer without a phone hand-off', async ({ page }) => {
@@ -78,17 +83,23 @@ test('a wired mic measures on the computer without a phone hand-off', async ({ p
   await expect(page.getByTestId('phone-handoff-sheet')).toHaveCount(0)
 })
 
-test('moves the step rail with the keyboard and keeps a cancelled draft', async ({ page }) => {
+test('goes back with Tab to a finished phase and keeps a cancelled draft', async ({ page }) => {
   await startSurvey(page)
   await continueTo(page, 'Find your speakers')
+  await continueTo(page, 'Set your levels')
+  await page.getByTestId('level-next').click()
+  await expect(page.getByTestId('level-result')).toHaveAttribute('data-case', 'good')
+  await continueTo(page, 'Where do you listen?')
 
-  const speakersStep = page.getByRole('button', { name: /Step 2 of 10: Speakers/ })
-  await speakersStep.focus()
-  await page.keyboard.press('ArrowLeft')
-  await expect(page.getByRole('button', { name: /Step 1 of 10: Setup/ })).toHaveAttribute(
-    'aria-current',
-    'step',
-  )
+  const setupPhase = page.getByTestId('survey-phase-setup')
+  await expect(setupPhase).toHaveAttribute('data-state', 'done')
+  const back = setupPhase.getByRole('button', { name: 'Setup, complete' })
+  await page.getByRole('button', { name: 'Exit measurement' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(back).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
+  await expect(page.getByTestId('survey-phase-setup')).toHaveAttribute('aria-current', 'step')
 
   await page.getByRole('button', { name: 'Exit measurement' }).click()
   const dialog = page.getByRole('dialog', { name: 'Exit this measurement?' })

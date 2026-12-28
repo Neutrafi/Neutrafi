@@ -20,16 +20,24 @@ test('the gear brings the Settings tab into view', async ({ page }) => {
   await expect(tab).toBeInViewport({ ratio: 72 / 73 })
 })
 
-test('the names of the survey steps do not cover each other', async ({ page }) => {
+test('the names of the survey phases do not cover each other', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: 'Calibrate' }).click()
   await startSurvey(page)
-  const steps = page.getByTestId('survey-step-rail').getByRole('button')
-  const boxes = await steps.evaluateAll((all) =>
-    all.map((step) => step.getBoundingClientRect()).map(({ left, right }) => ({ left, right })),
+  const phases = page.getByTestId('survey-phases').locator('li')
+  await expect(phases).toHaveCount(4)
+  const boxes = await phases.evaluateAll((all) =>
+    all.map((phase) => {
+      const box = phase.getBoundingClientRect()
+      return { left: box.left, right: box.right, top: box.top, bottom: box.bottom }
+    }),
   )
-  expect(boxes).toHaveLength(10)
-  for (let i = 1; i < boxes.length; i += 1) {
-    expect(boxes[i].left).toBeGreaterThanOrEqual(boxes[i - 1].right)
+  for (let i = 0; i < boxes.length; i += 1) {
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const a = boxes[i]
+      const b = boxes[j]
+      const apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+      expect(apart).toBe(true)
+    }
   }
 })

@@ -146,7 +146,7 @@ describe('survey calibration file panel', () => {
     const { importMic } = renderMicStep('mock-umik-1')
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(importMic).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Upload calibration file' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add file' })).toBeEnabled()
   })
 
   it('remembers an uploaded file for the mic it was chosen for', async () => {
@@ -158,7 +158,7 @@ describe('survey calibration file panel', () => {
       providers: { importMic: async () => importedMic },
     })
     render(<LiveStep engine={engine} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Upload calibration file' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add file' }))
     fireEvent.change(screen.getByTestId('survey-mic-file'), {
       target: { files: [new File([CALIBRATION_TEXT], 'test-mic.txt')] },
     })

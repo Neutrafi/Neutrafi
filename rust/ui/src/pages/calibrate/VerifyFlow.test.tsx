@@ -123,7 +123,7 @@ function renderVerify(initialDraft: SurveyDraft = draft) {
 }
 
 async function goToCheck(user: ReturnType<typeof userEvent.setup>) {
-  await screen.findByRole('heading', { level: 1, name: 'Confirm your setup' })
+  await screen.findByRole('heading', { level: 1, name: 'Verify at your seat' })
   // Continue waits for the device list; a click before that does nothing.
   await waitFor(() => expect(screen.getByTestId('survey-primary')).toBeEnabled())
   await user.click(screen.getByTestId('survey-primary'))
@@ -153,9 +153,12 @@ describe('Verify at your seat', () => {
     })
 
     renderVerify()
-    // The set-up names the steps of the check, not those of a new measurement.
-    expect(await screen.findByText('2 steps')).toBeInTheDocument()
+    // The set-up is the saved measurement's check, not a new measurement.
+    expect(
+      await screen.findByText('Setup · confirm the mic and output from the saved measurement'),
+    ).toBeInTheDocument()
     expect(screen.queryByText('Find your speakers')).toBeNull()
+    expect(screen.queryByTestId('setup-row-area')).toBeNull()
     await goToCheck(user)
     expect(screen.queryByRole('group', { name: 'Mock outcome' })).toBeNull()
     expect(screen.getByText('Nothing saved')).toBeInTheDocument()

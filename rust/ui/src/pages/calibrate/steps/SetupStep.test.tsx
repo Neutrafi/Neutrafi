@@ -1,12 +1,14 @@
 import { MOCK_INPUT_DEVICES, createMockSurveyEngine } from '@/lib/mock'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useSyncExternalStore } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createDraft,
   createInitialState,
   STEP_INDEX,
   type ImportedMicInfo,
   type SurveyDraft,
+  type SurveyEngine,
   type SurveyState,
 } from '@/lib/survey'
 import { saveMicLibrary } from '@/lib/micLibrary'
@@ -47,14 +49,38 @@ function renderSetup(state: SurveyState) {
   return { engine, importMic }
 }
 
+function LiveSetup({ engine }: { engine: SurveyEngine }) {
+  const state = useSyncExternalStore(engine.subscribe, engine.getState)
+  return <SetupStep state={state} engine={engine} />
+}
+
+function host(platform: string, canOpenSettings = true): hostApi.HostPermissions {
+  return {
+    microphone: 'denied',
+    systemAudio: 'unsupported',
+    platform,
+    canOpenSettings,
+    liveCorrection: true,
+    roomMeasurement: true,
+    bitPerfect: false,
+  }
+}
+
 beforeEach(() => {
   saveMicLibrary({ mics: [], defaultId: null })
   window.localStorage.removeItem(MIC_BY_DEVICE_KEY)
 })
 
-describe('Confirm your setup', () => {
-  it('fills the Microphone, Output, Channels and Timing rows from the detected devices', () => {
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('Ready when you are', () => {
+  it('fills the Microphone, Output, Speakers and Listening area rows', () => {
     renderSetup(setupState({}, { timing: 'acoustic' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
+    expect(screen.getByText('This is what Neutrafi found.')).toBeInTheDocument()
 
     const mic = screen.getByTestId('setup-row-microphone')
     expect(mic).toHaveTextContent('Microphone')
@@ -64,94 +90,261 @@ describe('Confirm your setup', () => {
     expect(output).toHaveTextContent('Output')
     expect(output).toHaveTextContent('Speakers on outputs 1 and 2')
 
-    const channels = screen.getByTestId('setup-row-channels')
-    expect(channels).toHaveTextContent('Left and right')
-    expect(channels).toHaveTextContent('Each speaker is measured on its own')
+    const speakers = screen.getByTestId('setup-row-speakers')
+    expect(speakers).toHaveTextContent('Speakers')
+    expect(speakers).toHaveTextContent('Left and right')
+    expect(speakers).toHaveTextContent('Each one is measured on its own')
 
-    const timing = screen.getByTestId('setup-row-timing')
-    expect(timing).toHaveTextContent('Automatic (acoustic)')
-    expect(timing).toHaveTextContent(
-      'Each sweep is lined up by its own sound. Arrival times need a loopback cable.',
-    )
+    const area = screen.getByTestId('setup-row-area')
+    expect(area).toHaveTextContent('Listening area')
+    expect(area).toHaveTextContent('Just my seat')
+    expect(area).toHaveTextContent('15 spots')
+    expect(area).not.toHaveTextContent('minutes')
+
+    expect(screen.queryByTestId('setup-row-timing')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'What happens next' })).toBeNull()
   })
 
   it.each([
-    ['a one-channel microphone cannot use the cable', { inputChannels: 1 }, 'Automatic (acoustic)'],
-    ['a second input channel can', { inputChannels: 2 }, 'Loopback cable'],
+    ['another area', setupState({ area: 'sofa' })],
+    ['another input', setupState({}, { inputUid: 'mock-built-in' })],
+    ['the phone', setupState({}, { micSource: 'phone' })],
+    ['other outputs', setupState({}, { outputPair: 2 })],
+    ['both speakers together', setupState({}, { channelMode: 'both' })],
+    ['no microphone list', { ...setupState(), inputs: [] }],
+  ])('says This is your setup, not what was found, with %s', (_, state) => {
+    renderSetup(state)
+    expect(screen.getByText('This is your setup.')).toBeInTheDocument()
+    expect(screen.queryByText('This is what Neutrafi found.')).toBeNull()
+  })
+
+  it.each([
+    [
+      'a second input channel can use the loopback cable',
+      { timing: 'loopback' as const, inputChannels: 2 },
+      'Loopback cable',
+      'The loopback cable keeps time with each capture.',
+    ],
+    [
+      'magnitude only is not automatic',
+      { timing: 'none' as const },
+      'None · magnitude only',
+      'No phase alignment or time-of-flight',
+    ],
+    [
+      'a one-channel microphone cannot use the cable',
+      { timing: 'loopback' as const, inputChannels: 1 },
+      'Automatic (acoustic)',
+      'This input has one channel, so it cannot take a loopback cable. The sweep still runs, but arrival times stay empty.',
+    ],
     [
       'the phone has its own clicks',
-      { micSource: 'phone' as const, inputChannels: 2 },
+      { micSource: 'phone' as const, timing: 'loopback' as const, inputChannels: 2 },
+      'Automatic (acoustic)',
       'A click before and after each sweep keeps the phone in time.',
     ],
-  ])('shows the timing that is used: %s', (_, patch, text) => {
-    renderSetup(setupState({}, { timing: 'loopback', ...patch }))
-    expect(screen.getByTestId('setup-row-timing')).toHaveTextContent(text)
+  ])('shows a Timing row when %s', (_, patch, value, detail) => {
+    renderSetup(setupState({}, patch))
+    const timing = screen.getByTestId('setup-row-timing')
+    expect(timing).toHaveTextContent(value)
+    expect(timing).toHaveTextContent(detail)
+  })
+
+  it('keeps the timing reference, including the loopback cable, in Change setup', () => {
+    renderSetup(setupState({}, { timing: 'acoustic' }))
+    fireEvent.click(screen.getByTestId('setup-change'))
+    const group = screen.getByRole('group', { name: 'Timing reference' })
+    expect(group).toHaveTextContent('Automatic (acoustic)')
+    expect(group).toHaveTextContent('Loopback cable')
+    expect(group).toHaveTextContent('None · magnitude only')
+  })
+
+  it('focuses the matching field when Change opens for Output and Speakers', async () => {
+    renderSetup(setupState())
+    fireEvent.click(
+      within(screen.getByTestId('setup-row-output')).getByRole('button', { name: 'Change' }),
+    )
+    await waitFor(() =>
+      expect(within(screen.getByRole('dialog')).getByLabelText('Speakers')).toHaveFocus(),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    fireEvent.click(
+      within(screen.getByTestId('setup-row-speakers')).getByRole('button', { name: 'Change' }),
+    )
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('group', { name: 'Measurement channels' })).getByRole('button', {
+          name: 'Left then right',
+        }),
+      ).toHaveFocus(),
+    )
+  })
+
+  it('changes the listening area in a dialog with the Area step', async () => {
+    const engine = createMockSurveyEngine({ persist: false })
+    engine.startSurvey()
+    render(<LiveSetup engine={engine} />)
+    expect(screen.getByTestId('setup-row-area')).toHaveTextContent('Just my seat')
+
+    fireEvent.click(
+      within(screen.getByTestId('setup-row-area')).getByRole('button', { name: 'Change' }),
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Listening area' })
+    expect(within(dialog).getByRole('group', { name: 'Listening area' })).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByTestId('survey-area-sofa'))
+    await waitFor(() => expect(engine.getState().draft.area).toBe('sofa'))
+    expect(screen.getByTestId('setup-row-area')).toHaveTextContent('Whole sofa')
+    expect(screen.getByText('This is your setup.')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog', { name: 'Listening area' })).toBeNull()
+  })
+
+  it('has no microphone access panel once access is granted', async () => {
+    vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue(host('macos'))
+    renderSetup({ ...setupState(), permission: 'authorized' })
+
+    expect(screen.getByTestId('setup-row-microphone')).toHaveTextContent('UMIK-1')
+    expect(screen.queryByTestId('permission-status')).toBeNull()
+    expect(screen.queryByText('Neutrafi can use the microphone.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Allow microphone' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Microphone access' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Refresh devices' })).toBeEnabled()
+  })
+
+  it('puts denied access on the Microphone row with both ways forward', async () => {
+    vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue(host('macos'))
+    renderSetup({ ...setupState(), permission: 'denied' })
+
+    const mic = screen.getByTestId('setup-row-microphone')
+    expect(mic).toHaveTextContent('Microphone access is denied.')
+    expect(within(mic).getByTestId('permission-status')).toHaveTextContent(
+      'Microphone access is denied.',
+    )
+    expect(
+      within(mic).getByText(
+        'Open System Settings › Privacy & Security › Microphone, enable Neutrafi, then check again.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      await within(mic).findByRole('button', { name: 'Open System Settings' }),
+    ).toBeInTheDocument()
+    expect(within(mic).getByRole('button', { name: 'Check again' })).toBeEnabled()
+    expect(within(mic).queryByRole('button', { name: 'Allow microphone' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Refresh devices' })).toBeEnabled()
+  })
+
+  it('offers Allow microphone when access was not asked yet', async () => {
+    vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue(host('macos'))
+    const { engine } = renderSetup({ ...setupState(), permission: 'notDetermined' })
+    const request = vi.spyOn(engine, 'requestPermission').mockResolvedValue()
+
+    const mic = screen.getByTestId('setup-row-microphone')
+    expect(mic).toHaveTextContent('Neutrafi needs microphone access to measure.')
+    expect(
+      await within(mic).findByText(
+        'Allow microphone asks macOS for permission now. Without it Neutrafi cannot measure.',
+      ),
+    ).toBeInTheDocument()
+    const allow = within(mic).getByRole('button', { name: 'Allow microphone' })
+    expect(allow).toBeEnabled()
+    expect(within(mic).queryByRole('button', { name: 'Open System Settings' })).toBeNull()
+    fireEvent.click(allow)
+    expect(request).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Refresh devices' })).toBeEnabled()
   })
 
   it('names only the steps Windows has when microphone access is denied', async () => {
-    const host = vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue({
-      microphone: 'denied',
-      systemAudio: 'unsupported',
-      platform: 'windows',
-      canOpenSettings: true,
-      liveCorrection: true,
-      roomMeasurement: true,
-      bitPerfect: false,
-    })
+    vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue(host('windows'))
     renderSetup({ ...setupState(), permission: 'denied' })
-    expect(await screen.findByRole('button', { name: 'Open Settings' })).toBeInTheDocument()
+
+    const mic = screen.getByTestId('setup-row-microphone')
+    expect(await within(mic).findByRole('button', { name: 'Open Settings' })).toBeInTheDocument()
     expect(
-      screen.getByText(
+      within(mic).getByText(
         'Open Settings › Privacy & security › Microphone, let desktop apps access the microphone, then choose Refresh devices.',
       ),
     ).toBeInTheDocument()
+    expect(within(mic).queryByRole('button', { name: 'Check again' })).toBeNull()
+    expect(within(mic).queryByRole('button', { name: 'Allow microphone' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Refresh devices' })).toBeEnabled()
-    host.mockRestore()
   })
 
-  it('offers to allow the microphone only until it is allowed', () => {
-    const allow = () => screen.queryByRole('button', { name: 'Allow microphone' })
+  it('offers Settings alone on Windows when access was not asked yet', async () => {
+    vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue(host('windows'))
     renderSetup({ ...setupState(), permission: 'notDetermined' })
-    expect(allow()).toBeEnabled()
-    cleanup()
-    renderSetup({ ...setupState(), permission: 'authorized' })
-    expect(allow()).toBeNull()
-    expect(screen.getByRole('button', { name: 'Refresh devices' })).toBeEnabled()
-  })
-
-  it('names the found calibration for a known USB mic with a saved file', () => {
-    renderSetup(setupState({ micId: 'imported', importedMic, orientation: 90 }))
 
     const mic = screen.getByTestId('setup-row-microphone')
-    expect(mic).toHaveTextContent('Calibration for serial 700-1234 found')
-    expect(screen.getByTestId('survey-mic-imported')).toHaveTextContent('UMIK-1')
-    // The file details carry the orientation and the mismatch note.
-    expect(screen.getByTestId('mic-file-details')).toHaveTextContent('File says 90°')
-    expect(screen.getByRole('group', { name: 'Microphone orientation' })).toBeInTheDocument()
+    expect(await within(mic).findByRole('button', { name: 'Open Settings' })).toBeInTheDocument()
+    expect(within(mic).getByText(hostApi.WINDOWS_MIC_PRIVACY)).toBeInTheDocument()
+    expect(within(mic).queryByRole('button', { name: 'Allow microphone' })).toBeNull()
+    expect(within(mic).queryByRole('button', { name: 'Check again' })).toBeNull()
+    expect(within(mic).queryByRole('button', { name: 'Open System Settings' })).toBeNull()
   })
 
-  it('offers a file upload and an uncalibrated opt-out for a mic without a file', () => {
+  it('names the Linux microphone rule without a permission prompt', async () => {
+    vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue(host('linux', false))
+    renderSetup({ ...setupState(), permission: 'notDetermined' })
+
+    const mic = screen.getByTestId('setup-row-microphone')
+    expect(await within(mic).findByText(hostApi.NO_MIC_PROMPT_LINUX)).toBeInTheDocument()
+    expect(within(mic).getByRole('button', { name: 'Allow microphone' })).toBeEnabled()
+    expect(within(mic).queryByRole('button', { name: 'Open System Settings' })).toBeNull()
+  })
+
+  it('says room measurement is unavailable instead of waiting for microphone access', () => {
+    const state = setupState()
+    const engine = createMockSurveyEngine({ persist: false })
+    render(<SetupStep state={state} engine={engine} measurementAvailable={false} />)
+    expect(screen.getByText(/Room measurement is not available on this system/)).toBeInTheDocument()
+    expect(screen.queryByTestId('permission-status')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('setup-row-microphone')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ready when you are')).not.toBeInTheDocument()
+  })
+
+  it('shows imported file details in the Change dialog and warns under the row on a mismatch', async () => {
+    renderSetup(setupState({ micId: 'imported', importedMic, orientation: 90 }))
+    const mic = screen.getByTestId('setup-row-microphone')
+    expect(mic).toHaveTextContent('Calibration for serial 700-1234 found')
+    expect(screen.queryByTestId('mic-file-details')).not.toBeInTheDocument()
+
+    fireEvent.click(within(mic).getByRole('button', { name: 'Change' }))
+    const details = screen.getByTestId('mic-file-details')
+    expect(details).toHaveTextContent('UMIK-1')
+    expect(details).toHaveTextContent('5 points')
+    expect(details).toHaveTextContent('20–20000 Hz')
+    expect(details).toHaveTextContent('File says 90°')
+    expect(screen.getByRole('group', { name: 'Microphone orientation' })).toBeInTheDocument()
+    cleanup()
+
+    renderSetup(setupState({ micId: 'imported', importedMic, orientation: 0 }))
+    const mismatch = screen.getByTestId('setup-row-microphone')
+    expect(within(mismatch).getByTestId('mic-file-details')).toHaveTextContent(
+      'This file says 90°, you chose 0°.',
+    )
+  })
+
+  it('offers Add file and a quiet uncalibrated opt-out for a mic without a file', () => {
     const volt = { input: 'Volt 2', inputUid: 'mock-volt-2', inputChannels: 2 }
     const { engine } = renderSetup(setupState({}, volt))
 
     const mic = screen.getByTestId('setup-row-microphone')
     expect(mic).toHaveTextContent('Volt 2')
-    expect(mic).toHaveTextContent(
-      'Unknown mic · upload a calibration file or continue uncalibrated',
-    )
-    expect(mic).toHaveTextContent('Without a file the mic is assumed flat.')
-    expect(screen.getByRole('button', { name: 'Upload calibration file' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Continue uncalibrated' })).toBeEnabled()
+    expect(mic).toHaveTextContent('Unknown mic, assumed flat')
+    expect(within(mic).getByRole('button', { name: 'Add file' })).toBeEnabled()
+    expect(within(mic).getByRole('button', { name: 'Change' })).toBeEnabled()
+    expect(within(mic).getByRole('button', { name: 'Continue uncalibrated' })).toBeEnabled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Continue uncalibrated' }))
+    fireEvent.click(within(mic).getByRole('button', { name: 'Continue uncalibrated' }))
     const { flatMicFor } = engine.getState().draft.setup
     cleanup()
     renderSetup(setupState({}, { ...volt, flatMicFor }))
     expect(screen.getByTestId('setup-row-microphone')).toHaveTextContent('Flat mic assumed')
     expect(
-      screen.queryByRole('button', { name: 'Upload calibration file' }),
+      within(screen.getByTestId('setup-row-microphone')).queryByRole('button', {
+        name: 'Continue uncalibrated',
+      }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Continue uncalibrated' })).not.toBeInTheDocument()
   })
 
   it('warns about a built-in mic, also once it is used without a file', () => {
@@ -160,7 +353,7 @@ describe('Confirm your setup', () => {
     renderSetup({ ...setupState({}, builtIn), inputs })
     const mic = () => screen.getByTestId('setup-row-microphone')
     expect(mic()).toHaveTextContent('Not a measurement mic')
-    expect(screen.getByRole('button', { name: 'Upload calibration file' })).toBeEnabled()
+    expect(within(mic()).getByRole('button', { name: 'Add file' })).toBeEnabled()
 
     cleanup()
     renderSetup({ ...setupState({}, { ...builtIn, flatMicFor: 'mock-built-in' }), inputs })
@@ -168,7 +361,7 @@ describe('Confirm your setup', () => {
       'Correction covers the bass, 20–350 Hz. You can choose full range later.',
     )
     expect(mic()).not.toHaveTextContent('Flat mic assumed')
-    expect(screen.queryByRole('button', { name: 'Continue uncalibrated' })).toBeNull()
+    expect(within(mic()).queryByRole('button', { name: 'Continue uncalibrated' })).toBeNull()
   })
 
   it('shows the uncalibrated phone variant for a phone microphone', () => {
@@ -179,42 +372,8 @@ describe('Confirm your setup', () => {
     expect(mic).toHaveTextContent(
       'Correction covers the bass, 20–350 Hz. You can choose full range later.',
     )
-    expect(
-      screen.queryByRole('button', { name: 'Upload calibration file' }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('says room measurement is unavailable instead of waiting for microphone access', () => {
-    const state = setupState()
-    const engine = createMockSurveyEngine({ persist: false })
-    render(<SetupStep state={state} engine={engine} measurementAvailable={false} />)
-    expect(screen.getByText(/Room measurement is not available on this system/)).toBeInTheDocument()
-    expect(screen.queryByTestId('permission-status')).not.toBeInTheDocument()
-  })
-
-  it('shows the What happens next card and the seat notice', () => {
-    renderSetup(setupState())
-
-    expect(screen.getByRole('heading', { name: 'What happens next' })).toBeInTheDocument()
-    expect(screen.getByText('4 steps')).toBeInTheDocument()
-    for (const title of [
-      'Find your speakers',
-      'Set your levels',
-      'Measure around your seat',
-      'Choose a target and listen',
-    ]) {
-      expect(screen.getByText(title)).toBeInTheDocument()
-    }
-    expect(screen.getByText('From Set your levels on, sit at your main seat.')).toBeInTheDocument()
-  })
-
-  it('keeps the timing reference under the Advanced disclosure', () => {
-    const { engine } = renderSetup(setupState({}, { timing: 'acoustic' }))
-
-    expect(screen.getByText('Advanced · Use a loopback cable for timing')).toBeInTheDocument()
-    const select = screen.getByLabelText('Timing reference')
-    fireEvent.change(select, { target: { value: 'loopback' } })
-    expect(engine.getState().draft.setup.timing).toBe('loopback')
+    expect(within(mic).getByTestId('mic-source-note')).toHaveTextContent('Join survey')
+    expect(within(mic).queryByRole('button', { name: 'Add file' })).not.toBeInTheDocument()
   })
 })
 
@@ -245,7 +404,7 @@ describe('micRow', () => {
     const mic = screen.getByTestId('setup-row-microphone')
     expect(mic).toHaveTextContent('No input')
     expect(mic).not.toHaveTextContent('Unknown mic')
-    expect(screen.queryByRole('button', { name: 'Upload calibration file' })).toBeNull()
+    expect(within(mic).queryByRole('button', { name: 'Add file' })).toBeNull()
   })
 
   it('reads an approved phone model as compensated', () => {
@@ -289,10 +448,8 @@ describe('micRow', () => {
       phoneName: null,
       phoneApproved: false,
     })
-    expect(row.detail).toBe(
-      'No calibration file · upload a calibration file or continue uncalibrated',
-    )
-    expect(row.body).toBe('Without a file the mic is assumed flat.')
+    expect(row.detail).toBe('No calibration, assumed flat')
+    expect(row.body).toBeNull()
     expect(row.offersUpload).toBe(true)
   })
 })

@@ -1,7 +1,7 @@
-import { LEVEL_READINGS, MOCK_INPUT_DEVICES, createMockSurveyEngine } from '@/lib/mock'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { LEVEL_READINGS, createMockSurveyEngine } from '@/lib/mock'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { STEP_INDEX, type SpeakerCheck, type SurveySetup, type SurveyState } from '@/lib/survey'
+import { STEP_INDEX, type SpeakerCheck, type SurveyState } from '@/lib/survey'
 import { SurveyStepBody, filterApplied, footerNote, stepContext } from './SurveySteps'
 
 describe('survey output routing', () => {
@@ -19,7 +19,7 @@ describe('survey output routing', () => {
     )
     // The pickers live behind Change; Done applies the buffered picks.
     fireEvent.click(screen.getByTestId('setup-change'))
-    const select = screen.getByLabelText('Speakers')
+    const select = within(screen.getByRole('dialog')).getByLabelText('Speakers')
     expect(screen.getByRole('option', { name: 'Outputs 1 and 2' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Outputs 3 and 4' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Outputs 5 and 6' })).toBeInTheDocument()
@@ -36,22 +36,6 @@ describe('survey output routing', () => {
 })
 
 describe('survey step meta', () => {
-  it('says that the setup was found only while it is', () => {
-    const engine = createMockSurveyEngine({ persist: false })
-    const inputs = [...MOCK_INPUT_DEVICES]
-    const found = { ...engine.getState(), stepIndex: STEP_INDEX.setup, inputs }
-    const after = (patch: Partial<SurveySetup>) =>
-      stepContext({
-        ...found,
-        draft: { ...found.draft, setup: { ...found.draft.setup, ...patch } },
-      })
-    expect(after({})).toBe('Found automatically')
-    expect(after({ inputUid: 'mock-built-in' })).toBe('')
-    expect(after({ micSource: 'phone' })).toBe('')
-    expect(after({ outputPair: 2 })).toBe('')
-    expect(stepContext({ ...found, inputs: [] })).toBe('')
-  })
-
   it('says when no more spots are needed', () => {
     const engine = createMockSurveyEngine({ persist: false })
     const state = { ...engine.getState(), stepIndex: STEP_INDEX.measure }

@@ -1793,12 +1793,7 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.nf-step-badge[data-state='current'] {
-  border: 2px solid var(--accent);
-  color: var(--nf-accent-ink);
-  box-shadow: 0 0 8px var(--nf-glow);
-}
-
+.nf-step-badge[data-state='current'],
 .nf-step-badge[data-state='done'] {
   border: 0;
   background: var(--nf-accent-fill);

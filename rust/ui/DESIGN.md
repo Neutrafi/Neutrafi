@@ -101,8 +101,8 @@ danger. Status badges always include text.
   Target, Strength, Listen and Apply in four phases. It supports phone pairing
   and follow-along, wired-mic and phone live locating, auto-capture, refine,
   saved drafts, the microphone library, headphone import, IR/REW import and
-  Verify. The survey is keyboard navigable and uses `SurveyPhases` for coarse
-  progress.
+  Verify. The survey is keyboard navigable and has one step bar, `SurveyPhases`:
+  it shows the four phases and goes back to a finished one.
 - `CheckPage` — overview, Translation Check with up to four device cards,
   level-matched cycling and user-file transfer curves, and Compare with
   temporary mono, L/R solo, reference level and a local report preview.

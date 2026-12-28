@@ -11,8 +11,7 @@ test('walks the one survey flow from setup to apply', async ({ page }) => {
   await startSurvey(page)
   const phase = (id: string) => page.getByTestId(`survey-phase-${id}`)
   await expect(page.getByTestId('survey-phases')).toBeVisible()
-  await expect(page.getByTestId('survey-step-rail')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: 'Confirm your setup' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
   await expect(phase('setup')).toHaveAttribute('data-state', 'current')
   // Setup and microphone are one step now; Change holds the pickers.
   await page.getByTestId('setup-change').click()
@@ -137,7 +136,7 @@ test('offers a restart for a draft that cannot resume', async ({ page }) => {
   await expect(restart).toContainText('can’t be resumed')
   await expect(page.getByTestId('hub-draft')).toHaveCount(0)
   await restart.getByRole('button', { name: 'Start over' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Confirm your setup' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
 })
 
 test('the hub leads with one measurement and counts headphone profiles', async ({ page }) => {

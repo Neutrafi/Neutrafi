@@ -1,3 +1,4 @@
+import { type RefObject } from 'react'
 import {
   MIN_SPOTS,
   STEP_INDEX,
@@ -13,7 +14,6 @@ import {
   type SurveyState,
 } from '@/lib/survey'
 import { LEVEL_TONE } from '@/components/calibrate/LevelMeter'
-import { bestInput } from '@/lib/deviceHints'
 import { STRENGTH_PRESETS } from '@/lib/strength'
 import { roomPresetName } from '@/lib/roomTargets'
 import { micKey } from '@/lib/survey/surveyMic'
@@ -38,6 +38,7 @@ export function SurveyStepBody({
   measurementAvailable = true,
   onPhoneTakesChange,
   onNewFilterOff,
+  headingRef,
 }: {
   state: SurveyState
   engine: SurveyEngine
@@ -49,6 +50,7 @@ export function SurveyStepBody({
   onPhoneTakesChange?: (unsaved: boolean) => void
   /** Apply saved a filter that measured worse, and it is off. */
   onNewFilterOff?: (off: boolean) => void
+  headingRef?: RefObject<HTMLHeadingElement | null>
 }) {
   switch (state.stepIndex) {
     case STEP_INDEX.speakers:
@@ -82,15 +84,16 @@ export function SurveyStepBody({
       )
     default:
       return (
-        <div className="space-y-4">
+        <>
           <SetupStep
             state={state}
             engine={engine}
             measurementAvailable={measurementAvailable}
             onPhoneTakesChange={onPhoneTakesChange}
+            headingRef={headingRef}
           />
           {state.draft.setup.micSource !== 'phone' && <MicStep state={state} engine={engine} />}
-        </div>
+        </>
       )
   }
 }
@@ -115,6 +118,8 @@ function draftNote(state: SurveyState): string {
 
 export function footerNote(state: SurveyState, newFilterOff = false): string {
   switch (state.stepIndex) {
+    case STEP_INDEX.setup:
+      return 'Nothing plays until you press Start.'
     case STEP_INDEX.levels:
       return 'Stay at your main seat.'
     case STEP_INDEX.measure: {
@@ -156,7 +161,7 @@ export function primaryAction(
   const busy = state.busy !== null
   switch (state.stepIndex) {
     case STEP_INDEX.setup:
-      return { label: 'Confirm', disabled: busy, action: 'next', hint: null }
+      return { label: 'Start', disabled: busy, action: 'next', hint: null }
     case STEP_INDEX.measure: {
       const stop = stopRule(state)
       if (stop.settled || stop.atCap) {
@@ -221,21 +226,8 @@ export function primaryAction(
   }
 }
 
-/** Whether Setup shows what Neutrafi found: the input it picks itself, and nothing changed. */
-function isFoundSetup({ draft, inputs }: SurveyState): boolean {
-  const { micSource, inputUid, outputPair, channelMode, timing } = draft.setup
-  const changed =
-    micSource === 'phone' ||
-    (outputPair ?? 0) !== 0 ||
-    channelMode !== 'stereo' ||
-    timing !== 'acoustic'
-  return !changed && inputUid !== '' && inputUid === bestInput(inputs)?.uid
-}
-
 export function stepContext(state: SurveyState): string {
   switch (state.stepIndex) {
-    case STEP_INDEX.setup:
-      return isFoundSetup(state) ? 'Found automatically' : ''
     case STEP_INDEX.speakers:
       return { pending: 'Left, then right', found: 'Both found', skipped: 'Left and right' }[
         state.draft.speakerCheck

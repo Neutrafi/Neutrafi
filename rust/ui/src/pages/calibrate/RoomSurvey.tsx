@@ -2,11 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AccessibleDialog } from '@/components/apps/AccessibleDialog'
-import { StepRail } from '@/components/calibrate/StepRail'
 import {
   STEP_INDEX,
-  SURVEY_AREAS,
-  SURVEY_STEPS,
   canContinue,
   continueHint,
   loadSavedDraft,
@@ -329,15 +326,9 @@ export function RoomSurvey({
     headingRef.current?.focus()
   }, [state.stepIndex, verifyMode, verifyStep])
 
-  // The counter walks the 10 v2 steps, so a skipped step (Levels on a phone)
-  // keeps its number and the rail agrees with the header.
-  const stepNumber = verifyMode ? (verifyStep === 'setup' ? 1 : 2) : state.stepIndex + 1
-  const totalSteps = verifyMode ? 2 : SURVEY_STEPS.length
-  const heading = verifyMode
-    ? verifyStep === 'setup'
-      ? 'Confirm your setup'
-      : 'Check at your seat'
-    : stepHeading(state)
+  const setupStep = verifyMode ? verifyStep === 'setup' : state.stepIndex === STEP_INDEX.setup
+  // The Setup card carries its own heading; this one is for every other step.
+  const heading = verifyMode ? 'Check at your seat' : stepHeading(state)
   const verifyPrimary =
     verifyStep === 'setup'
       ? {
@@ -389,6 +380,11 @@ export function RoomSurvey({
             ? 'The result is saved with the room.'
             : (verifyCheck.error ?? 'Nothing is saved during this check.')))
     : (primary.hint ?? hint ?? footerNote(state, newFilterOff))
+  const seatHint = setupStep
+    ? state.verify || verifyMode
+      ? 'Sit at your main seat, with the mic where your head is.'
+      : 'From Set your levels on, sit at your main seat.'
+    : null
   const phoneTile =
     phoneMic &&
     (verifyMode ? verifyStep === 'check' : state.stepIndex > STEP_INDEX.setup) &&
@@ -432,28 +428,38 @@ export function RoomSurvey({
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-52px)] flex-col" data-testid="room-survey">
+    <div className="flex h-full min-h-0 flex-col" data-testid="room-survey">
       <div className="flex flex-wrap items-center gap-3 px-5 pt-3">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={requestExit}
-          disabled={state.busy === 'save'}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Exit measurement
-        </Button>
-        <div className="min-w-0">
-          <p className="text-[13px] font-semibold leading-[18px]">
-            {verifyMode ? 'Verify at your seat' : 'Speaker & room measurement'}
-          </p>
-          <p className="text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
-            {verifyMode
-              ? `${verify?.profile.name ?? 'Saved room'} · ${verifyStep === 'setup' ? 'Setup' : 'Check'}`
-              : `${state.draft.name} · ${state.draft.seat} · ${SURVEY_AREAS[state.draft.area].label}`}
-          </p>
+        {/* Equal sides keep the phases in the middle of the window when there is room. */}
+        <div className={cn('flex', !verifyMode && 'flex-1')}>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label="Exit measurement"
+            onClick={requestExit}
+            disabled={state.busy === 'save'}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Exit
+          </Button>
         </div>
-        <div className="ml-auto flex items-center gap-2.5">
+        {verifyMode ? (
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold leading-[18px]">Verify at your seat</p>
+            <p className="text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
+              {`${verify?.profile.name ?? 'Saved room'} · ${verifyStep === 'setup' ? 'Setup' : 'Check'}`}
+            </p>
+          </div>
+        ) : (
+          <div className="flex min-w-0 justify-center">
+            <SurveyPhases
+              stepIndex={state.stepIndex}
+              onSelect={(index) => leaveStep(() => engine.goToStep(index))}
+              busy={state.busy !== null}
+            />
+          </div>
+        )}
+        <div className="ml-auto flex flex-1 items-center justify-end gap-2.5">
           {!state.savedProfile && !(verifyMode && verifyCheck.result) && (
             <span
               className="nf-badge !text-[11px]"
@@ -468,13 +474,15 @@ export function RoomSurvey({
                   : 'Draft saved'}
             </span>
           )}
-          <span className="nf-meta">
-            Step {stepNumber} of {totalSteps}
-          </span>
+          {!verifyMode && setupStep && (
+            <span className="whitespace-nowrap text-[12px] leading-4 text-[var(--nf-color-text-tertiary)]">
+              About 10 minutes
+            </span>
+          )}
         </div>
       </div>
 
-      {verifyMode ? (
+      {verifyMode && (
         <div className="nf-card mx-5 mt-3 px-4 py-2.5">
           <p className="text-[12px] text-[var(--nf-color-text-secondary)]">
             {verifyStep === 'setup'
@@ -482,42 +490,30 @@ export function RoomSurvey({
               : 'Check · one sweep at your seat against the saved filter'}
           </p>
         </div>
-      ) : (
-        <div className="nf-card mx-5 mt-3 space-y-1.5 px-4 py-2.5">
-          <SurveyPhases stepIndex={state.stepIndex} />
-          <StepRail
-            currentIndex={state.stepIndex}
-            maxVisitedIndex={state.stepIndex}
-            onSelect={(index) => leaveStep(() => engine.goToStep(index))}
-            busy={state.busy !== null}
-          />
-        </div>
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-        <div className="mx-auto w-full max-w-[1120px]">
+        <div
+          className={cn('mx-auto w-full max-w-[1120px]', setupStep && 'flex min-h-full flex-col')}
+        >
           <SurveyNotices state={state} engine={engine} phoneNotice={phoneNotice} />
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="nf-eyebrow">
-                {state.accepted && !verifyMode ? 'Done' : `Step ${stepNumber} of ${totalSteps}`}
-              </p>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="mt-0.5 font-display text-[22px] font-semibold leading-7 tracking-[-0.02em] focus:outline-none"
-              >
-                {heading}
-              </h1>
+          {!setupStep && (
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                {state.accepted && !verifyMode && <p className="nf-eyebrow">Done</p>}
+                <h1
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className="font-display text-[22px] font-semibold leading-7 tracking-[-0.02em] focus:outline-none"
+                >
+                  {heading}
+                </h1>
+              </div>
+              <span className="nf-meta">
+                {verifyMode ? 'One sweep at the seat' : stepContext(state)}
+              </span>
             </div>
-            <span className="nf-meta">
-              {verifyMode
-                ? verifyStep === 'setup'
-                  ? (verify?.profile.name ?? 'Saved room')
-                  : 'One sweep at the seat'
-                : stepContext(state)}
-            </span>
-          </div>
+          )}
 
           {verifyMode ? (
             verifyStep === 'setup' ? (
@@ -526,6 +522,7 @@ export function RoomSurvey({
                 engine={engine}
                 measurementAvailable={measurementAvailable}
                 onPhoneTakesChange={setTakesUnsaved}
+                headingRef={headingRef}
               />
             ) : (
               <VerifyCheckStep
@@ -550,6 +547,7 @@ export function RoomSurvey({
                 measurementAvailable={measurementAvailable}
                 onPhoneTakesChange={setTakesUnsaved}
                 onNewFilterOff={setNewFilterOff}
+                headingRef={headingRef}
               />
             </LiveTrackingProvider>
           )}
@@ -566,25 +564,25 @@ export function RoomSurvey({
 
       <div data-bottom-bar className="sticky bottom-0 z-10 px-5 pb-4 pt-2">
         <div className="nf-floating-bar mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-2 px-3 py-2.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              if (verifyMode) {
-                if (verifyStep === 'check') {
-                  verifyCheck.cancel()
-                  setVerifyStep('setup')
-                }
-              } else leaveStep(() => engine.back())
-            }}
-            disabled={
-              verifyMode
-                ? verifyStep === 'setup' || verifyCheck.busy
-                : state.stepIndex === 0 || state.busy !== null || state.accepted === true
-            }
-          >
-            Back
-          </Button>
+          {!setupStep && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (verifyMode) {
+                  if (verifyStep === 'check') {
+                    verifyCheck.cancel()
+                    setVerifyStep('setup')
+                  }
+                } else leaveStep(() => engine.back())
+              }}
+              disabled={
+                verifyMode ? verifyCheck.busy : state.busy !== null || state.accepted === true
+              }
+            >
+              Back
+            </Button>
+          )}
           <p
             className={cn(
               'mx-2 hidden min-w-0 flex-1 text-[11px] leading-4 sm:block',
@@ -597,20 +595,25 @@ export function RoomSurvey({
                 : 'text-[var(--nf-color-text-tertiary)]',
             )}
           >
-            {footerHint}
+            <span>{footerHint}</span>
+            {seatHint && (
+              <span className="ml-2 text-[var(--nf-color-text-tertiary)]">{seatHint}</span>
+            )}
           </p>
-          <Button
-            size="sm"
-            onClick={runPrimary}
-            disabled={
-              primary.disabled ||
-              (!verifyMode && primary.action === 'next' && !canContinue(state)) ||
-              (!measurementAvailable && state.stepIndex <= STEP_INDEX.measure)
-            }
-            data-testid="survey-primary"
-          >
-            {primary.label}
-          </Button>
+          {!(setupStep && !verifyMode && !measurementAvailable) && (
+            <Button
+              size="sm"
+              onClick={runPrimary}
+              disabled={
+                primary.disabled ||
+                (!verifyMode && primary.action === 'next' && !canContinue(state)) ||
+                (!measurementAvailable && state.stepIndex <= STEP_INDEX.measure)
+              }
+              data-testid="survey-primary"
+            >
+              {primary.label}
+            </Button>
+          )}
         </div>
       </div>
 

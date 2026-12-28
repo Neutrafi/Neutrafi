@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CorrectionProvider } from '@/hooks/useCorrection'
 import * as measureApi from '@/lib/measureApi'
+import * as hostApi from '@/lib/hostApi'
 import { saveMockCapture } from '@/lib/mock/capture'
 import {
   MIN_SPOTS,
@@ -60,6 +61,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
     {children}
   </CorrectionProvider>
 )
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 function renderSurvey() {
   const onExit = vi.fn()
@@ -159,6 +164,41 @@ describe('RoomSurvey keyboard and focus', () => {
     await user.click(screen.getByTestId('survey-primary'))
     expect(engine.getState().stepIndex).toBe(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
+  it('goes back to the first step of a finished phase', async () => {
+    const user = userEvent.setup()
+    const { engine } = renderSurvey()
+    await waitFor(() => expect(screen.getByTestId('survey-primary')).toBeEnabled())
+    await user.click(screen.getByTestId('survey-primary'))
+    await user.click(screen.getByTestId('survey-primary'))
+    act(() => engine.setLevelState('good'))
+    await waitFor(() => expect(screen.getByTestId('survey-primary')).toBeEnabled())
+    await user.click(screen.getByTestId('survey-primary'))
+    expect(engine.getState().stepIndex).toBe(STEP_INDEX.area)
+    expect(screen.getByTestId('survey-phase-measure')).toHaveAttribute('aria-current', 'step')
+
+    const setupPhase = screen.getByTestId('survey-phase-setup')
+    await user.click(within(setupPhase).getByRole('button', { name: 'Setup, complete' }))
+    expect(engine.getState().stepIndex).toBe(STEP_INDEX.setup)
+    expect(screen.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Measure/ })).toBeNull()
+  })
+
+  it('shows no Start when room measurement is unavailable', async () => {
+    vi.spyOn(hostApi, 'hostPermissions').mockResolvedValue({
+      microphone: 'authorized',
+      systemAudio: 'unsupported',
+      platform: 'linux',
+      canOpenSettings: false,
+      liveCorrection: true,
+      roomMeasurement: false,
+      bitPerfect: false,
+    })
+    render(<RoomSurvey mode="new" onExit={vi.fn()} onComplete={vi.fn()} />, { wrapper })
+    expect(await screen.findByText(/You can try the demo room/)).toBeInTheDocument()
+    expect(screen.queryByTestId('setup-row-microphone')).toBeNull()
+    expect(screen.queryByTestId('survey-primary')).toBeNull()
   })
 })
 

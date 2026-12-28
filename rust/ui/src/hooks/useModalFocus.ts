@@ -27,7 +27,7 @@ export function useModalFocus(
     if (!active) return
     previousFocus.current = document.activeElement as HTMLElement | null
     const dialog = dialogRef.current
-    const preferred = dialog?.querySelector<HTMLElement>('[data-autofocus]')
+    const preferred = dialog?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
     const first = dialog?.querySelector<HTMLElement>(FOCUSABLE)
     ;(preferred ?? first)?.focus()
 

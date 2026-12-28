@@ -7,7 +7,7 @@ import type { SavedRoomTarget } from '@/lib/roomTargets'
 import type { OutputRoute } from '@/lib/outputsApi'
 
 export const SURVEY_STEPS = [
-  { id: 'setup', label: 'Setup', heading: 'Confirm your setup' },
+  { id: 'setup', label: 'Setup', heading: 'Ready when you are' },
   { id: 'speakers', label: 'Speakers', heading: 'Find your speakers' },
   { id: 'levels', label: 'Levels', heading: 'Set your levels' },
   { id: 'area', label: 'Area', heading: 'Where do you listen?' },

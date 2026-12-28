@@ -3,7 +3,8 @@ import { AlertTriangle, Check, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AccessibleDialog } from '@/components/apps/AccessibleDialog'
 import { Input } from '@/components/ui/input'
-import { Segmented } from './shared'
+import { Hint, Segmented } from './shared'
+import { MicFileDetails } from './MicFileDetails'
 import type { MicImport } from './MicStep'
 import { calibrationFileFor, rememberMicForDevice } from '@/lib/deviceHints'
 import { savedMicFor, type MicLibrary, type SavedMic } from '@/lib/micLibrary'
@@ -20,6 +21,8 @@ import {
 } from '@/lib/survey'
 import { currentMicFile, micKey, phoneRateConflict } from '@/lib/survey/surveyMic'
 
+export type ChangeSetupFocus = 'mic' | 'output' | 'speakers' | 'timing'
+
 interface ChangeSetupSheetProps {
   state: SurveyState
   engine: SurveyEngine
@@ -28,6 +31,8 @@ interface ChangeSetupSheetProps {
   /** The phone's own calibration file, which the survey uses without asking. */
   phoneFile: SavedMic | null
   onClose: () => void
+  /** The field the sheet opens with focus on. */
+  focus?: ChangeSetupFocus
 }
 
 /** `null` keeps the file in use; 'native' drops it; a saved mic is imported. */
@@ -50,12 +55,14 @@ export function ChangeSetupSheet({
   phoneName,
   phoneFile,
   onClose,
+  focus,
 }: ChangeSetupSheetProps) {
   const { draft } = state
   const measured = capturedPoints(state).length > 0
   const [micSource, setMicSource] = useState<MicSource>(draft.setup.micSource ?? 'device')
   const [inputUid, setInputUid] = useState(draft.setup.inputUid)
   const [micChoice, setMicChoice] = useState<MicChoice>(null)
+  const [orientation, setOrientation] = useState(draft.orientation)
   const [outputPair, setOutputPair] = useState(draft.setup.outputPair ?? 0)
   const [channelMode, setChannelMode] = useState<SurveyChannelMode>(draft.setup.channelMode)
   const [timing, setTiming] = useState<TimingReference>(draft.setup.timing)
@@ -67,6 +74,12 @@ export function ChangeSetupSheet({
   const usesPhone = draft.setup.micSource === 'phone'
   const phoneConflict = usesPhone ? null : phoneRateConflict(draft)
   const picksPhone = micSource === 'phone' && !usesPhone
+  const chosenChannels =
+    micSource === 'phone'
+      ? 2
+      : (state.inputs.find((device) => device.uid === inputUid)?.inputChannels ??
+        draft.setup.inputChannels ??
+        1)
   // A phone picked here starts with its own file.
   const activeSaved = picksPhone ? phoneFile : imported && savedMicFor(micImport.library, imported)
   const shownChoice: 'native' | SavedMic =
@@ -122,6 +135,15 @@ export function ChangeSetupSheet({
       }
       if (micSource === 'device') rememberMicForDevice(inputUid, saved.id)
     }
+    const after = engine.getState().draft
+    if (
+      micChoice === null &&
+      after.micId === 'imported' &&
+      after.importedMic &&
+      orientation !== after.orientation
+    ) {
+      engine.setMic('imported', orientation)
+    }
     onClose()
   }
 
@@ -150,36 +172,35 @@ export function ChangeSetupSheet({
         aria-label="Measurement microphone"
         data-testid="change-setup-mics"
       >
-        {state.inputs.map((device) => (
-          <button
-            key={device.uid}
-            type="button"
-            role="radio"
-            aria-checked={micSource === 'device' && inputUid === device.uid}
-            onClick={() => chooseInput(device)}
-            className="nf-tile flex w-full items-start gap-3 !rounded-[14px] p-3.5 text-left"
-          >
-            <span
-              className="nf-radio mt-0.5"
-              data-checked={micSource === 'device' && inputUid === device.uid}
-              aria-hidden="true"
+        {state.inputs.map((device) => {
+          const selected = micSource === 'device' && inputUid === device.uid
+          return (
+            <button
+              key={device.uid}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              data-autofocus={focus === 'mic' && selected ? '' : undefined}
+              onClick={() => chooseInput(device)}
+              className="nf-tile flex w-full items-start gap-3 !rounded-[14px] p-3.5 text-left"
             >
-              {micSource === 'device' && inputUid === device.uid && (
-                <Check className="h-2.5 w-2.5" />
-              )}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="text-[12px] font-semibold">{device.name}</span>
-              <span className="mt-0.5 block font-mono text-[11px] text-[var(--nf-color-text-secondary)]">
-                {deviceSub(device, micImport.library)}
+              <span className="nf-radio mt-0.5" data-checked={selected} aria-hidden="true">
+                {selected && <Check className="h-2.5 w-2.5" />}
               </span>
-            </span>
-          </button>
-        ))}
+              <span className="min-w-0 flex-1">
+                <span className="text-[12px] font-semibold">{device.name}</span>
+                <span className="mt-0.5 block font-mono text-[11px] text-[var(--nf-color-text-secondary)]">
+                  {deviceSub(device, micImport.library)}
+                </span>
+              </span>
+            </button>
+          )
+        })}
         <button
           type="button"
           role="radio"
           aria-checked={micSource === 'phone'}
+          data-autofocus={focus === 'mic' && micSource === 'phone' ? '' : undefined}
           onClick={choosePhone}
           disabled={phoneConflict !== null}
           className="nf-tile flex w-full items-start gap-3 !rounded-[14px] p-3.5 text-left"
@@ -268,6 +289,12 @@ export function ChangeSetupSheet({
           Saved with the room profile
         </span>
       </div>
+      {imported && micChoice === null && draft.micId === 'imported' && (
+        <div className="mt-3">
+          <p className="nf-eyebrow">Imported file</p>
+          <MicFileDetails imported={imported} orientation={orientation} onChange={setOrientation} />
+        </div>
+      )}
       {(micImport.importError || error) && (
         <p
           className="mt-2 flex items-start gap-1.5 text-[11px] leading-4 text-[var(--nf-color-feedback-warning)]"
@@ -292,6 +319,7 @@ export function ChangeSetupSheet({
           </label>
           <select
             id="survey-output-pair"
+            data-autofocus={focus === 'output' ? '' : undefined}
             className="nf-select mt-1 h-8 w-full"
             value={outputPair}
             onChange={(event) => setOutputPair(Number(event.target.value))}
@@ -320,6 +348,7 @@ export function ChangeSetupSheet({
             ]}
             onChange={setChannelMode}
             disabled={measured}
+            focusValue={focus === 'speakers' ? channelMode : undefined}
           />
         </div>
         <p className="mt-1 text-[11px] leading-4 text-[var(--nf-color-text-tertiary)]">
@@ -343,7 +372,14 @@ export function ChangeSetupSheet({
               { value: 'none', label: 'None · magnitude only' },
             ]}
             onChange={setTiming}
+            focusValue={focus === 'timing' ? timing : undefined}
           />
+          {timing === 'loopback' && micSource !== 'phone' && chosenChannels < 2 && (
+            <Hint warn>
+              This input has one channel, so it cannot take a loopback cable. The sweep still runs,
+              but arrival times stay empty.
+            </Hint>
+          )}
         </div>
       </div>
 

@@ -6,7 +6,7 @@ test('calibrate-measure', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Calibrate speakers' }).first().click()
   await expect(page.getByTestId('room-survey')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: 'Confirm your setup' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ready when you are' })).toBeVisible()
   await page.getByTestId('survey-primary').click()
   await expect(page.getByRole('heading', { level: 1, name: 'Find your speakers' })).toBeVisible()
   await page.getByTestId('survey-primary').click()

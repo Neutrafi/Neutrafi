@@ -107,12 +107,15 @@ export function Segmented<T extends string>({
   options,
   onChange,
   disabled = false,
+  focusValue,
 }: {
   label: string
   value: T
   options: ReadonlyArray<{ value: T; label: string }>
   onChange: (value: T) => void
   disabled?: boolean
+  /** The option a dialog focuses when it opens. */
+  focusValue?: T
 }) {
   return (
     <div className="nf-segmented" role="group" aria-label={label}>
@@ -121,6 +124,7 @@ export function Segmented<T extends string>({
           key={option.value}
           type="button"
           aria-pressed={value === option.value}
+          data-autofocus={focusValue === option.value ? '' : undefined}
           disabled={disabled}
           onClick={() => onChange(option.value)}
           className="nf-segment disabled:cursor-not-allowed disabled:opacity-45"

@@ -2,17 +2,44 @@ import { Check } from 'lucide-react'
 import { phaseIndexFor, surveyPhases } from '@/lib/survey'
 import { cn } from '@/lib/utils'
 
+interface SurveyPhasesProps {
+  stepIndex: number
+  /** A finished phase goes back to its first step. */
+  onSelect: (stepIndex: number) => void
+  busy?: boolean
+}
+
 /**
- * Coarse progress for the survey: Setup, Measure, Review and Apply.
- * It is a status display, not navigation; the step rail below it is for
- * jumping back.
+ * The survey's one progress bar: Setup, Measure, Review and Listen & apply.
+ * Finished phases go back to their first step, and the current phase shows
+ * the place among its own steps.
  */
-export function SurveyPhases({ stepIndex }: { stepIndex: number }) {
+export function SurveyPhases({ stepIndex, onSelect, busy = false }: SurveyPhasesProps) {
   const phases = surveyPhases()
   const current = phaseIndexFor(stepIndex)
+  const content = (phase: (typeof phases)[number], index: number) => (
+    <>
+      <span
+        aria-hidden="true"
+        className="nf-step-badge"
+        data-state={index === current ? 'current' : index < current ? 'done' : 'todo'}
+      >
+        {index < current ? <Check className="h-3 w-3" strokeWidth={3} /> : index + 1}
+      </span>
+      <span>{phase.label}</span>
+      {index === current && phase.steps.length > 1 && (
+        <span className="font-normal text-[var(--nf-color-text-secondary)]">
+          {` · ${phase.steps.indexOf(stepIndex) + 1} of ${phase.steps.length}`}
+        </span>
+      )}
+      <span className="sr-only">
+        {index === current ? ', current phase' : index < current ? ', complete' : ''}
+      </span>
+    </>
+  )
   return (
-    <nav aria-label="Measurement phases" data-testid="survey-phases">
-      <ol className="flex flex-wrap items-center gap-x-1 gap-y-1">
+    <nav aria-label="Measurement phases" data-testid="survey-phases" className="min-w-0">
+      <ol className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
         {phases.map((phase, index) => {
           const active = index === current
           const done = index < current
@@ -22,39 +49,39 @@ export function SurveyPhases({ stepIndex }: { stepIndex: number }) {
               aria-current={active ? 'step' : undefined}
               data-testid={`survey-phase-${phase.id}`}
               data-state={active ? 'current' : done ? 'done' : 'todo'}
-              className="flex items-center gap-1"
+              className="flex items-center gap-2.5"
             >
               {index > 0 && (
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'mr-1 h-px w-4 sm:w-10',
+                    'h-px w-4 sm:w-8',
                     index <= current ? 'bg-[var(--accent)]' : 'bg-[var(--nf-color-border-default)]',
                   )}
                 />
               )}
-              <span
-                className={cn(
-                  'inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[12px] font-medium',
-                  active
-                    ? 'nf-control font-semibold text-[var(--nf-color-text-primary)]'
-                    : done
-                      ? 'text-[var(--nf-color-text-secondary)]'
-                      : 'text-[var(--nf-color-text-tertiary)]',
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="nf-step-badge"
-                  data-state={active ? 'current' : done ? 'done' : 'todo'}
+              {done ? (
+                <button
+                  type="button"
+                  aria-label={`${phase.label}, complete`}
+                  onClick={() => onSelect(phase.steps[0])}
+                  disabled={busy}
+                  className="inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13px] font-medium text-[var(--nf-color-text-secondary)] transition-colors hover:bg-[var(--nf-color-action-ghost-bg-hover)] hover:text-[var(--nf-color-text-primary)] disabled:cursor-not-allowed disabled:opacity-55"
                 >
-                  {done ? <Check className="h-3 w-3" strokeWidth={3} /> : index + 1}
+                  {content(phase, index)}
+                </button>
+              ) : (
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13px] font-medium',
+                    active
+                      ? 'nf-control font-semibold text-[var(--nf-color-text-primary)]'
+                      : 'text-[var(--nf-color-text-tertiary)]',
+                  )}
+                >
+                  {content(phase, index)}
                 </span>
-                {phase.label}
-                <span className="sr-only">
-                  {active ? ', current phase' : done ? ', complete' : ''}
-                </span>
-              </span>
+              )}
             </li>
           )
         })}

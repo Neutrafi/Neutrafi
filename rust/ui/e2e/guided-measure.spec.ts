@@ -13,9 +13,8 @@ test('guides a live measurement from permission to a measured verification', asy
   await expect(page.getByTestId('room-survey')).toBeVisible()
 
   // Permission and device discovery are resolved before Setup can continue.
-  await expect(page.getByTestId('permission-status')).toContainText(
-    'Neutrafi can use the microphone',
-  )
+  await expect(page.getByTestId('setup-row-microphone')).toContainText('UMIK-1')
+  await expect(page.getByRole('heading', { name: 'Microphone access' })).toHaveCount(0)
   await expect(page.getByTestId('survey-primary')).toBeEnabled()
   await page.getByTestId('setup-change').click()
   const sheet = page.getByTestId('change-setup-sheet')

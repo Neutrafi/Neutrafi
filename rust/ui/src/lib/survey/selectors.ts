@@ -1,4 +1,5 @@
 import { afterTest, micGainKind, micSensitivityDb, seatSplDb } from '@/lib/levelPrompts'
+import { bestInput } from '@/lib/deviceHints'
 import { loadMicLibrary } from '@/lib/micLibrary'
 import { ROOM_MEASUREMENT_UNAVAILABLE, isLiveMeasurementAvailable } from '@/lib/measureApi'
 import type { RoomAnalysis } from '@/lib/roomApi'
@@ -143,6 +144,20 @@ export function activePoints(state: SurveyState): SurveyPoint[] {
 
 export function currentStep(state: SurveyState): (typeof SURVEY_STEPS)[number] {
   return SURVEY_STEPS[clamp(state.stepIndex, 0, SURVEY_STEPS.length - 1)]
+}
+
+/** Whether Setup shows what Neutrafi found: the input it picks itself, and nothing changed. */
+export function isFoundSetup({ draft, inputs }: Pick<SurveyState, 'draft' | 'inputs'>): boolean {
+  const { micSource, inputUid, outputPair, channelMode, timing, flatMicFor } = draft.setup
+  // A calibration file is not a change: Neutrafi also loads the mic's saved one by itself.
+  const changed =
+    draft.area !== 'seat' ||
+    Boolean(flatMicFor) ||
+    micSource === 'phone' ||
+    (outputPair ?? 0) !== 0 ||
+    channelMode !== 'stereo' ||
+    timing !== 'acoustic'
+  return !changed && inputUid !== '' && inputUid === bestInput(inputs)?.uid
 }
 
 export function suggestedPoint(state: SurveyState): SurveyPoint | null {
