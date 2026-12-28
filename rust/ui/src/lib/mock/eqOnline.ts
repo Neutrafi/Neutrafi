@@ -189,6 +189,11 @@ export const eqOnlineCommands: Record<string, (args: Record<string, unknown>) =>
       headphones: downloaded ? PRODUCTS.length : null,
     },
   ],
+  eq_online_prepare: () => {
+    refuseOffline()
+    downloaded = true
+    return null
+  },
   eq_online_search: (args) => {
     refuseOffline()
     downloaded = true

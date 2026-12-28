@@ -257,7 +257,7 @@ defaults!(VolumeKeysConfig {
 });
 defaults!(RemoteConfig { enabled: false });
 defaults!(EqConfig {
-    online_search: false
+    online_search: true
 });
 defaults!(AppsConfig {
     ducking: true,

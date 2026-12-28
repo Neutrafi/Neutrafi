@@ -1,5 +1,5 @@
 //! Gate, download, cache and in-memory index. Every network entry point checks
-//! the opt-in switch first.
+//! the switch first.
 use super::cache::{Cache, MAX_AGE};
 use super::index::{CorrectionItem, Hit, Index, Loaded};
 use super::opra;
@@ -11,6 +11,8 @@ use std::time::{Duration, SystemTime};
 
 /// Longest wait for one database download.
 pub const TIMEOUT: Duration = Duration::from_secs(60);
+/// Longest wait for the source to answer the connection.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Largest database body accepted, streamed count.
 pub const MAX_DATABASE_BYTES: usize = 32 * 1024 * 1024;
 /// How long an old copy answers after a failed download, before the next try.
@@ -71,6 +73,7 @@ impl Fetch for HttpFetch {
         tauri::async_runtime::block_on(async {
             let client = reqwest::Client::builder()
                 .timeout(TIMEOUT)
+                .connect_timeout(CONNECT_TIMEOUT)
                 .https_only(true)
                 .redirect(redirect_policy())
                 .gzip(true)
@@ -149,7 +152,7 @@ fn saved(source: &Source, cache: &Cache, memory: &Memory) -> Option<Held> {
     Some(lock(&memory.held).entry(source.id).or_insert(held).clone())
 }
 
-/// The source with `id`, if it exists and the opt-in switch is on.
+/// The source with `id`, if it exists and the switch is on.
 fn gate<'a>(sources: &'a [Source], enabled: bool, id: &str) -> Result<&'a Source, CommandError> {
     let source = sources
         .iter()
@@ -196,7 +199,7 @@ fn download(source: &Source, fetch: &dyn Fetch) -> Result<Index, CommandError> {
     })
 }
 
-/// The list to search: a copy saved in the last 7 days, or else a new
+/// The up-to-date list: a copy saved in the last 7 days, or else a new
 /// download. When that fails, an old copy answers if there is one.
 fn load_index(
     source: &Source,
@@ -235,6 +238,33 @@ fn load_index(
     Ok(held.list)
 }
 
+/// The list to answer from: any saved copy at once, however old, so that a
+/// search never waits for the network when it can answer. [`prepare`] renews it.
+fn answering_index(
+    source: &Source,
+    fetch: &dyn Fetch,
+    cache: &Cache,
+    memory: &Memory,
+) -> Result<Arc<Loaded>, CommandError> {
+    match saved(source, cache, memory) {
+        Some(held) => Ok(held.list),
+        None => load_index(source, fetch, cache, memory),
+    }
+}
+
+/// Download the list when there is none or it is over 7 days old, before the
+/// first search needs it.
+pub fn prepare(
+    sources: &[Source],
+    enabled: bool,
+    fetch: &dyn Fetch,
+    cache: &Cache,
+    memory: &Memory,
+    id: &str,
+) -> Result<(), CommandError> {
+    load_index(gate(sources, enabled, id)?, fetch, cache, memory).map(|_| ())
+}
+
 /// Every source with the headphone count in its saved list. Never uses the network.
 pub fn sources(sources: &[Source], cache: &Cache, memory: &Memory) -> Vec<SourceInfo> {
     sources
@@ -257,7 +287,7 @@ pub fn search(
     query: &str,
 ) -> Result<Vec<Hit>, CommandError> {
     let source = gate(sources, enabled, id)?;
-    let loaded = load_index(source, fetch, cache, memory)?;
+    let loaded = answering_index(source, fetch, cache, memory)?;
     Ok(loaded.search(query))
 }
 
@@ -271,7 +301,7 @@ pub fn corrections(
     headphone_id: &str,
 ) -> Result<Vec<CorrectionItem>, CommandError> {
     let source = gate(sources, enabled, id)?;
-    let loaded = load_index(source, fetch, cache, memory)?;
+    let loaded = answering_index(source, fetch, cache, memory)?;
     loaded.corrections(headphone_id).ok_or_else(|| {
         CommandError::new(
             "eq.online.unknown_headphone",

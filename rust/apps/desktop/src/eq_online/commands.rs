@@ -1,8 +1,8 @@
 //! Tauri commands for online headphone corrections. Every source is checked
 //! against `SOURCES`, and nothing reaches the network unless search is on.
 use super::{
-    correction_link, corrections, match_device, search, sources, Cache, CorrectionItem, Hit,
-    HttpFetch, Memory, SourceInfo, SOURCES,
+    correction_link, corrections, match_device, prepare, search, sources, Cache, CorrectionItem,
+    Hit, HttpFetch, Memory, SourceInfo, SOURCES,
 };
 use crate::host_commands::open_target;
 use crate::{config, offload, CommandError};
@@ -26,11 +26,38 @@ fn online_search_on(app: &AppHandle) -> bool {
     config::manager(app).config().eq.online_search
 }
 
+/// Get the list at the start of the app, so that the first search does not wait.
+/// When that fails, for example offline, opening a search tries again.
+pub fn prepare_at_launch(app: &AppHandle) {
+    if !online_search_on(app) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let ready = cache(&app).and_then(|cache| {
+            SOURCES.iter().try_for_each(|source| {
+                prepare(SOURCES, true, &HttpFetch, &cache, memory(), source.id)
+            })
+        });
+        if let Err(error) = ready {
+            tracing::warn!("the headphone list is not ready: {}", error.message);
+        }
+    });
+}
+
 /// Online sources with the headphone count in the saved list. Never uses the network.
 #[tauri::command]
 pub async fn eq_online_sources(app: AppHandle) -> Result<Vec<SourceInfo>, CommandError> {
     let cache = cache(&app)?;
     offload(move || Ok::<_, CommandError>(sources(SOURCES, &cache, memory()))).await
+}
+
+/// Get the list ready to search. Downloads it when it is missing or old.
+#[tauri::command]
+pub async fn eq_online_prepare(app: AppHandle, source_id: String) -> Result<(), CommandError> {
+    let enabled = online_search_on(&app);
+    let cache = cache(&app)?;
+    offload(move || prepare(SOURCES, enabled, &HttpFetch, &cache, memory(), &source_id)).await
 }
 
 #[tauri::command]

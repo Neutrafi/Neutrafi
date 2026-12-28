@@ -3,7 +3,7 @@ import { Switch } from '@/components/ui/switch'
 import { getConfig, setConfigSection, subscribeConfigChanges } from '@/lib/configApi'
 import { Row, messageOf } from './SettingsParts'
 
-/** Settings › Privacy: the opt-in switch for online headphone search. */
+/** Settings › Privacy: the switch for online headphone search. */
 export function OnlineSearchRow() {
   /** Null until the config is read. */
   const [enabled, setEnabled] = useState<boolean | null>(null)
@@ -58,9 +58,9 @@ export function OnlineSearchRow() {
         />
       }
     >
-      Off by default. When on, Calibrate and Import EQ can search OPRA by Roon for corrections.
-      Search downloads OPRA&apos;s list (about 1.3 MB) from opra.roonlabs.net. What you type stays
-      on this computer.
+      Lets Calibrate and Import EQ search OPRA by Roon for corrections. Neutrafi downloads
+      OPRA&apos;s list (about 1.6 MB) from opra.roonlabs.net when it starts, at most once every 7
+      days. What you type stays on this computer.
       {error && (
         <span role="alert" className="block text-[var(--nf-color-feedback-danger)]">
           {error}

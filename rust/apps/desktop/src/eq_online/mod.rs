@@ -1,4 +1,4 @@
-//! Opt-in online search for headphone corrections. Nothing is fetched unless
+//! Online search for headphone corrections. Nothing is fetched unless
 //! `[eq] online_search` is on. Corrections go through the headphone parser.
 //!
 //! The data is from OPRA by Roon, an open headphone database, under
@@ -15,7 +15,9 @@ mod tests;
 
 pub use cache::Cache;
 pub use index::{CorrectionItem, Hit};
-pub use service::{correction_link, corrections, match_device, search, sources, HttpFetch, Memory};
+pub use service::{
+    correction_link, corrections, match_device, prepare, search, sources, HttpFetch, Memory,
+};
 
 use serde::Serialize;
 

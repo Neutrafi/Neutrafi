@@ -82,6 +82,12 @@ test('new Settings sections, wizard and manage-profiles sheet pass axe', async (
 test('calibrate and emulation surfaces have no serious or critical violations', async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    window.localStorage.setItem(
+      'neutrafi.mock.config.v1',
+      JSON.stringify({ eq: { online_search: false } }),
+    ),
+  )
   await page.goto('/')
   await page.getByRole('tab', { name: 'Calibrate' }).click()
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()

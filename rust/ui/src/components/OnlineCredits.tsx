@@ -6,7 +6,10 @@ import { cn } from '@/lib/utils'
 
 /** What turning search on downloads, from where, and what stays here. */
 export const SEARCH_DOWNLOAD_TEXT =
-  "Search downloads OPRA's list (about 1.3 MB) from opra.roonlabs.net. What you type stays on this computer."
+  "Search downloads OPRA's list (about 1.6 MB) from opra.roonlabs.net. What you type stays on this computer."
+
+/** Shown while the first download runs. */
+export const DOWNLOADING_TEXT = 'Downloading the headphone list…'
 
 export function headphoneName(hit: Pick<OnlineHit, 'vendor' | 'model'>): string {
   return [hit.vendor, hit.model].filter(Boolean).join(' ')

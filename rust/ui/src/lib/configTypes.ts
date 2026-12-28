@@ -131,7 +131,7 @@ export function defaultUserConfig(): UserConfig {
     },
     volume_keys: { enabled: true, take_over: false },
     remote: { enabled: false },
-    eq: { online_search: false },
+    eq: { online_search: true },
     apps: {
       ducking: true,
       duck_level: 35,

@@ -44,6 +44,10 @@ export interface OnlineAttribution {
 
 export const eqOnlineSources = (): Promise<OnlineSource[]> => call('eq_online_sources')
 
+/** Downloads the list when it is missing or over 7 days old, so that a search does not wait. */
+export const eqOnlinePrepare = (sourceId: string): Promise<void> =>
+  call('eq_online_prepare', { sourceId })
+
 export const eqOnlineSearch = (sourceId: string, query: string): Promise<OnlineHit[]> =>
   call('eq_online_search', { sourceId, query })
 

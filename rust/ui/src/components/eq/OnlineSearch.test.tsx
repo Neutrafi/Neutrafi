@@ -20,6 +20,7 @@ vi.mock('@/lib/eqOnlineApi', async (importOriginal) => {
   return {
     ...actual,
     eqOnlineSources: vi.fn(),
+    eqOnlinePrepare: vi.fn(),
     eqOnlineSearch: vi.fn(),
     eqOnlineCorrections: vi.fn(),
   }
@@ -94,6 +95,7 @@ describe('OnlineSearch', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(online.eqOnlineSources).mockResolvedValue([opra])
+    vi.mocked(online.eqOnlinePrepare).mockResolvedValue(undefined)
     vi.mocked(getConfig).mockResolvedValue(snapshot(false))
     vi.mocked(setConfigSection).mockResolvedValue(snapshot(true))
     vi.mocked(hostOpenUrl).mockResolvedValue(undefined)
@@ -103,11 +105,13 @@ describe('OnlineSearch', () => {
     render(<OnlineSearch onChoose={vi.fn()} />)
     expect(
       await screen.findByText(
-        "Search downloads OPRA's list (about 1.3 MB) from opra.roonlabs.net. What you type stays on this computer.",
+        "Search downloads OPRA's list (about 1.6 MB) from opra.roonlabs.net. What you type stays on this computer.",
       ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('search')).not.toBeInTheDocument()
+    expect(online.eqOnlinePrepare).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('online-search-inline-switch'))
+    await waitFor(() => expect(online.eqOnlinePrepare).toHaveBeenCalledWith('opra'))
     await waitFor(() =>
       expect(setConfigSection).toHaveBeenCalledWith('eq', { online_search: true }),
     )

@@ -308,6 +308,7 @@ fn run_gui(hidden: bool) {
             shortcuts::install(app);
             emulation_commands::watch_output(app.handle());
             audio_commands::start_at_launch(app.handle());
+            eq_online::commands::prepare_at_launch(app.handle());
             if !hidden {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.unminimize();
@@ -498,6 +499,7 @@ fn run_gui(hidden: bool) {
             eq_library_commands::eq_library_delete,
             eq_library_commands::eq_import_preview,
             eq_online::commands::eq_online_sources,
+            eq_online::commands::eq_online_prepare,
             eq_online::commands::eq_online_search,
             eq_online::commands::eq_online_match,
             eq_online::commands::eq_online_corrections,

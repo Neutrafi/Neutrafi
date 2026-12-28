@@ -163,6 +163,7 @@ describe('online search on the Headphones side', () => {
   it('asks for nothing while search is off and turns on by one button', async () => {
     const searching = vi.spyOn(eqOnline, 'eqOnlineSearch')
     const reading = vi.spyOn(eqOnline, 'eqOnlineCorrections')
+    const preparing = vi.spyOn(eqOnline, 'eqOnlinePrepare')
     const user = userEvent.setup()
     open()
     expect(await screen.findByText(/Search downloads OPRA's list/)).toHaveTextContent(
@@ -172,11 +173,31 @@ describe('online search on the Headphones side', () => {
     expect(screen.getByText(/Choose a headphone or a file/)).toBeInTheDocument()
     expect(searching).not.toHaveBeenCalled()
     expect(reading).not.toHaveBeenCalled()
+    expect(preparing).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Turn on search' }))
     expect(await screen.findByRole('combobox')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'OPRA' })).toBeInTheDocument()
     expect(searching).not.toHaveBeenCalled()
+    // The list is on its way before the first key.
+    expect(preparing).toHaveBeenCalledTimes(1)
+  })
+
+  it('says that the list is downloading, until it is there', async () => {
+    setSearch(true)
+    const [source] = await eqOnline.eqOnlineSources()
+    const sources = vi.spyOn(eqOnline, 'eqOnlineSources')
+    sources.mockResolvedValue([{ ...source, headphones: null }])
+    let finish = () => {}
+    vi.spyOn(eqOnline, 'eqOnlinePrepare').mockReturnValue(
+      new Promise<void>((resolve) => (finish = resolve)),
+    )
+    open()
+    expect(await screen.findByText('Downloading the headphone list…')).toBeInTheDocument()
+    finish()
+    await waitFor(() =>
+      expect(screen.queryByText('Downloading the headphone list…')).not.toBeInTheDocument(),
+    )
   })
 
   it('takes a result to the correction in use with one click', async () => {

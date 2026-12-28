@@ -1,7 +1,7 @@
 use super::super::service::{allowed_url, append_capped, Fetch, FetchError, MAX_DATABASE_BYTES};
 use super::super::{
-    correction_link, corrections, is_credit_link, match_device, search, sources, Memory, OPRA_HOST,
-    SOURCES,
+    correction_link, corrections, is_credit_link, match_device, prepare, search, sources, Memory,
+    OPRA_HOST, SOURCES,
 };
 use super::{age_saved_list, code, scratch_cache, scratch_cache_at, MemoryFetch, TEST_SOURCES};
 use crate::eq_online::index::HeadphoneKind;
@@ -86,14 +86,44 @@ fn a_running_app_asks_again_after_seven_days() {
     // A new process finds the old file, asks, and keeps the old copy when offline.
     fetch.offline.set(true);
     let later = Memory::default();
-    search(TEST_SOURCES, true, &fetch, &cache, &later, "test", "hd").unwrap();
-    search(TEST_SOURCES, true, &fetch, &cache, &later, "test", "hd").unwrap();
-    assert_eq!(fetch.calls.get(), 2, "not one try per search");
+    prepare(TEST_SOURCES, true, &fetch, &cache, &later, "test").unwrap();
+    prepare(TEST_SOURCES, true, &fetch, &cache, &later, "test").unwrap();
+    assert_eq!(fetch.calls.get(), 2, "not one try per opened page");
     // The list already in memory goes stale as well.
     fetch.offline.set(false);
     later.expire();
-    search(TEST_SOURCES, true, &fetch, &cache, &later, "test", "hd").unwrap();
+    prepare(TEST_SOURCES, true, &fetch, &cache, &later, "test").unwrap();
     assert_eq!(fetch.calls.get(), 3);
+}
+
+#[test]
+fn a_search_never_waits_for_the_network_when_a_list_is_saved() {
+    let fetch = MemoryFetch::valid();
+    let (cache, root) = scratch_cache_at();
+    prepare(
+        TEST_SOURCES,
+        true,
+        &fetch,
+        &cache,
+        &Memory::default(),
+        "test",
+    )
+    .unwrap();
+    assert_eq!(fetch.calls.get(), 1, "downloaded before the first search");
+    age_saved_list(&root);
+    let memory = Memory::default();
+    let hits = search(TEST_SOURCES, true, &fetch, &cache, &memory, "test", "hd650").unwrap();
+    corrections(
+        TEST_SOURCES,
+        true,
+        &fetch,
+        &cache,
+        &memory,
+        "test",
+        &hits[0].id,
+    )
+    .unwrap();
+    assert_eq!(fetch.calls.get(), 1, "the old list answers");
 }
 
 #[test]
@@ -224,6 +254,8 @@ fn gate_off_and_unknown_source_make_no_request() {
     let off_corrections =
         corrections(TEST_SOURCES, false, &fetch, &cache, &memory, "test", "p2").unwrap_err();
     assert_eq!(code(off_corrections), "eq.online.off");
+    let off_prepare = prepare(TEST_SOURCES, false, &fetch, &cache, &memory, "test").unwrap_err();
+    assert_eq!(code(off_prepare), "eq.online.off");
     let unknown = search(
         TEST_SOURCES,
         true,
@@ -284,7 +316,6 @@ fn fresh_cache_is_used_without_request_and_old_copy_works_offline() {
     )
     .unwrap();
     assert_eq!(hits.len(), 1, "the old copy answers while offline");
-    assert_eq!(fetch.calls.get(), 2, "the source was asked once and failed");
     // The saved file is the reduced list, not the raw database.
     let saved = fs::read_to_string(&path).unwrap();
     assert!(saved.contains("\"products\""));

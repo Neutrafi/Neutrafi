@@ -3,7 +3,7 @@ title: Headphone correction
 description: Search for your headphones or import an AutoEQ-style or CSV correction file, and Neutrafi applies it system-wide with preamp headroom and Target tuning.
 ---
 
-Find your headphones on the Calibrate tab, or bring your own correction file, and Neutrafi applies the correction to everything you play on that output. Neutrafi bundles no headphone corrections: search downloads them when you turn it on, and a file is one you supply.
+Find your headphones on the Calibrate tab, or bring your own correction file, and Neutrafi applies the correction to everything you play on that output. Neutrafi bundles no headphone corrections: it downloads them from an open database, and a file is one you supply.
 
 <Clip name="headphone-import" caption="On Calibrate, choose Headphones, give a ParametricEQ file, check the model name and the curve and press Use on the output. The output then plays the new headphone Profile." />
 
@@ -15,19 +15,13 @@ Choose the output your headphones play on in the menu in the top bar. Then open 
 
 ## Search for your headphones
 
-The corrections come from [OPRA by Roon](https://github.com/opra-project/OPRA), an open headphone database, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Search is off until you turn it on. See [Privacy](/docs/guide/privacy#search-online-for-headphone-corrections).
+The corrections come from [OPRA by Roon](https://github.com/opra-project/OPRA), an open headphone database, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Neutrafi downloads its list (about 1.6 MB) from opra.roonlabs.net when it starts, at most once every 7 days. See [Privacy](/docs/guide/privacy#search-online-for-headphone-corrections).
 
 <Steps>
 
 <Step>
 
-**Turn search on.** Press <Ui>Turn on search</Ui>. You can also switch on <Ui>Online headphone search</Ui> in <Ui>Settings</Ui> › <Ui>Privacy</Ui>. The first search downloads OPRA's list (about 1.3 MB) from opra.roonlabs.net. What you type stays on this computer.
-
-</Step>
-
-<Step>
-
-**Pick your headphone.** Type a name in <Ui>Search headphones</Ui> and choose a result. When the output is named like a headphone in the list, it is offered above with <Ui>Choose</Ui>.
+**Pick your headphone.** Type a name in <Ui>Search headphones</Ui> and choose a result. What you type stays on this computer. If you switched search off, press <Ui>Turn on search</Ui> first. When the output is named like a headphone in the list, it is offered above with <Ui>Choose</Ui>.
 
 </Step>
 
@@ -91,7 +85,7 @@ Saved corrections are listed under <Ui>Your headphones</Ui> while the search fie
 
 ## Search from Import EQ
 
-The Import EQ sheet on the EQ tab has a <Ui>Search online</Ui> part with the same database. Turn it on there with <Ui>Online headphone search</Ui>, choose a correction, press <Ui>Preview</Ui> and then <Ui>Import</Ui>.
+The Import EQ sheet on the EQ tab has a <Ui>Search online</Ui> part with the same database. Search for your headphone, choose a correction, press <Ui>Preview</Ui> and then <Ui>Import</Ui>.
 
 ## Details
 

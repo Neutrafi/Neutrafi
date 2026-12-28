@@ -176,6 +176,7 @@ const APP_COMMANDS: &[&str] = &[
     "eq_library_delete",
     "eq_import_preview",
     "eq_online_sources",
+    "eq_online_prepare",
     "eq_online_search",
     "eq_online_match",
     "eq_online_corrections",

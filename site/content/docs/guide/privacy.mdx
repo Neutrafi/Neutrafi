@@ -110,19 +110,19 @@ On Linux, Neutrafi does not ask for microphone access. Room measurement can use 
 
 <Step>
 
-**It is off by default.** Turn it on with <Ui>Online headphone search</Ui> in <Ui>Settings</Ui> › <Ui>Privacy</Ui>, with <Ui>Turn on search</Ui> on Calibrate's <Ui>Headphones</Ui> side, with the switch in the Import EQ sheet, or set `online_search = true` under `[eq]` in `config.toml`. File import works without it.
+**It is on by default.** Neutrafi downloads a list of headphones the first time it starts, so that search answers at once. You can switch it off, see below. File import works without it.
 
 </Step>
 
 <Step>
 
-**What is requested, and from where.** When you turn it on, the first search downloads the OPRA database from `https://opra.roonlabs.net/database_v1.jsonl` over HTTPS. This is the only host Neutrafi requests for online search. OPRA's server sees your IP address and the time of the request, as with any web request. Neutrafi sends no profile, no audio, no measurement, no account and no device identifier.
+**What is requested, and from where.** Neutrafi downloads the OPRA database from `https://opra.roonlabs.net/database_v1.jsonl` over HTTPS. This is the only host Neutrafi requests for online search. OPRA's server sees your IP address and the time of the request, as with any web request. Neutrafi sends no profile, no audio, no measurement, no account and no device identifier.
 
 </Step>
 
 <Step>
 
-**How often, and what stays here.** A downloaded list is used for 7 days. The first search after that downloads it again; when that fails, for example offline, Neutrafi keeps using the old copy and tries again later. Searching and sorting run on this computer, and your search words are not sent. Calibrate also compares the output's name with the list on this computer, to offer your connected headphones. An author's name or the project link opens in your browser only when you press it. The list is kept, cut down to the parts Neutrafi uses, in the app cache folder. Clearing the app cache removes it. Nothing you import is uploaded.
+**How often, and what stays here.** A downloaded list is used for 7 days. After that, Neutrafi downloads it again the next time it starts or you open a search, while the old copy answers; when that fails, for example offline, Neutrafi keeps using the old copy and tries again later. Searching and sorting run on this computer, and your search words are not sent. Calibrate also compares the output's name with the list on this computer, to offer your connected headphones. An author's name or the project link opens in your browser only when you press it. The list is kept, cut down to the parts Neutrafi uses, in the app cache folder. Clearing the app cache removes it. Nothing you import is uploaded.
 
 </Step>
 
@@ -134,7 +134,7 @@ On Linux, Neutrafi does not ask for microphone access. Room measurement can use 
 
 <Step>
 
-**Turn it off.** Switch <Ui>Online headphone search</Ui> off in <Ui>Settings</Ui> › <Ui>Privacy</Ui>, or set `online_search = false` in the `[eq]` table of `config.toml`. Searching then stops at once.
+**Turn it off.** Switch <Ui>Online headphone search</Ui> off in <Ui>Settings</Ui> › <Ui>Privacy</Ui>, or set `online_search = false` in the `[eq]` table of `config.toml`. Searching and downloading then stop at once. To switch it off before the first download, create `config.toml` with that setting before you start Neutrafi for the first time.
 
 </Step>
 

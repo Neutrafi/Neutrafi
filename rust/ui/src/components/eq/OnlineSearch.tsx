@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { CircleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
+  DOWNLOADING_TEXT,
   ExternalLink,
   headphoneName,
   OpraLogo,
@@ -12,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { getConfig, setConfigSection } from '@/lib/configApi'
 import {
   eqOnlineCorrections,
+  eqOnlinePrepare,
   eqOnlineSearch,
   eqOnlineSources,
   type OnlineAttribution,
@@ -61,6 +63,14 @@ export function OnlineSearch({ onChoose }: OnlineSearchProps) {
       cancelled = true
     }
   }, [])
+
+  const sourceId = source?.id
+  useEffect(() => {
+    if (!sourceId || !enabled) return
+    eqOnlinePrepare(sourceId).catch(() => {
+      // The first search tries again, and says what is wrong.
+    })
+  }, [sourceId, enabled])
 
   if (source === null) {
     return error ? (
@@ -186,6 +196,11 @@ export function OnlineSearch({ onChoose }: OnlineSearchProps) {
         </Button>
       </form>
 
+      {busy && hits === null && source.headphones === null && (
+        <p role="status" className="text-[12.5px] text-[var(--nf-color-text-secondary)]">
+          {DOWNLOADING_TEXT}
+        </p>
+      )}
       {error && (
         <p role="alert" className="nf-note" data-tone="danger">
           <CircleAlert aria-hidden="true" />

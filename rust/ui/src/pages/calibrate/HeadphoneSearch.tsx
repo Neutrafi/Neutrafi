@@ -1,18 +1,19 @@
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Check, ChevronRight, CircleAlert, Search } from 'lucide-react'
 import {
+  DOWNLOADING_TEXT,
   ExternalLink,
   headphoneName,
   OpraLogo,
   SEARCH_DOWNLOAD_TEXT,
 } from '@/components/OnlineCredits'
 import { Button } from '@/components/ui/button'
-import { eqOnlineSearch, type OnlineHit } from '@/lib/eqOnlineApi'
+import { eqOnlinePrepare, eqOnlineSearch, type OnlineHit } from '@/lib/eqOnlineApi'
 import { cn, messageOf } from '@/lib/utils'
 import type { OnlineHeadphones } from './useOnlineHeadphones'
 
 /** How long after the last key a search starts. */
-const PAUSE_MS = 200
+const PAUSE_MS = 50
 
 function Alert({ children }: { children: ReactNode }) {
   return (
@@ -44,10 +45,31 @@ export function HeadphoneSearch({
   const [active, setActive] = useState(-1)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [preparing, setPreparing] = useState(true)
   const { source, enabled, refresh } = online
   const sourceId = source?.id
   const counted = source?.headphones ?? null
   const text = query.trim()
+
+  useEffect(() => {
+    if (!sourceId || !enabled) return
+    let cancelled = false
+    eqOnlinePrepare(sourceId)
+      .then(
+        () => {
+          if (!cancelled) refresh()
+        },
+        () => {
+          // The first search tries again, and says what is wrong.
+        },
+      )
+      .finally(() => {
+        if (!cancelled) setPreparing(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [sourceId, enabled, refresh])
 
   useEffect(() => {
     if (!text || !sourceId || !enabled) return
@@ -106,6 +128,8 @@ export function HeadphoneSearch({
     )
   }
 
+  const downloading =
+    counted === null && !error && (preparing || (text !== '' && found?.query !== text))
   // While the next answer is on its way, the last one stays.
   const hits = text && found ? found.hits : []
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -166,6 +190,11 @@ export function HeadphoneSearch({
           : an open directory of headphones and corrections.
         </p>
       </div>
+      {downloading && (
+        <p role="status" className="text-[12.5px] text-[var(--nf-color-text-secondary)]">
+          {DOWNLOADING_TEXT}
+        </p>
+      )}
       {error && <Alert>{error}</Alert>}
       {online.error && <Alert>{online.error}</Alert>}
       {text && found && found.query === text && found.hits.length === 0 && (

@@ -77,8 +77,8 @@ take_over = false
 enabled = false
 
 [eq]
-# Search OPRA by Roon for headphone corrections. Off by default.
-online_search = false
+# Search OPRA by Roon for headphone corrections. Downloads its list when Neutrafi starts, at most once every 7 days.
+online_search = true
 
 [apps]
 ducking = true
