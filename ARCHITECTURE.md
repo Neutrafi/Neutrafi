@@ -52,7 +52,7 @@ The Windows effect runs inside `audiodg.exe`; `nf-windows-effect` owns the real-
 
 ## Live macOS audio path
 
-One private tap, one private aggregate and one IOProc, so Core Audio keeps capture and render on one clock. The processor the IOProc calls wraps `LiveChain` from `nf-live`. Stopping the tap restores unprocessed system playback, which can be louder than the attenuated signal. System Audio Recording permission is required. On Windows the effect DLL in `audiodg.exe` is the live path; see above.
+One private tap, one private aggregate and one IOProc, so Core Audio keeps capture and render on one clock. The processor the IOProc calls wraps `LiveChain` from `nf-live`. While it runs, Neutrafi asks Core Audio to lower other apps by an amount nobody hears: macOS lowers every client without such a request during a call with voice processing, and that would lower the call that Neutrafi plays. Stopping the tap restores unprocessed system playback, which can be louder than the attenuated signal. System Audio Recording permission is required. On Windows the effect DLL in `audiodg.exe` is the live path; see above.
 
 ## Live Linux audio path
 

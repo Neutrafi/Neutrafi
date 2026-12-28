@@ -226,6 +226,7 @@ static void cleanup_pipeline(void) {
     g_running = false;
     if (g_aggregate != kAudioObjectUnknown) {
         nf_dropout_unwatch_device(g_aggregate);
+        nf_hold_level_in_calls(g_aggregate, false);
         if (g_proc) {
             AudioDeviceStop(g_aggregate, g_proc);
             AudioDeviceDestroyIOProcID(g_aggregate, g_proc);
@@ -413,6 +414,7 @@ static int start_pipeline(NSArray<NSNumber *> *excluded,
     }
 
     g_running = true;
+    nf_hold_level_in_calls(aggregate, true);
     nf_wait_for_call(&g_called);
     info->sample_rate = actual_rate;
     info->buffer_frames = actual_frames;

@@ -4,6 +4,7 @@
 #import <Foundation/Foundation.h>
 #import <CoreAudio/CoreAudio.h>
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 // The sub-devices, the main sub-device and the stacking of a private aggregate
@@ -31,3 +32,10 @@ void nf_copy_buffer_frames(AudioObjectID output, AudioObjectID aggregate);
 // Wait until an IOProc set `called`, at most two seconds. A tap mutes its apps
 // only while it is read, so a start is over with the first call.
 void nf_wait_for_call(const atomic_bool *called);
+
+// In a call that uses Apple's voice processing, macOS lowers every other audio
+// client by about 15 dB. Neutrafi plays the call itself, so the call would get
+// quiet too. macOS does not lower a client that asks to lower the others:
+// `hold` asks for that by an amount nobody hears, on each device under
+// `aggregate`, and `!hold` takes it back. Call it from a control thread.
+void nf_hold_level_in_calls(AudioObjectID aggregate, bool hold);

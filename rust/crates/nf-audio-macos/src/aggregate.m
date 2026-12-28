@@ -1,4 +1,5 @@
 #import <CoreAudio/AudioHardware.h>
+#include <dlfcn.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include "aggregate.h"
@@ -108,5 +109,30 @@ void nf_copy_buffer_frames(AudioObjectID output, AudioObjectID aggregate) {
 void nf_wait_for_call(const atomic_bool *called) {
     for (int attempt = 0; attempt < 400 && !atomic_load(called); attempt++) {
         usleep(5 * 1000);
+    }
+}
+
+void nf_hold_level_in_calls(AudioObjectID aggregate, bool hold) {
+    // CoreAudio exports it without a public header, so it is looked up.
+    static OSStatus (*duck)(AudioObjectID, Float32, const AudioTimeStamp *, Float32) = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        duck = (OSStatus (*)(AudioObjectID, Float32, const AudioTimeStamp *, Float32))dlsym(
+            RTLD_DEFAULT, "AudioDeviceDuck");
+    });
+    AudioObjectPropertyAddress address = {
+        kAudioAggregateDevicePropertyActiveSubDeviceList, kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    AudioObjectID devices[32];
+    UInt32 size = sizeof(devices);
+    if (!duck ||
+        AudioObjectGetPropertyData(aggregate, &address, 0, NULL, &size, devices) != noErr) {
+        return;
+    }
+    // The largest level below 1. A level of 1 is no request.
+    const Float32 level = hold ? 1.0f - 0x1p-24f : 1.0f;
+    for (UInt32 index = 0; index < size / sizeof(AudioObjectID); index++) {
+        duck(devices[index], level, NULL, 0);
     }
 }

@@ -164,6 +164,7 @@ static void cleanup(void) {
     atomic_store(&g_running, false);
     if (g_aggregate != kAudioObjectUnknown) {
         nf_dropout_unwatch_device(g_aggregate);
+        nf_hold_level_in_calls(g_aggregate, false);
         if (g_proc) {
             AudioDeviceStop(g_aggregate, g_proc);
             AudioDeviceDestroyIOProcID(g_aggregate, g_proc);
@@ -409,6 +410,7 @@ int nf_group_start(NFGroupRenderFn render,
         set_error(err, err_len, message);
         return -11;
     }
+    nf_hold_level_in_calls(g_aggregate, true);
     nf_wait_for_call(&g_called);
     return 0;
 }
