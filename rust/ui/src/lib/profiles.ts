@@ -1,3 +1,4 @@
+import type { OnlineAttribution } from './eqOnlineApi'
 import { DEFAULT_ROOM_TARGET } from './roomTargets'
 import {
   presetById,
@@ -173,7 +174,16 @@ function suggestedCorrectionHeadroom(correction: HeadphoneCorrection): number {
 export function makeHeadphoneProfile(
   correction: HeadphoneCorrection,
   now: Date = new Date(),
+  online?: OnlineAttribution,
 ): Profile {
+  const credit = online
+    ? onlineCredit(online)
+    : { source: correction.source, licence: 'user-supplied; source terms apply' }
+  const provenance = {
+    ...credit,
+    retrievedAt: now.toISOString(),
+    sha256: correction.fileSha256,
+  }
   return {
     schemaVersion: 1,
     kind: 'neutrafi.profile',
@@ -196,13 +206,21 @@ export function makeHeadphoneProfile(
       limiterCeilingDbfs: -0.3,
     },
     latencyMode: 'zeroLatency',
-    provenance: [
-      {
-        source: correction.source,
-        licence: 'user-supplied; source terms apply',
-        retrievedAt: now.toISOString(),
-        sha256: correction.fileSha256,
-      },
-    ],
+    provenance: [provenance],
+  }
+}
+
+/** The credit that is saved with a correction or EQ from an online source. */
+export function onlineCredit(online: OnlineAttribution): { source: string; licence: string } {
+  return {
+    source: [
+      online.author,
+      online.details,
+      online.sourceName,
+      online.sourceUrl,
+      ...(online.link ? [online.link] : []),
+      'Neutrafi converted OPRA parametric EQ to AutoEQ',
+    ].join(' · '),
+    licence: `${online.licenceName} · ${online.licenceUrl}`,
   }
 }

@@ -45,6 +45,7 @@ import { OnboardingHost } from '@/onboarding/OnboardingHost'
 import { NAVIGATE_EVENT, navigateTo, type NavigateDetail } from '@/onboarding/navigation'
 import { isPopoverRoute, onTrayEvent, TRAY_EVENTS } from '@/popover/trayApi'
 import { SoundPage } from '@/pages/SoundPage'
+import type { OnlineAttribution } from '@/lib/eqOnlineApi'
 import type { CorrectionSnapshot, HeadphoneCorrection, Profile, ProfileSummary } from '@/types'
 import { messageOf } from '@/lib/utils'
 
@@ -206,8 +207,8 @@ function MainWindow() {
   )
 
   const onSaveHeadphoneProfile = useCallback(
-    async (imported: HeadphoneCorrection) => {
-      const saved = await api.profileSave(makeHeadphoneProfile(imported))
+    async (imported: HeadphoneCorrection, online?: OnlineAttribution) => {
+      const saved = await api.profileSave(makeHeadphoneProfile(imported, new Date(), online))
       return activate(saved.id)
     },
     [activate],
@@ -307,7 +308,10 @@ function MainShell({
   targetPoints: ReturnType<typeof useTargetCurve>
   shownProfile: Profile | null
   onRoomProfile: (profile: Profile) => void
-  onSaveHeadphoneProfile: (correction: HeadphoneCorrection) => Promise<Profile>
+  onSaveHeadphoneProfile: (
+    correction: HeadphoneCorrection,
+    online?: OnlineAttribution,
+  ) => Promise<Profile>
   onMakeHeadphoneActive: (profile: Profile) => Promise<void>
   eq: EqController
   notice: DockMessage

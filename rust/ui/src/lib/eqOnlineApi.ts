@@ -1,35 +1,53 @@
 import { call } from './api'
-import type { EqImport } from '../types'
-
-/** Shown wherever online search is unavailable because no source has permission. */
-export const NO_SOURCE_REASON =
-  'No source has given permission to share its measurements yet, so online search is off.'
+import type { EqImport, HeadphoneCorrection } from '../types'
 
 export interface OnlineSource {
   id: string
   name: string
   homepage: string
-  licenceNote: string
-  allowed: boolean
+  description: string
+  licenceName: string
+  licenceUrl: string
+  /** Headphones in the saved list, or null before the first download. */
+  headphones: number | null
 }
+
+export type OnlineHeadphoneKind = 'overEar' | 'inEar' | 'onEar' | 'earbuds' | 'other'
 
 export interface OnlineHit {
-  name: string
-  url: string
+  id: string
+  vendor: string
+  model: string
+  kind: OnlineHeadphoneKind
+  corrections: number
 }
 
-export interface OnlineEq {
-  name: string
-  text: string
+export interface OnlineCorrection {
+  id: string
+  author: string
+  details: string
+  link: string | null
+  correction: HeadphoneCorrection
   preview: EqImport
 }
 
-/** Sources on the allowlist. Empty until a source gives permission. */
+/** Source facts a saved profile keeps in its provenance entry. */
+export interface OnlineAttribution {
+  author: string
+  details: string
+  link: string | null
+  sourceName: string
+  sourceUrl: string
+  licenceName: string
+  licenceUrl: string
+}
+
 export const eqOnlineSources = (): Promise<OnlineSource[]> => call('eq_online_sources')
 
 export const eqOnlineSearch = (sourceId: string, query: string): Promise<OnlineHit[]> =>
   call('eq_online_search', { sourceId, query })
 
-/** Fetch one result and parse it. Changes nothing until the user imports it. */
-export const eqOnlineFetch = (sourceId: string, url: string, name: string): Promise<OnlineEq> =>
-  call('eq_online_fetch', { sourceId, url, name })
+export const eqOnlineCorrections = (
+  sourceId: string,
+  headphoneId: string,
+): Promise<OnlineCorrection[]> => call('eq_online_corrections', { sourceId, headphoneId })

@@ -23,6 +23,7 @@ import {
   type ImportChoice,
   type ImportSource,
 } from '@/lib/eqLibrary'
+import type { OnlineAttribution } from '@/lib/eqOnlineApi'
 import type { TargetPresetId } from '@/lib/target'
 import { cn, messageOf } from '@/lib/utils'
 import type {
@@ -64,7 +65,10 @@ export interface EqWorkspaceProps {
   onEntry: (entryId: string | null) => Promise<void>
   /** Plays `eq` (or the editor's EQ for null) without changing the editor. */
   onAudition: (eq: GlobalEq | null) => Promise<void>
-  onSaveHeadphoneProfile: (correction: HeadphoneCorrection) => Promise<unknown>
+  onSaveHeadphoneProfile: (
+    correction: HeadphoneCorrection,
+    online?: OnlineAttribution,
+  ) => Promise<unknown>
   targetPreset: TargetPresetId
   /** Picking a target in the rail opens the Target view with that preset. Absent, the rail has none. */
   onTarget?: (id: TargetPresetId) => void

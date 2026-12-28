@@ -471,6 +471,8 @@ export interface EqLibraryEntry {
   sourceFormat?: EqFileFormat
   fileName?: string
   sha256?: string
+  /** Author, source and licence, for an EQ from the online search. */
+  credit?: string
   createdAtMs: number
   updatedAtMs: number
   eq: GlobalEq
@@ -490,6 +492,8 @@ export interface EqLibraryDraft {
   sourceFormat?: EqFileFormat
   fileName?: string
   sha256?: string
+  /** Author, source and licence, for an EQ from the online search. */
+  credit?: string
   eq: GlobalEq
 }
 

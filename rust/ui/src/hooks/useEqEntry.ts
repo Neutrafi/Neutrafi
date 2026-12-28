@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useEqLibrary } from '@/hooks/useEqLibrary'
 import { defaultSettings, sameEq } from '@/lib/eq'
 import { applyImport, nextUntitledName, unsavedDraft, type ImportChoice } from '@/lib/eqLibrary'
+import type { OnlineAttribution } from '@/lib/eqOnlineApi'
 import type {
   EqLibraryDraft,
   EqLibraryEntry,
@@ -17,7 +18,10 @@ interface EqEntryDeps {
   onLoadEntry: (eq: GlobalEq, entryId: string | null, message: string) => Promise<void>
   /** Records the library entry the EQ belongs to; the sound does not change. */
   onEntry: (entryId: string | null) => Promise<void>
-  onSaveHeadphoneProfile: (correction: HeadphoneCorrection) => Promise<unknown>
+  onSaveHeadphoneProfile: (
+    correction: HeadphoneCorrection,
+    online?: OnlineAttribution,
+  ) => Promise<unknown>
   /** Called before another EQ replaces the one in the editor. */
   onReplace?: () => void
 }
@@ -87,10 +91,14 @@ export function useEqEntry({
 
     /** Saves the EQ under its own name, or as a new entry. Whether it is saved now. */
     save: async (): Promise<boolean> => {
-      const draft: EqLibraryDraft =
-        selected?.kind === 'my'
-          ? { id: selected.id, name: selected.name, kind: 'my', eq: settings }
-          : { name: nextUntitledName(library.entries), kind: 'my', eq: settings }
+      const own = selected?.kind === 'my' ? selected : null
+      const draft: EqLibraryDraft = {
+        id: own?.id,
+        name: own?.name ?? nextUntitledName(library.entries),
+        kind: 'my',
+        credit: selected?.credit,
+        eq: settings,
+      }
       setNotice('')
       try {
         await onEntry((await library.save(draft)).id)

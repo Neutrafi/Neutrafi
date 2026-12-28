@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defaultBand, defaultSettings } from './eq'
 import {
   applyImport,
+  entryMeta,
   filterEntries,
   importedEq,
   matchesQuery,
@@ -146,9 +147,32 @@ describe('import apply', () => {
       { ...choice('correction'), preview: { ...preview, correction } },
       { saveEntry, loadEq, saveCorrection },
     )
-    expect(saveCorrection).toHaveBeenCalledWith(correction)
+    expect(saveCorrection).toHaveBeenCalledWith(correction, undefined)
     expect(loadEq).not.toHaveBeenCalled()
     expect(saveEntry).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the author, source and licence of an online correction with the entry', async () => {
+    const online = {
+      author: 'Jane Doe',
+      details: 'Harman Target',
+      link: 'https://example.test/hd650.pdf',
+      sourceName: 'OPRA by Roon',
+      sourceUrl: 'https://github.com/opra-project/OPRA',
+      licenceName: 'CC BY-SA 4.0',
+      licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    }
+    const saveEntry = vi.fn(async (draft) => ({
+      ...entry('new', draft.name, 'imported'),
+      ...draft,
+    }))
+    const saved = await applyImport(
+      { ...choice('eq'), source: { ...source, origin: 'online', online } },
+      { saveEntry, loadEq: vi.fn(async () => undefined), saveCorrection: vi.fn() },
+    )
+    for (const part of Object.values(online)) expect(saved.credit).toContain(part)
+    expect(entryMeta(saved)).toContain('Jane Doe')
+    expect(unsavedDraft(saved, defaultSettings(), [])?.credit).toBe(saved.credit)
   })
 
   it('refuses a correction target when the file has no correction', async () => {

@@ -464,6 +464,7 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
         sourceFormat: draft.sourceFormat,
         fileName: draft.fileName,
         sha256: draft.sha256,
+        credit: draft.credit,
         createdAtMs: existing?.createdAtMs ?? now,
         updatedAtMs: now,
         eq: clone(draft.eq),

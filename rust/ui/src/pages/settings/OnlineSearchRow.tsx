@@ -1,22 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Switch } from '@/components/ui/switch'
 import { getConfig, setConfigSection, subscribeConfigChanges } from '@/lib/configApi'
-import { eqOnlineSources, NO_SOURCE_REASON, type OnlineSource } from '@/lib/eqOnlineApi'
 import { Row, messageOf } from './SettingsParts'
 
 /** Settings › Privacy: the opt-in switch for online headphone search. */
 export function OnlineSearchRow() {
-  const [sources, setSources] = useState<OnlineSource[] | null>(null)
-  const [enabled, setEnabled] = useState(false)
+  /** Null until the config is read. */
+  const [enabled, setEnabled] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([eqOnlineSources(), getConfig()]).then(
-      ([list, snapshot]) => {
-        setSources(list)
-        setEnabled(snapshot.config.eq.online_search)
-      },
+    getConfig().then(
+      (snapshot) => setEnabled(snapshot.config.eq.online_search),
       (e: unknown) => setError(messageOf(e)),
     )
   }, [])
@@ -36,8 +32,6 @@ export function OnlineSearchRow() {
     }
   }, [])
 
-  const allowed = sources?.some((source) => source.allowed) ?? false
-
   const toggle = async (checked: boolean) => {
     setBusy(true)
     try {
@@ -56,22 +50,17 @@ export function OnlineSearchRow() {
       label="Online headphone search"
       action={
         <Switch
-          aria-label="Search for headphone EQ files online"
-          aria-describedby={allowed ? undefined : 'online-search-reason'}
-          checked={allowed && enabled}
-          disabled={!allowed || busy || sources === null}
+          aria-label="Search for headphone corrections online"
+          checked={enabled ?? false}
+          disabled={busy || enabled === null}
           onCheckedChange={(checked) => void toggle(checked)}
           data-testid="online-search-switch"
         />
       }
     >
-      {allowed ? (
-        'Off by default. When on, Import EQ can search the sources that have given permission. Searching sends a request to each source.'
-      ) : sources === null ? (
-        'Checking…'
-      ) : (
-        <span id="online-search-reason">{NO_SOURCE_REASON}</span>
-      )}
+      Off by default. When on, Import EQ can search OPRA by Roon for headphone corrections. Search
+      downloads OPRA&apos;s list (about 1.3 MB) from opra.roonlabs.net. What you type stays on this
+      computer.
       {error && (
         <span role="alert" className="block text-[var(--nf-color-feedback-danger)]">
           {error}

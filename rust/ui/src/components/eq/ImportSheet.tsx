@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import * as api from '@/lib/api'
 import { ApiError } from '@/lib/api'
 import type { ImportChoice, ImportSource, ImportTarget } from '@/lib/eqLibrary'
+import type { OnlineAttribution } from '@/lib/eqOnlineApi'
 import { defaultBand, formatDb, responseCurves, suggestedPreamp, usesGain } from '@/lib/eq'
 import { cn, messageOf } from '@/lib/utils'
 import {
@@ -124,6 +125,14 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
     }
   }
 
+  /** An online correction arrives already parsed. */
+  const showOnline = (name: string, result: EqImport, online: OnlineAttribution) => {
+    setSource({ text: '', name, size: 0, origin: 'online', online })
+    setImportError('')
+    setTarget('correction')
+    setStatus({ kind: 'preview', preview: result, headphoneKind: 'overEar' })
+  }
+
   const previewRef = useRef(preview)
   useEffect(() => {
     previewRef.current = preview
@@ -208,13 +217,7 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
         }}
       />
 
-      {status.kind === 'idle' && !pasting && (
-        <OnlineSearch
-          onChoose={(text, name) =>
-            preview({ text, name, size: new TextEncoder().encode(text).length, origin: 'online' })
-          }
-        />
-      )}
+      {status.kind === 'idle' && !pasting && <OnlineSearch onChoose={showOnline} />}
 
       {status.kind === 'idle' && !pasting && (
         <div
@@ -284,7 +287,16 @@ export function ImportSheet({ initial, onClose, onImport }: ImportSheetProps) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-semibold">{source.name ?? 'Pasted text'}</p>
             <p className="text-[11.5px] text-[var(--nf-color-text-tertiary)]">
-              {formatSize(source.size)} · {source.origin}
+              {source.online ? (
+                <>
+                  <strong className="font-semibold text-[var(--nf-color-text-secondary)]">
+                    {source.online.author}
+                  </strong>{' '}
+                  · {source.online.details} · {source.online.sourceName}
+                </>
+              ) : (
+                `${formatSize(source.size)} · ${source.origin}`
+              )}
             </p>
           </div>
           {ready && (

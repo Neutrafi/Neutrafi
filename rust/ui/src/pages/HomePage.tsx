@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ImportSheet } from '@/components/eq/ImportSheet'
+import type { OnlineAttribution } from '@/lib/eqOnlineApi'
 import { CorrectionHalf } from '@/components/home/CorrectionHalf'
 import { EqHalf } from '@/components/home/EqHalf'
 import { HomeStart } from '@/components/home/HomeStart'
@@ -41,7 +42,10 @@ interface HomePageProps {
   onProfileSelect: (profile: ProfileSummary) => void
   /** The profile that holds the correction on screen. */
   profile?: Profile | null
-  onSaveHeadphoneProfile: (correction: HeadphoneCorrection) => Promise<unknown>
+  onSaveHeadphoneProfile: (
+    correction: HeadphoneCorrection,
+    online?: OnlineAttribution,
+  ) => Promise<unknown>
   onOpenTarget: () => void
   onTabChange: (tab: AppTabId) => void
 }

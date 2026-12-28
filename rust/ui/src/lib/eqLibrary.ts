@@ -1,6 +1,8 @@
 import { save } from '@tauri-apps/plugin-dialog'
 import * as api from './api'
 import { defaultSettings, formatDb, sameEq, suggestedPreamp } from './eq'
+import type { OnlineAttribution } from './eqOnlineApi'
+import { onlineCredit } from './profiles'
 import { roomTargetExportCurve } from './roomApi'
 import type {
   CustomCurve,
@@ -22,6 +24,8 @@ export interface ImportSource {
   name: string | null
   size: number
   origin: 'dropped' | 'chosen' | 'pasted' | 'online'
+  /** OPRA attribution, when the source came from online search. */
+  online?: OnlineAttribution
 }
 
 /** What the user chose in the import sheet; nothing is applied before Apply. */
@@ -75,7 +79,7 @@ export function entryMeta(entry: EqLibraryEntry): string {
     month: 'short',
   })
   return entry.kind === 'imported'
-    ? `${entry.fileName ?? 'Imported'} · imported ${date}`
+    ? `${entry.credit ?? entry.fileName ?? 'Imported'} · imported ${date}`
     : `${eqSummary(entry.eq)} · edited ${date}`
 }
 
@@ -178,7 +182,7 @@ export function unsavedDraft(
 ): EqLibraryDraft | null {
   if (sameEq(selected ? selected.eq : defaultSettings(), eq)) return null
   const name = selected ? `${selected.name} (edited)` : nextUntitledName(entries)
-  return { name: name.slice(0, 120), kind: 'my', eq }
+  return { name: name.slice(0, 120), kind: 'my', credit: selected?.credit, eq }
 }
 
 /** The EQ an import produces: the file's filters, preamp per the Auto preamp switch. */
@@ -192,7 +196,7 @@ export function importedEq(preview: EqImport, autoPreamp: boolean): GlobalEq {
 export interface ImportDeps {
   saveEntry: (draft: EqLibraryDraft) => Promise<EqLibraryEntry>
   loadEq: (eq: GlobalEq, entryId: string, message: string) => Promise<void>
-  saveCorrection: (correction: HeadphoneCorrection) => Promise<unknown>
+  saveCorrection: (correction: HeadphoneCorrection, online?: OnlineAttribution) => Promise<unknown>
 }
 
 /**
@@ -202,17 +206,19 @@ export interface ImportDeps {
 export async function applyImport(choice: ImportChoice, deps: ImportDeps): Promise<EqLibraryEntry> {
   const { preview, source, target, autoPreamp } = choice
   const eq = importedEq(preview, autoPreamp)
+  const credit = source.online && onlineCredit(source.online)
   const entry = await deps.saveEntry({
     name: fileStem(source.name ?? 'Pasted EQ').slice(0, 120),
     kind: 'imported',
     sourceFormat: preview.format,
     fileName: source.name ?? undefined,
     sha256: preview.sha256,
+    credit: credit && `${credit.source} · ${credit.licence}`,
     eq,
   })
   if (target === 'correction') {
     if (!preview.correction) throw new Error('This file has no correction to apply.')
-    await deps.saveCorrection(preview.correction)
+    await deps.saveCorrection(preview.correction, source.online)
   } else {
     await deps.loadEq(eq, entry.id, `Imported ${entry.name}.`)
   }
