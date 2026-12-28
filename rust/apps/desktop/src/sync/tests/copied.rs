@@ -88,10 +88,11 @@ fn a_sign_out_on_one_ends_the_other_without_a_loop_and_it_can_come_back() {
         status: SyncStatus::SignedOut,
     };
     copy.app.signal(Signal::Now);
-    let state = copy
-        .app
-        .wait("it is signed out", |state| state.phase == signed_out);
-    assert_eq!(state.unsynced, 1);
+    // The look for join requests may hear of it first, but it counts no edits.
+    copy.app
+        .wait("it is signed out and counts the edit", |state| {
+            state.phase == signed_out && state.unsynced == 1
+        });
     // Nothing that happens in the app asks the server again.
     for signal in [Signal::Changed, Signal::Focus, Signal::Outputs] {
         copy.app.signal(signal);
