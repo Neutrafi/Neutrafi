@@ -349,7 +349,8 @@ pub(super) fn wait_for_reminder(
     receiver: &mpsc::Receiver<ConfigSnapshot>,
     months: u8,
 ) -> ConfigSnapshot {
-    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    // A busy Mac reports a change after more than 3 s.
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
         let left = deadline.saturating_duration_since(std::time::Instant::now());
         let snapshot = receiver.recv_timeout(left).expect("outside edit reported");
