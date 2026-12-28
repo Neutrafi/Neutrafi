@@ -1,17 +1,7 @@
-//! Index parsing and ranking. Matching ignores case and accents.
-use serde::{Deserialize, Serialize};
-
-/// One headphone in a source index.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-pub struct Hit {
-    pub name: String,
-    pub url: String,
-}
-
-const MAX_HITS: usize = 50;
+//! Text folding and ranking. Matching ignores case and accents.
 
 /// Lower case, with common accented Latin letters folded to plain ones.
-pub fn fold(text: &str) -> String {
+fn fold(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars().flat_map(char::to_lowercase) {
         match ch {
@@ -31,46 +21,79 @@ pub fn fold(text: &str) -> String {
     out
 }
 
-/// Hits whose name holds every word of `query`, best first. Ties keep the
-/// shorter name first, then the name's order.
-pub fn rank(hits: &[Hit], query: &str) -> Vec<Hit> {
-    let query = fold(query);
-    let words: Vec<&str> = query.split_whitespace().collect();
+/// Lower case letters and digits only, with accents folded.
+pub fn fold_alnum(text: &str) -> String {
+    fold(text)
+        .chars()
+        .filter(|ch| ch.is_alphanumeric())
+        .collect()
+}
+
+/// Positions of the names that hold every word of `query`, best first. Spaces
+/// and hyphens do not count, so "hd650" finds "HD 650". Ties keep the shorter
+/// name first, then the name's order.
+pub fn rank(names: &[String], query: &str, limit: usize) -> Vec<usize> {
+    let words: Vec<String> = query
+        .split_whitespace()
+        .map(fold_alnum)
+        .filter(|word| !word.is_empty())
+        .collect();
     if words.is_empty() {
         return Vec::new();
     }
-    let mut scored: Vec<((u8, usize, usize), &Hit)> = hits
+    let whole = words.concat();
+    let mut scored: Vec<((u8, usize, usize), &String, usize)> = names
         .iter()
-        .filter_map(|hit| {
-            let name = fold(&hit.name);
+        .enumerate()
+        .filter_map(|(index, original)| {
+            let mut name = String::new();
+            let mut starts = Vec::new();
+            for part in fold(original).split(|ch: char| !ch.is_alphanumeric()) {
+                starts.push(name.len());
+                name.push_str(part);
+            }
             if !words.iter().all(|word| name.contains(word)) {
                 return None;
             }
-            let tier = if name.starts_with(&query) {
+            let starts_a_word =
+                |word: &String| starts.iter().any(|&start| name[start..].starts_with(word));
+            let tier = if name.starts_with(&whole) {
                 0
-            } else if words.iter().all(|word| word_starts(&name, word)) {
+            } else if words.iter().all(starts_a_word) {
                 1
             } else {
                 2
             };
-            let position = name.find(words[0]).unwrap_or(0);
-            Some(((tier, position, name.len()), hit))
+            let position = name.find(&words[0]).unwrap_or(0);
+            Some(((tier, position, name.len()), original, index))
         })
         .collect();
-    scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.name.cmp(&b.1.name)));
+    scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)));
     scored
         .into_iter()
-        .take(MAX_HITS)
-        .map(|(_, hit)| hit.clone())
+        .take(limit)
+        .map(|(_, _, index)| index)
         .collect()
 }
 
-fn word_starts(name: &str, word: &str) -> bool {
-    name.split(|ch: char| !ch.is_alphanumeric())
-        .any(|part| part.starts_with(word))
-}
+#[cfg(test)]
+mod tests {
+    use super::rank;
 
-/// Parse a source index. A broken index is an error, never an empty list.
-pub fn parse_index(text: &str) -> Result<Vec<Hit>, String> {
-    serde_json::from_str(text).map_err(|error| format!("the index is not valid: {error}"))
+    #[test]
+    fn spaces_and_hyphens_do_not_count_and_the_best_match_is_first() {
+        let names = [
+            "Acme Studio HD 6500",
+            "Acme HD 650",
+            "Sony WH-1000XM4",
+            "Häfner X650",
+        ]
+        .map(String::from);
+        assert_eq!(rank(&names, "hd650", 9), [1, 0]);
+        assert_eq!(rank(&names, "HD-650 acme", 9), [1, 0]);
+        assert_eq!(rank(&names, "wh1000 xm4", 9), [2]);
+        assert_eq!(rank(&names, "650", 9), [1, 0, 3]);
+        assert_eq!(rank(&names, "hafner", 9), [3]);
+        assert!(rank(&names, " - ", 9).is_empty());
+    }
 }

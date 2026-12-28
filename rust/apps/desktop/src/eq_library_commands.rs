@@ -43,6 +43,9 @@ pub struct EqLibraryEntry {
     pub file_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
+    /// Author, source and licence, for an EQ from the online search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credit: Option<String>,
     pub created_at_ms: u64,
     pub updated_at_ms: u64,
     pub eq: GlobalEq,
@@ -70,6 +73,8 @@ pub struct EqLibraryDraft {
     pub file_name: Option<String>,
     #[serde(default)]
     pub sha256: Option<String>,
+    #[serde(default)]
+    pub credit: Option<String>,
     pub eq: GlobalEq,
 }
 
@@ -195,6 +200,7 @@ impl EqLibraryStore {
             source_format: draft.source_format,
             file_name,
             sha256: draft.sha256,
+            credit: draft.credit,
             created_at_ms,
             updated_at_ms: now,
             eq: draft.eq,
@@ -413,6 +419,7 @@ mod tests {
             source_format: None,
             file_name: None,
             sha256: None,
+            credit: None,
             eq: eq_with_peak(2.0),
         }
     }
@@ -431,9 +438,11 @@ mod tests {
                 source_format: Some(EqFileFormat::Rew),
                 file_name: Some("/Users/someone/Desktop/Room fix.txt".to_string()),
                 sha256: Some("a".repeat(64)),
+                credit: Some("Jane Doe · CC BY-SA 4.0".to_string()),
                 ..draft("Room fix", EqLibraryKind::Imported)
             })
             .expect("save imported");
+        assert_eq!(imported.credit.as_deref(), Some("Jane Doe · CC BY-SA 4.0"));
         assert_eq!(imported.file_name.as_deref(), Some("Room fix.txt"));
         assert!(!temp
             .0

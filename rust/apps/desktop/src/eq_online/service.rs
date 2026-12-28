@@ -1,74 +1,250 @@
-//! Gate, fetch and parse. Every entry point checks the allowlist and the
-//! opt-in switch first, so a command cannot reach the network for a source
-//! that has not given permission.
+//! Gate, download, cache and in-memory index. Every network entry point checks
+//! the opt-in switch first.
 use super::cache::{Cache, MAX_AGE};
-use super::search::{parse_index, rank, Hit};
-use super::Source;
+use super::index::{CorrectionItem, Hit, Index, Loaded};
+use super::opra;
+use super::{Source, SourceInfo, OPRA_HOST};
 use crate::CommandError;
-use nf_headphone::eq_file::{self, EqImport};
-use serde::Serialize;
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime};
 
-const TIMEOUT: Duration = Duration::from_secs(15);
-/// Same cap as a file the user imports by hand.
-const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
+/// Longest wait for one database download.
+pub const TIMEOUT: Duration = Duration::from_secs(60);
+/// Largest database body accepted, streamed count.
+pub const MAX_DATABASE_BYTES: usize = 32 * 1024 * 1024;
+/// How long an old copy answers after a failed download, before the next try.
+pub const RETRY_AFTER: Duration = Duration::from_secs(60 * 60);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FetchError {
+    Network(String),
+    TooLarge,
+}
 
 /// Text over the network. Tests replace this with an in-memory copy.
 pub trait Fetch {
-    fn text(&self, url: &str) -> Result<String, String>;
+    fn text(&self, url: &str) -> Result<String, FetchError>;
 }
 
 pub struct HttpFetch;
 
+/// Add a chunk of the body, refusing to pass [`MAX_DATABASE_BYTES`].
+pub fn append_capped(body: &mut Vec<u8>, chunk: &[u8]) -> Result<(), FetchError> {
+    if body.len().saturating_add(chunk.len()) > MAX_DATABASE_BYTES {
+        return Err(FetchError::TooLarge);
+    }
+    body.extend_from_slice(chunk);
+    Ok(())
+}
+
+pub fn allowed_url(url: &str, host: &str) -> bool {
+    reqwest::Url::parse(url).is_ok_and(|parsed| {
+        parsed.scheme() == "https"
+            && parsed.host_str() == Some(host)
+            && parsed.port_or_known_default() == Some(443)
+            && parsed.username().is_empty()
+            && parsed.password().is_none()
+    })
+}
+
+fn redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 5 {
+            return attempt.stop();
+        }
+        if allowed_url(attempt.url().as_str(), OPRA_HOST) {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    })
+}
+
 impl Fetch for HttpFetch {
-    fn text(&self, url: &str) -> Result<String, String> {
-        // shortcut: reads the whole body before the size check; the sources
-        // serve small text files, so a streamed cap is not needed yet.
+    fn text(&self, url: &str) -> Result<String, FetchError> {
+        if !allowed_url(url, OPRA_HOST) {
+            return Err(FetchError::Network(
+                "only the OPRA database over HTTPS is requested".to_string(),
+            ));
+        }
         tauri::async_runtime::block_on(async {
-            let client = reqwest::Client::builder().timeout(TIMEOUT).build()?;
-            client
+            let client = reqwest::Client::builder()
+                .timeout(TIMEOUT)
+                .https_only(true)
+                .redirect(redirect_policy())
+                .gzip(true)
+                .build()
+                .map_err(|error| FetchError::Network(error.to_string()))?;
+            let mut response = client
                 .get(url)
                 .send()
-                .await?
-                .error_for_status()?
-                .text()
                 .await
+                .map_err(|error| FetchError::Network(error.to_string()))?;
+            if !response.status().is_success() {
+                return Err(FetchError::Network(format!(
+                    "the source answered {}",
+                    response.status()
+                )));
+            }
+            let mut bytes = Vec::new();
+            while let Some(chunk) = response
+                .chunk()
+                .await
+                .map_err(|error| FetchError::Network(error.to_string()))?
+            {
+                append_capped(&mut bytes, &chunk)?;
+            }
+            String::from_utf8(bytes).map_err(|error| {
+                FetchError::Network(format!("the source sent invalid text: {error}"))
+            })
         })
-        .map_err(|error| error.to_string())
     }
 }
 
-/// A fetched EQ file with its parse, shown in the import sheet before anything changes.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OnlineEq {
-    pub name: String,
-    pub text: String,
-    pub preview: EqImport,
+/// A parsed list and when to ask the source for a newer one.
+#[derive(Clone)]
+struct Held {
+    list: Arc<Loaded>,
+    stale_at: SystemTime,
 }
 
-/// The source with `id`, if it is on the allowlist and search is on.
-pub fn gate<'a>(
-    sources: &'a [Source],
-    enabled: bool,
-    id: &str,
-) -> Result<&'a Source, CommandError> {
+/// Parsed lists kept in memory for fast searches.
+#[derive(Default)]
+pub struct Memory {
+    held: Mutex<HashMap<&'static str, Held>>,
+    /// Held during a download, so that searches made meanwhile do not start more.
+    loading: Mutex<()>,
+}
+
+#[cfg(test)]
+impl Memory {
+    /// Make every held list due for a new download.
+    pub fn expire(&self) {
+        for held in lock(&self.held).values_mut() {
+            held.stale_at = SystemTime::UNIX_EPOCH;
+        }
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn cache_key(source: &Source) -> String {
+    format!("list:{}", source.id)
+}
+
+/// The list in memory, or else the saved one. Never uses the network.
+fn saved(source: &Source, cache: &Cache, memory: &Memory) -> Option<Held> {
+    if let Some(held) = lock(&memory.held).get(source.id) {
+        return Some(held.clone());
+    }
+    let (text, saved_at) = cache.read(&cache_key(source))?;
+    let index = opra::parse_reduced(&text).ok()?;
+    let held = Held {
+        list: Arc::new(Loaded::new(index)),
+        stale_at: saved_at.min(SystemTime::now()) + MAX_AGE,
+    };
+    Some(lock(&memory.held).entry(source.id).or_insert(held).clone())
+}
+
+/// The source with `id`, if it exists and the opt-in switch is on.
+fn gate<'a>(sources: &'a [Source], enabled: bool, id: &str) -> Result<&'a Source, CommandError> {
     let source = sources
         .iter()
         .find(|source| source.id == id)
         .ok_or_else(|| {
             CommandError::new(
-                "eq.online.not_allowed",
-                "this source has not given permission to share its measurements",
+                "eq.online.unknown_source",
+                "this online source is not available",
             )
         })?;
     if !enabled {
         return Err(CommandError::new(
             "eq.online.off",
-            "online headphone search is off",
+            "Online headphone search is off. Turn it on in Settings › Privacy, then search again.",
         ));
     }
     Ok(source)
+}
+
+fn too_large() -> CommandError {
+    CommandError::new(
+        "eq.online.too_large",
+        "OPRA's headphone list is over 32 MB and was not read. Update Neutrafi, or try again later.",
+    )
+}
+
+fn download(source: &Source, fetch: &dyn Fetch) -> Result<Index, CommandError> {
+    let text = fetch.text(source.database_url).map_err(|error| match error {
+        FetchError::TooLarge => too_large(),
+        FetchError::Network(detail) => {
+            tracing::warn!("the headphone list was not downloaded: {detail}");
+            CommandError::new(
+                "eq.online.offline",
+                "Could not download OPRA's headphone list. Check your internet connection, then search again.",
+            )
+        }
+    })?;
+    opra::parse_database(&text).map_err(|detail| {
+        tracing::warn!("the headphone list was not read: {detail}");
+        CommandError::new(
+            "eq.online.database",
+            "OPRA's headphone list could not be read. Try again later, or update Neutrafi.",
+        )
+    })
+}
+
+/// The list to search: a copy saved in the last 7 days, or else a new
+/// download. When that fails, an old copy answers if there is one.
+fn load_index(
+    source: &Source,
+    fetch: &dyn Fetch,
+    cache: &Cache,
+    memory: &Memory,
+) -> Result<Arc<Loaded>, CommandError> {
+    let _one_download = lock(&memory.loading);
+    let old = saved(source, cache, memory);
+    let now = SystemTime::now();
+    if let Some(held) = old.as_ref().filter(|held| now < held.stale_at) {
+        return Ok(held.list.clone());
+    }
+    let held = match download(source, fetch) {
+        Ok(index) => {
+            match opra::to_reduced(&index) {
+                // A failed save means the next start downloads the list again.
+                Ok(text) => {
+                    if let Err(error) = cache.write(&cache_key(source), &text) {
+                        tracing::warn!("the headphone list was not saved: {error}");
+                    }
+                }
+                Err(error) => tracing::warn!("{error}"),
+            }
+            Held {
+                list: Arc::new(Loaded::new(index)),
+                stale_at: now + MAX_AGE,
+            }
+        }
+        Err(error) => Held {
+            list: old.ok_or(error)?.list,
+            stale_at: now + RETRY_AFTER,
+        },
+    };
+    lock(&memory.held).insert(source.id, held.clone());
+    Ok(held.list)
+}
+
+/// Every source with the headphone count in its saved list. Never uses the network.
+pub fn sources(sources: &[Source], cache: &Cache, memory: &Memory) -> Vec<SourceInfo> {
+    sources
+        .iter()
+        .map(|source| {
+            let headphones =
+                saved(source, cache, memory).map(|held| held.list.index.products.len());
+            SourceInfo::of(source, headphones)
+        })
+        .collect()
 }
 
 pub fn search(
@@ -76,100 +252,43 @@ pub fn search(
     enabled: bool,
     fetch: &dyn Fetch,
     cache: &Cache,
+    memory: &Memory,
     id: &str,
     query: &str,
 ) -> Result<Vec<Hit>, CommandError> {
     let source = gate(sources, enabled, id)?;
-    let text = load(
-        cache,
-        &format!("index:{}", source.id),
-        source.index_url,
-        fetch,
-        |text| {
-            parse_index(text)
-                .map(|_| ())
-                .map_err(|message| CommandError::new("eq.online.index", message))
-        },
-    )?;
-    let hits =
-        parse_index(&text).map_err(|message| CommandError::new("eq.online.index", message))?;
-    Ok(rank(&hits, query))
+    let loaded = load_index(source, fetch, cache, memory)?;
+    Ok(loaded.search(query))
 }
 
-pub fn fetch_eq(
+pub fn corrections(
     sources: &[Source],
     enabled: bool,
     fetch: &dyn Fetch,
     cache: &Cache,
+    memory: &Memory,
     id: &str,
-    url: &str,
-    name: &str,
-) -> Result<OnlineEq, CommandError> {
+    headphone_id: &str,
+) -> Result<Vec<CorrectionItem>, CommandError> {
     let source = gate(sources, enabled, id)?;
-    if origin(url) != origin(source.index_url) {
-        return Err(CommandError::new(
-            "eq.online.bad_url",
-            "that file is not on this source's site",
-        ));
-    }
-    let text = load(cache, &format!("file:{url}"), url, fetch, |text| {
-        eq_file::import_eq_text(text, &format!("{name}.txt"))
-            .map(|_| ())
-            .map_err(Into::into)
-    })?;
-    // Same parser as a file the user imports by hand.
-    let preview = eq_file::import_eq_text(&text, &format!("{name}.txt"))?;
-    Ok(OnlineEq {
-        name: name.to_string(),
-        text,
-        preview,
+    let loaded = load_index(source, fetch, cache, memory)?;
+    loaded.corrections(headphone_id).ok_or_else(|| {
+        CommandError::new(
+            "eq.online.unknown_headphone",
+            "This headphone is no longer in the list. Search again.",
+        )
     })
 }
 
-/// A fresh saved copy, else the network, else any saved copy when offline.
-/// Only text that passes `check` is saved.
-fn load(
+/// The headphone whose folded model name is in `device_name`, from the saved
+/// list only. Longest model wins; a tie returns `None`.
+pub fn match_device(
+    sources: &[Source],
     cache: &Cache,
-    key: &str,
-    url: &str,
-    fetch: &dyn Fetch,
-    check: impl Fn(&str) -> Result<(), CommandError>,
-) -> Result<String, CommandError> {
-    if let Some(text) = cache.read(key, Some(MAX_AGE)) {
-        if check(&text).is_ok() {
-            return Ok(text);
-        }
-    }
-    match fetch.text(url) {
-        Ok(text) => {
-            if text.len() > MAX_FILE_BYTES {
-                return Err(CommandError::new(
-                    "eq.online.too_large",
-                    "the file is too large to be an EQ file (over 2 MB)",
-                ));
-            }
-            check(&text)?;
-            // A failed save only means the next search asks the source again.
-            let _ = cache.write(key, &text);
-            Ok(text)
-        }
-        Err(error) => cache
-            .read(key, None)
-            .filter(|text| check(text).is_ok())
-            .ok_or_else(|| {
-                CommandError::new(
-                    "eq.online.offline",
-                    format!("could not reach the source ({error}), and no saved copy is on this computer"),
-                )
-            }),
-    }
-}
-
-/// `scheme://host`, so a file is only taken from the source's own site.
-fn origin(url: &str) -> &str {
-    let start = url.find("://").map_or(0, |index| index + 3);
-    let end = url[start..]
-        .find('/')
-        .map_or(url.len(), |index| start + index);
-    &url[..end]
+    memory: &Memory,
+    id: &str,
+    device_name: &str,
+) -> Option<Hit> {
+    let source = sources.iter().find(|source| source.id == id)?;
+    saved(source, cache, memory)?.list.match_device(device_name)
 }

@@ -336,9 +336,10 @@ pub fn host_open_system_settings(pane: String) -> Result<(), CommandError> {
 /// The user guide, opened from Settings, About.
 const GUIDE_URL: &str = "https://neutrafi.com/docs/guide/";
 
-/// Only the guide and the project source page may be opened; arbitrary URLs are refused.
+/// Only the guide, the source page and online source credits may be opened.
 pub fn is_allowed_url(url: &str) -> bool {
     url == GUIDE_URL
+        || crate::eq_online::is_credit_link(url)
         || url == SOURCE_URL
         || url
             .strip_prefix(SOURCE_URL)
@@ -350,7 +351,7 @@ pub fn host_open_url(url: String) -> Result<(), CommandError> {
     if !is_allowed_url(&url) {
         return Err(CommandError::new(
             "host.url_refused",
-            "Only the Neutrafi guide and source page can be opened from the app.",
+            "Neutrafi does not open this address.",
         ));
     }
     open_target(&url)

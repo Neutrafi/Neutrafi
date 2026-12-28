@@ -77,7 +77,7 @@ take_over = false
 enabled = false
 
 [eq]
-# Search online for headphone EQ files. Off by default. Only sources that have given permission can be searched.
+# Search OPRA by Roon for headphone corrections. Off by default.
 online_search = false
 
 [apps]

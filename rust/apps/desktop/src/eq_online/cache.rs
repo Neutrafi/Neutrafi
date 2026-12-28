@@ -3,7 +3,7 @@
 use std::fs;
 use std::io;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 /// How long a fresh copy is used before the source is asked again.
 pub const MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -23,16 +23,11 @@ impl Cache {
             .join(format!("{}.txt", nf_headphone::sha256_hex(key.as_bytes())))
     }
 
-    /// The saved text for `key`. With `max_age`, an older copy is `None`.
-    pub fn read(&self, key: &str, max_age: Option<Duration>) -> Option<String> {
+    /// The saved text for `key` and when it was saved.
+    pub fn read(&self, key: &str) -> Option<(String, SystemTime)> {
         let path = self.path(key);
-        if let Some(max_age) = max_age {
-            let modified = fs::metadata(&path).ok()?.modified().ok()?;
-            if modified.elapsed().ok()? > max_age {
-                return None;
-            }
-        }
-        fs::read_to_string(path).ok()
+        let saved_at = fs::metadata(&path).ok()?.modified().ok()?;
+        Some((fs::read_to_string(path).ok()?, saved_at))
     }
 
     pub fn write(&self, key: &str, text: &str) -> io::Result<()> {

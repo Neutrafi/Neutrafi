@@ -1,7 +1,11 @@
-//! Tauri commands for online EQ search. Each one refuses a source that is
-//! not on `ALLOWED_SOURCES`, whatever the UI sends.
-use super::{fetch_eq, search, Cache, Hit, HttpFetch, OnlineEq, SourceInfo, ALLOWED_SOURCES};
+//! Tauri commands for online headphone corrections. Every source is checked
+//! against `SOURCES`, and nothing reaches the network unless search is on.
+use super::{
+    corrections, match_device, search, sources, Cache, CorrectionItem, Hit, HttpFetch, Memory,
+    SourceInfo, SOURCES,
+};
 use crate::{config, offload, CommandError};
+use std::sync::OnceLock;
 use tauri::{AppHandle, Manager};
 
 fn cache(app: &AppHandle) -> Result<Cache, CommandError> {
@@ -12,17 +16,20 @@ fn cache(app: &AppHandle) -> Result<Cache, CommandError> {
     Ok(Cache::new(root.join("eq-online")))
 }
 
+fn memory() -> &'static Memory {
+    static MEMORY: OnceLock<Memory> = OnceLock::new();
+    MEMORY.get_or_init(Memory::default)
+}
+
 fn online_search_on(app: &AppHandle) -> bool {
     config::manager(app).config().eq.online_search
 }
 
-/// Every source on the allowlist. Empty until a source gives permission.
+/// Online sources with the headphone count in the saved list. Never uses the network.
 #[tauri::command]
-pub fn eq_online_sources() -> Vec<SourceInfo> {
-    ALLOWED_SOURCES
-        .iter()
-        .map(|source| SourceInfo::of(source, true))
-        .collect()
+pub async fn eq_online_sources(app: AppHandle) -> Result<Vec<SourceInfo>, CommandError> {
+    let cache = cache(&app)?;
+    offload(move || Ok::<_, CommandError>(sources(SOURCES, &cache, memory()))).await
 }
 
 #[tauri::command]
@@ -35,10 +42,11 @@ pub async fn eq_online_search(
     let cache = cache(&app)?;
     offload(move || {
         search(
-            ALLOWED_SOURCES,
+            SOURCES,
             enabled,
             &HttpFetch,
             &cache,
+            memory(),
             &source_id,
             &query,
         )
@@ -46,26 +54,43 @@ pub async fn eq_online_search(
     .await
 }
 
-/// Fetch one file from a search result and parse it. Changes nothing: the
-/// import sheet shows the preview and imports only when the user presses Import.
+/// Match a device name against the saved list. Never uses the network.
 #[tauri::command]
-pub async fn eq_online_fetch(
+pub async fn eq_online_match(
     app: AppHandle,
     source_id: String,
-    url: String,
-    name: String,
-) -> Result<OnlineEq, CommandError> {
+    device_name: String,
+) -> Result<Option<Hit>, CommandError> {
+    let cache = cache(&app)?;
+    offload(move || {
+        Ok::<_, CommandError>(match_device(
+            SOURCES,
+            &cache,
+            memory(),
+            &source_id,
+            &device_name,
+        ))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn eq_online_corrections(
+    app: AppHandle,
+    source_id: String,
+    headphone_id: String,
+) -> Result<Vec<CorrectionItem>, CommandError> {
     let enabled = online_search_on(&app);
     let cache = cache(&app)?;
     offload(move || {
-        fetch_eq(
-            ALLOWED_SOURCES,
+        corrections(
+            SOURCES,
             enabled,
             &HttpFetch,
             &cache,
+            memory(),
             &source_id,
-            &url,
-            &name,
+            &headphone_id,
         )
     })
     .await
