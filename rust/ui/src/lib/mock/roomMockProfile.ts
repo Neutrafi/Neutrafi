@@ -59,7 +59,7 @@ function browserProfile(name: string, input: RoomSaveInput, id = `room-${slug(na
     },
     eq: {
       target: {
-        preset: 'preference',
+        preset: 'flat',
         params: input.design.targetParams,
         shape: { earGainDb: 0 },
       },

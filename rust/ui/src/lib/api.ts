@@ -302,8 +302,7 @@ export const eqImportPreview = (
   text: string,
   fileName?: string,
   headphoneKind?: HeadphoneKind,
-): Promise<EqImport> =>
-  call<EqImport>('eq_import_preview', { text, fileName, headphoneKind })
+): Promise<EqImport> => call<EqImport>('eq_import_preview', { text, fileName, headphoneKind })
 
 export const eqExport = (eq: GlobalEq, format: EqExportFormat): Promise<string> =>
   call<string>('eq_export', { eq, format })

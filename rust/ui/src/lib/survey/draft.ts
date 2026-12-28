@@ -171,7 +171,7 @@ export function createDraft(overrides: Partial<SurveyDraft> = {}): SurveyDraft {
     speakerCheck: 'skipped',
     points: makePoints('seat'),
     finishedEarly: false,
-    targetPreset: 'preference',
+    targetPreset: 'flat',
     targetValues: { ...DEFAULT_TARGET_VALUES },
     roomTarget: normalizeRoomTarget(),
     correction: {

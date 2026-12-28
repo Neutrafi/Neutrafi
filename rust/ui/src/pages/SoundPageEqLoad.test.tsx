@@ -14,7 +14,7 @@ describe('SoundPage EQ load error', () => {
     const props = {
       view: 'eq',
       onViewChange: vi.fn(),
-      targetPreset: 'preference',
+      targetPreset: 'flat',
       targetValues: DEFAULT_TARGET_VALUES,
       targetPoints: [],
       onTargetPreset: vi.fn(),

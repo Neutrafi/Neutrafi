@@ -1,0 +1,5 @@
+[
+  { "name": "Flat", "bassDb": 0, "tiltDb": 0, "trebleDb": 0, "earGainDb": 0 },
+  { "name": "More bass", "bassDb": 5, "tiltDb": 0, "trebleDb": 0, "earGainDb": 0 },
+  { "name": "Less bass", "bassDb": -2, "tiltDb": 0, "trebleDb": 0, "earGainDb": 0 }
+]

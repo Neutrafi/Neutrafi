@@ -7,7 +7,10 @@ fn room_target_has_no_ear_gain_bell() {
     let no_bell =
         nf_target::response_db_with_shape(&params, &TargetShape { ear_gain_db: 0.0 }, 3_000.0);
     assert!((room - no_bell).abs() < 1e-9);
-    assert!(nf_target::response_db(&params, 3_000.0) - room > 2.0);
+    // A headphone target saved with the bell has it; the room target does not.
+    let belled =
+        nf_target::response_db_with_shape(&params, &TargetShape { ear_gain_db: 4.0 }, 3_000.0);
+    assert!(belled - room > 2.0);
 }
 
 #[test]

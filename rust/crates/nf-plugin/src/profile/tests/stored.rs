@@ -45,6 +45,8 @@ fn a_target_plays_over_a_stored_correction_that_is_switched_off() {
     eq.graphic.bands_db[5] = 6.0;
     let target = TargetSettings {
         mode: TargetMode::Preference,
+        bass_db: 6.0,
+        tilt_db_at_20k: -6.0,
         ..TargetSettings::default()
     };
 

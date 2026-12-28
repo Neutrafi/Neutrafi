@@ -143,15 +143,14 @@ fn rew_text_round_trips_through_the_parser() {
 #[test]
 fn preset_and_shape_labels_and_shape_validation() {
     let labels = [
-        (TargetPreset::Preference, "Preference"),
         (TargetPreset::Flat, "Flat"),
-        (TargetPreset::GentleTilt, "Gentle tilt"),
-        (TargetPreset::BassForward, "Bass-forward"),
+        (TargetPreset::MoreBass, "More bass"),
+        (TargetPreset::LessBass, "Less bass"),
     ];
     for (preset, label) in labels {
         assert_eq!(preset.label(), label);
     }
-    assert_eq!(TargetPreset::default(), TargetPreset::Preference);
+    assert_eq!(TargetPreset::default(), TargetPreset::Flat);
 
     assert!(TargetShape { ear_gain_db: 0.0 }.validate().is_ok());
     assert!(TargetShape { ear_gain_db: 12.0 }.validate().is_ok());
@@ -199,7 +198,7 @@ fn tilt_solver_handles_a_zero_and_a_vanishing_tilt() {
 
 #[test]
 fn a_non_finite_frequency_gives_a_zero_response_and_sampling_follows() {
-    let params = TargetPreset::GentleTilt.params();
+    let params = TargetPreset::MoreBass.params();
     assert_eq!(response_db(&params, f64::NAN), 0.0);
 
     // An absurdly high frequency stays finite: the shelves reach their limit.

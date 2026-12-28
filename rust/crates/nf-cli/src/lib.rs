@@ -105,7 +105,7 @@ pub enum ToolsCommand {
         #[command(subcommand)]
         command: ProfileCommand,
     },
-    /// Preference target tools.
+    /// Target tools.
     Target {
         #[command(subcommand)]
         command: TargetCommand,
@@ -131,13 +131,13 @@ pub enum ProfileCommand {
 
 #[derive(Debug, Subcommand)]
 pub enum TargetCommand {
-    /// Sample the authored Preference target curve.
+    /// Sample the authored target curve.
     Sample {
         /// Low-shelf gain at 105 Hz, -6..+12 dB.
-        #[arg(long, default_value_t = 6.0, allow_hyphen_values = true)]
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         bass: f64,
         /// Tilt at 20 kHz anchored at 1 kHz, -12..+6 dB.
-        #[arg(long, default_value_t = -6.0, allow_hyphen_values = true)]
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         tilt: f64,
         /// High-shelf gain at 10 kHz, -6..+6 dB.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]

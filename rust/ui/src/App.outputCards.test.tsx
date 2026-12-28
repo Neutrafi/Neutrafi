@@ -27,7 +27,7 @@ describe('the sound of each output on the Outputs page', () => {
   }
 
   it('lists correction, target and EQ, and opens EQ on the output to edit', async () => {
-    await setOutputTarget('out-hdmi', { preset: 'bassForward' })
+    await setOutputTarget('out-hdmi', { preset: 'moreBass' })
     const user = await openOutputs()
     await waitFor(() =>
       expect(screen.getByLabelText('Sound of Main Output')).toHaveTextContent(
@@ -35,7 +35,7 @@ describe('the sound of each output on the Outputs page', () => {
       ),
     )
     expect(screen.getByLabelText(`Sound of ${HDMI}`)).toHaveTextContent(
-      'CorrectionNo correctionTargetBass-forwardEQFlat',
+      'CorrectionNo correctionTargetMore bassEQFlat',
     )
     await user.click(screen.getByRole('button', { name: `Edit sound of ${HDMI}` }))
     expect(await screen.findByRole('heading', { name: 'EQ' })).toBeInTheDocument()

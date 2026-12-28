@@ -87,8 +87,8 @@ describe('the labels of a sound', () => {
   })
 
   it('takes the target from a room correction, which is designed to one', () => {
-    const target = { preset: 'bassForward' } as const
-    expect(targetLabel(sound({ correction: 'hp', target }), profiles)).toBe('Bass-forward')
+    const target = { preset: 'moreBass' } as const
+    expect(targetLabel(sound({ correction: 'hp', target }), profiles)).toBe('More bass')
     expect(targetLabel(sound({ correction: 'room', target }), profiles)).toBe('From the correction')
   })
 

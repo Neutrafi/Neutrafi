@@ -9,7 +9,7 @@ use super::{
 /// The three user-facing preference sliders.
 ///
 /// Stored in a Profile document as `eq.target.params`. All values are in dB.
-/// Defaults are the **Preference** preset: bass +6, tilt −6, treble 0.
+/// Defaults are the **Flat** preset: all 0.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TargetParams {
@@ -25,11 +25,11 @@ pub struct TargetParams {
 }
 
 fn default_bass_db() -> f64 {
-    6.0
+    0.0
 }
 
 fn default_tilt_db() -> f64 {
-    -6.0
+    0.0
 }
 
 fn default_treble_db() -> f64 {
@@ -75,57 +75,50 @@ impl TargetParams {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TargetPreset {
-    /// The default Neutrafi curve.
+    /// The default: the correction as it is, with no extra shaping.
     #[default]
-    Preference,
-    /// A literal 0 dB curve, including no ear-gain placeholder.
+    #[serde(alias = "preference", alias = "gentleTilt")]
     Flat,
-    /// A softer version of the default tilt. It keeps the same 1 kHz anchor
-    /// and only acts above 1 kHz; its stage gain at 20 kHz is −3 dB.
-    GentleTilt,
-    /// More low-frequency shelf than the default.
-    BassForward,
+    /// 5 dB more bass.
+    #[serde(alias = "bassForward")]
+    MoreBass,
+    /// 2 dB less bass.
+    LessBass,
 }
 
 impl TargetPreset {
     /// Slider values for this preset.
     pub fn params(self) -> TargetParams {
         match self {
-            Self::Preference => TargetParams::default(),
             Self::Flat => TargetParams {
                 bass_db: 0.0,
                 tilt_db_at_20k: 0.0,
                 treble_db: 0.0,
             },
-            Self::GentleTilt => TargetParams {
-                bass_db: 3.0,
-                tilt_db_at_20k: -3.0,
+            Self::MoreBass => TargetParams {
+                bass_db: 5.0,
+                tilt_db_at_20k: 0.0,
                 treble_db: 0.0,
             },
-            Self::BassForward => TargetParams {
-                bass_db: 9.0,
-                tilt_db_at_20k: -6.0,
+            Self::LessBass => TargetParams {
+                bass_db: -2.0,
+                tilt_db_at_20k: 0.0,
                 treble_db: 0.0,
             },
         }
     }
 
-    /// Shape for this preset. Only [`TargetPreset::Flat`] disables the
-    /// ear-gain placeholder; the other presets keep the documented default.
+    /// Shape for this preset. No preset uses the 3 kHz bell any more.
     pub fn shape(self) -> TargetShape {
-        match self {
-            Self::Flat => TargetShape { ear_gain_db: 0.0 },
-            Self::Preference | Self::GentleTilt | Self::BassForward => TargetShape::default(),
-        }
+        TargetShape::default()
     }
 
     /// Human label for UI copy. Kept here so CLI and UI agree.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Preference => "Preference",
             Self::Flat => "Flat",
-            Self::GentleTilt => "Gentle tilt",
-            Self::BassForward => "Bass-forward",
+            Self::MoreBass => "More bass",
+            Self::LessBass => "Less bass",
         }
     }
 

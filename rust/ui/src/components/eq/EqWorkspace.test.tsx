@@ -46,7 +46,7 @@ function renderWorkspace(onReset = vi.fn(), overrides: Partial<EqWorkspaceProps>
     onEntry: vi.fn(async () => {}),
     onAudition: vi.fn(async () => {}),
     onSaveHeadphoneProfile: vi.fn(async () => ({})),
-    targetPreset: 'preference',
+    targetPreset: 'flat',
     onTarget: vi.fn(),
     ...overrides,
   } as unknown as EqWorkspaceProps

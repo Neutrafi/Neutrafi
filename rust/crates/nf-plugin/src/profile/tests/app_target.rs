@@ -5,7 +5,7 @@ use nf_target::TargetParams;
 
 fn app_target() -> TargetRef {
     TargetRef::with_params(
-        TargetPreset::Preference,
+        TargetPreset::Flat,
         TargetParams {
             bass_db: 7.5,
             tilt_db_at_20k: -4.0,
@@ -15,11 +15,11 @@ fn app_target() -> TargetRef {
 }
 
 /// The target that plays in `mode` after the app wrote `pointer`. The
-/// profile itself stores Gentle tilt.
+/// profile itself stores More bass.
 fn played(mode: ProfileMode, target: TargetMode, pointer: &serde_json::Value) -> TargetRef {
     let temp = TempDir::new();
     let mut selected = profile("headphones", "Headphones");
-    selected.eq.target = TargetRef::from_preset(TargetPreset::GentleTilt);
+    selected.eq.target = TargetRef::from_preset(TargetPreset::MoreBass);
     write_profile(temp.path(), &selected);
     fs::write(temp.path().join(ACTIVE_FILE), pointer.to_string()).expect("write active");
     let mut runtime = ProfileRuntime::new(ProfileSelection {
@@ -46,14 +46,14 @@ fn the_target_set_in_the_app_plays_while_the_plugin_follows_it() {
     // its own.
     let flat = TargetRef::from_preset(TargetPreset::Flat);
     assert_eq!(played(follow, TargetMode::Flat, &pointer), flat);
-    let own = TargetRef::from_preset(TargetPreset::GentleTilt);
+    let own = TargetRef::from_preset(TargetPreset::MoreBass);
     let fixed = ProfileMode::Fixed;
     assert_eq!(played(fixed, TargetMode::Profile, &pointer), own);
 }
 
 #[test]
 fn an_older_or_damaged_pointer_gives_the_profile_alone() {
-    let own = TargetRef::from_preset(TargetPreset::GentleTilt);
+    let own = TargetRef::from_preset(TargetPreset::MoreBass);
     let too_loud = json!({
         "preset": "preference",
         "params": { "bassDb": 90.0, "tiltDbAt20k": 0.0, "trebleDb": 0.0 },

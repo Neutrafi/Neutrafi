@@ -1,23 +1,21 @@
 /**
- * Original Neutrafi "Preference" target curve.
+ * Neutrafi's authored headphone target curve.
  *
  * Coefficients:
- *   Bass   low shelf  105 Hz  Q 0.70  default +6 dB
- *   Tilt   1 kHz-anchored high shelf, default −6 dB at 20 kHz; the stage is
+ *   Bass   low shelf  105 Hz  Q 0.70  default 0 dB
+ *   Tilt   1 kHz-anchored high shelf, default 0 dB at 20 kHz; the stage is
  *          faded in above 1 kHz so it never lifts the bass shelf
  *   Treble high shelf  10 kHz Q 0.70  default 0 dB
- *   Ear gain bell 3 kHz Q 0.90 fixed +4 dB for the Preference preset; the
- *          bell rolls off below 1 kHz so its skirt does not offset the bass
+ *   Ear gain bell 3 kHz Q 0.90, default 0 dB. No preset uses it; saved
+ *          targets that hold a bell keep playing it. The bell rolls off below
+ *          1 kHz so its skirt does not offset the bass shelf.
  *
- * The curve is normalised to 0 dB at 1 kHz. With the default Preference
- * values the 20 Hz response is therefore the +6 dB bass shelf alone, not the
- * ~+11.4 dB produced when the tilt is applied full-band. No published curve
- * points are used.
+ * The curve is normalised to 0 dB at 1 kHz. No published curve points are used.
  */
 
 import type { TargetParams, TargetShape } from '../types'
 
-export type TargetPresetId = 'preference' | 'flat' | 'gentle-tilt' | 'bass-forward'
+export type TargetPresetId = 'flat' | 'more-bass' | 'less-bass'
 
 export interface TargetValues {
   bassDb: number
@@ -35,28 +33,22 @@ export interface TargetPreset {
 
 export const TARGET_PRESETS: ReadonlyArray<TargetPreset> = [
   {
-    id: 'preference',
-    name: 'Preference',
-    description: 'Smooth bass, gentle tilt and a little air.',
-    values: { bassDb: 6, tiltDb: -6, trebleDb: 0, earGainDb: 4 },
-  },
-  {
     id: 'flat',
     name: 'Flat',
-    description: 'No shelf lift, no tilt. The default.',
+    description: 'The correction as it is. The default.',
     values: { bassDb: 0, tiltDb: 0, trebleDb: 0, earGainDb: 0 },
   },
   {
-    id: 'gentle-tilt',
-    name: 'Gentle tilt',
-    description: 'Half the preference tilt above 1 kHz, with a light bass lift.',
-    values: { bassDb: 3, tiltDb: -3, trebleDb: 0, earGainDb: 2 },
+    id: 'more-bass',
+    name: 'More bass',
+    description: '5 dB more bass, for a fuller sound.',
+    values: { bassDb: 5, tiltDb: 0, trebleDb: 0, earGainDb: 0 },
   },
   {
-    id: 'bass-forward',
-    name: 'Bass-forward',
-    description: 'More low-end weight for quieter listening.',
-    values: { bassDb: 9, tiltDb: -4, trebleDb: 1, earGainDb: 4 },
+    id: 'less-bass',
+    name: 'Less bass',
+    description: '2 dB less bass, for a leaner sound.',
+    values: { bassDb: -2, tiltDb: 0, trebleDb: 0, earGainDb: 0 },
   },
 ]
 

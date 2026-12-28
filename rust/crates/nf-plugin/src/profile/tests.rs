@@ -70,10 +70,7 @@ fn profile(id: &str, name: &str) -> Profile {
         output: OutputBinding::portable(48_000),
         correction: Correction::None,
         eq: ProfileEq {
-            target: TargetRef::with_params(
-                TargetPreset::Preference,
-                TargetPreset::Preference.params(),
-            ),
+            target: TargetRef::with_params(TargetPreset::Flat, TargetPreset::Flat.params()),
         },
         safety: Safety {
             headroom_db: 3.0,

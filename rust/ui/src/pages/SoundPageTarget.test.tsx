@@ -45,7 +45,7 @@ function renderPage(profile: Profile, onRoomProfile = vi.fn()) {
   const props = {
     view: 'target',
     onViewChange: vi.fn(),
-    targetPreset: 'preference',
+    targetPreset: 'flat',
     targetValues: DEFAULT_TARGET_VALUES,
     targetPoints: [],
     onTargetPreset: vi.fn(),

@@ -173,7 +173,7 @@ pub(super) async fn profile_create(
     created
 }
 
-/// Sample the authored Preference target through `nf-target`. The UI sends the
+/// Sample the authored target through `nf-target`. The UI sends the
 /// slider params plus the displayed frequencies; this command owns no target
 /// math of its own.
 #[tauri::command]

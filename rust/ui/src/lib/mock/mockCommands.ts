@@ -361,8 +361,8 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     }
     case 'target_sample': {
       const params = (args?.params as TargetParams | undefined) ?? {
-        bassDb: 6,
-        tiltDbAt20k: -6,
+        bassDb: 0,
+        tiltDbAt20k: 0,
         trebleDb: 0,
       }
       const shape = args?.shape as TargetShape | undefined
@@ -371,7 +371,7 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
         bassDb: params.bassDb,
         tiltDb: params.tiltDbAt20k,
         trebleDb: params.trebleDb,
-        earGainDb: shape?.earGainDb ?? 4,
+        earGainDb: shape?.earGainDb ?? 0,
       }
       return points.map((hz) => targetResponseDb(hz, values)) as T
     }

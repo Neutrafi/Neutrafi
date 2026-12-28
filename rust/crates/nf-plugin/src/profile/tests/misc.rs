@@ -44,6 +44,8 @@ fn target_override_replaces_the_profile_target_in_the_compiled_bank() {
         });
         let target = TargetSettings {
             mode,
+            bass_db: 6.0,
+            tilt_db_at_20k: -6.0,
             ..TargetSettings::default()
         };
         let banks = runtime
@@ -102,7 +104,9 @@ fn runtime_snapshot_carries_the_curves_and_target_label() {
 #[test]
 fn a_target_alone_is_not_a_correction() {
     let temp = TempDir::new();
-    write_profile(temp.path(), &profile("flat", "Flat"));
+    let mut selected = profile("flat", "Flat");
+    selected.eq.target = TargetRef::from_preset(TargetPreset::MoreBass);
+    write_profile(temp.path(), &selected);
     let mut runtime = ProfileRuntime::new(ProfileSelection {
         mode: ProfileMode::Fixed,
         profile_id: Some("flat".to_string()),
@@ -115,6 +119,7 @@ fn a_target_alone_is_not_a_correction() {
 
     let preference = TargetSettings {
         mode: TargetMode::Preference,
+        bass_db: 6.0,
         ..target
     };
     let mut runtime = ProfileRuntime::new(ProfileSelection::default());
@@ -170,6 +175,8 @@ fn stored_correction_applies_an_explicit_target_but_profile_mode_does_not() {
 
     let preference = TargetSettings {
         mode: TargetMode::Preference,
+        bass_db: 6.0,
+        tilt_db_at_20k: -6.0,
         ..TargetSettings::default()
     };
     assert!(runtime

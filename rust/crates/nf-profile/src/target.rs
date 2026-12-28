@@ -130,7 +130,7 @@ mod tests {
         TargetRef {
             shape: Some(TargetShape { ear_gain_db }),
             ..TargetRef::with_params(
-                TargetPreset::Preference,
+                TargetPreset::Flat,
                 TargetParams {
                     bass_db,
                     tilt_db_at_20k,
@@ -144,9 +144,8 @@ mod tests {
     fn the_filters_play_the_curve_the_target_page_draws() {
         let targets = [
             (TargetRef::from_preset(TargetPreset::Flat), 0.52),
-            (TargetRef::from_preset(TargetPreset::Preference), 0.52),
-            (TargetRef::from_preset(TargetPreset::GentleTilt), 0.52),
-            (TargetRef::from_preset(TargetPreset::BassForward), 0.52),
+            (TargetRef::from_preset(TargetPreset::MoreBass), 0.52),
+            (TargetRef::from_preset(TargetPreset::LessBass), 0.52),
             (target(12.0, 0.0, 6.0, 0.0), 1.1),
             (target(-6.0, -12.0, -6.0, 4.0), 1.1),
             (target(-6.0, 6.0, -6.0, 4.0), 1.1),

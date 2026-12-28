@@ -25,17 +25,15 @@ export const FALLBACK_PROFILE_SUMMARIES: ReadonlyArray<ProfileSummary> = [
 ]
 
 const PROFILE_PRESET_BY_ID: Record<TargetPresetId, ProfileTargetPreset> = {
-  preference: 'preference',
   flat: 'flat',
-  'gentle-tilt': 'gentleTilt',
-  'bass-forward': 'bassForward',
+  'more-bass': 'moreBass',
+  'less-bass': 'lessBass',
 }
 
 const TARGET_ID_BY_PROFILE_PRESET: Record<ProfileTargetPreset, TargetPresetId> = {
-  preference: 'preference',
   flat: 'flat',
-  gentleTilt: 'gentle-tilt',
-  bassForward: 'bass-forward',
+  moreBass: 'more-bass',
+  lessBass: 'less-bass',
 }
 
 function baseProfile(
@@ -88,12 +86,7 @@ export function pickableProfiles(
 
 /** Starter documents used on a fresh install and by the browser mock. */
 export function seedProfiles(): Profile[] {
-  const studio = baseProfile(
-    'studio-room',
-    'Studio room',
-    'preference',
-    presetById('preference').values,
-  )
+  const studio = baseProfile('studio-room', 'Studio room', 'flat', presetById('flat').values)
   // A small demonstration correction keeps the browser mock on the same
   // signal path as the desktop app: correction bands live on the dedicated
   // Correction stage.
@@ -127,7 +120,7 @@ export function seedProfiles(): Profile[] {
 }
 
 export function targetPresetId(target: TargetRef): TargetPresetId {
-  return TARGET_ID_BY_PROFILE_PRESET[target.preset] ?? 'preference'
+  return TARGET_ID_BY_PROFILE_PRESET[target.preset] ?? 'flat'
 }
 
 export function targetValues(target: TargetRef): TargetValues {

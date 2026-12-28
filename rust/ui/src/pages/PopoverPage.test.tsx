@@ -123,7 +123,7 @@ describe('PopoverPage', () => {
     expect(path).toHaveTextContent(/Correction off/)
 
     // Without a correction the words name the target, the EQ or both, as in Rust.
-    mockState.target = { preset: 'preference' }
+    mockState.target = { preset: 'moreBass' }
     expect((await api.getCorrection()).plays).toBe('Target only')
     mockState.settings.graphic.bandsDb[3] = 2
     expect((await api.getCorrection()).plays).toBe('EQ and Target')

@@ -7,7 +7,7 @@ import { copyOutputSound, forgetOutputSound, outputSounds, setOutputTarget } fro
 import type { TargetRef } from '@/types'
 import { resetOutputsMock } from './outputsState'
 
-const bass: TargetRef = { preset: 'preference' }
+const bass: TargetRef = { preset: 'moreBass' }
 
 describe('the sound of each output in the preview', () => {
   beforeEach(() => {

@@ -70,7 +70,7 @@ describe('viewing an output while another plays', () => {
     await openTab(user, 'EQ')
     await user.click(await screen.findByRole('button', { name: 'Add band' }))
     await user.click(screen.getByRole('button', { name: 'Target' }))
-    await user.click(await screen.findByRole('button', { name: /^Bass-forward/ }))
+    await user.click(await screen.findByRole('button', { name: /^More bass/ }))
     await user.click(chip())
     await user.click(await row(/^Studio room/))
 
@@ -79,7 +79,7 @@ describe('viewing an output while another plays', () => {
       expect(playing).toBe('out-main')
       expect(sounds['out-hdmi']).toMatchObject({
         correction: 'studio-room',
-        target: { preset: 'bassForward' },
+        target: { preset: 'moreBass' },
       })
       expect(sounds['out-hdmi'].eq.parametric.bands).toHaveLength(1)
       expect(sounds['out-main']).toEqual(before)

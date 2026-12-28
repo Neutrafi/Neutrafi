@@ -117,6 +117,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Living-room warm has up to 1.4 dB less bass around 110 Hz and up to 0.8 dB more around 3 kHz.
+- The headphone Target presets are Flat (the default), More bass and Less bass. A saved Target keeps its bass, tilt and treble. The plugin's Target bass and tilt start at 0 dB.
+- The Bass slider of the headphone Target goes from −6 to +12 dB.
 - The top bar names the EQ of an output that plays without a Correction, where it said Flat.
 - The main switch is named Neutrafi in the window, the tray, the phone, the plugin and the command line (`neutrafi on`, `off` and `toggle`). Turning it off, or holding Bypass, plays the original sound: no correction, Target or EQ. Profiles no longer change it.
 - The filters of a room correction are fitted together, so it comes nearer to the target, mostly near the ends of its range. A saved room keeps its filters until you change its target, refine it or measure it again.

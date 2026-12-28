@@ -1,4 +1,4 @@
-//! Neutrafi's authored **Preference** target curve.
+//! Neutrafi's authored headphone target curve.
 //!
 //! This crate deliberately contains no published Harman, AutoEq or third-party
 //! curve points. The curve is generated at runtime from Neutrafi's own
@@ -6,10 +6,10 @@
 //!
 //! | Stage | Filter | Frequency | Q | Default |
 //! |---|---|---:|---:|---:|
-//! | Bass | low shelf | 105 Hz | 0.707 | +6 dB |
-//! | Tilt | high shelf, gated above 1 kHz | 1 kHz | 0.5 | −6 dB at 20 kHz |
+//! | Bass | low shelf | 105 Hz | 0.707 | 0 dB |
+//! | Tilt | high shelf, gated above 1 kHz | 1 kHz | 0.5 | 0 dB at 20 kHz |
 //! | Treble | high shelf | 10 kHz | 0.707 | 0 dB |
-//! | Ear gain | broad bell, rolled off below 1 kHz | 3 kHz | 0.9 | +4 dB, fixed placeholder |
+//! | Ear gain | broad bell, rolled off below 1 kHz | 3 kHz | 0.9 | 0 dB (saved targets may set it) |
 //!
 //! The complete curve is normalised to 0 dB at 1 kHz. The tilt stage is
 //! calibrated so that its own response at 20 kHz relative to 1 kHz equals
@@ -24,15 +24,15 @@
 //! 1 kHz and below, and reaches its full 20 kHz value. The 3 kHz ear-gain bell
 //! is likewise rolled off below 1 kHz ([`EAR_GAIN_GATE_START_HZ`]); otherwise
 //! its lower skirt would subtract about 0.6 dB at 20 Hz from the bass shelf.
-//! With the default Preference parameters the 20 Hz response is therefore the
-//! 105 Hz shelf alone, about +6 dB, instead of the ~+11.4 dB produced when the
-//! tilt was applied full-band.
+//! With the default Flat parameters the response is 0 dB everywhere. A
+//! non-zero bass value is the 105 Hz shelf alone; any tilt stays at 0 below
+//! 1 kHz.
 //!
-//! **Acoustic validation pending.** The +4 dB ear-gain stage is a placeholder
-//! for preference research; one target cannot be lab-accurate across 711, 5128
-//! and KEMAR rigs. UI copy must call the result "preference, not lab-accurate".
-//! The magnitude is configurable through [`TargetShape`] for future rig-specific
-//! baselines; the default values are listed above.
+//! **Acoustic validation pending.** The ear-gain bell of saved targets is a
+//! placeholder for preference research; one target cannot be lab-accurate
+//! across 711, 5128 and KEMAR rigs. UI copy must call the result "preference,
+//! not lab-accurate". The magnitude is configurable through [`TargetShape`]
+//! for future rig-specific baselines; a missing shape now means 0 dB.
 //!
 //! [`headphone_reference_db`] is another curve: what a headphone should measure
 //! at an ear simulator. It has a full ear response instead of the placeholder.
@@ -73,8 +73,8 @@ pub const TREBLE_SHELF_Q: f64 = 0.707;
 pub const EAR_GAIN_HZ: f64 = 3_000.0;
 /// Ear-gain bell Q.
 pub const EAR_GAIN_Q: f64 = 0.9;
-/// Default ear-gain magnitude, pending acoustic validation.
-pub const EAR_GAIN_DB: f64 = 4.0;
+/// Default ear-gain magnitude for a missing shape. No preset uses the bell.
+pub const EAR_GAIN_DB: f64 = 0.0;
 /// Lower bound for a configurable ear-gain magnitude.
 pub const MIN_EAR_GAIN_DB: f64 = 0.0;
 /// Upper bound for a configurable ear-gain magnitude.

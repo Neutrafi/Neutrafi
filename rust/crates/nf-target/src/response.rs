@@ -51,7 +51,7 @@ pub enum HeadphoneKind {
 /// bass, a tilt of -3 dB at 20 kHz and 0 dB treble. In-ear has +12 dB bass, no
 /// tilt and -4 dB treble. The in-ear curve follows the published preference
 /// for more bass and less upper treble in in-ear headphones; no published
-/// points are used. Not a room target and not the Preference Target: only the
+/// points are used. Not a room target and not the headphone Target: only the
 /// difference to a measured headphone uses it.
 pub fn headphone_reference_db(frequency_hz: f64, kind: HeadphoneKind) -> f64 {
     let taste = match kind {

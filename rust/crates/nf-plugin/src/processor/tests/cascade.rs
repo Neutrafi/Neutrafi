@@ -91,7 +91,7 @@ fn ten_correction_bands_and_sixteen_user_bands_fit_the_stage_limits() {
     .expect("ten correction bands");
     assert_eq!(correction.stage_count(), 10);
 
-    let target = TargetRef::from_preset(nf_target::TargetPreset::Preference);
+    let target = TargetRef::from_preset(nf_target::TargetPreset::MoreBass);
     let mut eq = GlobalEq::default();
     eq.parametric.bands = (0..MAX_PARAMETRIC_BANDS)
         .map(|index| ParametricBand {

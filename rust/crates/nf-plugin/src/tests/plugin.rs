@@ -272,13 +272,18 @@ fn the_first_block_after_activation_is_already_corrected() {
     }
 }
 
-/// Turn the target to Preference as host automation does.
+/// Turn the target to Preference with +5 dB bass, as host automation does.
 fn automate_preference(plugin: &MonitorCorrection) {
     let target = &plugin.params.target_mode;
     let preference = target.preview_normalized(crate::target::TargetMode::Preference);
-    // SAFETY: the parameter lives in `plugin`. The host wrapper does the same,
+    let bass = &plugin.params.target_bass_db;
+    let bass_value = bass.preview_normalized(5.0);
+    // SAFETY: the parameters live in `plugin`. The host wrapper does the same,
     // and there is no wrapper here.
-    unsafe { target.as_ptr()._internal_set_normalized_value(preference) };
+    unsafe {
+        bass.as_ptr()._internal_set_normalized_value(bass_value);
+        target.as_ptr()._internal_set_normalized_value(preference);
+    }
 }
 
 #[test]

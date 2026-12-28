@@ -79,30 +79,30 @@ test('the target sub-view computes presets and fine-tune values client-side', as
   await useFlatProfile(page)
   await page.getByRole('button', { name: 'Target', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Flat' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Flat No shelf/ })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: /^Flat The correction/ })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
 
-  await page.getByRole('button', { name: /Bass-forward/ }).click()
-  await expect(page.getByRole('button', { name: /Bass-forward/ })).toHaveAttribute(
+  await page.getByRole('button', { name: /More bass/ }).click()
+  await expect(page.getByRole('button', { name: /More bass/ })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
-  await expect(page.getByText('+9.0 dB')).toBeVisible()
+  await expect(page.getByText('+5.0 dB')).toBeVisible()
 
   const bass = page.getByRole('slider', { name: 'Bass' })
   await bass.focus()
   await page.keyboard.press('Home')
-  await expect(page.getByText('+0.0 dB').first()).toBeVisible()
+  await expect(page.getByText('−6.0 dB').first()).toBeVisible()
 })
 
 test('Target keeps a change as it is made, also after another tab', async ({ page }) => {
   await useFlatProfile(page)
   await page.getByRole('button', { name: 'Target', exact: true }).click()
-  await page.getByRole('button', { name: /Bass-forward/ }).click()
+  await page.getByRole('button', { name: /More bass/ }).click()
   await page.getByRole('tab', { name: 'Home' }).click()
-  await expect(page.getByRole('button', { name: 'Bass-forward', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'More bass', exact: true })).toBeVisible()
 })
 
 test('Settings > General stops and starts system audio', async ({ page }) => {

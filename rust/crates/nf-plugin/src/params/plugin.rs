@@ -145,7 +145,7 @@ impl Default for PluginParams {
             target_mode: EnumParam::new("Target", TargetMode::Profile),
             target_bass_db: FloatParam::new(
                 "Target bass",
-                6.0,
+                0.0,
                 FloatRange::Linear {
                     min: -6.0,
                     max: 12.0,
@@ -155,7 +155,7 @@ impl Default for PluginParams {
             .with_step_size(0.1),
             target_tilt_db: FloatParam::new(
                 "Target tilt",
-                -6.0,
+                0.0,
                 FloatRange::Linear {
                     min: -12.0,
                     max: 6.0,

@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_TARGET_VALUES,
   TARGET_PRESETS,
   presetById,
   roomTargetValues,
@@ -7,29 +10,38 @@ import {
   targetResponsePoints,
 } from './target'
 
-describe('Preference target', () => {
-  it('is exactly 0 dB at 1 kHz', () => {
-    expect(targetResponseDb(1000, presetById('preference').values)).toBeCloseTo(0, 5)
-    expect(targetResponseDb(1000, presetById('bass-forward').values)).toBeCloseTo(0, 5)
+interface PresetFixture {
+  name: string
+  bassDb: number
+  tiltDb: number
+  trebleDb: number
+  earGainDb: number
+}
+
+describe('headphone target', () => {
+  it('is exactly 0 dB at 1 kHz for every preset', () => {
+    for (const preset of TARGET_PRESETS) {
+      expect(targetResponseDb(1000, preset.values)).toBeCloseTo(0, 5)
+    }
   })
 
-  it('lifts the bass and tilts the treble for the default Preference preset', () => {
-    const values = presetById('preference').values
-    expect(targetResponseDb(50, values)).toBeGreaterThan(3)
-    expect(targetResponseDb(20000, values)).toBeLessThan(-3)
-    expect(targetResponseDb(3000, values)).toBeGreaterThan(
-      targetResponseDb(3000, { ...values, earGainDb: 0 }),
-    )
+  it('is flat by default', () => {
+    expect(DEFAULT_TARGET_VALUES).toEqual({ bassDb: 0, tiltDb: 0, trebleDb: 0, earGainDb: 0 })
+    const values = presetById('flat').values
+    for (const hz of [20, 50, 100, 1000, 10000, 20000]) {
+      expect(Math.abs(targetResponseDb(hz, values))).toBeLessThan(0.01)
+    }
   })
 
-  it('keeps the default 20 Hz response at the bass-shelf level', () => {
-    const value = targetResponseDb(20, presetById('preference').values)
-    expect(value).toBeGreaterThan(5.5)
-    expect(value).toBeLessThan(6.5)
+  it('adds 5 dB of bass for More bass and takes 2 dB for Less bass', () => {
+    const more = presetById('more-bass').values
+    const less = presetById('less-bass').values
+    expect(targetResponseDb(50, more)).toBeGreaterThan(4)
+    expect(targetResponseDb(50, less)).toBeLessThan(-1)
   })
 
   it('does not apply the tilt below 1 kHz', () => {
-    const values = presetById('preference').values
+    const values = { bassDb: 0, tiltDb: -6, trebleDb: 0, earGainDb: 0 }
     const withoutTilt = { ...values, tiltDb: 0 }
     for (const hz of [20, 50, 100, 200, 400]) {
       expect(
@@ -38,11 +50,11 @@ describe('Preference target', () => {
     }
   })
 
-  it('is flat for the Flat preset', () => {
-    const values = presetById('flat').values
-    for (const hz of [20, 50, 100, 1000, 10000, 20000]) {
-      expect(Math.abs(targetResponseDb(hz, values))).toBeLessThan(0.01)
-    }
+  it('keeps the ear-gain bell for a saved target that sets it', () => {
+    const values = { bassDb: 0, tiltDb: 0, trebleDb: 0, earGainDb: 4 }
+    expect(targetResponseDb(3000, values)).toBeGreaterThan(
+      targetResponseDb(3000, { ...values, earGainDb: 0 }),
+    )
   })
 
   it('produces a sorted log-spaced point list', () => {
@@ -55,19 +67,27 @@ describe('Preference target', () => {
     }
   })
 
-  it('ships four original presets with Preference first', () => {
-    expect(TARGET_PRESETS.map((preset) => preset.name)).toEqual([
-      'Preference',
-      'Flat',
-      'Gentle tilt',
-      'Bass-forward',
+  it('ships three presets in order, Flat first', () => {
+    expect(TARGET_PRESETS.map((preset) => preset.name)).toEqual(['Flat', 'More bass', 'Less bass'])
+    expect(TARGET_PRESETS.map((preset) => preset.description)).toEqual([
+      'The correction as it is. The default.',
+      '5 dB more bass, for a fuller sound.',
+      '2 dB less bass, for a leaner sound.',
     ])
+  })
+
+  it('matches the preset values of Rust params.rs', () => {
+    const fixture = JSON.parse(
+      readFileSync(join(__dirname, '..', '..', '..', 'fixtures', 'target-presets.json'), 'utf8'),
+    ) as PresetFixture[]
+    const values = TARGET_PRESETS.map((preset) => ({ name: preset.name, ...preset.values }))
+    expect(values).toEqual(fixture)
   })
 })
 
 describe('roomTargetValues', () => {
   it('keeps the sliders and drops the ear-gain bell', () => {
-    const values = presetById('preference').values
+    const values = presetById('more-bass').values
     const room = roomTargetValues(values)
     expect(room.bassDb).toBe(values.bassDb)
     expect(room.tiltDb).toBe(values.tiltDb)
@@ -76,7 +96,7 @@ describe('roomTargetValues', () => {
   })
 
   it('sits more than 2 dB below the headphone target at 3 kHz', () => {
-    const values = presetById('preference').values
+    const values = { ...presetById('more-bass').values, earGainDb: 4 }
     expect(
       targetResponseDb(3000, values) - targetResponseDb(3000, roomTargetValues(values)),
     ).toBeGreaterThan(2)
@@ -104,7 +124,7 @@ describe('target curve against Rust', () => {
       [0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.18, 0.88, 1.5],
     ],
     [
-      'Preference',
+      'bass, tilt and ear gain',
       { bassDb: 6, tiltDb: -6, trebleDb: 0, earGainDb: 4 },
       [5.99, 5.87, 5.35, 3.28, 0.45, 0.01, 0, 0.18, -0.83, -4.06, -5.66, -6.02],
     ],

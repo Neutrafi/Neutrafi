@@ -132,12 +132,9 @@ fn target_ref_resolves_preset_defaults_and_overrides() {
     assert_eq!(flat.resolved_shape().ear_gain_db, 0.0);
     assert!(flat.response_db(3_000.0).abs() < 1e-9);
 
-    let preference = TargetRef::from_preset(TargetPreset::Preference);
-    // The tilt and ear-gain stages are gated below 1 kHz, so the default
-    // 20 Hz response is the +6 dB bass shelf alone (not the old ~+11.4 dB
-    // produced by the full-band tilt).
-    assert!((preference.response_db(20.0) - 6.0).abs() < 0.5);
-    assert!(preference.response_db(1_000.0).abs() < 1e-9);
+    let more_bass = TargetRef::from_preset(TargetPreset::MoreBass);
+    assert!((more_bass.response_db(20.0) - 5.0).abs() < 0.5);
+    assert!(more_bass.response_db(1_000.0).abs() < 1e-9);
 
     let custom = TargetRef::with_params(
         TargetPreset::Flat,
@@ -211,4 +208,81 @@ fn example_bands_use_engine_vocabulary() {
     assert_eq!(correction.kind, HeadphoneCorrectionKind::Parametric);
     assert_eq!(correction.bands[0].kind, FilterKind::LowShelf);
     assert_eq!(correction.bands[0].channel, Channel::Both);
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PresetFixture {
+    name: String,
+    bass_db: f64,
+    tilt_db: f64,
+    treble_db: f64,
+    ear_gain_db: f64,
+}
+
+#[test]
+fn presets_match_the_ui_fixture() {
+    let text = include_str!("../../../../fixtures/target-presets.json");
+    let expected: Vec<PresetFixture> = serde_json::from_str(text).expect("fixture");
+    let presets = [
+        TargetPreset::Flat,
+        TargetPreset::MoreBass,
+        TargetPreset::LessBass,
+    ];
+    assert_eq!(expected.len(), presets.len());
+    for (preset, fixture) in presets.iter().zip(expected) {
+        let params = preset.params();
+        assert_eq!(preset.label(), fixture.name);
+        assert!((params.bass_db - fixture.bass_db).abs() < 1e-9);
+        assert!((params.tilt_db_at_20k - fixture.tilt_db).abs() < 1e-9);
+        assert!((params.treble_db - fixture.treble_db).abs() < 1e-9);
+        assert!((preset.shape().ear_gain_db - fixture.ear_gain_db).abs() < 1e-9);
+    }
+}
+
+fn target_from_json(json: &str) -> TargetRef {
+    serde_json::from_str(json).expect("saved target loads")
+}
+
+#[test]
+fn a_target_saved_as_preference_keeps_its_values() {
+    let target = target_from_json(
+        r#"{"preset":"preference","params":{"bassDb":6,"tiltDbAt20k":-6,"trebleDb":0},"shape":{"earGainDb":4}}"#,
+    );
+    assert_eq!(target.preset, TargetPreset::Flat);
+    assert_eq!(
+        target.resolved_params(),
+        TargetParams {
+            bass_db: 6.0,
+            tilt_db_at_20k: -6.0,
+            treble_db: 0.0,
+        }
+    );
+    assert_eq!(target.resolved_shape().ear_gain_db, 4.0);
+    assert!(target.response_db(20.0) > 5.0);
+}
+
+#[test]
+fn a_target_saved_as_gentle_tilt_keeps_its_values() {
+    let target = target_from_json(
+        r#"{"preset":"gentleTilt","params":{"bassDb":3,"tiltDbAt20k":-3,"trebleDb":0},"shape":{"earGainDb":2}}"#,
+    );
+    assert_eq!(target.preset, TargetPreset::Flat);
+    assert_eq!(target.resolved_params().bass_db, 3.0);
+    assert_eq!(target.resolved_params().tilt_db_at_20k, -3.0);
+    assert_eq!(target.resolved_shape().ear_gain_db, 2.0);
+    assert!(target.response_db(20.0) > 2.5);
+}
+
+#[test]
+fn a_target_saved_as_bass_forward_keeps_its_values() {
+    let target = target_from_json(
+        r#"{"preset":"bassForward","params":{"bassDb":9,"tiltDbAt20k":-4,"trebleDb":1},"shape":{"earGainDb":4}}"#,
+    );
+    assert_eq!(target.preset, TargetPreset::MoreBass);
+    assert_eq!(target.resolved_params().bass_db, 9.0);
+    assert_eq!(target.resolved_params().tilt_db_at_20k, -4.0);
+    assert_eq!(target.resolved_params().treble_db, 1.0);
+    assert_eq!(target.resolved_shape().ear_gain_db, 4.0);
+    assert!(target.response_db(20.0) > 8.0);
 }

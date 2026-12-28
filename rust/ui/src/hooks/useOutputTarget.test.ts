@@ -16,16 +16,16 @@ it('shows a refused target on its own output only', async () => {
   const { result, rerender } = renderHook(({ id }) => useOutputTarget(view(id)), {
     initialProps: { id: 'speakers' },
   })
-  act(() => result.current.choosePreset('preference'))
+  act(() => result.current.choosePreset('more-bass'))
   await waitFor(() => expect(result.current.error).toBe('disk full'))
 
   rerender({ id: 'headphones' })
   expect(result.current.error).toBeNull()
-  act(() => result.current.choosePreset('preference'))
+  act(() => result.current.choosePreset('more-bass'))
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
 
   rerender({ id: 'speakers' })
   expect(result.current.error).toBe('disk full')
-  act(() => result.current.choosePreset('preference'))
+  act(() => result.current.choosePreset('more-bass'))
   await waitFor(() => expect(result.current.error).toBeNull())
 })

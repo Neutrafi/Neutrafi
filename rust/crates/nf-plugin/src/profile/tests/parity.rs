@@ -125,7 +125,7 @@ fn band(kind: FilterKind, frequency_hz: f32, gain_db: f32, channel: Channel) -> 
 /// The Target a user set in the app, as the app saves it.
 fn app_target() -> TargetRef {
     TargetRef {
-        preset: TargetPreset::Preference,
+        preset: TargetPreset::Flat,
         params: Some(TargetParams {
             bass_db: 7.5,
             tilt_db_at_20k: -4.0,

@@ -406,7 +406,7 @@ mod tests {
         assert_eq!(store.list().expect("list").profiles.len(), 1);
 
         // An existing install keeps an unchanged Studio room.
-        let studio = seed_profile("studio-room", "Studio room", TargetPreset::Preference);
+        let studio = seed_profile("studio-room", "Studio room", TargetPreset::Flat);
         store.save(&studio).expect("existing studio room");
         store.ensure_seeded().expect("reseed existing install");
         assert_eq!(
@@ -425,7 +425,7 @@ mod tests {
         profile.id = "my-room".to_string();
         profile.name = "My treated room".to_string();
         profile.eq.target =
-            TargetRef::with_params(TargetPreset::GentleTilt, TargetPreset::GentleTilt.params());
+            TargetRef::with_params(TargetPreset::MoreBass, TargetPreset::MoreBass.params());
         store.save(&profile).expect("save");
 
         let saved = store.get("my-room").expect("get saved");

@@ -72,7 +72,7 @@ fn profile_snapshot() -> EditorSnapshot {
     let frequencies = crate::snapshot::graph_frequencies();
     let mut snapshot = EditorSnapshot::for_sample_rate(48_000);
     snapshot.status.profile_id = Some("studio-room".to_string());
-    snapshot.target_label = "Preference".to_string();
+    snapshot.target_label = "More bass".to_string();
     snapshot.correction_db = frequencies.iter().map(|_| -1.5).collect();
     snapshot.target_db = frequencies.iter().map(|_| 2.0).collect();
     snapshot.result_db = frequencies.iter().map(|_| 0.5).collect();
@@ -284,7 +284,7 @@ fn graph_with_a_profile_draws_legend_and_target_label() {
         "Result",
         "Target",
         "Correction",
-        "Preference \u{00B7} correction + target",
+        "More bass \u{00B7} correction + target",
     ] {
         assert!(labels.iter().any(|label| label == expected), "{expected}");
     }

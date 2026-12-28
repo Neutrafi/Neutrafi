@@ -10,25 +10,15 @@ fn params(bass: f64, tilt: f64, treble: f64) -> TargetParams {
 }
 
 #[test]
-fn default_curve_is_zero_at_one_khz_and_has_the_documented_shape() {
+fn default_curve_is_flat_and_zero_at_one_khz() {
     let p = TargetParams::default();
-    assert!(response_db(&p, REFERENCE_HZ).abs() < 1e-9);
-    let bass = response_db(&p, 20.0);
-    assert!(
-        (bass - 6.0).abs() < 0.5,
-        "default 20 Hz response {bass} should be the +6 dB bass shelf"
-    );
-    let presence = response_db(&p, 3_000.0);
-    let without_ear = response_db_with_shape(&p, &TargetShape { ear_gain_db: 0.0 }, 3_000.0);
-    assert!(
-        presence - without_ear > 3.0,
-        "ear-gain contribution at 3 kHz: {presence} vs {without_ear}"
-    );
-    let high = response_db(&p, 20_000.0);
-    assert!(
-        (-7.0..=-5.5).contains(&high),
-        "default 20 kHz response {high}"
-    );
+    for frequency in [20.0, 100.0, REFERENCE_HZ, 3_000.0, 20_000.0] {
+        let value = response_db(&p, frequency);
+        assert!(
+            value.abs() < 1e-9,
+            "default {frequency} Hz response {value}"
+        );
+    }
 }
 
 #[test]
@@ -73,10 +63,9 @@ fn tilt_fades_in_above_one_khz() {
 #[test]
 fn every_preset_is_zero_at_one_khz() {
     for preset in [
-        TargetPreset::Preference,
         TargetPreset::Flat,
-        TargetPreset::GentleTilt,
-        TargetPreset::BassForward,
+        TargetPreset::MoreBass,
+        TargetPreset::LessBass,
     ] {
         let value = preset.response_db(REFERENCE_HZ);
         assert!(value.abs() < 1e-9, "{preset:?} 1 kHz response {value}");
@@ -115,7 +104,7 @@ fn ear_gain_magnitude_is_configurable() {
     let default = response_db_with_shape(&p, &TargetShape::default(), 3_000.0);
     let hot = response_db_with_shape(&p, &TargetShape { ear_gain_db: 8.0 }, 3_000.0);
     assert!(off.abs() < 1e-9);
-    assert!(default > off + 3.0);
+    assert!(default.abs() < 1e-9);
     assert!(hot > default + 3.0);
 }
 
@@ -162,7 +151,7 @@ fn in_ear_reference_has_more_bass_and_less_treble() {
 #[test]
 fn sample_preserves_length_and_order() {
     let points = [20.0, 100.0, 1_000.0, 20_000.0];
-    let values = sample(&TargetParams::default(), &points);
+    let values = sample(&params(6.0, -6.0, 0.0), &points);
     assert_eq!(values.len(), points.len());
     assert!(values[1] > values[2]);
     assert!(values[2] > values[3]);
@@ -205,16 +194,34 @@ fn non_finite_frequency_is_safe() {
 }
 
 #[test]
+fn every_preset_lies_inside_the_ranges() {
+    for preset in [
+        TargetPreset::Flat,
+        TargetPreset::MoreBass,
+        TargetPreset::LessBass,
+    ] {
+        assert_eq!(preset.params().validate(), Ok(()), "{preset:?}");
+        assert_eq!(preset.shape().validate(), Ok(()), "{preset:?}");
+    }
+}
+
+#[test]
 fn presets_are_labelled_and_distinct() {
-    assert_eq!(TargetPreset::default(), TargetPreset::Preference);
-    assert_eq!(TargetPreset::Preference.label(), "Preference");
-    assert!(
-        TargetPreset::BassForward.response_db(20.0) > TargetPreset::GentleTilt.response_db(20.0)
-    );
-    assert!(
-        TargetPreset::GentleTilt.response_db(20_000.0)
-            > TargetPreset::Preference.response_db(20_000.0)
-    );
+    assert_eq!(TargetPreset::default(), TargetPreset::Flat);
+    let labels = [
+        (TargetPreset::Flat, "Flat"),
+        (TargetPreset::MoreBass, "More bass"),
+        (TargetPreset::LessBass, "Less bass"),
+    ];
+    for (preset, label) in labels {
+        assert_eq!(preset.label(), label);
+        assert_eq!(preset.shape().ear_gain_db, 0.0);
+    }
+    assert_eq!(TargetPreset::Flat.params().bass_db, 0.0);
+    assert_eq!(TargetPreset::MoreBass.params().bass_db, 5.0);
+    assert_eq!(TargetPreset::LessBass.params().bass_db, -2.0);
+    assert!(TargetPreset::MoreBass.response_db(20.0) > 4.0);
+    assert!(TargetPreset::LessBass.response_db(20.0) < 0.0);
 }
 
 proptest! {

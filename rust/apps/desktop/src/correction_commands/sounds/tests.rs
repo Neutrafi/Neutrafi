@@ -131,7 +131,7 @@ fn an_edit_to_another_output_is_saved_and_not_heard() {
 
     control.set_eq_of(HEADPHONES, eq(-9.0));
     control.set_eq_entry_of(HEADPHONES, Some("eq_1".to_string()));
-    let target = TargetRef::from_preset(TargetPreset::GentleTilt);
+    let target = TargetRef::from_preset(TargetPreset::MoreBass);
     control.set_target_of(HEADPHONES, target.clone());
     control
         .set_correction(HEADPHONES, &room("den"))
@@ -242,7 +242,7 @@ fn a_forgotten_output_plays_like_a_new_one() {
     let control = &mut rig.control;
     for output in [SPEAKERS, HEADPHONES] {
         control.set_correction(output, &room("den")).expect("den");
-        control.set_target_of(output, TargetRef::from_preset(TargetPreset::BassForward));
+        control.set_target_of(output, TargetRef::from_preset(TargetPreset::MoreBass));
         control.set_eq_of(output, eq(-6.0));
         control.set_eq_entry_of(output, Some("eq_1".to_string()));
     }
@@ -279,7 +279,7 @@ fn a_forgotten_output_plays_like_a_new_one() {
 fn copying_takes_the_target_and_the_eq_but_not_the_correction() {
     let mut rig = Rig::new("copy");
     let control = &mut rig.control;
-    let target = TargetRef::from_preset(TargetPreset::BassForward);
+    let target = TargetRef::from_preset(TargetPreset::MoreBass);
     control.set_correction(SPEAKERS, &room("den")).expect("den");
     control.set_eq_of(SPEAKERS, eq(-6.0));
     control.set_eq_entry_of(SPEAKERS, Some("eq_1".to_string()));
@@ -358,9 +358,9 @@ fn the_plugin_is_told_the_target_of_the_output_that_plays() {
     let bass = |bass_db| {
         let params = nf_target::TargetParams {
             bass_db,
-            ..TargetPreset::Preference.params()
+            ..TargetPreset::Flat.params()
         };
-        TargetRef::with_params(TargetPreset::Preference, params)
+        TargetRef::with_params(TargetPreset::Flat, params)
     };
     let mut rig = Rig::new("plugin-target");
     let file = rig.profiles.root().join("active.json");
@@ -447,7 +447,7 @@ fn the_status_names_what_is_in_the_sound() {
     let control = &mut rig.control;
     let status = |control: &CorrectionControl| control.snapshot().status(true, false, false);
     assert_eq!(status(control), "On · Nothing to change");
-    control.set_target_of(SPEAKERS, TargetRef::from_preset(TargetPreset::Preference));
+    control.set_target_of(SPEAKERS, TargetRef::from_preset(TargetPreset::MoreBass));
     assert_eq!(status(control), "On · Target only");
     control.set_compare(true);
     assert_eq!(status(control), "Bypassed · Target only");
@@ -577,17 +577,17 @@ fn the_target_is_heard_on_every_profile_and_never_twice() {
     };
     assert!(!control.snapshot().target_active, "a new output is flat");
 
-    let target = TargetRef::from_preset(TargetPreset::Preference);
+    let target = TargetRef::from_preset(TargetPreset::MoreBass);
     control.set_target_of(SPEAKERS, target.clone());
     assert!(control.snapshot().target_active);
-    assert!((bass() - 6.0).abs() < 0.7, "without a correction");
+    assert!((bass() - 5.0).abs() < 0.7, "without a correction");
     assert!(!control.snapshot().eq_active, "the EQ itself is flat");
 
     control
         .set_correction(SPEAKERS, &headphones())
         .expect("headphones");
     assert!(control.snapshot().target_active);
-    assert!((bass() - 6.0).abs() < 0.7, "with a headphone correction");
+    assert!((bass() - 5.0).abs() < 0.7, "with a headphone correction");
 
     // A room correction was designed to a target already.
     control.set_correction(SPEAKERS, &room("den")).expect("den");
@@ -605,7 +605,7 @@ fn the_target_is_heard_on_every_profile_and_never_twice() {
     control.set_preview(Some(design)).expect("preview");
     assert!(bass().abs() < 0.01, "during a room preview");
     control.set_preview(None).expect("no preview");
-    assert!((bass() - 6.0).abs() < 0.7, "after the preview");
+    assert!((bass() - 5.0).abs() < 0.7, "after the preview");
 
     // A chain of its own gets the same rule.
     control.play_on(HEADPHONES);
@@ -643,7 +643,7 @@ fn the_suggested_preamp_covers_the_real_peak_of_every_layer() {
 
     // The target adds its bass, and the correction takes some out.
     control.set_eq_of(SPEAKERS, boost(6.0, 1));
-    control.set_target_of(SPEAKERS, TargetRef::from_preset(TargetPreset::Preference));
+    control.set_target_of(SPEAKERS, TargetRef::from_preset(TargetPreset::MoreBass));
     let with_target = control.suggested_preamp_db(SPEAKERS);
     assert!((-12.0..-10.5).contains(&with_target), "{with_target}");
     control

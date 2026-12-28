@@ -1,12 +1,12 @@
 use super::{validate_sha256, ProfileError, TargetRef};
 use serde::{Deserialize, Serialize};
 
-/// Preference target of the profile. The user's own EQ is not part of a
+/// Target of the profile. The user's own EQ is not part of a
 /// profile: it belongs to the output it is made for.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileEq {
-    /// Preference target reference.
+    /// Target reference.
     pub target: TargetRef,
 }
 

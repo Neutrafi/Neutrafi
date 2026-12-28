@@ -34,7 +34,7 @@ export function homeProps(
     },
     correction: null,
     targetValues: DEFAULT_TARGET_VALUES,
-    targetPreset: 'preference',
+    targetPreset: 'flat',
     summary: ROOM_SUMMARY,
     profiles: [ROOM_SUMMARY, FLAT_SUMMARY],
     onProfileSelect: vi.fn(),

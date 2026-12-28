@@ -97,7 +97,7 @@ describe('the heading of Home', () => {
     expect(
       soundTitle(
         profile('headphone', 'HD 600'),
-        'Preference',
+        'More bass',
         'Flat',
         soundCurves(flatEq, null, BASS),
       ),
@@ -113,18 +113,18 @@ describe('the heading of Home', () => {
   })
 
   it('names a target that plays without a correction', () => {
-    const target = soundTitle(none, 'Preference', 'Flat', soundCurves(flatEq, null, BASS))
-    expect(target.name).toBe('Preference target')
+    const target = soundTitle(none, 'More bass', 'Flat', soundCurves(flatEq, null, BASS))
+    expect(target.name).toBe('More bass target')
     expect(target.layers).toBe('Target only')
-    expect(soundTitle(none, 'Preference', 'Vocal', soundCurves(boost, null, BASS)).layers).toBe(
+    expect(soundTitle(none, 'More bass', 'Vocal', soundCurves(boost, null, BASS)).layers).toBe(
       'Target and EQ',
     )
   })
 
   it('says when a target is not as it came, and names none that changes nothing', () => {
-    const { values } = presetById('bass-forward')
-    expect(targetName('bass-forward', values)).toBe('Bass-forward')
-    expect(targetName('bass-forward', { ...values, bassDb: 1 })).toBe('Bass-forward (edited)')
+    const { values } = presetById('more-bass')
+    expect(targetName('more-bass', values)).toBe('More bass')
+    expect(targetName('more-bass', { ...values, bassDb: 1 })).toBe('More bass (edited)')
     expect(targetName('flat', NO_TARGET)).toBeNull()
     expect(targetName('flat', BASS)).toBe('Flat (edited)')
   })

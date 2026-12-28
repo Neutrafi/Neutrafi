@@ -39,7 +39,7 @@ function roomProfile(retrievedAt: string): Profile {
       path: 'room/room-living-room/profile.json',
       sha256: 'a'.repeat(64),
     },
-    eq: { target: { preset: 'preference' } },
+    eq: { target: { preset: 'flat' } },
     safety: { headroomDb: 3, autoGain: true, limiterCeilingDbfs: -0.3 },
     latencyMode: 'zeroLatency',
     provenance: [

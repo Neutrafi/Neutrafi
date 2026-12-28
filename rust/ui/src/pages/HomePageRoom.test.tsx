@@ -9,6 +9,7 @@ import { resetMockBackend } from '@/lib/mock'
 import { newSound } from '@/lib/outputView'
 import { seedProfiles } from '@/lib/profiles'
 import { saveRoomProfile, type SavedRoomProfile } from '@/lib/survey'
+import { presetById } from '@/lib/target'
 import type { Profile } from '@/types'
 import { HomePage } from './HomePage'
 import { FLAT_SUMMARY, homeProps, ROOM_SUMMARY } from '@/test/homeProps'
@@ -128,7 +129,11 @@ describe('the correction on Home', () => {
   })
 
   it('opens the target from its name', async () => {
-    const { onOpenTarget } = renderHome(showing('headphones', null), { summary: FLAT_SUMMARY })
+    const { onOpenTarget } = renderHome(showing('headphones', null), {
+      summary: FLAT_SUMMARY,
+      targetPreset: 'more-bass',
+      targetValues: presetById('more-bass').values,
+    })
     await userEvent.click(within(half()).getByTitle('Fine tune the target in EQ'))
     expect(onOpenTarget).toHaveBeenCalledTimes(1)
   })

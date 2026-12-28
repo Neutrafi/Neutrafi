@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from './api'
 import { resetMockBackend } from './mock'
-import { presetById, targetParams, targetShape } from './target'
+import { targetParams, targetShape } from './target'
 import { transport } from './transport'
 import { messageOf } from './utils'
 
@@ -68,7 +68,7 @@ describe('profile mock API', () => {
 
 describe('target_sample mock', () => {
   it('returns one dB value per point and stays 0 dB at 1 kHz', async () => {
-    const values = presetById('preference').values
+    const values = { bassDb: 6, tiltDb: -6, trebleDb: 0, earGainDb: 4 }
     const response = await api.targetSample(
       targetParams(values),
       [20, 1000, 20000],

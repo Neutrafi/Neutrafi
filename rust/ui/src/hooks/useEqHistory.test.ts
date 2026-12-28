@@ -84,7 +84,7 @@ describe('undo and redo of the EQ', () => {
     const { result } = await shownEq()
     act(() => result.current.setPreamp(-4))
     await waitFor(() => expect(mockState.settings.preampDb).toBe(-4))
-    act(() => editSound('out-main', { correction: null, target: { preset: 'preference' } }))
+    act(() => editSound('out-main', { correction: null, target: { preset: 'flat' } }))
     await act(() => result.current.refresh())
     expect(result.current.canUndo).toBe(true)
   })

@@ -48,7 +48,7 @@
 //!     "preampDb": -3.0
 //!   },
 //!   "eq": {
-//!     "target": { "preset": "preference" }
+//!     "target": { "preset": "flat" }
 //!   },
 //!   "safety": {
 //!     "headroomDb": 3.0,

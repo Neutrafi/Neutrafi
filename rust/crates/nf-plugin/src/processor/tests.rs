@@ -269,7 +269,7 @@ fn stress_cases() -> Vec<StressCase> {
         }
     });
 
-    // The shape of a strong Preference target (maximum bass, maximum tilt) plus
+    // A strong saved target (maximum bass and tilt, with its ear gain) plus
     // a user curve, as graphic gains within their limits.
     let target = nf_target::TargetParams {
         bass_db: nf_target::MAX_BASS_DB,
@@ -278,8 +278,11 @@ fn stress_cases() -> Vec<StressCase> {
     };
     let user_db = [-4.0, -2.0, 0.0, 0.0, 2.0, 4.0, 3.0, 0.0, -3.0, -6.0];
     let realistic_eq = core::array::from_fn(|index| {
-        let target_db =
-            nf_target::response_db(&target, f64::from(GRAPHIC_FREQUENCIES_HZ[index])) as f32;
+        let target_db = nf_target::response_db_with_shape(
+            &target,
+            &nf_target::TargetShape { ear_gain_db: 4.0 },
+            f64::from(GRAPHIC_FREQUENCIES_HZ[index]),
+        ) as f32;
         (target_db + user_db[index]).clamp(-EQ_LIMIT_DB, EQ_LIMIT_DB)
     });
     // A measured room correction: deep cut at 62 Hz, boost at 8 kHz.

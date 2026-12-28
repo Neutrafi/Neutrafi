@@ -1,9 +1,9 @@
 # nf-target
 
-Neutrafi's authored **Preference** target curve, and the other target presets.
-The curve is generated at runtime from a few parametric stages (bass shelf,
-tilt, treble shelf and a fixed ear-gain bell). The crate contains no published
-Harman, AutoEq or other third-party curve data.
+Neutrafi's authored headphone target curve, and its presets Flat, More bass
+and Less bass. The curve is generated at runtime from a few parametric stages
+(bass shelf, tilt, treble shelf and an ear-gain bell for saved targets). The
+crate contains no published Harman, AutoEq or other third-party curve data.
 
 Main entry points: `TargetParams` (the user-facing settings), `TargetPreset`,
 `TargetShape`, `response_db` and `sample`. `headphone_reference_db` is what a

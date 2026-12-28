@@ -3,7 +3,7 @@
 This is the first Rust vertical slice for the Neutrafi migration. It implements
 the **global equalizer** from the migration plan, an Equalizer APO-compatible
 configuration surface, the **Profile document**, Neutrafi's authored
-**Preference target**, and **user-initiated headphone import**.
+**headphone target**, and **user-initiated headphone import**.
 
 ## Workspace
 
@@ -11,7 +11,7 @@ configuration surface, the **Profile document**, Neutrafi's authored
 |---|---|
 | `crates/nf-eq` | Sample-rate-aware global EQ engine: 10-band graphic EQ, up to 16 parametric bands, preamp, response calculation |
 | `crates/nf-apo` | Equalizer APO-compatible parser/exporter for the supported IIR subset |
-| `crates/nf-target` | Neutrafi's authored Preference target curve: bass/tilt/treble parametric stages plus a configurable ear-gain placeholder; presets Preference, Flat, Gentle tilt, Bass-forward |
+| `crates/nf-target` | Neutrafi's authored headphone target curve: bass/tilt/treble parametric stages plus a configurable ear-gain stage for saved targets; presets Flat, More bass, Less bass |
 | `crates/nf-profile` | Versioned Profile document (output + correction + EQ + safety + provenance), validation, caps, SHA-256 sidecar references, JSON load/save/migration hook |
 | `crates/nf-headphone` | Import user-supplied AutoEQ `ParametricEQ`/`GraphicEQ` or CSV/text response tables; line-numbered errors, original file SHA-256, no extrapolation |
 | `crates/nf-room` | Room-correction offline bench (R0): ESS sweep/deconvolution, synthetic image-source rooms, IR analysis, WAV/REW and mic-calibration import, IIR designer preview, versioned room-profile schema |
@@ -67,7 +67,7 @@ npm run tauri:dev
 
 The desktop shell persists profiles through `nf-profile` under the Tauri app
 data directory (`profiles/<id>.json` plus `active.json`), samples the
-Preference target through `target_sample` (`nf-target`) and imports user
+target through `target_sample` (`nf-target`) and imports user
 headphone files through `headphone_import` / `headphone_import_text`
 (`nf-headphone`). Command errors are `{ code, message, line? }`. The browser
 mock keeps an in-memory profile store and parser so `npm run dev` works without
@@ -155,18 +155,17 @@ The full schema and validation rules are documented in
 `crates/nf-profile/src/lib.rs`; `fixtures/profiles/example-profile.json` is a
 valid synthetic example.
 
-## Preference target
+## Headphone target
 
 `nf-target` generates Neutrafi's own curve from parametric stages: 105 Hz
-low shelf, a 1 kHz-anchored tilt that acts **only above 1 kHz** (−6 dB at
-20 kHz by default; flat below 1 kHz with a smooth 1–4 kHz fade-in), a 10 kHz
-treble shelf, and a +4 dB broad 3 kHz ear-gain placeholder whose lower skirt is
-rolled off below 1 kHz. The complete curve is 0 dB at 1 kHz, so the default
-20 Hz response is the ≈+6 dB bass shelf alone rather than the old ≈+11.4 dB
-produced by a full-band tilt. The curve contains **no published Harman/AutoEQ
-curve points**. The ear-gain magnitude is configurable (`TargetShape`) and
-remains pending rig-specific acoustic validation. Slider ranges: bass
-−6…+12 dB, tilt −12…+6 dB, treble −6…+6 dB.
+low shelf, a 1 kHz-anchored tilt that acts **only above 1 kHz** (flat below
+1 kHz with a smooth 1–4 kHz fade-in), a 10 kHz treble shelf, and a broad 3 kHz
+ear-gain bell whose lower skirt is rolled off below 1 kHz. All four default to
+0 dB, so the default Flat target is 0 dB at 1 kHz and everywhere. No preset uses
+the ear-gain bell now; saved targets that set it keep playing it. The curve
+contains **no published Harman/AutoEQ curve points**. Slider ranges: bass
+−6…+12 dB, tilt −12…+6 dB, treble −6…+6 dB. The presets are Flat (default),
+More bass (+5 dB bass at 105 Hz) and Less bass (−2 dB bass at 105 Hz).
 
 ## Headphone import (v1 is import-only)
 

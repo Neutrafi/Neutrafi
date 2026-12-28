@@ -322,7 +322,7 @@ pub(super) fn build_profile_document(
         }),
         eq: ProfileEq {
             target: TargetRef {
-                preset: TargetPreset::Preference,
+                preset: TargetPreset::Flat,
                 params: Some(design.target_params),
                 shape: Some(ROOM_TARGET_SHAPE),
             },

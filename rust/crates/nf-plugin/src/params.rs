@@ -255,12 +255,12 @@ mod profile_state_tests {
     }
 
     #[test]
-    fn target_defaults_are_the_preference_preset_and_profile_mode() {
+    fn target_defaults_are_flat_and_profile_mode() {
         let params = PluginParams::default();
         let settings = params.target_settings();
         assert_eq!(settings.mode, crate::target::TargetMode::Profile);
-        assert_eq!(settings.bass_db, 6.0);
-        assert_eq!(settings.tilt_db_at_20k, -6.0);
+        assert_eq!(settings.bass_db, 0.0);
+        assert_eq!(settings.tilt_db_at_20k, 0.0);
         assert_eq!(settings.treble_db, 0.0);
     }
 

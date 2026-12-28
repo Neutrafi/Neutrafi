@@ -149,16 +149,16 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByTestId('profile-chip')).toHaveTextContent('Flat'))
     await user.click(screen.getByRole('tab', { name: 'EQ' }))
     await user.click(await screen.findByRole('button', { name: 'Target' }))
-    await user.click(await screen.findByRole('button', { name: /^Preference/ }))
+    await user.click(await screen.findByRole('button', { name: /^More bass/ }))
 
     await waitFor(async () =>
-      expect((await outputSounds()).sounds['out-main'].target.preset).toBe('preference'),
+      expect((await outputSounds()).sounds['out-main'].target.preset).toBe('moreBass'),
     )
     // It belongs to the output, so another correction leaves it alone.
     act(() => {
       window.dispatchEvent(new Event('neutrafi:profiles-changed'))
     })
-    expect(screen.getByRole('button', { name: /^Preference/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^More bass/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     )

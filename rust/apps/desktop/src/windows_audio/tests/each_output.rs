@@ -163,7 +163,7 @@ fn an_edit_reaches_only_the_output_it_is_made_for() {
     let _guard = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
     let two = Two::new("edit");
     let speakers = two.written_at(OUT_A);
-    let tilt = nf_profile::TargetRef::from_preset(nf_target::TargetPreset::GentleTilt);
+    let tilt = nf_profile::TargetRef::from_preset(nf_target::TargetPreset::MoreBass);
     two.control().set_eq_of(OUT_B, eq(-7.0));
     two.settled(OUT_B, "EQ");
     two.control().set_target_of(OUT_B, tilt);

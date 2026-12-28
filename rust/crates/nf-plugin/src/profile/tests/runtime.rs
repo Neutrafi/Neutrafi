@@ -71,7 +71,7 @@ fn no_target_mode_adds_a_second_target_to_a_room_profile() {
         target: None,
         saved_targets: Vec::new(),
     });
-    selected.eq.target = TargetRef::from_preset(TargetPreset::Preference);
+    selected.eq.target = TargetRef::from_preset(TargetPreset::MoreBass);
     write_profile(temp.path(), &selected);
 
     for mode in [

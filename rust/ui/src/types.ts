@@ -94,7 +94,7 @@ export interface ProfileList {
   unreadable: number
 }
 
-export type ProfileTargetPreset = 'preference' | 'flat' | 'gentleTilt' | 'bassForward'
+export type ProfileTargetPreset = 'flat' | 'moreBass' | 'lessBass'
 
 export interface TargetParams {
   bassDb: number

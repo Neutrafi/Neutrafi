@@ -11,7 +11,7 @@
 //! worker builds a bank).
 
 use nf_profile::TargetRef;
-use nf_target::{TargetParams, TargetPreset, TargetShape};
+use nf_target::{TargetParams, TargetPreset};
 use nice_plug::prelude::Enum;
 
 /// Which target curve the plugin should apply.
@@ -80,8 +80,8 @@ impl Default for TargetSettings {
     fn default() -> Self {
         Self {
             mode: TargetMode::Profile,
-            bass_db: 6.0,
-            tilt_db_at_20k: -6.0,
+            bass_db: 0.0,
+            tilt_db_at_20k: 0.0,
             treble_db: 0.0,
         }
     }
@@ -97,26 +97,19 @@ impl TargetSettings {
     pub fn resolved(&self, profile_target: Option<&TargetRef>) -> Option<TargetRef> {
         match self.mode {
             TargetMode::Profile => profile_target.cloned(),
-            TargetMode::Preference => Some(TargetRef::with_params(
-                TargetPreset::Preference,
+            TargetMode::Flat => Some(TargetRef::from_preset(TargetPreset::Flat)),
+            TargetMode::Preference | TargetMode::Custom => Some(TargetRef::with_params(
+                TargetPreset::Flat,
                 TargetParams {
                     bass_db: f64::from(self.bass_db),
                     tilt_db_at_20k: f64::from(self.tilt_db_at_20k),
-                    treble_db: 0.0,
+                    treble_db: if self.mode.uses_treble() {
+                        f64::from(self.treble_db)
+                    } else {
+                        0.0
+                    },
                 },
             )),
-            TargetMode::Flat => Some(TargetRef::from_preset(TargetPreset::Flat)),
-            TargetMode::Custom => Some(TargetRef {
-                preset: TargetPreset::Preference,
-                params: Some(TargetParams {
-                    bass_db: f64::from(self.bass_db),
-                    tilt_db_at_20k: f64::from(self.tilt_db_at_20k),
-                    treble_db: f64::from(self.treble_db),
-                }),
-                // The three sliders are the whole curve: the ear gain of
-                // Preference has no control here, so it does not play.
-                shape: Some(TargetShape { ear_gain_db: 0.0 }),
-            }),
         }
     }
 
@@ -153,14 +146,13 @@ mod tests {
             tilt_db_at_20k: -3.0,
             treble_db: 0.0,
         };
-        // The default Preference target is +6 dB at 20 Hz; scaling the shelf
-        // to +4 dB must produce a lower but still positive bass response.
         let default = TargetSettings {
             mode: TargetMode::Preference,
             ..TargetSettings::default()
         };
         let bass = response_db(&settings, 20.0);
-        assert!(bass > 2.0 && bass < response_db(&default, 20.0));
+        assert!(bass > 2.0);
+        assert!(response_db(&default, 20.0).abs() < 0.001);
         // The 1 kHz anchor is always 0 dB.
         assert!(response_db(&settings, 1_000.0).abs() < 0.001);
     }

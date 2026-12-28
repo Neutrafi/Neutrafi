@@ -51,8 +51,8 @@ and the ±2.4 dB target band. It is computed by the profile worker, never in
 `process()`.
 
 Controls in the panel: target selector (Profile / Preference / Flat / Custom),
-Preference bass and tilt (plus treble for Custom), strength (dry/wet), latency
-mode, output trim (a small knob with an editable numeric readout), headroom and
+Preference bass and tilt (both 0 dB by default; plus treble for Custom),
+strength (dry/wet), latency mode, output trim (a small knob with an editable numeric readout), headroom and
 the headroom/clip meter. The target controls are normal host parameters
 (`target`, `tbass`, `ttilt`, `ttreb`); the profile worker notices host automation
 within 300 ms and rebuilds the bank. An offline render runs faster than that, so
@@ -118,8 +118,8 @@ it fades back in.
 | `mono` | Mono check | off | `0.5 × (L + R)`, same fold-down as `CRealtime` |
 | `solo` | Solo | off | Off / Solo left / Solo right |
 | `target` | Target | Profile | Profile / Preference / Flat / Custom |
-| `tbass` | Target bass | +6 dB | Preference low shelf, −6…+12 dB |
-| `ttilt` | Target tilt | −6 dB | Tilt at 20 kHz, −12…+6 dB |
+| `tbass` | Target bass | 0 dB | Preference low shelf, −6…+12 dB |
+| `ttilt` | Target tilt | 0 dB | Tilt at 20 kHz, −12…+6 dB |
 | `ttreb` | Target treble | 0 dB | Custom 10 kHz shelf, −6…+6 dB |
 
 **Automatic headroom** cancels the composite peak of the corrected sound
@@ -252,7 +252,7 @@ its correction (`flat` for none), and its Target.
 {
   "id": "headphone-0a1b2c3d4e5f",
   "target": {
-    "preset": "preference",
+    "preset": "flat",
     "params": { "bassDb": 7.5, "tiltDbAt20k": -4.0, "trebleDb": 1.5 },
     "shape": { "earGainDb": 4.0 }
   }

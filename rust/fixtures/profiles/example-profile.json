@@ -54,7 +54,7 @@
   },
   "eq": {
     "target": {
-      "preset": "preference"
+      "preset": "flat"
     },
     "userEq": {
       "enabled": true,

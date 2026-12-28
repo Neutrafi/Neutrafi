@@ -207,11 +207,11 @@ export function SoundPage({
               <FineTune
                 label="Bass"
                 value={targetValues.bassDb}
-                min={0}
+                min={-6}
                 max={12}
                 step={0.5}
                 onChange={(bassDb) => onTargetValues({ ...targetValues, bassDb })}
-                format={(value) => `+${value.toFixed(1)} dB`}
+                format={(value) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(1)} dB`}
                 hint="105 Hz low shelf · Q 0.70"
               />
               <FineTune
@@ -221,7 +221,7 @@ export function SoundPage({
                 max={0}
                 step={0.5}
                 onChange={(tiltDb) => onTargetValues({ ...targetValues, tiltDb })}
-                format={(value) => `−${Math.abs(value).toFixed(1)} dB @ 20k`}
+                format={(value) => `${value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)} dB @ 20k`}
                 hint="1 kHz-anchored tilt"
               />
               <FineTune
@@ -237,8 +237,8 @@ export function SoundPage({
             </div>
 
             <p className="mt-4 border-t border-[var(--nf-ink-line)] pt-3 text-[11.5px] leading-4 text-[var(--nf-color-text-tertiary)]">
-              Our own parametric Preference curve, generated from Neutrafi coefficients. No
-              published target points are bundled. The curve is not a lab-accurate measurement.
+              Our own parametric target curve, generated from Neutrafi coefficients. No published
+              target points are bundled. The curve is not a lab-accurate measurement.
             </p>
           </section>
         </div>
