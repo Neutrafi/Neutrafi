@@ -1,55 +1,81 @@
 ---
 title: Headphone correction
-description: Import AutoEQ-style or CSV headphone correction files you supply into Neutrafi to apply system-wide EQ correction with preamp headroom and Target tuning.
+description: Search for your headphones or import an AutoEQ-style or CSV correction file, and Neutrafi applies it system-wide with preamp headroom and Target tuning.
 ---
 
-Import a correction file for your headphones, and Neutrafi applies it to everything you play. Neutrafi bundles no headphone correction files, so you supply the file.
+Find your headphones on the Calibrate tab, or bring your own correction file, and Neutrafi applies the correction to everything you play on that output. Neutrafi bundles no headphone corrections: search downloads them when you turn it on, and a file is one you supply.
 
-<Clip name="headphone-import" caption="On Headphones, name the model, import a ParametricEQ file, preview its two parametric bands and save it as a Profile. The Profiles menu then lists the new headphone Profile beside Studio room." />
+<Clip name="headphone-import" caption="On Calibrate, choose Headphones, give a ParametricEQ file, check the model name and the curve and press Use on the output. The output then plays the new headphone Profile." />
 
 <SignalFlow active="correction" />
 
 ## Before you start
 
-Have a headphone correction file you obtained yourself. Neutrafi fetches and uploads nothing.
+Choose the output your headphones play on in the menu in the top bar. Then open the <Ui>Calibrate</Ui> tab. It shows <Ui>Headphones</Ui> by itself when Neutrafi knows the output is a headphone. Otherwise press <Ui>Headphones</Ui> at the top right.
 
-## Import a headphone correction file
+## Search for your headphones
+
+The corrections come from [OPRA by Roon](https://github.com/opra-project/OPRA), an open headphone database, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Search is off until you turn it on. See [Privacy](/docs/guide/privacy#search-online-for-headphone-corrections).
 
 <Steps>
 
 <Step>
 
-**Open the Headphones page.** In the <Ui>Calibrate</Ui> tab, press <Ui>Set up</Ui> on the <Ui>Headphones</Ui> card. Once a headphone Profile is saved, the button reads <Ui>Import…</Ui>. Use it for another pair, or for a better file.
+**Turn search on.** Press <Ui>Turn on search</Ui>. You can also switch on <Ui>Online headphone search</Ui> in <Ui>Settings</Ui> › <Ui>Privacy</Ui>. The first search downloads OPRA's list (about 1.3 MB) from opra.roonlabs.net. What you type stays on this computer.
 
 </Step>
 
 <Step>
 
-**Name the model.** Enter a name in <Ui>Model name</Ui>.
+**Pick your headphone.** Type a name in <Ui>Search headphones</Ui> and choose a result. When the output is named like a headphone in the list, it is offered above with <Ui>Choose</Ui>.
 
 </Step>
 
 <Step>
 
-**Choose the file.** Press <Ui>Import headphone file</Ui> and select your correction file.
+**Pick a correction.** Each one names its author, and the first is marked <Ui>Suggested</Ui>. The curve, the number of filters and the volume drop show before anything changes.
 
 </Step>
 
 <Step>
 
-**Check the preview.** Review the model, format, range, preamp, SHA-256 and imported curve.
+**Use it.** Press the <Ui>Use on</Ui> button with the output's name. Neutrafi saves a Profile and turns it on for that output. Press <Ui>Turn off</Ui> to hear the output without it.
+
+</Step>
+
+</Steps>
+
+## Use your own file
+
+<Steps>
+
+<Step>
+
+**Give the file.** Under <Ui>Have a file?</Ui>, press <Ui>Choose…</Ui>. You can also drop the file on the page or paste its text.
 
 </Step>
 
 <Step>
 
-**Save as a Profile.** Press <Ui>Save as profile</Ui>. The output you see in the window uses the new Profile from now on, and it appears in the menu in the top bar. If that output changes to another Profile, press <Ui>Make active</Ui> to switch back.
+**Name the model.** Check the name in <Ui>Model name</Ui>.
 
 </Step>
 
 <Step>
 
-**Fix a rejected file.** Read the error, fix the named line and press <Ui>Import headphone file</Ui> again.
+**Check the curve.** For a raw measurement, answer <Ui>Over-ear or in-ear?</Ui>.
+
+</Step>
+
+<Step>
+
+**Use it.** Press the <Ui>Use on</Ui> button with the output's name. Neutrafi saves a Profile, turns it on for that output and lists it in the menu in the top bar.
+
+</Step>
+
+<Step>
+
+**Fix a rejected file.** Read the error, fix the named line and give the file again.
 
 </Step>
 
@@ -59,31 +85,13 @@ Have a headphone correction file you obtained yourself. Neutrafi fetches and upl
 The import rejects duplicate or non-monotonic frequencies, NaN or non-finite values, and values outside the Correction caps. Outside the file's frequency range, the end value is held.
 </Callout>
 
-## Online search
+## Your headphones
 
-The Import EQ sheet has a <Ui>Search online</Ui> part with corrections from [OPRA by Roon](https://github.com/opra-project/OPRA), an open headphone database, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). It is off until you turn it on. See [Privacy](/docs/guide/privacy#search-online-for-headphone-corrections).
+Saved corrections are listed under <Ui>Your headphones</Ui> while the search field is empty. The one the output plays is marked <Ui>On</Ui>. Choose one to turn it on, or to <Ui>Rename</Ui> or <Ui>Delete</Ui> it.
 
-<Steps>
+## Search from Import EQ
 
-<Step>
-
-**Turn search on.** Press <Ui>Online headphone search</Ui>, in the sheet or in <Ui>Settings</Ui> › <Ui>Privacy</Ui>. The first search downloads OPRA's list (about 1.3 MB) from opra.roonlabs.net. What you type stays on this computer.
-
-</Step>
-
-<Step>
-
-**Pick your headphone and a correction.** Type a name under <Ui>Search online</Ui> and press <Ui>Search</Ui>. Choose your headphone, then one of its corrections. Each one names its author, and the first is marked <Ui>Suggested</Ui>.
-
-</Step>
-
-<Step>
-
-**Check it and import.** Press <Ui>Preview</Ui>. The preview works as it does for a file: nothing changes until you press the <Ui>Import</Ui> button.
-
-</Step>
-
-</Steps>
+The Import EQ sheet on the EQ tab has a <Ui>Search online</Ui> part with the same database. Turn it on there with <Ui>Online headphone search</Ui>, choose a correction, press <Ui>Preview</Ui> and then <Ui>Import</Ui>.
 
 ## Details
 
@@ -103,7 +111,7 @@ Neutrafi reads these files:
 
 A `raw` table says how the headphone sounds, not how to correct it. Neutrafi compares it with a reference curve and corrects the difference:
 
-- The Import EQ sheet asks <Ui>Over-ear</Ui> or <Ui>In-ear</Ui> only for a raw measurement. Choose the type of your headphones. It changes the reference, and so the correction.
+- Calibrate and the Import EQ sheet ask <Ui>Over-ear</Ui> or <Ui>In-ear</Ui> only for a raw measurement. Choose the type of your headphones. It changes the reference, and so the correction.
 - For over-ear headphones the reference is the ear's own response to sound from all directions, close to ISO 11904-1, with +6 dB of bass and a tilt of −3 dB at 20 kHz.
 - For in-ear headphones the same ear response has +12 dB of bass, no tilt and −4 dB treble. This follows the published preference for more bass and less upper treble in in-ear headphones.
 - Both references are made of Neutrafi's own filters and contain no published points.
@@ -116,6 +124,7 @@ The result is a preference, not lab-accurate. To adjust it, change the Target.
 ### Import rules
 
 - The import stores the file name and exact SHA-256.
+- A saved correction from the database keeps its author, source and licence.
 - An error in a line names its line number.
 - Unsupported AutoEQ keys such as Convolution and Include are rejected.
 - Headphone import caps are ±20 dB: up to +20 dB boost and −20 dB cut. Room correction keeps its own caps, +6 dB boost and −12 dB cut.

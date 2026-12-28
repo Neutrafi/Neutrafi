@@ -116,6 +116,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Calibrate is one page with a Speakers and Headphones switch. The Headphones side searches headphone corrections, takes a file by choosing, dropping or pasting, and saves and turns on a correction with one button.
 - Living-room warm has up to 1.4 dB less bass around 110 Hz and up to 0.8 dB more around 3 kHz.
 - The headphone Target presets are Flat (the default), More bass and Less bass. A saved Target keeps its bass, tilt and treble. The plugin's Target bass and tilt start at 0 dB.
 - The Bass slider of the headphone Target goes from −6 to +12 dB.
