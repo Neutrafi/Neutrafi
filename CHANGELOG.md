@@ -254,6 +254,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Apps shows the app that plays and not its helper process: Safari has its own row on macOS, and so has each app that plays through WebKit, Chromium, Electron or WebView2. Before, Safari and every other WebKit app shared one row with the name of one of them, so a level, mute or exclusion for one was for all. Saved entries for the helper of a browser move to the browser. The shared WebKit row goes away; set the level or exclusion again for the app you want.
 - A call keeps its level on macOS while Neutrafi is on. When an app such as FaceTime uses Apple's voice processing, macOS lowers every other app by about 15 dB, and that lowered Neutrafi too, which plays the call.
+- FaceTime calls and Zoom meetings count as FaceTime and Zoom in Apps on macOS, so their level, mute, exclusion and Duck other apps work. Both play through a helper that Neutrafi did not know.
 - Apps shows an app at once when it starts or stops playing. The page no longer asks every 2 seconds, and does nothing while the window is hidden.
 - On macOS, Apps no longer lists Neutrafi itself, and it lists programs that have no bundle identifier.
 - Headphone search answers at once. Its list downloads the first time Neutrafi starts instead of with the first word, a list older than 7 days still answers while the new one downloads, and the page says when it is downloading.

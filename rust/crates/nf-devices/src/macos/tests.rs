@@ -207,6 +207,46 @@ fn a_program_without_a_bundle_still_has_an_identifier() {
 }
 
 #[test]
+fn the_service_that_plays_a_call_is_facetime() {
+    let gone = i32::MAX - 1;
+    assert_eq!(
+        app_of(gone, Some(c"com.apple.avconferenced")),
+        (
+            gone,
+            "com.apple.FaceTime".to_string(),
+            "FaceTime".to_string()
+        )
+    );
+}
+
+#[test]
+fn an_app_inside_another_one_is_the_outer_app() {
+    let folder = std::env::temp_dir().join(format!("nf-nested-app-{}", std::process::id()));
+    let contents = folder.join("Outer.app/Contents");
+    let inner = contents.join("Frameworks/Inner.app/Contents/MacOS");
+    std::fs::create_dir_all(&inner).expect("create the bundles");
+    std::fs::write(
+        contents.join("Info.plist"),
+        r#"<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.outer</string></dict></plist>"#,
+    )
+    .expect("write the property list");
+    std::fs::copy("/bin/sleep", inner.join("Inner")).expect("copy a program");
+    let mut child = std::process::Command::new(inner.join("Inner"))
+        .arg("30")
+        .spawn()
+        .expect("start the inner app");
+    let pid = child.id() as i32;
+    let app = app_of(pid, Some(c"com.example.inner"));
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(
+        app,
+        (pid, "com.example.outer".to_string(), "Outer".to_string())
+    );
+}
+
+#[test]
 fn the_apps_listener_starts_and_ends_with_its_monitor() {
     let (changes, stop) = apps::listen();
     // Other processes may report a change here at any time.

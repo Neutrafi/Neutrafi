@@ -37,6 +37,25 @@ static bool stands_alone(NSRunningApplication *app, NSRunningApplication *owner)
     return !owner_path || ![path hasPrefix:[owner_path stringByAppendingString:@"/"]];
 }
 
+// The app that `pid` lies inside, for an app that another one carries: Zoom runs
+// its meetings in the ZoomMeeting.app of its own bundle.
+static NSString *enclosing_app(pid_t pid) {
+    char path[PROC_PIDPATHINFO_MAXSIZE] = {0};
+    if (proc_pidpath(pid, path, sizeof(path)) <= 0) {
+        return nil;
+    }
+    char *inside = strstr(path, ".app/Contents/");
+    if (!inside) {
+        return nil;
+    }
+    const char *folder = inside + strlen(".app/Contents/");
+    if (strncmp(folder, "Frameworks/", 11) != 0 && strncmp(folder, "Helpers/", 8) != 0) {
+        return nil;
+    }
+    inside[strlen(".app")] = '\0';
+    return [NSString stringWithUTF8String:path];
+}
+
 pid_t nf_dev_app_of_process(pid_t pid, const char *bundle_id, char *id, size_t id_len, char *name,
                             size_t name_len) {
     @autoreleasepool {
@@ -53,6 +72,21 @@ pid_t nf_dev_app_of_process(pid_t pid, const char *bundle_id, char *id, size_t i
                 pid = owner_pid;
             }
         }
+        NSString *outer = enclosing_app(pid);
+        NSString *outer_identifier = outer ? [NSBundle bundleWithPath:outer].bundleIdentifier : nil;
+        NSString *shown = nil;
+        if (outer_identifier.length > 0) {
+            identifier = outer_identifier;
+            app = [NSRunningApplication runningApplicationsWithBundleIdentifier:identifier]
+                      .firstObject;
+            pid = app ? app.processIdentifier : pid;
+            shown = outer.lastPathComponent.stringByDeletingPathExtension;
+        }
+        // The sound of a FaceTime call comes from a service that belongs to no app.
+        if ([identifier isEqualToString:@"com.apple.avconferenced"]) {
+            identifier = @"com.apple.FaceTime";
+            shown = @"FaceTime";
+        }
         if (identifier.length == 0) {
             identifier = app.bundleIdentifier;
         }
@@ -63,8 +97,8 @@ pid_t nf_dev_app_of_process(pid_t pid, const char *bundle_id, char *id, size_t i
         }
         strlcpy(id, identifier.UTF8String ?: "", id_len);
         if (name) {
-            NSString *shown = app.localizedName.length > 0 ? app.localizedName : identifier;
-            strlcpy(name, shown.UTF8String ?: "", name_len);
+            NSString *known = app.localizedName.length > 0 ? app.localizedName : shown;
+            strlcpy(name, (known ?: identifier).UTF8String ?: "", name_len);
         }
         return pid;
     }
