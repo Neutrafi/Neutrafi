@@ -47,6 +47,14 @@ export const eqOnlineSources = (): Promise<OnlineSource[]> => call('eq_online_so
 export const eqOnlineSearch = (sourceId: string, query: string): Promise<OnlineHit[]> =>
   call('eq_online_search', { sourceId, query })
 
+/** The headphone of a device name, from the saved list only. Never uses the network. */
+export const eqOnlineMatch = (sourceId: string, deviceName: string): Promise<OnlineHit | null> =>
+  call('eq_online_match', { sourceId, deviceName })
+
+/** Opens the link of one correction in the system browser. */
+export const eqOnlineOpenLink = (correctionId: string): Promise<void> =>
+  call('eq_online_open_link', { correctionId })
+
 export const eqOnlineCorrections = (
   sourceId: string,
   headphoneId: string,

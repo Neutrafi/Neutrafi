@@ -1,6 +1,12 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { CircleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  ExternalLink,
+  headphoneName,
+  OpraLogo,
+  SEARCH_DOWNLOAD_TEXT,
+} from '@/components/OnlineCredits'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { getConfig, setConfigSection } from '@/lib/configApi'
@@ -13,7 +19,6 @@ import {
   type OnlineHit,
   type OnlineSource,
 } from '@/lib/eqOnlineApi'
-import { hostOpenUrl } from '@/lib/hostApi'
 import { messageOf } from '@/lib/utils'
 import type { EqImport } from '@/types'
 
@@ -22,16 +27,9 @@ interface OnlineSearchProps {
   onChoose: (name: string, preview: EqImport, online: OnlineAttribution) => void
 }
 
-const SWITCH_TEXT =
-  "Search downloads OPRA's list (about 1.3 MB) from opra.roonlabs.net. What you type stays on this computer."
-
 function sentence(error: unknown): string {
   const message = messageOf(error)
   return message.charAt(0).toUpperCase() + message.slice(1)
-}
-
-function displayName(hit: OnlineHit): string {
-  return [hit.vendor, hit.model].filter(Boolean).join(' ')
 }
 
 /** "Search online" part of the Import EQ sheet. Searches OPRA by Roon. */
@@ -101,7 +99,9 @@ export function OnlineSearch({ onChoose }: OnlineSearchProps) {
     return (
       <section aria-labelledby={`${fieldId}-heading`} className="flex flex-col gap-2">
         {heading}
-        <p className="text-[12.5px] text-[var(--nf-color-text-secondary)]">{SWITCH_TEXT}</p>
+        <p className="text-[12.5px] text-[var(--nf-color-text-secondary)]">
+          {SEARCH_DOWNLOAD_TEXT}
+        </p>
         <label className="flex w-fit items-center gap-2 text-[12.5px]">
           <Switch
             aria-label="Online headphone search"
@@ -158,7 +158,7 @@ export function OnlineSearch({ onChoose }: OnlineSearchProps) {
 
   const choose = () => {
     if (!selected || !selectedHit) return
-    onChoose(`${displayName(selectedHit)}.txt`, selected.preview, {
+    onChoose(`${headphoneName(selectedHit)}.txt`, selected.preview, {
       author: selected.author,
       details: selected.details,
       link: selected.link,
@@ -168,20 +168,6 @@ export function OnlineSearch({ onChoose }: OnlineSearchProps) {
       licenceUrl: source.licenceUrl,
     })
   }
-
-  // The window does not follow links itself; the system browser opens them.
-  const creditLink = (url: string, label: string) => (
-    <a
-      href={url}
-      className="underline"
-      onClick={(event) => {
-        event.preventDefault()
-        hostOpenUrl(url).catch((e: unknown) => setError(sentence(e)))
-      }}
-    >
-      {label}
-    </a>
-  )
 
   return (
     <section aria-labelledby={`${fieldId}-heading`} className="flex flex-col gap-2.5">
@@ -227,7 +213,7 @@ export function OnlineSearch({ onChoose }: OnlineSearchProps) {
                 onClick={() => void pickHit(hit)}
                 className="w-full rounded-control px-3 py-1.5 text-left text-[12.5px] hover:bg-[var(--nf-ink-tint)] aria-pressed:bg-[var(--nf-ink-tint)] aria-pressed:font-semibold"
               >
-                {displayName(hit)}
+                {headphoneName(hit)}
               </button>
             </li>
           ))}
@@ -235,11 +221,20 @@ export function OnlineSearch({ onChoose }: OnlineSearchProps) {
       )}
 
       {hits !== null && (
-        <p className="text-[11.5px] text-[var(--nf-color-text-tertiary)]">
-          {creditLink(source.homepage, source.name)}
-          {'. '}
-          {source.description} {creditLink(source.licenceUrl, source.licenceName)}.
-        </p>
+        <div className="flex items-center gap-3 text-[11.5px] text-[var(--nf-color-text-tertiary)]">
+          <OpraLogo />
+          <p>
+            <ExternalLink url={source.homepage} onError={(e) => setError(sentence(e))}>
+              {source.name}
+            </ExternalLink>
+            {'. '}
+            {source.description}{' '}
+            <ExternalLink url={source.licenceUrl} onError={(e) => setError(sentence(e))}>
+              {source.licenceName}
+            </ExternalLink>
+            .
+          </p>
+        </div>
       )}
 
       {corrections && (
