@@ -386,6 +386,29 @@ describe('an own file on the Headphones side', () => {
   })
 })
 
+describe('one measurement read for over-ear and for in-ear', () => {
+  it('saves and turns on the one on screen, not the one saved before', async () => {
+    const read = api.headphoneImportText
+    vi.spyOn(api, 'headphoneImportText').mockImplementation(async (text, name, kind) => {
+      const correction = await read(text, name, kind)
+      return { ...correction, preampDb: kind === 'inEar' ? -4 : -2 }
+    })
+    const user = userEvent.setup()
+    const { onSaveProfile } = open()
+    upload('frequency,raw\n20,3\n1000,0\n20000,-2', 'measured.csv')
+    await user.click(await screen.findByRole('button', { name: 'Use on Desk DAC' }))
+    expect(await screen.findByText('On for Desk DAC')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'In-ear' }))
+    await user.click(await screen.findByRole('button', { name: 'Use on Desk DAC' }))
+    expect(await screen.findByText('On for Desk DAC')).toBeInTheDocument()
+    expect(onSaveProfile.mock.calls.map(([correction]) => correction.preampDb)).toEqual([-2, -4])
+
+    await user.click(screen.getByRole('button', { name: 'Over-ear' }))
+    expect(await screen.findByRole('button', { name: 'Use on Desk DAC' })).toBeInTheDocument()
+  })
+})
+
 describe('a saved headphone correction', () => {
   it('turns on and off, is renamed and is deleted after a question', async () => {
     const correction = await api.headphoneImportText(synthetic, 'HD 600')

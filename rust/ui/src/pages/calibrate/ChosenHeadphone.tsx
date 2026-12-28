@@ -9,7 +9,7 @@ import { headphoneProfileId } from '@/lib/profiles'
 import { messageOf } from '@/lib/utils'
 import type { HeadphoneActions } from '@/pages/calibrate/CalibrateOverview'
 import { CorrectionCurve, PanelFooter, PanelTitle, UseButton } from './CorrectionPanel'
-import { PROFILES_CHANGED } from './useHeadphoneProfiles'
+import { PROFILES_CHANGED, useIsSaved } from './useHeadphoneProfiles'
 import type { HeadphoneCorrection, HeadphoneKind, ProfileSummary } from '@/types'
 
 export interface OnlineChoice {
@@ -264,8 +264,10 @@ export function ChosenFile({
   onHeadphoneKind: (kind: HeadphoneKind) => void
 }) {
   const { correction, error, fileName } = choice
+  const id = correction && headphoneProfileId(correction)
+  const isSaved = useIsSaved(id, correction, saved)
 
-  if (!correction) {
+  if (!correction || !id) {
     return (
       <>
         <PanelTitle>{fileName || 'Pasted text'}</PanelTitle>
@@ -288,10 +290,10 @@ export function ChosenFile({
     )
   }
 
-  const id = headphoneProfileId(correction)
   const modelName = choice.modelName.trim() || correction.modelName
   const profileName = `Headphones · ${modelName}`
-  const kept = saved?.some((profile) => profile.id === id && profile.name === profileName)
+  const kept =
+    isSaved && saved?.some((profile) => profile.id === id && profile.name === profileName)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="import-preview">
@@ -343,7 +345,7 @@ export function ChosenFile({
           profileId={id}
           name={profileName}
           outputName={outputName}
-          activeProfileId={activeProfileId}
+          activeProfileId={isSaved ? activeProfileId : null}
           onActivate={onActivate}
           save={
             kept
