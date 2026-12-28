@@ -5,17 +5,17 @@ import * as api from '@/lib/api'
 import { resetMockBackend } from '@/lib/mock'
 import { COMPARE_NOTE_KEY } from './ComparePage'
 
-async function openCheck(card: 'Open Compare' | 'Open Translation Check') {
+async function openEmulation(card: 'Open Compare' | 'Open Translation Check') {
   render(<App />)
-  fireEvent.click(await screen.findByRole('tab', { name: 'Check' }))
+  fireEvent.click(await screen.findByRole('tab', { name: 'Emulation' }))
   fireEvent.click(await screen.findByRole('button', { name: card }))
 }
 
-async function backendCheck() {
-  return (await api.checkGet()).settings
+async function backendEmulation() {
+  return (await api.emulationGet()).settings
 }
 
-describe('Check tab wiring', () => {
+describe('Emulation tab wiring', () => {
   beforeEach(async () => {
     resetMockBackend()
     window.history.replaceState(null, '', '/')
@@ -24,7 +24,7 @@ describe('Check tab wiring', () => {
 
   it('shows only the note with its Start button, no stage controls, while audio is off', async () => {
     await api.stopAudio()
-    await openCheck('Open Compare')
+    await openEmulation('Open Compare')
     // The shared snapshot may be stale until the mount refresh lands.
     await waitFor(() =>
       expect(screen.getByTestId('not-heard-notice')).toHaveTextContent(
@@ -34,45 +34,45 @@ describe('Check tab wiring', () => {
     expect(screen.queryByRole('switch', { name: 'Mono' })).toBeNull()
     expect(screen.queryByTestId('bypass-button')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Emulation' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open Translation Check' }))
     const note = await screen.findByTestId('not-heard-notice')
     expect(screen.queryByRole('button', { name: /^Laptop/ })).toBeNull()
-    expect((await backendCheck()).device).toBeNull()
+    expect((await backendEmulation()).device).toBeNull()
 
     fireEvent.click(within(note).getByRole('button', { name: 'Start' }))
     await waitFor(async () => expect((await api.audioStatus()).running).toBe(true))
   })
 
   it('moves the focus to the heading of the page that opens', async () => {
-    await openCheck('Open Compare')
+    await openEmulation('Open Compare')
     expect(await screen.findByRole('heading', { name: 'Compare', level: 1 })).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
-    expect(await screen.findByRole('heading', { name: 'Check', level: 1 })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Emulation' }))
+    expect(await screen.findByRole('heading', { name: 'Emulation', level: 1 })).toHaveFocus()
   })
 
   it('Compare drives mono and solo on the stage and the header says so', async () => {
-    await openCheck('Open Compare')
+    await openEmulation('Open Compare')
     fireEvent.click(await screen.findByRole('switch', { name: 'Mono' }))
-    await waitFor(async () => expect((await backendCheck()).mix).toBe('mono'))
-    expect(await screen.findByTestId('check-badge')).toHaveTextContent('Check · Mono')
+    await waitFor(async () => expect((await backendEmulation()).mix).toBe('mono'))
+    expect(await screen.findByTestId('emulation-badge')).toHaveTextContent('Emulation · Mono')
 
     fireEvent.click(screen.getByRole('button', { name: 'L' }))
-    await waitFor(async () => expect((await backendCheck()).mix).toBe('left'))
+    await waitFor(async () => expect((await backendEmulation()).mix).toBe('left'))
     expect(screen.getByRole('switch', { name: 'Mono' })).not.toBeChecked()
-    expect(screen.getByTestId('check-badge')).toHaveTextContent('Check · Solo L')
+    expect(screen.getByTestId('emulation-badge')).toHaveTextContent('Emulation · Solo L')
 
     fireEvent.click(screen.getByRole('switch', { name: 'Reference level' }))
-    await waitFor(async () => expect((await backendCheck()).offsetDb).toBe(-10))
+    await waitFor(async () => expect((await backendEmulation()).offsetDb).toBe(-10))
 
     // Leaving the screen ends the override.
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
-    await waitFor(async () => expect((await api.checkGet()).active).toBe(false))
-    await waitFor(() => expect(screen.queryByTestId('check-badge')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Emulation' }))
+    await waitFor(async () => expect((await api.emulationGet()).active).toBe(false))
+    await waitFor(() => expect(screen.queryByTestId('emulation-badge')).toBeNull())
   })
 
   it('Compare A/B takes out the correction and leaves the EQ on', async () => {
-    await openCheck('Open Compare')
+    await openEmulation('Open Compare')
     const bypass = await screen.findByTestId('bypass-button')
     fireEvent.pointerDown(bypass)
     await waitFor(async () =>
@@ -90,55 +90,55 @@ describe('Check tab wiring', () => {
   })
 
   it('leaving Compare ends a bypass held there', async () => {
-    await openCheck('Open Compare')
+    await openEmulation('Open Compare')
     await screen.findByTestId('bypass-button')
     fireEvent.keyDown(window, { key: 'b' })
     await waitFor(async () => expect((await api.getCorrection()).bypassed).toBe(true))
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Emulation' }))
     await waitFor(async () => expect((await api.getCorrection()).bypassed).toBe(false))
   })
 
   it('keeps the Compare note locally and can clear it', async () => {
     localStorage.removeItem(COMPARE_NOTE_KEY)
-    await openCheck('Open Compare')
-    const note = await screen.findByLabelText('Check note')
+    await openEmulation('Open Compare')
+    const note = await screen.findByLabelText('Emulation note')
     fireEvent.change(note, { target: { value: 'Warm bass, thin highs' } })
     expect(JSON.parse(localStorage.getItem(COMPARE_NOTE_KEY) ?? '""')).toBe('Warm bass, thin highs')
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Emulation' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open Compare' }))
-    expect(screen.getByLabelText('Check note')).toHaveValue('Warm bass, thin highs')
+    expect(screen.getByLabelText('Emulation note')).toHaveValue('Warm bass, thin highs')
 
-    fireEvent.change(screen.getByLabelText('Check note'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    fireEvent.change(screen.getByLabelText('Emulation note'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Emulation' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open Compare' }))
-    expect(screen.getByLabelText('Check note')).toHaveValue('')
+    expect(screen.getByLabelText('Emulation note')).toHaveValue('')
   })
 
   it('Translation plays the active device, cycles, and clears on exit', async () => {
-    await openCheck('Open Translation Check')
+    await openEmulation('Open Translation Check')
     await waitFor(async () =>
-      expect((await backendCheck()).device).toEqual({ kind: 'builtIn', id: 'laptop' }),
+      expect((await backendEmulation()).device).toEqual({ kind: 'builtIn', id: 'laptop' }),
     )
     fireEvent.click(await screen.findByRole('button', { name: /^Phone/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     await waitFor(async () =>
-      expect((await backendCheck()).device).toEqual({ kind: 'builtIn', id: 'phone' }),
+      expect((await backendEmulation()).device).toEqual({ kind: 'builtIn', id: 'phone' }),
     )
-    expect(await screen.findByTestId('check-badge')).toHaveTextContent('Check · Phone')
+    expect(await screen.findByTestId('emulation-badge')).toHaveTextContent('Emulation · Phone')
 
     fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
-    await waitFor(async () => expect((await api.checkGet()).active).toBe(false))
+    await waitFor(async () => expect((await api.emulationGet()).active).toBe(false))
   })
 
   it('plays a chosen filter file and drops one the importer rejects', async () => {
-    await openCheck('Open Translation Check')
+    await openEmulation('Open Translation Check')
     const input = await screen.findByTestId('translation-file')
     const good = new File(['Filter 1: ON PK Fc 1000 Hz Gain 3 dB Q 1\n'], 'speaker.txt')
     fireEvent.change(input, { target: { files: [good] } })
     await waitFor(async () =>
-      expect((await backendCheck()).device).toMatchObject({ kind: 'file', name: 'speaker.txt' }),
+      expect((await backendEmulation()).device).toMatchObject({ kind: 'file', name: 'speaker.txt' }),
     )
-    expect(screen.getByTestId('check-badge')).toHaveTextContent('Check · speaker.txt')
+    expect(screen.getByTestId('emulation-badge')).toHaveTextContent('Emulation · speaker.txt')
 
     const bad = new File(['not a filter list\n'], 'bad.txt')
     fireEvent.change(input, { target: { files: [bad] } })

@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_COMPARE_SETTINGS,
-  IDLE_CHECK,
+  IDLE_EMULATION,
   MAX_TRANSLATION_DEVICES,
   TRANSLATION_DEVICES,
   USER_FILE_DEVICE_ID,
   activeTranslationDevice,
   buildCompareReport,
-  checkSummary,
-  compareCheckSettings,
+  emulationSummary,
+  compareEmulationSettings,
   cycleTranslationDevice,
   toggleTranslationDevice,
-  translationCheckSettings,
-} from '@/lib/check'
+  translationEmulationSettings,
+} from '@/lib/emulation'
 
 describe('translation device selection', () => {
   it('adds and removes a device', () => {
@@ -64,7 +64,7 @@ describe('translation check settings', () => {
   const file = TRANSLATION_DEVICES.find((device) => device.id === USER_FILE_DEVICE_ID) ?? null
 
   it('plays a built-in by id with the offset', () => {
-    expect(translationCheckSettings(phone, -2, null)).toEqual({
+    expect(translationEmulationSettings(phone, -2, null)).toEqual({
       mix: 'stereo',
       offsetDb: -2,
       device: { kind: 'builtIn', id: 'phone' },
@@ -72,8 +72,8 @@ describe('translation check settings', () => {
   })
 
   it('plays the user file only once one is chosen', () => {
-    expect(translationCheckSettings(file, 0, null)).toEqual(IDLE_CHECK)
-    expect(translationCheckSettings(file, 1, { name: 'a.txt', text: 'Preamp: -1 dB' })).toEqual({
+    expect(translationEmulationSettings(file, 0, null)).toEqual(IDLE_EMULATION)
+    expect(translationEmulationSettings(file, 1, { name: 'a.txt', text: 'Preamp: -1 dB' })).toEqual({
       mix: 'stereo',
       offsetDb: 1,
       device: { kind: 'file', name: 'a.txt', text: 'Preamp: -1 dB' },
@@ -81,38 +81,38 @@ describe('translation check settings', () => {
   })
 
   it('is the plain path with nothing selected', () => {
-    expect(translationCheckSettings(null, 3, null)).toEqual(IDLE_CHECK)
+    expect(translationEmulationSettings(null, 3, null)).toEqual(IDLE_EMULATION)
   })
 })
 
 describe('compare check settings', () => {
   it('maps mono, solo and reference level onto the stage', () => {
-    expect(compareCheckSettings(DEFAULT_COMPARE_SETTINGS)).toEqual(IDLE_CHECK)
-    expect(compareCheckSettings({ ...DEFAULT_COMPARE_SETTINGS, mono: true }).mix).toBe('mono')
+    expect(compareEmulationSettings(DEFAULT_COMPARE_SETTINGS)).toEqual(IDLE_EMULATION)
+    expect(compareEmulationSettings({ ...DEFAULT_COMPARE_SETTINGS, mono: true }).mix).toBe('mono')
     expect(
-      compareCheckSettings({ ...DEFAULT_COMPARE_SETTINGS, mono: true, solo: 'right' }).mix,
+      compareEmulationSettings({ ...DEFAULT_COMPARE_SETTINGS, mono: true, solo: 'right' }).mix,
     ).toBe('right')
     expect(
-      compareCheckSettings({ ...DEFAULT_COMPARE_SETTINGS, referenceLevel: true, referenceDb: -12 })
+      compareEmulationSettings({ ...DEFAULT_COMPARE_SETTINGS, referenceLevel: true, referenceDb: -12 })
         .offsetDb,
     ).toBe(-12)
   })
 
   it('summarises an active override for the header pill', () => {
-    expect(checkSummary(IDLE_CHECK)).toBeNull()
-    expect(checkSummary({ mix: 'left', offsetDb: -6, device: null })).toBe(
-      'Check · Solo L · -6.0 dB',
+    expect(emulationSummary(IDLE_EMULATION)).toBeNull()
+    expect(emulationSummary({ mix: 'left', offsetDb: -6, device: null })).toBe(
+      'Emulation · Solo L · -6.0 dB',
     )
     expect(
-      checkSummary({ mix: 'stereo', offsetDb: 0, device: { kind: 'builtIn', id: 'club' } }),
-    ).toBe('Check · Club PA')
+      emulationSummary({ mix: 'stereo', offsetDb: 0, device: { kind: 'builtIn', id: 'club' } }),
+    ).toBe('Emulation · Club PA')
     expect(
-      checkSummary({
+      emulationSummary({
         mix: 'mono',
         offsetDb: 0,
         device: { kind: 'file', name: 'tv.txt', text: '' },
       }),
-    ).toBe('Check · tv.txt · Mono')
+    ).toBe('Emulation · tv.txt · Mono')
   })
 })
 

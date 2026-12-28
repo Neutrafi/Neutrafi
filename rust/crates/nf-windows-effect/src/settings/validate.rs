@@ -14,10 +14,10 @@ use std::ops::RangeInclusive;
 const COMPARE_OFFSET_DB: RangeInclusive<f32> = -12.0..=12.0;
 /// Channel alignment, as the correction stage accepts it.
 const CHANNEL_DELAY_MS: RangeInclusive<f32> = 0.0..=20.0;
-/// Check level offset, as the desktop's Check tab accepts it.
-const CHECK_OFFSET_DB: RangeInclusive<f32> = -40.0..=6.0;
-/// Check mix matrix entries, as the desktop derives them from its mix choice.
-const CHECK_MATRIX: RangeInclusive<f32> = 0.0..=1.0;
+/// Emulation level offset, as the desktop's Emulation tab accepts it.
+const EMULATION_OFFSET_DB: RangeInclusive<f32> = -40.0..=6.0;
+/// Emulation mix matrix entries, as the desktop derives them from its mix choice.
+const EMULATION_MATRIX: RangeInclusive<f32> = 0.0..=1.0;
 
 fn within(key: &'static str, value: f32, range: &RangeInclusive<f32>) -> Result<(), SettingsError> {
     if value.is_finite() && range.contains(&value) {
@@ -73,15 +73,19 @@ pub fn validate(params: &LiveParams) -> Result<(), SettingsError> {
         .eq
         .validate()
         .map_err(|_| SettingsError::Invalid("eq"))?;
-    if let Some(check) = &params.check {
-        within("check.offsetDb", check.offset_db, &CHECK_OFFSET_DB)?;
-        for entry in check.matrix {
-            within("check.matrix", entry, &CHECK_MATRIX)?;
+    if let Some(emulation) = &params.emulation {
+        within(
+            "emulation.offsetDb",
+            emulation.offset_db,
+            &EMULATION_OFFSET_DB,
+        )?;
+        for entry in emulation.matrix {
+            within("emulation.matrix", entry, &EMULATION_MATRIX)?;
         }
-        if let Some(curve) = &check.curve {
+        if let Some(curve) = &emulation.curve {
             curve
                 .validate()
-                .map_err(|_| SettingsError::Invalid("check.curve"))?;
+                .map_err(|_| SettingsError::Invalid("emulation.curve"))?;
         }
     }
     Ok(())

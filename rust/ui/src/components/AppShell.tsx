@@ -30,8 +30,8 @@ interface AppShellProps {
   children: ReactNode
   /** Latest status message, docked into the signal strip. */
   notice?: DockMessage
-  /** Shown while a temporary Check override changes what is heard. */
-  checkLabel?: string | null
+  /** Shown while a temporary Emulation override changes what is heard. */
+  emulationLabel?: string | null
 }
 
 function SignalStrip({
@@ -118,7 +118,7 @@ export function AppShell({
   hideTabs = false,
   children,
   notice,
-  checkLabel,
+  emulationLabel,
 }: AppShellProps) {
   // A latched output clip outranks the switch status (design 28 status pills).
   const clipped = useClipped()
@@ -167,7 +167,7 @@ export function AppShell({
 
           <div
             className={cn(
-              'nf-control nf-toolgroup flex shrink-[1000] items-center gap-1 rounded-full p-[3px]',
+              'nf-control nf-toolgroup flex shrink-[100000] items-center gap-1 rounded-full p-[3px]',
               hideTabs && 'ml-auto',
             )}
           >
@@ -180,9 +180,9 @@ export function AppShell({
               SoundName={SoundName}
               className="min-w-[120px] max-w-[280px]"
             />
-            {checkLabel && (
-              <span role="status" className="shrink-0" data-testid="check-badge">
-                <StatusBadge label={checkLabel} tone="measuring" className="h-8" />
+            {emulationLabel && (
+              <span role="status" className="shrink-0" data-testid="emulation-badge">
+                <StatusBadge label={emulationLabel} tone="measuring" className="h-8" />
               </span>
             )}
             <StatusBadge

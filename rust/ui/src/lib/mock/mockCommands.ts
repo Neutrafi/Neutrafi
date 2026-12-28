@@ -20,11 +20,11 @@ import { activeVolume } from './outputsState'
 import { defaultSettings } from '../eq'
 import { targetResponseDb } from '../target'
 import type { PhoneCaptureRequest } from '../api'
-import { IDLE_CHECK } from '../check'
+import { IDLE_EMULATION } from '../emulation'
 import type { UserConfig } from '../configTypes'
 import type { ShortcutsState } from '../shortcutsApi'
 import type {
-  CheckSettings,
+  EmulationSettings,
   EqImport,
   EqLineNote,
   EqLibraryDraft,
@@ -61,11 +61,11 @@ import { findProfile, profileList, readMockProfileFile } from './mockProfiles'
 import { mockError, state } from './index'
 import {
   audioStatus,
-  checkSnapshot,
+  emulationSnapshot,
   correctionSettingsFromProfile,
   correctionSnapshot,
   exportApo,
-  validateCheck,
+  validateEmulation,
 } from './mockCorrection'
 import { mockDiagnostics } from './mockDiagnostics'
 
@@ -254,18 +254,18 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       return audioStatus() as T
     case 'stop_audio':
       mockState.audioRunning = false
-      // The Check override ends with the session, as on the desktop.
-      mockState.checkSettings = IDLE_CHECK
+      // The Emulation override ends with the session, as on the desktop.
+      mockState.emulationSettings = IDLE_EMULATION
       emitMockAudio(activeVolume())
       return audioStatus() as T
-    case 'check_get':
-      return checkSnapshot() as T
-    case 'check_set':
-      mockState.checkSettings = validateCheck(args?.settings as CheckSettings | undefined)
-      return checkSnapshot() as T
-    case 'check_clear':
-      mockState.checkSettings = IDLE_CHECK
-      return checkSnapshot() as T
+    case 'emulation_get':
+      return emulationSnapshot() as T
+    case 'emulation_set':
+      mockState.emulationSettings = validateEmulation(args?.settings as EmulationSettings | undefined)
+      return emulationSnapshot() as T
+    case 'emulation_clear':
+      mockState.emulationSettings = IDLE_EMULATION
+      return emulationSnapshot() as T
     case 'apply_apo': {
       let eq: GlobalEq
       try {

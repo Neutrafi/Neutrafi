@@ -5,25 +5,25 @@ import { Button } from '@/components/ui/button'
 import { NumberInput } from '@/components/ui/number-input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { useCheck } from '@/hooks/useCheck'
+import { useEmulation } from '@/hooks/useEmulation'
 import { useCorrectionOnlyBypass } from '@/hooks/useCorrection'
 import {
   DEFAULT_COMPARE_SETTINGS,
-  MIN_CHECK_OFFSET_DB,
+  MIN_EMULATION_OFFSET_DB,
   buildCompareReport,
-  compareCheckSettings,
+  compareEmulationSettings,
   type CompareSettings,
-} from '@/lib/check'
-import { CheckLiveNote } from '@/pages/check/CheckLiveNote'
+} from '@/lib/emulation'
+import { EmulationLiveNote } from '@/pages/emulation/EmulationLiveNote'
 import { readPref, writePref } from '@/lib/uiPrefs'
 import { cn, messageOf } from '@/lib/utils'
 
 /** The compare note survives leaving the screen; it is never sent or saved in a profile. */
-export const COMPARE_NOTE_KEY = 'neutrafi.check.compareNote.v1'
+export const COMPARE_NOTE_KEY = 'neutrafi.emulation.note.v1'
 
 /** S-CHK-COMPARE — temporary mono, solo, reference level and Correction A/B. */
 export function ComparePage({ onBack }: { onBack: () => void }) {
-  const check = useCheck()
+  const emulation = useEmulation()
   useCorrectionOnlyBypass()
   const [referenceDb, setReferenceDb] = useState(DEFAULT_COMPARE_SETTINGS.referenceDb)
   const [note, setNote] = useState(() => {
@@ -34,7 +34,7 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState<string | null>(null)
 
   // The stage is the source of truth, so a stop elsewhere resets the controls.
-  const { mix, offsetDb } = check.settings
+  const { mix, offsetDb } = emulation.settings
   const settings: CompareSettings = {
     mono: mix === 'mono',
     solo: mix === 'left' || mix === 'right' ? mix : 'both',
@@ -45,7 +45,7 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
 
   const update = (patch: Partial<CompareSettings>) => {
     setReport(null)
-    check.set(compareCheckSettings({ ...settings, ...patch })).then(
+    emulation.set(compareEmulationSettings({ ...settings, ...patch })).then(
       () => setError(null),
       (cause: unknown) => setError(messageOf(cause)),
     )
@@ -63,7 +63,7 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Check
+          Emulation
         </Button>
       </div>
 
@@ -77,7 +77,7 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
         Temporary checks for the listening seat. Nothing on this screen is saved into the profile,
         and every check ends when you leave it.
       </p>
-      <CheckLiveNote live={check.live} active={check.active} />
+      <EmulationLiveNote live={emulation.live} active={emulation.active} />
       {error && (
         <p role="alert" className="nf-note mt-3" data-tone="danger">
           <CircleAlert aria-hidden="true" />
@@ -86,8 +86,8 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
       )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)]">
-        {/* Stage controls only while the live chain plays them; CheckLiveNote says why. */}
-        {check.live && (
+        {/* Stage controls only while the live chain plays them; EmulationLiveNote says why. */}
+        {emulation.live && (
           <section className="nf-card p-5" aria-labelledby="compare-controls-title">
             <p className="nf-eyebrow">Checks</p>
             <h2 id="compare-controls-title" className="mt-1 text-[17px] font-semibold">
@@ -175,12 +175,12 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
                 <div className="mt-2 flex items-center gap-2">
                   <NumberInput
                     id="compare-reference-db"
-                    min={MIN_CHECK_OFFSET_DB}
+                    min={MIN_EMULATION_OFFSET_DB}
                     max={-1}
                     step={1}
                     value={referenceDb}
                     onCommit={(value) => {
-                      const next = Math.min(-1, Math.max(MIN_CHECK_OFFSET_DB, Math.round(value)))
+                      const next = Math.min(-1, Math.max(MIN_EMULATION_OFFSET_DB, Math.round(value)))
                       setReferenceDb(next)
                       if (settings.referenceLevel) update({ referenceDb: next })
                     }}
@@ -260,7 +260,7 @@ export function ComparePage({ onBack }: { onBack: () => void }) {
         </section>
       </div>
 
-      {check.live && (
+      {emulation.live && (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {[
             ['Mix', mixLabel],

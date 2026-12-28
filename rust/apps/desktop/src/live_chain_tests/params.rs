@@ -2,8 +2,8 @@
 //! same bits as the desktop chain, and publishing must reach the running chain.
 
 use super::*;
-use crate::check_commands::{CheckDevice, CheckSettings};
 use crate::correction_commands::tests::{night_room_profile, room_profile};
+use crate::emulation_commands::{EmulationDevice, EmulationSettings};
 use nf_live::{
     build_live_chain, check_version, LiveChainPublisher, LiveParams, LIVE_PARAMS_VERSION,
 };
@@ -62,16 +62,16 @@ fn cases() -> Vec<Case> {
         ("channel delay", |control| {
             control.set_channel_delay([0.0, 1.5]).expect("delay");
         }),
-        ("check emulation", |control| {
+        ("emulation", |control| {
             control
-                .check
-                .set(CheckSettings {
-                    device: Some(CheckDevice::BuiltIn {
+                .emulation
+                .set(EmulationSettings {
+                    device: Some(EmulationDevice::BuiltIn {
                         id: "phone".to_string(),
                     }),
-                    ..CheckSettings::default()
+                    ..EmulationSettings::default()
                 })
-                .expect("check");
+                .expect("emulation");
         }),
         ("bypass on", |control| {
             control.set_eq(peak_eq(6.0));
@@ -97,14 +97,14 @@ fn cases() -> Vec<Case> {
             control.set_channel_delay([1.0, 0.0]).expect("delay");
             control.set_bypass(true);
             control
-                .check
-                .set(CheckSettings {
-                    device: Some(CheckDevice::BuiltIn {
+                .emulation
+                .set(EmulationSettings {
+                    device: Some(EmulationDevice::BuiltIn {
                         id: "car".to_string(),
                     }),
-                    ..CheckSettings::default()
+                    ..EmulationSettings::default()
                 })
-                .expect("check");
+                .expect("emulation");
         }),
     ]
 }

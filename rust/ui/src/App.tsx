@@ -8,7 +8,7 @@ import { APP_TABS, type AppTabId } from '@/components/TabBar'
 import { SavedFilesNotice } from '@/components/SavedFilesNotice'
 import { ViewedOutputNotice } from '@/components/ViewedOutputNotice'
 import { useAppsState } from '@/hooks/useAppsState'
-import { useCheck } from '@/hooks/useCheck'
+import { useEmulation } from '@/hooks/useEmulation'
 import {
   CorrectionProvider,
   useCorrection,
@@ -22,7 +22,7 @@ import { useTargetCurve } from '@/hooks/useTargetCurve'
 import { useSystemAudio } from '@/hooks/useSystemAudio'
 import * as api from '@/lib/api'
 import { syncExclusions } from '@/lib/appsApi'
-import { checkSummary } from '@/lib/check'
+import { emulationSummary } from '@/lib/emulation'
 import { subscribeOutputNotices } from '@/lib/outputsApi'
 import { switchStatus } from '@/lib/switchStatus'
 import { litStages } from '@/lib/signalStages'
@@ -33,7 +33,7 @@ import {
   profileSummary,
 } from '@/lib/profiles'
 import { CalibratePage } from '@/pages/calibrate/CalibratePage'
-import { CheckPage } from '@/pages/check/CheckPage'
+import { EmulationPage } from '@/pages/emulation/EmulationPage'
 import { HomePage } from '@/pages/HomePage'
 import { AppsPage } from '@/pages/apps/AppsPage'
 import { OutputsPage } from '@/pages/outputs/OutputsPage'
@@ -53,7 +53,7 @@ function initialTab(): AppTabId {
   if (typeof window === 'undefined') return 'home'
   const path = window.location.pathname
   if (path.startsWith('/calibrate')) return 'calibrate'
-  if (path.startsWith('/check')) return 'check'
+  if (path.startsWith('/emulation')) return 'emulation'
   if (path.startsWith('/sound')) return 'sound'
   if (path.startsWith('/apps')) return 'apps'
   if (path.startsWith('/outputs')) return 'outputs'
@@ -318,7 +318,7 @@ function MainShell({
 }) {
   const stage = useCorrection()
   const audio = useSystemAudio()
-  const check = useCheck()
+  const emulation = useEmulation()
   const [calibrateImmersive, setCalibrateImmersive] = useState(false)
   const [settingsTarget, setSettingsTarget] = useState<{
     section?: SettingsSection
@@ -380,7 +380,7 @@ function MainShell({
       sampleRate={running ? audio.audio.sampleRate : undefined}
       hideTabs={activeTab === 'calibrate' && calibrateImmersive}
       notice={notice}
-      checkLabel={check.active ? checkSummary(check.settings) : null}
+      emulationLabel={emulation.active ? emulationSummary(emulation.settings) : null}
     >
       <CrashReportBanner />
       <SavedFilesNotice />
@@ -462,7 +462,7 @@ function MainShell({
           activeProfileId={shownProfile?.id ?? null}
         />
       )}
-      {activeTab === 'check' && <CheckPage />}
+      {activeTab === 'emulation' && <EmulationPage />}
       {activeTab === 'apps' && <AppsPage />}
       {activeTab === 'outputs' && <OutputsPage profiles={profiles} />}
       {activeTab === 'settings' && (

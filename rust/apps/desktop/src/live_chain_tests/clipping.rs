@@ -58,16 +58,16 @@ pub(super) fn input_at_full_scale_through_a_flat_chain_counts_clipping() {
 
 #[test]
 pub(super) fn a_chain_boost_overshoot_with_full_scale_input_inside_bounds_counts_clipping() {
-    use crate::check_commands::CheckSettings;
+    use crate::emulation_commands::EmulationSettings;
     let mut control = CorrectionControl::default();
     control.set_eq(GlobalEq::default());
     control
-        .check
-        .set(CheckSettings {
+        .emulation
+        .set(EmulationSettings {
             offset_db: 6.0,
-            ..CheckSettings::default()
+            ..EmulationSettings::default()
         })
-        .expect("check");
+        .expect("emulation");
     let runtime = control.prepare_session(RATE).expect("session");
     let mut chain = LiveChain::new(runtime);
     chain.prepare(f64::from(RATE), 512);
@@ -104,10 +104,10 @@ pub(super) fn a_device_owned_volume_leaves_the_chain_at_unity_and_clip_still_cou
     assert_eq!(clips.load(Ordering::Relaxed), 1);
 }
 
-/// The Check stage on offline buffers through the whole chain.
-mod check {
+/// The Emulation stage on offline buffers through the whole chain.
+mod emulation {
     use super::*;
-    use crate::check_commands::{CheckDevice, CheckMix, CheckSettings};
+    use crate::emulation_commands::{EmulationDevice, EmulationMix, EmulationSettings};
 
     const RATE: u32 = 48_000;
 
@@ -120,21 +120,21 @@ mod check {
         (control, chain)
     }
 
-    fn check(control: &mut CorrectionControl, settings: CheckSettings) {
-        control.check.set(settings).expect("check");
+    fn emulation(control: &mut CorrectionControl, settings: EmulationSettings) {
+        control.emulation.set(settings).expect("emulation");
     }
 
-    fn mix(mix: CheckMix) -> CheckSettings {
-        CheckSettings {
+    fn mix(mix: EmulationMix) -> EmulationSettings {
+        EmulationSettings {
             mix,
-            ..CheckSettings::default()
+            ..EmulationSettings::default()
         }
     }
 
-    fn device(id: &str) -> CheckSettings {
-        CheckSettings {
-            device: Some(CheckDevice::BuiltIn { id: id.to_string() }),
-            ..CheckSettings::default()
+    fn device(id: &str) -> EmulationSettings {
+        EmulationSettings {
+            device: Some(EmulationDevice::BuiltIn { id: id.to_string() }),
+            ..EmulationSettings::default()
         }
     }
 
@@ -169,7 +169,7 @@ mod check {
     }
 
     #[test]
-    fn idle_check_is_bit_exact_and_returns_to_it_after_clear() {
+    fn idle_emulation_is_bit_exact_and_returns_to_it_after_clear() {
         let (mut control, mut chain) = chain_with(GlobalEq::default());
         let left =
             |n: i64| 0.3 * (2.0 * std::f32::consts::PI * 440.0 * n as f32 / RATE as f32).sin();
@@ -207,15 +207,15 @@ mod check {
         run_expected(&mut chain, 1, false);
         run_expected(&mut chain, 1, false);
         run_expected(&mut chain, 1, true);
-        check(
+        emulation(
             &mut control,
-            CheckSettings {
-                mix: CheckMix::Mono,
+            EmulationSettings {
+                mix: EmulationMix::Mono,
                 ..device("phone")
             },
         );
         let _ = run_expected(&mut chain, 11, false);
-        control.check.clear();
+        control.emulation.clear();
         // Ramps are 15 ms; 10 blocks is over 100 ms.
         let _ = run_expected(&mut chain, 11, false);
         run_expected(&mut chain, 1, true);
@@ -224,7 +224,7 @@ mod check {
     #[test]
     fn mono_sums_both_channels_to_both_sides() {
         let (mut control, mut chain) = chain_with(GlobalEq::default());
-        check(&mut control, mix(CheckMix::Mono));
+        emulation(&mut control, mix(EmulationMix::Mono));
         let out = run(&mut chain, 4, |_| 0.4, |_| 0.0);
         assert!(
             out.iter().all(|s| (s - 0.2).abs() < 1e-6),
@@ -236,12 +236,12 @@ mod check {
     #[test]
     fn solo_plays_one_channel_and_silences_the_other() {
         let (mut control, mut chain) = chain_with(GlobalEq::default());
-        check(&mut control, mix(CheckMix::Left));
+        emulation(&mut control, mix(EmulationMix::Left));
         let out = run(&mut chain, 4, |_| 0.4, |_| 0.3);
         assert!(out
             .chunks(2)
             .all(|f| (f[0] - 0.4).abs() < 1e-6 && f[1] == 0.0));
-        check(&mut control, mix(CheckMix::Right));
+        emulation(&mut control, mix(EmulationMix::Right));
         let out = run(&mut chain, 4, |_| 0.4, |_| 0.3);
         assert!(out
             .chunks(2)
@@ -251,11 +251,11 @@ mod check {
     #[test]
     fn level_offset_attenuates_by_the_requested_db() {
         let (mut control, mut chain) = chain_with(GlobalEq::default());
-        check(
+        emulation(
             &mut control,
-            CheckSettings {
+            EmulationSettings {
                 offset_db: -12.0,
-                ..CheckSettings::default()
+                ..EmulationSettings::default()
             },
         );
         let out = run(&mut chain, 4, |_| 0.5, |_| -0.5);
@@ -270,7 +270,7 @@ mod check {
         // The phone model cuts deep bass and keeps the mids.
         let level = |hz: f32| {
             let (mut control, mut chain) = chain_with(GlobalEq::default());
-            check(&mut control, device("phone"));
+            emulation(&mut control, device("phone"));
             channel_rms(&run(&mut chain, 40, sine(hz, 0.1), sine(hz, 0.1)), 0)
         };
         let (bass, mids) = (level(60.0), level(2_000.0));
@@ -281,9 +281,9 @@ mod check {
     }
 
     #[test]
-    fn check_runs_after_eq() {
+    fn emulation_runs_after_eq() {
         // A left-only EQ boost, then mono: both outputs carry the same
-        // sum. Were Check before EQ, only the left would be boosted.
+        // sum. Were Emulation before EQ, only the left would be boosted.
         let mut eq = GlobalEq::default();
         eq.parametric.bands.push(ParametricBand {
             enabled: true,
@@ -294,23 +294,26 @@ mod check {
             channel: Channel::Left,
         });
         let (mut control, mut chain) = chain_with(eq);
-        check(&mut control, mix(CheckMix::Mono));
+        emulation(&mut control, mix(EmulationMix::Mono));
         let out = run(&mut chain, 40, sine(1_000.0, 0.05), sine(1_000.0, 0.05));
         assert!(out.chunks(2).all(|f| f[0] == f[1]));
-        // The left-only EQ (less its headroom) shaped the sum Check made.
+        // The left-only EQ (less its headroom) shaped the sum Emulation made.
         let unity = 0.05 / 2.0_f32.sqrt();
         let ratio = channel_rms(&out, 0) / unity;
-        assert!((ratio - 1.0).abs() > 0.2, "EQ did not reach Check: {ratio}");
+        assert!(
+            (ratio - 1.0).abs() > 0.2,
+            "EQ did not reach Emulation: {ratio}"
+        );
     }
 
     #[test]
-    fn safety_clip_bounds_a_check_boost() {
+    fn safety_clip_bounds_an_emulation_boost() {
         let (mut control, mut chain) = chain_with(GlobalEq::default());
-        check(
+        emulation(
             &mut control,
-            CheckSettings {
+            EmulationSettings {
                 offset_db: 6.0,
-                ..CheckSettings::default()
+                ..EmulationSettings::default()
             },
         );
         let ceiling = limiter_ceiling_gain(DEFAULT_LIMITER_CEILING_DBFS);
@@ -336,19 +339,19 @@ mod check {
                 .map(|(a, b)| (b[0] - a[0]).abs())
                 .fold(0.0_f32, f32::max)
         };
-        check(&mut control, device("club"));
+        emulation(&mut control, device("club"));
         for _ in 0..20 {
             next_step(&mut chain);
         }
         let bound = next_step(&mut chain) * 1.5 + 0.02;
         for next in ["phone", "cube", "car"] {
-            check(&mut control, device(next));
+            emulation(&mut control, device(next));
             for _ in 0..6 {
                 let step = next_step(&mut chain);
                 assert!(step <= bound, "{next}: step {step} > {bound}");
             }
         }
-        control.check.clear();
+        control.emulation.clear();
         for _ in 0..6 {
             let step = next_step(&mut chain);
             assert!(step <= bound, "clear: step {step} > {bound}");
@@ -356,25 +359,25 @@ mod check {
     }
 
     #[test]
-    fn adopting_check_changes_does_not_allocate_or_free() {
+    fn adopting_emulation_changes_does_not_allocate_or_free() {
         let (mut control, mut chain) = chain_with(GlobalEq::default());
         let input = vec![0.05_f32; 1024];
         let mut output = vec![0.0_f32; 1024];
         let changes = [
             device("laptop"),
-            CheckSettings {
-                mix: CheckMix::Mono,
+            EmulationSettings {
+                mix: EmulationMix::Mono,
                 ..device("laptop")
             },
             device("tv"),
-            CheckSettings {
+            EmulationSettings {
                 offset_db: -6.0,
-                ..CheckSettings::default()
+                ..EmulationSettings::default()
             },
-            CheckSettings::default(),
+            EmulationSettings::default(),
         ];
         for settings in changes {
-            check(&mut control, settings);
+            emulation(&mut control, settings);
             // Enough blocks to fade out, swap and fade in.
             assert_no_alloc(|| {
                 for _ in 0..8 {
@@ -387,12 +390,12 @@ mod check {
     #[test]
     fn engine_built_for_another_rate_is_rebuilt_in_prepare() {
         let mut control = CorrectionControl::default();
-        control.check.set(device("earbuds")).expect("earbuds");
+        control.emulation.set(device("earbuds")).expect("earbuds");
         let runtime = control.prepare_session(44_100).expect("session");
         let mut chain = LiveChain::new(runtime);
         chain.prepare(96_000.0, 512);
-        let rate = chain.check().engine().map(|e| e.sample_rate());
+        let rate = chain.emulation().engine().map(|e| e.sample_rate());
         assert_eq!(rate, Some(96_000.0));
-        assert_eq!(chain.check().wet(), 1.0);
+        assert_eq!(chain.emulation().wet(), 1.0);
     }
 }

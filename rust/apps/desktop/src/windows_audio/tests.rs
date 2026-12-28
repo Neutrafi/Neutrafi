@@ -37,7 +37,7 @@ fn params(preamp_db: f32) -> LiveParams {
             ..Default::default()
         },
         compare_offset_db: 0.0,
-        check: None,
+        emulation: None,
         limiter_ceiling_dbfs: nf_live::DEFAULT_LIMITER_CEILING_DBFS,
         route: nf_live::Route::default(),
     }
@@ -539,7 +539,7 @@ fn probe_and_idle_state_report_missing_setup_without_changing_anything() {
 #[test]
 fn settings_of_a_large_legal_profile_pass_the_real_dll_parser() {
     // A full room correction with the most bands, the graphic EQ, the full
-    // parametric EQ, Night shelves, Check and extreme legal values.
+    // parametric EQ, Night shelves, Emulation and extreme legal values.
     use nf_eq::{
         Channel, FilterKind, GlobalEq, GraphicEq, ParametricBand, ParametricEq, GRAPHIC_BAND_COUNT,
         MAX_PARAMETRIC_BANDS,
@@ -608,7 +608,7 @@ fn settings_of_a_large_legal_profile_pass_the_real_dll_parser() {
             },
         },
         compare_offset_db: -12.0,
-        check: Some(nf_live::CheckParams {
+        emulation: Some(nf_live::EmulationParams {
             curve: Some(GlobalEq {
                 enabled: true,
                 preamp_db: 0.0,

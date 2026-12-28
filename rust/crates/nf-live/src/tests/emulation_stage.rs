@@ -1,7 +1,7 @@
 //! The fades into, out of and between device emulations.
 
 use super::process_fade::{params, prepared, run, RATE};
-use crate::{CheckPacket, CheckParams, LiveParams};
+use crate::{EmulationPacket, EmulationParams, LiveParams};
 use nf_eq::{FilterKind, GlobalEq, ParametricBand};
 
 /// A chain that plays an emulation with one boost, and the user's level.
@@ -16,9 +16,9 @@ fn emulating(frequency_hz: f32, gain_db: f32, offset_db: f32) -> LiveParams {
     }];
     LiveParams {
         eq: GlobalEq::default(),
-        check: Some(CheckParams {
+        emulation: Some(EmulationParams {
             curve: Some(curve),
-            matrix: CheckPacket::IDENTITY,
+            matrix: EmulationPacket::IDENTITY,
             offset_db,
         }),
         ..params(true)
@@ -47,9 +47,9 @@ fn a_fade_of_an_emulation_is_never_louder_than_its_two_ends() {
         ..params(true)
     };
     let offset_only = LiveParams {
-        check: Some(CheckParams {
+        emulation: Some(EmulationParams {
             curve: None,
-            matrix: CheckPacket::IDENTITY,
+            matrix: EmulationPacket::IDENTITY,
             offset_db: 6.0,
         }),
         ..plain.clone()

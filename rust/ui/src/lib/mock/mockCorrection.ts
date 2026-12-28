@@ -2,11 +2,11 @@ import { MOCK_OUTPUT_ID, mockState } from './mockState'
 import { resolvePlatform } from '../platform'
 import { defaultSettings, usesGain } from '../eq'
 import { DEFAULT_PROFILE_ID, seedProfiles, targetValues } from '../profiles'
-import { IDLE_CHECK, MAX_CHECK_OFFSET_DB, MIN_CHECK_OFFSET_DB, TRANSLATION_DEVICES } from '../check'
+import { IDLE_EMULATION, MAX_EMULATION_OFFSET_DB, MIN_EMULATION_OFFSET_DB, TRANSLATION_DEVICES } from '../emulation'
 import type {
   AudioStatus,
-  CheckSettings,
-  CheckSnapshot,
+  EmulationSettings,
+  EmulationSnapshot,
   CorrectionSettings,
   CorrectionSnapshot,
   GlobalEq,
@@ -175,7 +175,7 @@ export function resetMockBackend(): void {
   mockState.profiles = seedProfiles()
   mockState.activeProfileId = DEFAULT_PROFILE_ID
   mockState.correction = initialCorrection()
-  mockState.checkSettings = IDLE_CHECK
+  mockState.emulationSettings = IDLE_EMULATION
   mockState.remoteOn = false
   mockState.remoteError = null
   mockState.remotePairing = null
@@ -326,8 +326,8 @@ export function audioStatus(): AudioStatus {
 }
 
 /** The preview plays no audio, so it reports no level match. */
-export function checkSnapshot(): CheckSnapshot {
-  const settings = clone(mockState.checkSettings)
+export function emulationSnapshot(): EmulationSnapshot {
+  const settings = clone(mockState.emulationSettings)
   return {
     settings,
     active: settings.mix !== 'stereo' || settings.offsetDb !== 0 || settings.device !== null,
@@ -336,26 +336,26 @@ export function checkSnapshot(): CheckSnapshot {
   }
 }
 
-/** Mirrors the checks in check_commands.rs `compile`. */
-export function validateCheck(settings: CheckSettings | undefined): CheckSettings {
-  if (!settings) mockError('check.invalid', 'missing check settings')
+/** Mirrors the checks in emulation_commands.rs `compile`. */
+export function validateEmulation(settings: EmulationSettings | undefined): EmulationSettings {
+  if (!settings) mockError('emulation.invalid', 'missing emulation settings')
   const offset = settings.offsetDb
-  if (!Number.isFinite(offset) || offset < MIN_CHECK_OFFSET_DB || offset > MAX_CHECK_OFFSET_DB) {
+  if (!Number.isFinite(offset) || offset < MIN_EMULATION_OFFSET_DB || offset > MAX_EMULATION_OFFSET_DB) {
     mockError(
-      'check.offset',
-      `The level offset must be between ${MIN_CHECK_OFFSET_DB} and +${MAX_CHECK_OFFSET_DB} dB.`,
+      'emulation.offset',
+      `The level offset must be between ${MIN_EMULATION_OFFSET_DB} and +${MAX_EMULATION_OFFSET_DB} dB.`,
     )
   }
   const device = settings.device
   if (device?.kind === 'builtIn') {
     const known = TRANSLATION_DEVICES.some((d) => d.kind === 'built-in' && d.id === device.id)
-    if (!known) mockError('check.device', `Unknown device \`${device.id}\`.`)
+    if (!known) mockError('emulation.device', `Unknown device \`${device.id}\`.`)
   }
   if (device?.kind === 'file') {
     try {
       parseMockApo(device.text)
     } catch (error) {
-      mockError('check.file', error instanceof Error ? error.message : String(error))
+      mockError('emulation.file', error instanceof Error ? error.message : String(error))
     }
   }
   return clone(settings)

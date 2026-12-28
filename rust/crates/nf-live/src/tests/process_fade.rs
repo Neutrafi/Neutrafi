@@ -35,7 +35,7 @@ pub(super) fn params(process: bool) -> LiveParams {
         target: Vec::new(),
         eq,
         compare_offset_db: 0.0,
-        check: None,
+        emulation: None,
         limiter_ceiling_dbfs: -0.3,
         route: Route::default(),
     }

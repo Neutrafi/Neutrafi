@@ -3,7 +3,7 @@ import { NotHeardNotice } from '@/components/NotHeardNotice'
 import { useOutputView } from '@/hooks/useOutputView'
 
 /** Says plainly whether a check is heard right now, and where. */
-export function CheckLiveNote({ live, active }: { live: boolean; active: boolean }) {
+export function EmulationLiveNote({ live, active }: { live: boolean; active: boolean }) {
   const view = useOutputView()
   if (!live) return <NotHeardNotice effect="checks are not heard" />
   return (
@@ -11,7 +11,7 @@ export function CheckLiveNote({ live, active }: { live: boolean; active: boolean
       role="status"
       className="nf-note mt-3"
       data-tone={active ? 'live' : undefined}
-      data-testid="check-live-note"
+      data-testid="emulation-live-note"
     >
       <Volume2 aria-hidden="true" />
       {active ? 'Check active · you hear the simulated sound' : 'No check active'}

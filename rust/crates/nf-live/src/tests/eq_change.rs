@@ -1,7 +1,7 @@
 //! EQ changes while sound plays: no step, and no clipping ahead of the limiter.
 
 use super::process_fade::{params, prepared, run, RATE};
-use crate::{limiter_ceiling_gain, CheckPacket, CheckParams, LiveParams};
+use crate::{limiter_ceiling_gain, EmulationPacket, EmulationParams, LiveParams};
 use nf_eq::GlobalEq;
 
 /// Largest change between neighbouring frames of the left channel, counting
@@ -71,12 +71,12 @@ fn an_app_turned_up_past_full_scale_is_limited_not_clipped_by_the_eq() {
 }
 
 #[test]
-fn a_check_boost_is_limited_not_clipped() {
+fn an_emulation_boost_is_limited_not_clipped() {
     let mut playing = params(true);
     playing.eq = GlobalEq::default();
-    playing.check = Some(CheckParams {
+    playing.emulation = Some(EmulationParams {
         curve: None,
-        matrix: CheckPacket::IDENTITY,
+        matrix: EmulationPacket::IDENTITY,
         offset_db: 6.0,
     });
     let measured = distortion(&playing, 0.9);

@@ -36,7 +36,7 @@ describe('TabBar', () => {
       'Home',
       'Calibrate',
       'EQ',
-      'Check',
+      'Emulation',
       'Apps',
       'Outputs',
       'Settings',

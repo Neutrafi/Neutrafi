@@ -1009,7 +1009,7 @@ html {
 
   /* Our own window buttons take room from the tabs. */
   :root[data-frame] .nf-titlebar .nf-tab {
-    padding: 0 12px;
+    padding: 0 11px;
   }
 }
 

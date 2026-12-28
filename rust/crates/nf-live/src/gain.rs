@@ -1,4 +1,4 @@
-use super::{Arc, AtomicBool, AtomicU32, CheckPacket, Consumer, EqEngine, Ordering};
+use super::{Arc, AtomicBool, AtomicU32, Consumer, EmulationPacket, EqEngine, Ordering};
 
 /// Software volume gain: `gain = level^2`, a power taper (unity at 1.0, exact
 /// silence at 0, -6 dB at 0.5). Its level is `0.0..=1.0`, so it only attenuates.
@@ -78,18 +78,18 @@ impl SoftwareVolume {
     }
 }
 
-/// Temporary Check-tab stage: mix matrix (stereo width, mono, solo), an
+/// Temporary Emulation-tab stage: mix matrix (stereo width, mono, solo), an
 /// optional device-emulation engine and a gain. The limiter after it bounds a boost.
 ///
-/// Every change ramps over [`CheckStage::RAMP_MS`]: the matrix and gain glide
+/// Every change ramps over [`EmulationStage::RAMP_MS`]: the matrix and gain glide
 /// to their new values, and a new emulation fades the old filters out, swaps
 /// the engine while it is silent in the mix, then fades the new one in. The
 /// make-up gain of an emulation applies to its own share of the mix, so a fade
 /// is never louder than its two ends. The swap moves pointers only; the retired
 /// engine goes back through the triple buffer and is dropped on the control
 /// thread. No allocation, lock or syscall.
-pub struct CheckStage {
-    pub(super) consumer: Consumer<CheckPacket>,
+pub struct EmulationStage {
+    pub(super) consumer: Consumer<EmulationPacket>,
     pub(super) engine: Option<Box<EqEngine>>,
     pub(super) engine_seq: u64,
     pub(super) matrix: [f32; 4],
@@ -103,7 +103,7 @@ pub struct CheckStage {
     pub(super) rate: u32,
 }
 
-impl CheckStage {
+impl EmulationStage {
     pub const RAMP_MS: f32 = 15.0;
 
     /// The emulation filters at the session rate, while one is playing.
@@ -116,12 +116,12 @@ impl CheckStage {
         self.wet
     }
 
-    pub fn new(consumer: Consumer<CheckPacket>) -> Self {
+    pub fn new(consumer: Consumer<EmulationPacket>) -> Self {
         Self {
             consumer,
             engine: None,
             engine_seq: 0,
-            matrix: CheckPacket::IDENTITY,
+            matrix: EmulationPacket::IDENTITY,
             gain: 1.0,
             wet_gain: 1.0,
             wet: 0.0,
@@ -191,7 +191,7 @@ impl CheckStage {
         } else {
             (gain, self.wet_gain)
         };
-        let idle = |m: [f32; 4], g: f32| m == CheckPacket::IDENTITY && g == 1.0;
+        let idle = |m: [f32; 4], g: f32| m == EmulationPacket::IDENTITY && g == 1.0;
         if wet_target == 0.0
             && self.wet == 0.0
             && idle(matrix, gain)

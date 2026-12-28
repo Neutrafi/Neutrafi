@@ -2,7 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { osFromUserAgent } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-export type AppTabId = 'home' | 'calibrate' | 'sound' | 'check' | 'apps' | 'outputs' | 'settings'
+export type AppTabId = 'home' | 'calibrate' | 'sound' | 'emulation' | 'apps' | 'outputs' | 'settings'
 
 export interface AppTab {
   id: AppTabId
@@ -13,7 +13,7 @@ export const APP_TABS: ReadonlyArray<AppTab> = [
   { id: 'home', label: 'Home' },
   { id: 'calibrate', label: 'Calibrate' },
   { id: 'sound', label: 'EQ' },
-  { id: 'check', label: 'Check' },
+  { id: 'emulation', label: 'Emulation' },
   { id: 'apps', label: 'Apps' },
   { id: 'outputs', label: 'Outputs' },
   { id: 'settings', label: 'Settings' },

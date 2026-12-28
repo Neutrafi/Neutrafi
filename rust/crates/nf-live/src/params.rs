@@ -9,7 +9,7 @@ use nf_eq::{GlobalEq, ParametricBand};
 use serde::{Deserialize, Serialize};
 
 /// Format version of [`LiveParams`]. A reader refuses any other value.
-pub const LIVE_PARAMS_VERSION: u32 = 4;
+pub const LIVE_PARAMS_VERSION: u32 = 5;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LiveParams {
@@ -36,18 +36,18 @@ pub struct LiveParams {
     /// Listen-step loudness offset folded into the headroom, in dB. Zero while
     /// nothing is compared.
     pub compare_offset_db: f32,
-    /// The Check stage, or none while it is idle.
-    pub check: Option<CheckParams>,
+    /// The Emulation stage, or none while it is idle.
+    pub emulation: Option<EmulationParams>,
     /// `safety.limiterCeilingDbfs`.
     pub limiter_ceiling_dbfs: f32,
     /// How the output is used: channels, mode, trim and balance.
     pub route: Route,
 }
 
-/// An active Check override as the user set it. The emulation is rate-free:
+/// An active Emulation override as the user set it. The emulation is rate-free:
 /// the consumer fits it at its own rate, which adds the level match and headroom.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct CheckParams {
+pub struct EmulationParams {
     /// The device curve as defined, before any level match, or none.
     pub curve: Option<GlobalEq>,
     /// `out_l = m[0] l + m[1] r`, `out_r = m[2] l + m[3] r`.

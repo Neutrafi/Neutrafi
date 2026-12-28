@@ -44,7 +44,7 @@ const appShortcuts = (
     rows: [
       {
         keys: [command, '1–7'],
-        does: 'Go to Home, Calibrate, EQ, Check, Apps, Outputs, Settings',
+        does: 'Go to Home, Calibrate, EQ, Emulation, Apps, Outputs, Settings',
       },
       { keys: ['←', '→'], does: 'Move between tabs when the tab bar has focus' },
       { keys: ['Home', 'End'], does: 'First or last tab when the tab bar has focus' },

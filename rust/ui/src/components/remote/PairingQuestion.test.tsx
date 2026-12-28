@@ -28,7 +28,7 @@ describe('PairingQuestion', () => {
   it('shows over any page, with the name and the number of the phone', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('tab', { name: 'Check' }))
+    await user.click(await screen.findByRole('tab', { name: 'Emulation' }))
     const dialog = await phoneSendsCode()
     expect(dialog).toHaveAccessibleDescription(
       'Pixel 8 wants to pair. Allow it only if the phone shows this number. 204 871',

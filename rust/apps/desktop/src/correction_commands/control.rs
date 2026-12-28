@@ -1,8 +1,8 @@
 use super::sounds::target_layer;
 use super::{
-    triple_buffer, Arc, AtomicBool, AtomicU32, BTreeMap, ChainHeadroom, CheckControl,
-    CorrectionBank, CorrectionRuntime, CorrectionSettings, CorrectionSnapshot, CorrectionSource,
-    CorrectionStage, EqEngine, EqPacket, GlobalEq, Ordering, OutputSound, Producer, ProfileStore,
+    triple_buffer, Arc, AtomicBool, AtomicU32, BTreeMap, ChainHeadroom, CorrectionBank,
+    CorrectionRuntime, CorrectionSettings, CorrectionSnapshot, CorrectionSource, CorrectionStage,
+    EmulationControl, EqEngine, EqPacket, GlobalEq, Ordering, OutputSound, Producer, ProfileStore,
     SoundStore,
 };
 use nf_eq::ParametricBand;
@@ -79,9 +79,9 @@ pub struct CorrectionControl {
     /// Count of output blocks that reached 0 dBFS, bumped by the live chain.
     /// Shared across sessions so one watcher serves every session.
     pub(super) clip_blocks: Arc<AtomicU32>,
-    /// Temporary Check-tab override, published to the stage after EQ. It
+    /// Temporary Emulation-tab override, published to the stage after EQ. It
     /// shares the session's lifetime and is never saved.
-    pub(crate) check: CheckControl,
+    pub(crate) emulation: EmulationControl,
     /// Night strength 0..=1 from the active room profile's target.
     pub(super) night_amount: f32,
     /// Last known listening volume 0..=1, which scales the Night add-on.
@@ -137,7 +137,7 @@ impl Default for CorrectionControl {
             eq_producer: None,
             eq_seq: 0,
             live_rate: Arc::new(AtomicU32::new(0)),
-            check: CheckControl::default(),
+            emulation: EmulationControl::default(),
             night_amount: 0.0,
             night_volume: 1.0,
             routes: BTreeMap::new(),
@@ -254,7 +254,7 @@ impl CorrectionControl {
             target: self.played_target(),
             eq: self.played_eq().clone(),
             compare_offset_db: self.compare_offset_db,
-            check: self.check.live_params(),
+            emulation: self.emulation.live_params(),
             limiter_ceiling_dbfs: f32::from_bits(self.limiter_ceiling_dbfs.load(Ordering::Relaxed)),
             route: self.route.get(),
         }
@@ -655,18 +655,20 @@ impl CorrectionControl {
             limiter_ceiling_dbfs: Arc::clone(&self.limiter_ceiling_dbfs),
             clip_blocks: self.clip_counter(),
             new_output: Arc::clone(&self.new_output),
-            check: self.check.attach(sample_rate, Arc::clone(&self.live_rate)),
+            emulation: self
+                .emulation
+                .attach(sample_rate, Arc::clone(&self.live_rate)),
             route: Arc::clone(&self.route),
         })
     }
 
-    /// Drop the audio-thread handoff when the session stops. Any Check
+    /// Drop the audio-thread handoff when the session stops. Any Emulation
     /// override ends with the session.
     // Live sessions call this; the unit tests drive it on every platform.
     pub fn clear_session(&mut self) {
         self.producer = None;
         self.eq_producer = None;
-        self.check.detach();
+        self.emulation.detach();
         self.live_rate.store(0, Ordering::Release);
     }
 

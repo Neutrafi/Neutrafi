@@ -58,7 +58,7 @@ fn desktop(profile: &Profile, target: &TargetRef) -> [Vec<f32>; 2] {
         target,
         eq: GlobalEq::default(),
         compare_offset_db: 0.0,
-        check: None,
+        emulation: None,
         limiter_ceiling_dbfs: profile.safety.limiter_ceiling_dbfs,
         route: Route::default(),
     };

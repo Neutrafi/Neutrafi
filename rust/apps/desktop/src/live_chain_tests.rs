@@ -1,5 +1,5 @@
 //! Wiring tests for the live chain: each drives it through `CorrectionControl`,
-//! the control side that publishes EQ, Correction and Check changes. The pure
+//! the control side that publishes EQ, Correction and Emulation changes. The pure
 //! chain tests live with the chain in `nf-live`.
 
 use crate::correction_commands::CorrectionControl;

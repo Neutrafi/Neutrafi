@@ -1,7 +1,7 @@
-//! Check stage fit and packet: the level match and headroom of a device
+//! Emulation stage fit and packet: the level match and headroom of a device
 //! emulation curve at a rate, and the packet the audio thread adopts.
 
-use crate::CheckPacket;
+use crate::EmulationPacket;
 use nf_eq::headroom::{composite_peak, headroom_gain_db};
 use nf_eq::{response_frequencies, EqEngine, EqError, GlobalEq, MAX_PREAMP_DB, MIN_PREAMP_DB};
 
@@ -58,18 +58,18 @@ pub fn fit_emulation(mut curve: GlobalEq, rate: u32) -> Result<EmulationFit, EqE
     })
 }
 
-/// The Check packet for a curve (or none), built at `rate`. An engine that
+/// The Emulation packet for a curve (or none), built at `rate`. An engine that
 /// fails to build is left out, as the audio thread then plays the plain path.
-pub fn check_packet(
+pub fn emulation_packet(
     seq: u64,
     curve: Option<&GlobalEq>,
     rate: u32,
     matrix: [f32; 4],
     gain: f32,
     make_up: f32,
-) -> CheckPacket {
+) -> EmulationPacket {
     let engine = curve.and_then(|curve| EqEngine::new(rate, 2, curve.clone()).ok().map(Box::new));
-    CheckPacket {
+    EmulationPacket {
         seq,
         engine,
         matrix,

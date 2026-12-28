@@ -3,7 +3,6 @@
 use neutrafi_desktop::capture_store;
 mod app_icons;
 mod bit_perfect;
-mod check_commands;
 mod cli;
 mod config;
 mod control_actions;
@@ -13,6 +12,7 @@ mod crash;
 mod device_commands;
 mod diagnostics_commands;
 mod dropout_counters;
+mod emulation_commands;
 mod eq_library_commands;
 mod eq_online;
 mod glass;
@@ -306,7 +306,7 @@ fn run_gui(hidden: bool) {
             }
             media_keys::install(app);
             shortcuts::install(app);
-            check_commands::watch_output(app.handle());
+            emulation_commands::watch_output(app.handle());
             audio_commands::start_at_launch(app.handle());
             if !hidden {
                 if let Some(window) = app.get_webview_window("main") {
@@ -319,7 +319,7 @@ fn run_gui(hidden: bool) {
         })
         .on_window_event(|window, event| {
             tray::on_window_event(window, event);
-            check_commands::on_window_event(window, event);
+            emulation_commands::on_window_event(window, event);
             shortcuts::on_window_event(window, event);
         })
         .invoke_handler(tauri::generate_handler![
@@ -360,9 +360,9 @@ fn run_gui(hidden: bool) {
             correction_commands::outputs_set_target,
             correction_commands::outputs_copy_sound,
             correction_commands::outputs_forget_sound,
-            check_commands::check_get,
-            check_commands::check_set,
-            check_commands::check_clear,
+            emulation_commands::emulation_get,
+            emulation_commands::emulation_set,
+            emulation_commands::emulation_clear,
             measure_commands::measure_list_inputs,
             measure_commands::measure_permission_status,
             measure_commands::measure_request_permission,

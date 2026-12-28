@@ -235,26 +235,26 @@ export interface OutputSounds {
   sounds: Record<string, OutputSound>
 }
 
-/** Channel routing of the temporary Check stage (check_commands.rs). */
-type CheckMix = 'stereo' | 'mono' | 'left' | 'right'
+/** Channel routing of the temporary Emulation stage (emulation_commands.rs). */
+type EmulationMix = 'stereo' | 'mono' | 'left' | 'right'
 
-type CheckDevice =
+type EmulationDevice =
   | { kind: 'builtIn'; id: string }
   /** Equalizer APO filter text, kept only in memory. */
   | { kind: 'file'; name: string; text: string }
 
-export interface CheckSettings {
-  mix: CheckMix
+export interface EmulationSettings {
+  mix: EmulationMix
   /** Level offset in dB, -40..+6. */
   offsetDb: number
-  device: CheckDevice | null
+  device: EmulationDevice | null
 }
 
-export interface CheckSnapshot {
-  settings: CheckSettings
+export interface EmulationSnapshot {
+  settings: EmulationSettings
   /** True when the override changes what is heard. */
   active: boolean
-  /** True while system audio runs through the Check stage. */
+  /** True while system audio runs through the Emulation stage. */
   live: boolean
   /** Automatic level match applied to the emulation, in dB. */
   matchDb: number

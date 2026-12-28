@@ -2,7 +2,7 @@ import { ArrowRight, Headphones, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 /** S-CHK-OVERVIEW — listening checks never change the saved profile. */
-export function CheckOverview({
+export function EmulationOverview({
   onTranslation,
   onCompare,
 }: {
@@ -15,7 +15,7 @@ export function CheckOverview({
         tabIndex={-1}
         className="text-[28px] font-semibold leading-9 tracking-[-0.03em] focus:outline-none"
       >
-        Check
+        Emulation
       </h1>
       <p className="mt-1 max-w-[72ch] text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">
         Audition the mix through other playback systems, then compare mono, solo, reference level

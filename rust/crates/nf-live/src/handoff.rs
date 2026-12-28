@@ -1,6 +1,6 @@
 //! Hand-off types between the control side and the live chain: the
 //! audio-thread handles of a session, and the packets that carry EQ and
-//! Check changes across the lock-free triple buffers.
+//! Emulation changes across the lock-free triple buffers.
 
 use crate::SharedRoute;
 use nf_correction::{ChainHeadroom, Consumer, CorrectionBank, CorrectionStage};
@@ -38,8 +38,8 @@ pub struct CorrectionRuntime {
     /// Set by the control side when what it published last is the sound of
     /// another output, which must start without a fade from the old one.
     pub new_output: Arc<AtomicBool>,
-    /// Check-stage packets (mix, gain, emulation), adopted after the EQ.
-    pub check: Consumer<CheckPacket>,
+    /// Emulation-stage packets (mix, gain, emulation), adopted after the EQ.
+    pub emulation: Consumer<EmulationPacket>,
     /// How the output is used, shared with the control side.
     pub route: Arc<SharedRoute>,
 }
@@ -59,7 +59,7 @@ pub struct EqPacket {
 
 /// What the audio thread adopts, as one unit.
 #[derive(Clone)]
-pub struct CheckPacket {
+pub struct EmulationPacket {
     /// Identity of the emulation; bumps whenever `engine` changes.
     pub seq: u64,
     /// The emulation filters at the session rate, or none.
@@ -73,11 +73,11 @@ pub struct CheckPacket {
     pub make_up: f32,
 }
 
-impl CheckPacket {
+impl EmulationPacket {
     pub const IDENTITY: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 }
 
-impl Default for CheckPacket {
+impl Default for EmulationPacket {
     fn default() -> Self {
         Self {
             seq: 0,

@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { subscribe } from '@/lib/api'
-import { useCheck } from '@/hooks/useCheck'
-import { CheckOverview } from '@/pages/check/CheckOverview'
-import { ComparePage } from '@/pages/check/ComparePage'
-import { TranslationCheck } from '@/pages/check/TranslationCheck'
+import { useEmulation } from '@/hooks/useEmulation'
+import { EmulationOverview } from '@/pages/emulation/EmulationOverview'
+import { ComparePage } from '@/pages/emulation/ComparePage'
+import { TranslationCheck } from '@/pages/emulation/TranslationCheck'
 
-type CheckView = 'overview' | 'translation' | 'compare'
+type EmulationView = 'overview' | 'translation' | 'compare'
 
-/** Check section router. Views are local because checks are temporary. */
-export function CheckPage() {
-  const [view, setView] = useState<CheckView>('overview')
-  const { clear } = useCheck()
+/** Emulation section router. Views are local because they are temporary. */
+export function EmulationPage() {
+  const [view, setView] = useState<EmulationView>('overview')
+  const { clear } = useEmulation()
 
-  // Every Check override ends when its screen closes or the tab is left.
+  // Every Emulation override ends when its screen closes or the tab is left.
   useEffect(() => () => void clear(), [clear, view])
 
   // The button that opened a view goes with the old one, so its heading takes the focus.
@@ -29,7 +29,7 @@ export function CheckPage() {
   useEffect(() => {
     let disposed = false
     let off: (() => void) | undefined
-    subscribe('check://ended', () => setView('overview')).then(
+    subscribe('emulation://ended', () => setView('overview')).then(
       (unlisten) => (disposed ? unlisten() : (off = unlisten)),
       () => {
         // Browser preview and the mock backend have no Tauri event bridge.
@@ -46,7 +46,7 @@ export function CheckPage() {
       {view === 'translation' && <TranslationCheck onExit={() => setView('overview')} />}
       {view === 'compare' && <ComparePage onBack={() => setView('overview')} />}
       {view === 'overview' && (
-        <CheckOverview
+        <EmulationOverview
           onTranslation={() => setView('translation')}
           onCompare={() => setView('compare')}
         />

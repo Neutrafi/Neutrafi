@@ -79,7 +79,7 @@ test('new Settings sections, wizard and manage-profiles sheet pass axe', async (
   await expectNoSeriousViolations(page)
 })
 
-test('calibrate and check surfaces have no serious or critical violations', async ({ page }) => {
+test('calibrate and emulation surfaces have no serious or critical violations', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: 'Calibrate' }).click()
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
@@ -93,7 +93,7 @@ test('calibrate and check surfaces have no serious or critical violations', asyn
   await page.getByRole('button', { name: 'Keep draft and exit' }).click()
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
 
-  await page.getByRole('tab', { name: 'Check' }).click()
+  await page.getByRole('tab', { name: 'Emulation' }).click()
   await page.getByRole('button', { name: 'Open Translation Check' }).click()
   await expect(page.getByRole('heading', { name: 'Translation Check' })).toBeVisible()
   await expectNoSeriousViolations(page)

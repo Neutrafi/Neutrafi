@@ -101,24 +101,27 @@ fn a_route_out_of_range_is_refused() {
 }
 
 #[test]
-fn a_check_offset_or_matrix_out_of_range_is_refused() {
+fn an_emulation_offset_or_matrix_out_of_range_is_refused() {
     let mut loud = params(true, -6.0);
-    loud.check = Some(nf_live::CheckParams {
+    loud.emulation = Some(nf_live::EmulationParams {
         curve: None,
         matrix: [1.0, 0.0, 0.0, 1.0],
         offset_db: 20.0,
     });
     assert_eq!(
         validate(&loud),
-        Err(SettingsError::Invalid("check.offsetDb"))
+        Err(SettingsError::Invalid("emulation.offsetDb"))
     );
 
-    loud.check = Some(nf_live::CheckParams {
+    loud.emulation = Some(nf_live::EmulationParams {
         curve: None,
         matrix: [2.0, 0.0, 0.0, 1.0],
         offset_db: 0.0,
     });
-    assert_eq!(validate(&loud), Err(SettingsError::Invalid("check.matrix")));
+    assert_eq!(
+        validate(&loud),
+        Err(SettingsError::Invalid("emulation.matrix"))
+    );
 }
 
 #[test]

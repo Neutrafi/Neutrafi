@@ -1,18 +1,18 @@
 import { expect, test } from '@playwright/test'
 import { clickLike, openApp, record, zoomOut, zoomTo } from './record'
 
-test('check-translation', async ({ page }) => {
+test('emulation-devices', async ({ page }) => {
   await openApp(page)
 
-  const tab = page.getByRole('tab', { name: 'Check' })
+  const tab = page.getByRole('tab', { name: 'Emulation' })
   const open = page.getByRole('button', { name: 'Open Translation Check' })
   const next = page.getByRole('button', { name: 'Next' })
 
-  await record(page, 'check-translation', async () => {
+  await record(page, 'emulation-devices', async () => {
     await page.waitForTimeout(400)
-    await zoomTo(page, tab, { scale: 1.9, say: 'Open Check' })
+    await zoomTo(page, tab, { scale: 1.9, say: 'Open Emulation' })
     await clickLike(page, tab)
-    await expect(page.getByRole('heading', { name: 'Check', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Emulation', exact: true })).toBeVisible()
     await zoomOut(page)
     await zoomTo(page, open, { scale: 1.6, say: 'Press Open Translation Check' })
     await clickLike(page, open, { postMs: 120 })

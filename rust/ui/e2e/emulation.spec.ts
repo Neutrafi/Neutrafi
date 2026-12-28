@@ -2,12 +2,12 @@ import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  // Check controls drive the live chain, so start system audio first.
+  // Emulation controls drive the live chain, so start system audio first.
   await page.getByRole('tab', { name: 'Home' }).click()
   await page.getByTestId('audio-start').click()
   await expect(page.getByTestId('audio-start')).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Check' }).click()
-  await expect(page.getByRole('heading', { name: 'Check', exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Emulation' }).click()
+  await expect(page.getByRole('heading', { name: 'Emulation', exact: true })).toBeVisible()
 })
 
 test('opens Translation Check and selects devices up to the cap', async ({ page }) => {
@@ -33,7 +33,7 @@ test('opens Translation Check and selects devices up to the cap', async ({ page 
   await expect(page.getByRole('heading', { name: 'Built-in model' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Exit' }).click()
-  await expect(page.getByRole('heading', { name: 'Check', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Emulation', exact: true })).toBeVisible()
 })
 
 test('Compare exposes temporary mono, solo and report controls', async ({ page }) => {
@@ -46,7 +46,7 @@ test('Compare exposes temporary mono, solo and report controls', async ({ page }
   await page.getByRole('button', { name: 'L', exact: true }).click()
   await expect(page.getByText('This is not a balance change.')).toBeVisible()
 
-  await page.getByRole('textbox', { name: 'Check note' }).fill('Bass is tighter')
+  await page.getByRole('textbox', { name: 'Emulation note' }).fill('Bass is tighter')
   await page.getByRole('button', { name: 'Build report' }).click()
   await expect(page.getByText('Report ready below · nothing uploaded')).toBeVisible()
   await expect(page.getByLabel('Report preview')).toContainText('Bass is tighter')

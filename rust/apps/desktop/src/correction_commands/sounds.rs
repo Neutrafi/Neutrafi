@@ -438,7 +438,7 @@ impl CorrectionControl {
     /// Everything a chain of its own needs to play what `output` should sound
     /// like, for an engine that runs one chain per output. The output that
     /// plays also gets what the listener is doing right now: a preview, an A/B,
-    /// a bypass, a comparison and the Check stage. Night follows the volume of
+    /// a bypass, a comparison and the Emulation stage. Night follows the volume of
     /// the output that plays, so another one gets it for full volume.
     pub fn live_params_of(&self, output: &str) -> nf_live::LiveParams {
         if output == self.output {
@@ -466,7 +466,7 @@ impl CorrectionControl {
             auto_headroom: design.auto_headroom,
             eq: sound.eq,
             compare_offset_db: 0.0,
-            check: None,
+            emulation: None,
             limiter_ceiling_dbfs: design.limiter_ceiling_dbfs,
             route,
         }

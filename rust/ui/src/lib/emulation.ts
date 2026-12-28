@@ -1,11 +1,11 @@
 /**
- * Data and pure helpers for the Check tab (S-CHK-*).
+ * Data and pure helpers for the Emulation tab (S-CHK-*).
  *
- * The audio itself runs in the desktop Check stage (check_commands.rs). These
+ * The audio itself runs in the desktop Emulation stage (emulation_commands.rs). These
  * helpers keep the selection rules — including the four-device cap — and the
- * mapping from page controls to `CheckSettings` in one testable place.
+ * mapping from page controls to `EmulationSettings` in one testable place.
  */
-import type { CheckSettings } from '../types'
+import type { EmulationSettings } from '../types'
 
 type TranslationProvenance = 'built-in' | 'your-file'
 
@@ -25,7 +25,7 @@ export const USER_FILE_DEVICE_ID = 'my-file'
 
 const BUILT_IN_DETAIL = 'Our own approximation, not a measured device.'
 
-/** Built-in ids match `BUILT_IN_DEVICES` in check_commands.rs. */
+/** Built-in ids match `BUILT_IN_DEVICES` in emulation_commands.rs. */
 export const TRANSLATION_DEVICES: ReadonlyArray<TranslationDevice> = [
   {
     id: 'laptop',
@@ -149,23 +149,23 @@ export function cycleTranslationDevice(
 }
 
 /** The plain path: no override. */
-export const IDLE_CHECK: CheckSettings = { mix: 'stereo', offsetDb: 0, device: null }
+export const IDLE_EMULATION: EmulationSettings = { mix: 'stereo', offsetDb: 0, device: null }
 
-/** The Check stage's level offset range, in dB (check_commands.rs). */
-export const MIN_CHECK_OFFSET_DB = -40
-export const MAX_CHECK_OFFSET_DB = 6
+/** The Emulation stage's level offset range, in dB (emulation_commands.rs). */
+export const MIN_EMULATION_OFFSET_DB = -40
+export const MAX_EMULATION_OFFSET_DB = 6
 
 /** What Translation Check asks the stage to play for one device card. */
-export function translationCheckSettings(
+export function translationEmulationSettings(
   device: TranslationDevice | null,
   offsetDb: number,
   file: { name: string; text: string } | null,
-): CheckSettings {
-  if (!device) return IDLE_CHECK
+): EmulationSettings {
+  if (!device) return IDLE_EMULATION
   if (device.kind === 'user-file') {
     return file
       ? { mix: 'stereo', offsetDb, device: { kind: 'file', name: file.name, text: file.text } }
-      : IDLE_CHECK
+      : IDLE_EMULATION
   }
   return { mix: 'stereo', offsetDb, device: { kind: 'builtIn', id: device.id } }
 }
@@ -188,7 +188,7 @@ export const DEFAULT_COMPARE_SETTINGS: CompareSettings = {
 }
 
 /** What Compare asks the stage to play. Solo wins over mono. */
-export function compareCheckSettings(settings: CompareSettings): CheckSettings {
+export function compareEmulationSettings(settings: CompareSettings): EmulationSettings {
   return {
     mix: settings.solo !== 'both' ? settings.solo : settings.mono ? 'mono' : 'stereo',
     offsetDb: settings.referenceLevel ? settings.referenceDb : 0,
@@ -201,7 +201,7 @@ function formatDb(db: number): string {
 }
 
 /** Header pill text for an active override, or null when nothing is changed. */
-export function checkSummary(settings: CheckSettings): string | null {
+export function emulationSummary(settings: EmulationSettings): string | null {
   const parts: string[] = []
   const device = settings.device
   if (device?.kind === 'builtIn') {
@@ -215,7 +215,7 @@ export function checkSummary(settings: CheckSettings): string | null {
   if (settings.mix === 'left') parts.push('Solo L')
   if (settings.mix === 'right') parts.push('Solo R')
   if (settings.offsetDb !== 0) parts.push(formatDb(settings.offsetDb))
-  return parts.length > 0 ? `Check · ${parts.join(' · ')}` : null
+  return parts.length > 0 ? `Emulation · ${parts.join(' · ')}` : null
 }
 
 export interface CompareReport {
@@ -226,7 +226,7 @@ export interface CompareReport {
 export function buildCompareReport(settings: CompareSettings): CompareReport {
   const solo = settings.solo === 'both' ? 'Both' : settings.solo === 'left' ? 'Left' : 'Right'
   return {
-    title: 'Neutrafi check report',
+    title: 'Neutrafi emulation report',
     lines: [
       `Mono: ${settings.mono ? 'on' : 'off'}`,
       `Solo: ${solo}`,

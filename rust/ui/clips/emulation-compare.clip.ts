@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { clickLike, glide, openApp, record, zoomOut, zoomTo } from './record'
 
-test('check-compare', async ({ page }) => {
-  await openApp(page, 'Check')
+test('emulation-compare', async ({ page }) => {
+  await openApp(page, 'Emulation')
 
   const open = page.getByRole('button', { name: 'Open Compare' })
   const mono = page.getByRole('switch', { name: 'Mono' })
@@ -11,7 +11,7 @@ test('check-compare', async ({ page }) => {
   const bypass = page.getByTestId('bypass-button')
   await expect(open).toBeVisible()
 
-  await record(page, 'check-compare', async () => {
+  await record(page, 'emulation-compare', async () => {
     await page.waitForTimeout(400)
     await zoomTo(page, open, { scale: 1.6, say: 'Press Open Compare' })
     await clickLike(page, open, { postMs: 120 })

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Neutrafi live audio chain: Correction, headroom, EQ, Check, safety limiter and software volume"
+description = "Neutrafi live audio chain: Correction, headroom, EQ, Emulation, safety limiter and software volume"
 
 [dependencies]
 nf-correction.workspace = true

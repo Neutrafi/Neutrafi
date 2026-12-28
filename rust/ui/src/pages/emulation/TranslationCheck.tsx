@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
-import { useCheck } from '@/hooks/useCheck'
+import { useEmulation } from '@/hooks/useEmulation'
 import { ApiError } from '@/lib/api'
 import {
   MAX_TRANSLATION_DEVICES,
@@ -18,9 +18,9 @@ import {
   activeTranslationDevice,
   cycleTranslationDevice,
   toggleTranslationDevice,
-  translationCheckSettings,
-} from '@/lib/check'
-import { CheckLiveNote } from '@/pages/check/CheckLiveNote'
+  translationEmulationSettings,
+} from '@/lib/emulation'
+import { EmulationLiveNote } from '@/pages/emulation/EmulationLiveNote'
 import { messageOf } from '@/lib/utils'
 
 interface UserFile {
@@ -41,7 +41,7 @@ function formatDb(db: number): string {
 
 /** S-CHK-TRANSLATION — device cards, provenance, level-matched cycling. */
 export function TranslationCheck({ onExit }: { onExit: () => void }) {
-  const { set, live, active: checkActive, matchDb } = useCheck()
+  const { set, live, active: emulationActive, matchDb } = useEmulation()
   const [selection, setSelection] = useState<string[]>(['laptop'])
   const [activeIndex, setActiveIndex] = useState(0)
   const [offsetDb, setOffsetDb] = useState(0)
@@ -55,7 +55,7 @@ export function TranslationCheck({ onExit }: { onExit: () => void }) {
   // A file the importer rejects is dropped again.
   useEffect(() => {
     if (!live) return
-    set(translationCheckSettings(active, offsetDb, file)).catch((cause: unknown) => {
+    set(translationEmulationSettings(active, offsetDb, file)).catch((cause: unknown) => {
       setMessage(errorText(cause))
       if (active?.kind !== 'user-file') return
       setFile(null)
@@ -135,10 +135,10 @@ export function TranslationCheck({ onExit }: { onExit: () => void }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onExit}>
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Check
+          Emulation
         </Button>
         <div className="ml-auto flex items-center gap-2">
-          {checkActive && (
+          {emulationActive && (
             <span className="nf-badge tabular-nums" data-tone="live">
               <span className="nf-badge-dot" aria-hidden="true" />
               {matchLabel}
@@ -160,7 +160,7 @@ export function TranslationCheck({ onExit }: { onExit: () => void }) {
         Pick up to {MAX_TRANSLATION_DEVICES} playback systems. Built-in models are our own
         approximations, not measured devices. Your files stay on this computer.
       </p>
-      <CheckLiveNote live={live} active={checkActive} />
+      <EmulationLiveNote live={live} active={emulationActive} />
 
       {message && (
         <p role="status" className="nf-note mt-3" data-tone="warning">
@@ -183,7 +183,7 @@ export function TranslationCheck({ onExit }: { onExit: () => void }) {
         }}
       />
 
-      {/* Stage controls only while the live chain plays them; CheckLiveNote says why. */}
+      {/* Stage controls only while the live chain plays them; EmulationLiveNote says why. */}
       {live && (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">

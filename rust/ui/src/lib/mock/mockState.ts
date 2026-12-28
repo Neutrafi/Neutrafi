@@ -1,7 +1,7 @@
 // Mutable state of the browser mock backend. The mock domain modules read and change it;
 
 import type {
-  CheckSettings,
+  EmulationSettings,
   CorrectionSettings,
   EqLibraryEntry,
   GlobalEq,
@@ -14,7 +14,7 @@ import type {
   TargetRef,
 } from '../../types'
 import type { ConfigProblem, UserConfig } from '../configTypes'
-import { IDLE_CHECK } from '../check'
+import { IDLE_EMULATION } from '../emulation'
 import { defaultSettings } from '../eq'
 import { DEFAULT_PROFILE_ID, seedProfiles } from '../profiles'
 import { seedRemoteDevices } from './mockFixtures'
@@ -52,7 +52,7 @@ export interface MockState {
   profiles: Profile[]
   activeProfileId: string | null
   correction: MockCorrection
-  checkSettings: CheckSettings
+  emulationSettings: EmulationSettings
   remoteOn: boolean
   remoteError: string | null
   remotePairing: RemotePairing | null
@@ -90,7 +90,7 @@ export const mockState: MockState = {
   activeProfileId: DEFAULT_PROFILE_ID,
   // Set by `index.ts` once the active profile's correction can be read.
   correction: undefined as unknown as MockCorrection,
-  checkSettings: IDLE_CHECK,
+  emulationSettings: IDLE_EMULATION,
   remoteOn: false,
   remoteError: null,
   remotePairing: null,

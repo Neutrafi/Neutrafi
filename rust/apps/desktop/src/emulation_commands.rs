@@ -1,58 +1,58 @@
-//! Temporary Check stage: control side and Tauri commands.
+//! Temporary Emulation stage: control side and Tauri commands.
 //!
-//! The Check tab's listening overrides (mono, solo, a level offset and a
+//! The Emulation tab's listening overrides (mono, solo, a level offset and a
 //! playback-device emulation) play in their own stage after EQ and before
-//! the limiter (`nf_live::CheckStage`):
+//! the limiter (`nf_live::EmulationStage`):
 //!
 //! ```text
-//! check_get    -> current override and whether a live session plays it
-//! check_set    -> validate, compile off the audio thread, publish
-//! check_clear  -> back to the plain path
+//! emulation_get    -> current override and whether a live session plays it
+//! emulation_set    -> validate, compile off the audio thread, publish
+//! emulation_clear  -> back to the plain path
 //! ```
 //!
 //! Overrides are never saved. They live only in memory and start empty on
 //! every launch. They end when the live session stops
 //! (`CorrectionControl::clear_session`), when the main window closes and when
 //! the default output changes ([`end`]); the UI also clears them when the
-//! Check tab or one of its screens closes. Every change emits `check://changed`.
+//! Emulation tab or one of its screens closes. Every change emits `emulation://changed`.
 //!
 //! The hand-off mirrors the EQ stage: the control thread builds a complete
 //! `EqEngine` for the emulation and publishes it with the mix matrix and gain
-//! as one [`CheckPacket`] through the lock-free triple buffer. The audio side
+//! as one [`EmulationPacket`] through the lock-free triple buffer. The audio side
 //! swaps it in without allocating; the engine it swaps out is dropped here.
 
 use crate::{AppState, CommandError};
 use nf_apo::ApoError;
 use nf_correction::{triple_buffer, Consumer, Producer};
 use nf_eq::{FilterKind, GlobalEq, ParametricBand};
-use nf_live::{check_packet, db_to_gain, fit_emulation, CheckParams};
+use nf_live::{db_to_gain, emulation_packet, fit_emulation, EmulationParams};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use tauri::{AppHandle, Emitter, Listener, Manager, State, Window, WindowEvent};
 
-pub use nf_live::CheckPacket;
+pub use nf_live::EmulationPacket;
 
-/// Tauri event emitted after every Check change.
-pub const CHECK_EVENT: &str = "check://changed";
-/// Tauri event emitted when an override ends outside the Check tab, so the
-/// tab returns to its overview instead of showing a check that no longer plays.
-pub const CHECK_ENDED_EVENT: &str = "check://ended";
+/// Tauri event emitted after every Emulation change.
+pub const EMULATION_EVENT: &str = "emulation://changed";
+/// Tauri event emitted when an override ends outside the Emulation tab, so the
+/// tab returns to its overview instead of showing an emulation that no longer plays.
+pub const EMULATION_ENDED_EVENT: &str = "emulation://ended";
 /// Same name as `device_commands::DEVICE_EVENT`.
 const DEVICE_EVENT: &str = "device://changed";
 
-/// Quietest level offset the Check stage accepts, in dB.
-pub const MIN_CHECK_OFFSET_DB: f32 = -40.0;
+/// Quietest level offset the Emulation stage accepts, in dB.
+pub const MIN_EMULATION_OFFSET_DB: f32 = -40.0;
 /// Loudest level offset, in dB. Any boost is bounded by the limiter.
-pub const MAX_CHECK_OFFSET_DB: f32 = 6.0;
+pub const MAX_EMULATION_OFFSET_DB: f32 = 6.0;
 /// A filter list is a few lines; anything bigger is not one.
 const MAX_FILE_BYTES: usize = 64 * 1024;
 const FALLBACK_RATE: u32 = 48_000;
 
-/// Channel routing of the Check stage.
+/// Channel routing of the Emulation stage.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum CheckMix {
+pub enum EmulationMix {
     #[default]
     Stereo,
     /// (L + R) / 2 on both channels.
@@ -66,40 +66,40 @@ pub enum CheckMix {
 /// The playback system to emulate.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum CheckDevice {
+pub enum EmulationDevice {
     /// One of [`BUILT_IN_DEVICES`], by id.
     BuiltIn { id: String },
     /// Equalizer APO filter text the user chose. Kept only in memory.
     File { name: String, text: String },
 }
 
-/// The override the Check tab asks for.
+/// The override the Emulation tab asks for.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CheckSettings {
+pub struct EmulationSettings {
     #[serde(default)]
-    pub mix: CheckMix,
-    /// Level offset in dB, [`MIN_CHECK_OFFSET_DB`]..=[`MAX_CHECK_OFFSET_DB`].
+    pub mix: EmulationMix,
+    /// Level offset in dB, [`MIN_EMULATION_OFFSET_DB`]..=[`MAX_EMULATION_OFFSET_DB`].
     #[serde(default)]
     pub offset_db: f32,
     #[serde(default)]
-    pub device: Option<CheckDevice>,
+    pub device: Option<EmulationDevice>,
 }
 
-impl CheckSettings {
+impl EmulationSettings {
     /// True when the override changes what is heard.
     pub fn is_active(&self) -> bool {
-        self.mix != CheckMix::Stereo || self.offset_db != 0.0 || self.device.is_some()
+        self.mix != EmulationMix::Stereo || self.offset_db != 0.0 || self.device.is_some()
     }
 }
 
-/// UI view of the Check stage.
+/// UI view of the Emulation stage.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CheckSnapshot {
-    pub settings: CheckSettings,
+pub struct EmulationSnapshot {
+    pub settings: EmulationSettings,
     pub active: bool,
-    /// True while a live session plays the Check stage.
+    /// True while a live session plays the Emulation stage.
     pub live: bool,
     /// Automatic level match applied to the emulation, in dB (0 without one).
     pub match_db: f32,
@@ -118,7 +118,7 @@ pub struct BuiltInDevice {
 
 use FilterKind::{HighPass as HP, HighShelf as HS, LowPass as LP, LowShelf as LS, Peaking as PK};
 
-/// Ids match `TRANSLATION_DEVICES` in `ui/src/lib/check.ts`.
+/// Ids match `TRANSLATION_DEVICES` in `ui/src/lib/emulation.ts`.
 pub const BUILT_IN_DEVICES: [BuiltInDevice; 7] = [
     BuiltInDevice {
         id: "laptop",
@@ -210,7 +210,7 @@ impl BuiltInDevice {
     }
 }
 
-/// Everything the audio thread needs, compiled from [`CheckSettings`].
+/// Everything the audio thread needs, compiled from [`EmulationSettings`].
 #[derive(Clone, Debug, PartialEq)]
 struct Compiled {
     /// The device curve as defined, before the level match. The live chain
@@ -233,7 +233,7 @@ impl Default for Compiled {
             source: None,
             curve: None,
             rate: 0,
-            matrix: CheckPacket::IDENTITY,
+            matrix: EmulationPacket::IDENTITY,
             gain: 1.0,
             make_up: 1.0,
             match_db: 0.0,
@@ -244,39 +244,41 @@ impl Default for Compiled {
 fn file_error(error: ApoError) -> CommandError {
     match error {
         ApoError::Line { line, message } => CommandError {
-            code: "check.file".to_string(),
+            code: "emulation.file".to_string(),
             message,
             line: Some(line),
         },
-        other => CommandError::new("check.file", other.to_string()),
+        other => CommandError::new("emulation.file", other.to_string()),
     }
 }
 
-fn compile(settings: &CheckSettings, rate: u32) -> Result<Compiled, CommandError> {
+fn compile(settings: &EmulationSettings, rate: u32) -> Result<Compiled, CommandError> {
     let offset_db = settings.offset_db;
-    if !offset_db.is_finite() || !(MIN_CHECK_OFFSET_DB..=MAX_CHECK_OFFSET_DB).contains(&offset_db) {
+    if !offset_db.is_finite()
+        || !(MIN_EMULATION_OFFSET_DB..=MAX_EMULATION_OFFSET_DB).contains(&offset_db)
+    {
         return Err(CommandError::new(
-            "check.offset",
+            "emulation.offset",
             format!(
-                "The level offset must be between {MIN_CHECK_OFFSET_DB} and +{MAX_CHECK_OFFSET_DB} dB."
+                "The level offset must be between {MIN_EMULATION_OFFSET_DB} and +{MAX_EMULATION_OFFSET_DB} dB."
             ),
         ));
     }
     let (curve, width) = match &settings.device {
         None => (None, 1.0),
-        Some(CheckDevice::BuiltIn { id }) => {
+        Some(EmulationDevice::BuiltIn { id }) => {
             let device = BUILT_IN_DEVICES
                 .iter()
                 .find(|device| device.id == id)
                 .ok_or_else(|| {
-                    CommandError::new("check.device", format!("Unknown device `{id}`."))
+                    CommandError::new("emulation.device", format!("Unknown device `{id}`."))
                 })?;
             (Some(device.curve()), device.width)
         }
-        Some(CheckDevice::File { text, .. }) => {
+        Some(EmulationDevice::File { text, .. }) => {
             if text.len() > MAX_FILE_BYTES {
                 return Err(CommandError::new(
-                    "check.file",
+                    "emulation.file",
                     "That file is too large for an Equalizer APO filter list.",
                 ));
             }
@@ -284,13 +286,13 @@ fn compile(settings: &CheckSettings, rate: u32) -> Result<Compiled, CommandError
         }
     };
     let matrix = match settings.mix {
-        CheckMix::Stereo => {
+        EmulationMix::Stereo => {
             let (same, other) = ((1.0 + width) / 2.0, (1.0 - width) / 2.0);
             [same, other, other, same]
         }
-        CheckMix::Mono => [0.5; 4],
-        CheckMix::Left => [1.0, 0.0, 0.0, 0.0],
-        CheckMix::Right => [0.0, 0.0, 0.0, 1.0],
+        EmulationMix::Mono => [0.5; 4],
+        EmulationMix::Left => [1.0, 0.0, 0.0, 0.0],
+        EmulationMix::Right => [0.0, 0.0, 0.0, 1.0],
     };
     let source = curve.clone();
     let mut make_up = 1.0;
@@ -299,7 +301,7 @@ fn compile(settings: &CheckSettings, rate: u32) -> Result<Compiled, CommandError
         None => None,
         Some(eq) => {
             let fit = fit_emulation(eq, rate)
-                .map_err(|error| CommandError::new("check.device", error.to_string()))?;
+                .map_err(|error| CommandError::new("emulation.device", error.to_string()))?;
             match_db = fit.match_db;
             make_up = db_to_gain(fit.gain_db);
             Some(fit.curve)
@@ -316,22 +318,22 @@ fn compile(settings: &CheckSettings, rate: u32) -> Result<Compiled, CommandError
     })
 }
 
-/// Control-thread state of the Check stage, owned by `CorrectionControl` so
+/// Control-thread state of the Emulation stage, owned by `CorrectionControl` so
 /// it shares the live session's lifetime.
 #[derive(Default)]
-pub struct CheckControl {
-    settings: CheckSettings,
+pub struct EmulationControl {
+    settings: EmulationSettings,
     compiled: Compiled,
     seq: u64,
     /// Rate the session was prepared at; the live rate wins once known.
     session_rate: u32,
     live_rate: Option<Arc<AtomicU32>>,
-    producer: Option<Producer<CheckPacket>>,
+    producer: Option<Producer<EmulationPacket>>,
 }
 
-impl CheckControl {
-    pub fn snapshot(&self) -> CheckSnapshot {
-        CheckSnapshot {
+impl EmulationControl {
+    pub fn snapshot(&self) -> EmulationSnapshot {
+        EmulationSnapshot {
             settings: self.settings.clone(),
             active: self.settings.is_active(),
             live: self.producer.is_some(),
@@ -341,8 +343,8 @@ impl CheckControl {
 
     /// The override as plain params for the live chain; none while idle.
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-    pub fn live_params(&self) -> Option<CheckParams> {
-        self.settings.is_active().then(|| CheckParams {
+    pub fn live_params(&self) -> Option<EmulationParams> {
+        self.settings.is_active().then(|| EmulationParams {
             curve: self.compiled.source.clone(),
             matrix: self.compiled.matrix,
             offset_db: self.settings.offset_db,
@@ -350,7 +352,7 @@ impl CheckControl {
     }
 
     /// Validate, compile and publish a new override. On error nothing changes.
-    pub fn set(&mut self, settings: CheckSettings) -> Result<CheckSnapshot, CommandError> {
+    pub fn set(&mut self, settings: EmulationSettings) -> Result<EmulationSnapshot, CommandError> {
         let compiled = compile(&settings, self.rate())?;
         self.adopt(settings, compiled);
         self.publish();
@@ -358,26 +360,30 @@ impl CheckControl {
     }
 
     /// Back to the plain path.
-    pub fn clear(&mut self) -> CheckSnapshot {
-        self.adopt(CheckSettings::default(), Compiled::default());
+    pub fn clear(&mut self) -> EmulationSnapshot {
+        self.adopt(EmulationSettings::default(), Compiled::default());
         self.publish();
         self.snapshot()
     }
 
     /// Clear an active override; `None` when nothing was changed.
-    pub fn end(&mut self) -> Option<CheckSnapshot> {
+    pub fn end(&mut self) -> Option<EmulationSnapshot> {
         self.settings.is_active().then(|| self.clear())
     }
 
     /// Attach to a new live session and return its audio-thread side. An
     /// override set while stopped is compiled at the session rate.
     // Live sessions call this; the unit tests drive it on every platform.
-    pub fn attach(&mut self, sample_rate: u32, live_rate: Arc<AtomicU32>) -> Consumer<CheckPacket> {
+    pub fn attach(
+        &mut self,
+        sample_rate: u32,
+        live_rate: Arc<AtomicU32>,
+    ) -> Consumer<EmulationPacket> {
         self.session_rate = sample_rate;
         self.live_rate = Some(live_rate);
         match compile(&self.settings, sample_rate) {
             Ok(compiled) => self.adopt(self.settings.clone(), compiled),
-            Err(_) => self.adopt(CheckSettings::default(), Compiled::default()),
+            Err(_) => self.adopt(EmulationSettings::default(), Compiled::default()),
         }
         let (producer, consumer) = triple_buffer(self.packet());
         self.producer = Some(producer);
@@ -389,7 +395,7 @@ impl CheckControl {
     pub fn detach(&mut self) {
         self.producer = None;
         self.live_rate = None;
-        self.adopt(CheckSettings::default(), Compiled::default());
+        self.adopt(EmulationSettings::default(), Compiled::default());
     }
 
     fn rate(&self) -> u32 {
@@ -405,7 +411,7 @@ impl CheckControl {
 
     /// Store a compiled override. Only a new emulation bumps `seq`, so an
     /// offset drag never makes the audio thread fade the filters out and in.
-    fn adopt(&mut self, settings: CheckSettings, compiled: Compiled) {
+    fn adopt(&mut self, settings: EmulationSettings, compiled: Compiled) {
         if compiled.curve != self.compiled.curve || compiled.rate != self.compiled.rate {
             self.seq += 1;
         }
@@ -413,8 +419,8 @@ impl CheckControl {
         self.compiled = compiled;
     }
 
-    fn packet(&self) -> CheckPacket {
-        check_packet(
+    fn packet(&self) -> EmulationPacket {
+        emulation_packet(
             self.seq,
             self.compiled.curve.as_ref(),
             self.compiled.rate,
@@ -438,46 +444,46 @@ impl CheckControl {
     }
 }
 
-fn with_check<T>(
+fn with_emulation<T>(
     state: &State<'_, AppState>,
-    action: impl FnOnce(&mut CheckControl) -> Result<T, CommandError>,
+    action: impl FnOnce(&mut EmulationControl) -> Result<T, CommandError>,
 ) -> Result<T, CommandError> {
     let mut control = state
         .correction
         .lock()
         .map_err(|_| CommandError::internal("correction state lock poisoned"))?;
-    let result = action(&mut control.check);
+    let result = action(&mut control.emulation);
     control.publish_live_params();
     result
 }
 
 #[tauri::command]
-pub fn check_get(state: State<'_, AppState>) -> Result<CheckSnapshot, CommandError> {
-    with_check(&state, |check| Ok(check.snapshot()))
+pub fn emulation_get(state: State<'_, AppState>) -> Result<EmulationSnapshot, CommandError> {
+    with_emulation(&state, |emulation| Ok(emulation.snapshot()))
 }
 
 #[tauri::command]
-pub fn check_set(
-    settings: CheckSettings,
+pub fn emulation_set(
+    settings: EmulationSettings,
     state: State<'_, AppState>,
     app: AppHandle,
-) -> Result<CheckSnapshot, CommandError> {
-    let snapshot = with_check(&state, |check| check.set(settings))?;
-    let _ = app.emit(CHECK_EVENT, &snapshot);
+) -> Result<EmulationSnapshot, CommandError> {
+    let snapshot = with_emulation(&state, |emulation| emulation.set(settings))?;
+    let _ = app.emit(EMULATION_EVENT, &snapshot);
     Ok(snapshot)
 }
 
 #[tauri::command]
-pub fn check_clear(
+pub fn emulation_clear(
     state: State<'_, AppState>,
     app: AppHandle,
-) -> Result<CheckSnapshot, CommandError> {
-    let snapshot = with_check(&state, |check| Ok(check.clear()))?;
-    let _ = app.emit(CHECK_EVENT, &snapshot);
+) -> Result<EmulationSnapshot, CommandError> {
+    let snapshot = with_emulation(&state, |emulation| Ok(emulation.clear()))?;
+    let _ = app.emit(EMULATION_EVENT, &snapshot);
     Ok(snapshot)
 }
 
-/// End any override from outside the Check tab (window closed, output
+/// End any override from outside the Emulation tab (window closed, output
 /// switched), so the user is never left hearing an emulation.
 pub fn end(app: &AppHandle) {
     let state = app.state::<AppState>();
@@ -486,13 +492,13 @@ pub fn end(app: &AppHandle) {
         .correction
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
-    let Some(snapshot) = control.check.end() else {
+    let Some(snapshot) = control.emulation.end() else {
         return;
     };
     control.publish_live_params();
     drop(control);
-    let _ = app.emit(CHECK_EVENT, &snapshot);
-    let _ = app.emit(CHECK_ENDED_EVENT, ());
+    let _ = app.emit(EMULATION_EVENT, &snapshot);
+    let _ = app.emit(EMULATION_ENDED_EVENT, ());
 }
 
 /// Closing the main window (it hides to the tray) ends the override.
@@ -506,7 +512,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
 /// from the system.
 pub fn watch_output(app: &AppHandle) {
     if let Err(error) = crate::device_commands::devices_watch_start(app.clone()) {
-        tracing::warn!("Check cannot follow output changes: {}", error.message);
+        tracing::warn!("Emulation cannot follow output changes: {}", error.message);
     }
     let last = Mutex::new(default_output());
     let handle = app.clone();

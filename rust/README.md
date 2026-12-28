@@ -29,7 +29,7 @@ configuration surface, the **Profile document**, Neutrafi's authored
 | `crates/nf-audio-windows` | Windows effect setup: installs, backs up, restores and removes `NeutrafiEffect.dll` on each render output (planner and tests on any OS; registry, ACL and service calls on Windows only) |
 | `crates/nf-windows-effect` | Windows effect DLL, `NeutrafiEffect.dll`: a COM audio processing object that runs the `nf-live` chain on each render endpoint in `audiodg.exe`, with settings read from and liveness probed in `%ProgramData%\Neutrafi\effect\live\` (no writes there; Windows only, the logic compiles and tests on any OS) |
 | `crates/nf-measure` | Platform-neutral room-measurement core: sessions, capture, sweep playback and analysis hand-off |
-| `crates/nf-live` | Platform-neutral live audio chain (`LiveChain`): Correction, headroom, EQ, Check, safety limiter and software volume; no Tauri or desktop state |
+| `crates/nf-live` | Platform-neutral live audio chain (`LiveChain`): Correction, headroom, EQ, Emulation, safety limiter and software volume; no Tauri or desktop state |
 | `crates/nf-audio-linux` | Live Linux PipeWire backend: takes over the default output, restores it, Rust EQ processor |
 
 ## Quick start

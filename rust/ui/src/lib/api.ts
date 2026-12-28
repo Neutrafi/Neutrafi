@@ -2,8 +2,8 @@ import { REMOTE_STATUS_EVENT } from './remoteEvents'
 import { isTauri, transport } from './transport'
 import type {
   AudioStatus,
-  CheckSettings,
-  CheckSnapshot,
+  EmulationSettings,
+  EmulationSnapshot,
   CorrectionSettings,
   CorrectionSnapshot,
   CustomCurve,
@@ -213,12 +213,12 @@ export const correctionCompareOffsetDb = (
 ): Promise<number> =>
   call<number>('correction_compare_offset_db', { frequenciesHz, beforeDb, afterDb })
 
-export const checkGet = (): Promise<CheckSnapshot> => call<CheckSnapshot>('check_get')
+export const emulationGet = (): Promise<EmulationSnapshot> => call<EmulationSnapshot>('emulation_get')
 
-export const checkSet = (settings: CheckSettings): Promise<CheckSnapshot> =>
-  call<CheckSnapshot>('check_set', { settings })
+export const emulationSet = (settings: EmulationSettings): Promise<EmulationSnapshot> =>
+  call<EmulationSnapshot>('emulation_set', { settings })
 
-export const checkClear = (): Promise<CheckSnapshot> => call<CheckSnapshot>('check_clear')
+export const emulationClear = (): Promise<EmulationSnapshot> => call<EmulationSnapshot>('emulation_clear')
 
 /** Subscribe to Remote status changes from the backend. */
 export const subscribeRemoteStatus = (onChange: () => void): Promise<() => void> =>

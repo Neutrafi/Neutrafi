@@ -1,5 +1,5 @@
 //! Platform-neutral live audio chain:
-//! route mode -> Correction -> headroom -> EQ -> Check -> route trim and
+//! route mode -> Correction -> headroom -> EQ -> Emulation -> route trim and
 //! balance -> limiter -> software volume. The engine writes the result to the
 //! route's channels ([`LiveChain::channels`]).
 //!
@@ -31,7 +31,7 @@
 //! the fade ends. A band that barely changed starts from a copy of that memory
 //! (`EqEngine::adopt_state_from`), so tweaking it has no start-up transient.
 //!
-//! Check: the temporary Check-tab override ([`CheckStage`]) runs after the
+//! Emulation: the temporary Emulation-tab override ([`EmulationStage`]) runs after the
 //! EQ and before the limiter, so the limiter still bounds any boost it
 //! makes. While no override is active it is skipped entirely. Neither stage
 //! clips: a peak past full scale reaches the limiter whole.
@@ -52,8 +52,8 @@ pub use build::*;
 mod params;
 pub use params::*;
 
-mod check_fit;
-pub use check_fit::*;
+mod emulation_fit;
+pub use emulation_fit::*;
 
 mod dry;
 use dry::Dry;
@@ -62,7 +62,7 @@ mod gain;
 pub use gain::*;
 
 mod handoff;
-pub use handoff::{CheckPacket, CorrectionRuntime, EqPacket};
+pub use handoff::{CorrectionRuntime, EmulationPacket, EqPacket};
 
 mod limiter;
 pub use limiter::*;
@@ -77,7 +77,7 @@ const EQ_CROSSFADE_MS: f32 = 10.0;
 /// or off.
 const PROCESS_FADE_MS: f32 = 10.0;
 
-/// What a chain plays between its input and the Check stage.
+/// What a chain plays between its input and the Emulation stage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Listening {
     /// Correction and EQ.
@@ -109,7 +109,7 @@ pub struct LiveChain {
     headroom: ChainHeadroom,
     scratch: Vec<f32>,
     dry: Dry,
-    check: CheckStage,
+    emulation: EmulationStage,
     route: RouteStage,
     limiter: TruePeakLimiter,
     /// Active profile limiter ceiling as f32 bits, read once per block.
@@ -149,7 +149,7 @@ impl LiveChain {
             headroom: runtime.headroom,
             scratch: Vec::new(),
             dry: Dry::default(),
-            check: CheckStage::new(runtime.check),
+            emulation: EmulationStage::new(runtime.emulation),
             route: RouteStage::new(runtime.route),
             limiter,
             limiter_ceiling_dbfs: runtime.limiter_ceiling_dbfs,
@@ -196,7 +196,7 @@ impl LiveChain {
         self.adopt_published();
         self.correction
             .snap_headroom(self.headroom.active_db, self.headroom.bypass_db);
-        self.check.prepare(rate);
+        self.emulation.prepare(rate);
         self.limiter.prepare(sample_rate);
         self.volume.prepare(sample_rate);
         self.scratch = vec![0.0; max_frames.max(4096) * 2];
@@ -285,7 +285,7 @@ impl LiveChain {
         self.eq.reset_state();
         self.eq_mix = 1.0;
         self.limiter.reset();
-        self.check.reset();
+        self.emulation.reset();
         self.adopt_published();
         self.correction
             .snap_headroom(self.headroom.active_db, self.headroom.bypass_db);
@@ -377,7 +377,7 @@ impl LiveChain {
     }
 
     /// Apps -> route mode -> Correction (with per-branch headroom) -> EQ, or the
-    /// dry sound -> Check -> trim and balance -> limiter -> software volume ->
+    /// dry sound -> Emulation -> trim and balance -> limiter -> software volume ->
     /// output. An oversized scratch fails open, passing through the route, the
     /// limiter and software volume. Either way the output is metered for
     /// clipping.
@@ -426,7 +426,7 @@ impl LiveChain {
             &input[..count]
         };
         self.dry.mix(dry, &mut self.scratch[..count], listening);
-        self.check.process(&mut self.scratch[..count]);
+        self.emulation.process(&mut self.scratch[..count]);
         self.route.level(&mut self.scratch[..count]);
         let pre_limiter_full = reaches_full_scale(&self.scratch[..count]);
         self.limiter.process(&mut self.scratch[..count]);
@@ -523,8 +523,8 @@ impl LiveChain {
         self.limiter.gain
     }
 
-    pub fn check(&self) -> &CheckStage {
-        &self.check
+    pub fn emulation(&self) -> &EmulationStage {
+        &self.emulation
     }
 
     /// True while the EQ hand-off slot holds an engine for the control side

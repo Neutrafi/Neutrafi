@@ -3,8 +3,8 @@
 //! Night shelves, and the whole-chain headroom of both branches.
 
 use crate::{
-    check_packet, db_to_gain, fit_emulation, sanitize_limiter_ceiling_dbfs, CheckPacket,
-    CorrectionRuntime, EqPacket, LiveChain, LiveParams, SharedRoute,
+    db_to_gain, emulation_packet, fit_emulation, sanitize_limiter_ceiling_dbfs, CorrectionRuntime,
+    EmulationPacket, EqPacket, LiveChain, LiveParams, SharedRoute,
 };
 use nf_correction::{
     chain_headroom, triple_buffer, with_compare_offset, ChainHeadroom, CorrectionBank,
@@ -53,29 +53,46 @@ pub fn applied_headroom(
     with_compare_offset(applied, compare_offset_db)
 }
 
-/// The Check packet at `rate`, with the emulation fitted for it. Fitting here,
+/// The Emulation packet at `rate`, with the emulation fitted for it. Fitting here,
 /// not on the producer, keeps the numbers the same at every rate the chain
 /// runs at.
-fn check_at_rate(seq: u64, params: &LiveParams, rate: u32) -> Result<CheckPacket, String> {
-    let Some(check) = &params.check else {
-        return Ok(CheckPacket {
+fn emulation_at_rate(seq: u64, params: &LiveParams, rate: u32) -> Result<EmulationPacket, String> {
+    let Some(emulation) = &params.emulation else {
+        return Ok(EmulationPacket {
             seq,
-            ..CheckPacket::default()
+            ..EmulationPacket::default()
         });
     };
-    let gain = db_to_gain(check.offset_db);
-    let Some(curve) = &check.curve else {
-        return Ok(check_packet(seq, None, rate, check.matrix, gain, 1.0));
+    let gain = db_to_gain(emulation.offset_db);
+    let Some(curve) = &emulation.curve else {
+        return Ok(emulation_packet(
+            seq,
+            None,
+            rate,
+            emulation.matrix,
+            gain,
+            1.0,
+        ));
     };
     let fit = fit_emulation(curve.clone(), rate).map_err(|error| error.to_string())?;
     let make_up = db_to_gain(fit.gain_db);
     let curve = Some(&fit.curve);
-    Ok(check_packet(seq, curve, rate, check.matrix, gain, make_up))
+    Ok(emulation_packet(
+        seq,
+        curve,
+        rate,
+        emulation.matrix,
+        gain,
+        make_up,
+    ))
 }
 
 /// The device curve the params carry, before the level match.
-fn check_source(params: &LiveParams) -> Option<&GlobalEq> {
-    params.check.as_ref().and_then(|check| check.curve.as_ref())
+fn emulation_source(params: &LiveParams) -> Option<&GlobalEq> {
+    params
+        .emulation
+        .as_ref()
+        .and_then(|emulation| emulation.curve.as_ref())
 }
 
 /// The Correction bank the params play at `sample_rate`, with channel delay.
@@ -111,15 +128,15 @@ pub struct LiveChainPublisher {
     sample_rate: u32,
     bank: Producer<CorrectionBank>,
     eq: Producer<EqPacket>,
-    check: Producer<CheckPacket>,
+    emulation: Producer<EmulationPacket>,
     bypassed: Arc<AtomicBool>,
     compare: Arc<AtomicBool>,
     limiter_ceiling_dbfs: Arc<AtomicU32>,
     process: Arc<AtomicBool>,
     route: Arc<SharedRoute>,
     eq_seq: u64,
-    check_seq: u64,
-    check_curve: Option<GlobalEq>,
+    emulation_seq: u64,
+    emulation_curve: Option<GlobalEq>,
 }
 
 impl LiveChainPublisher {
@@ -137,12 +154,12 @@ impl LiveChainPublisher {
         );
         // Only a new emulation bumps the sequence, so a gain change never
         // makes the audio thread fade the filters out and in.
-        let source = check_source(params);
-        let changed = self.check_curve.as_ref() != source;
-        let check = check_at_rate(self.check_seq + u64::from(changed), params, rate)?;
+        let source = emulation_source(params);
+        let changed = self.emulation_curve.as_ref() != source;
+        let emulation = emulation_at_rate(self.emulation_seq + u64::from(changed), params, rate)?;
         if changed {
-            self.check_seq = check.seq;
-            self.check_curve = source.cloned();
+            self.emulation_seq = emulation.seq;
+            self.emulation_curve = source.cloned();
         }
         self.eq_seq += 1;
         let eq = EqPacket {
@@ -162,7 +179,7 @@ impl LiveChainPublisher {
         self.route.set(params.route);
         self.process.store(params.process, Ordering::Relaxed);
         drop(self.eq.write(eq));
-        drop(self.check.write(check));
+        drop(self.emulation.write(emulation));
         Ok(())
     }
 }
@@ -183,14 +200,14 @@ pub fn build_live_chain(
         params.auto_headroom,
         params.compare_offset_db,
     );
-    let check = check_at_rate(0, params, sample_rate)?;
+    let emulation = emulation_at_rate(0, params, sample_rate)?;
     let (bank_producer, bank_consumer) = triple_buffer(bank);
     let (eq_producer, eq_consumer) = triple_buffer(EqPacket {
         seq: 0,
         engine: None,
         headroom,
     });
-    let (check_producer, check_consumer) = triple_buffer(check);
+    let (emulation_producer, emulation_consumer) = triple_buffer(emulation);
     let bypassed = Arc::new(AtomicBool::new(params.bypassed));
     let compare = Arc::new(AtomicBool::new(params.compare));
     let limiter_ceiling_dbfs = Arc::new(AtomicU32::new(
@@ -213,7 +230,7 @@ pub fn build_live_chain(
         limiter_ceiling_dbfs: Arc::clone(&limiter_ceiling_dbfs),
         clip_blocks: Arc::new(AtomicU32::new(0)),
         new_output: Arc::new(AtomicBool::new(false)),
-        check: check_consumer,
+        emulation: emulation_consumer,
         route: Arc::clone(&route),
     };
     let chain = LiveChain::new(runtime);
@@ -223,15 +240,15 @@ pub fn build_live_chain(
         sample_rate,
         bank: bank_producer,
         eq: eq_producer,
-        check: check_producer,
+        emulation: emulation_producer,
         bypassed,
         compare,
         limiter_ceiling_dbfs,
         process,
         route,
         eq_seq: 0,
-        check_seq: 0,
-        check_curve: check_source(params).cloned(),
+        emulation_seq: 0,
+        emulation_curve: emulation_source(params).cloned(),
     };
     Ok((chain, publisher))
 }

@@ -3,7 +3,7 @@
 **Direction:** Liquid Glass.
 
 **Surface:** one top-tab application shell. There is no sidebar. The shell is
-`Home · Calibrate · EQ · Check · Apps · Outputs · Settings`; a 28 px signal
+`Home · Calibrate · EQ · Emulation · Apps · Outputs · Settings`; a 28 px signal
 strip under the tabs reports the active signal path
 (`Apps › Correction › EQ › Safety › Output`). The title bar carries the app
 mark, output menu, the status of the main switch and the settings gear. `⌘1…7` /
@@ -108,7 +108,7 @@ danger. Status badges always include text.
   saved drafts, the microphone library, headphone import, IR/REW import and
   Verify. The survey is keyboard navigable and has one step bar, `SurveyPhases`:
   it shows the four phases and goes back to a finished one.
-- `CheckPage` — overview, Translation Check with up to four device cards,
+- `EmulationPage` — overview, Translation Check with up to four device cards,
   level-matched cycling and user-file transfer curves, and Compare with
   temporary mono, L/R solo, reference level and a local report preview.
 - `AppsPage` — per-app attenuation and mute, ducking controls and DAW
