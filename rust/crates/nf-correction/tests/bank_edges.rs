@@ -7,7 +7,7 @@ use nf_correction::{
     night_bands, CorrectionBank, CorrectionError, CorrectionSettings, CorrectionSource,
     FRACTIONAL_DELAY_LATENCY_SAMPLES, MAX_SAMPLE_RATE, MIN_SAMPLE_RATE,
 };
-use nf_eq::{Channel, FilterKind, ParametricBand, GRAPHIC_BAND_COUNT, GRAPHIC_FREQUENCIES_HZ};
+use nf_eq::{Channel, FilterKind, ParametricBand};
 use nf_profile::{
     ChannelDelayMs, Correction, HeadphoneCorrection, HeadphoneCorrectionKind, Profile, RoomRef,
 };
@@ -137,55 +137,6 @@ fn zero_gain_night_shelves_are_skipped() {
     )
     .expect("bank");
     assert_eq!(compiled.stage_count(), 0);
-}
-
-#[test]
-fn merged_graphic_gains_are_kept_for_the_caller_and_checked() {
-    let mut graphic = [0.0_f32; GRAPHIC_BAND_COUNT];
-    graphic[5] = 2.0;
-    let merged = CorrectionBank::from_settings_with_merged_graphic(
-        RATE,
-        &CorrectionSettings::default(),
-        graphic,
-    )
-    .expect("bank");
-    assert_eq!(merged.merged_graphic_db(), graphic);
-    // The graphic gains are not run in this cascade; the caller sums them.
-    assert_eq!(merged.stage_count(), 0);
-    assert_eq!(
-        bank(Vec::new()).merged_graphic_db(),
-        [0.0; GRAPHIC_BAND_COUNT]
-    );
-
-    for bad in [6.5_f32, -12.5, f32::NAN] {
-        let mut graphic = [0.0_f32; GRAPHIC_BAND_COUNT];
-        graphic[2] = bad;
-        let result = CorrectionBank::from_settings_with_merged_graphic(
-            RATE,
-            &CorrectionSettings::default(),
-            graphic,
-        );
-        assert!(
-            matches!(result, Err(CorrectionError::InvalidGain { index: 2, .. })),
-            "graphic {bad}"
-        );
-    }
-}
-
-#[test]
-fn a_graphic_boost_counts_toward_the_summed_headroom() {
-    let mut graphic = [0.0_f32; GRAPHIC_BAND_COUNT];
-    graphic[GRAPHIC_BAND_COUNT - 1] = 6.0;
-    let merged = CorrectionBank::from_settings_with_merged_graphic(
-        RATE,
-        &CorrectionSettings::default(),
-        graphic,
-    )
-    .expect("bank");
-    assert!(merged.headroom_db() < -5.0, "{}", merged.headroom_db());
-    assert!(
-        (merged.peak_frequency_hz() - GRAPHIC_FREQUENCIES_HZ[GRAPHIC_BAND_COUNT - 1]).abs() < 1.0
-    );
 }
 
 #[test]

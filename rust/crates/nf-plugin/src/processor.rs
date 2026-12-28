@@ -30,7 +30,7 @@ use nf_correction::{
 /// The headroom search and its limits live in `nf-eq`, shared with the desktop.
 use nf_eq::headroom::{composite_peak, headroom_gain_db};
 use nf_eq::{
-    BiquadCoeffs, Channel, EqError, FilterKind, GlobalEq, ParametricBand, GRAPHIC_BAND_COUNT,
+    BiquadCoeffs, Channel, FilterKind, GlobalEq, ParametricBand, GRAPHIC_BAND_COUNT,
     GRAPHIC_FREQUENCIES_HZ, MAX_PARAMETRIC_BANDS,
 };
 use nf_profile::TargetRef;

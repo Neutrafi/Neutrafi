@@ -23,7 +23,7 @@ use crate::test_support::*;
 use nf_test_support::env_cases;
 use proptest::prelude::*;
 
-use nf_eq::{Channel, FilterKind, ParametricBand, GRAPHIC_FREQUENCIES_HZ};
+use nf_eq::{Channel, FilterKind, ParametricBand};
 use nf_profile::{
     Correction, HeadphoneCorrectionKind, LatencyMode, OutputBinding, ProfileEq, Safety, TargetRef,
 };

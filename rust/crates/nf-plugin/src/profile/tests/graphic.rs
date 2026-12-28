@@ -12,22 +12,16 @@ fn graphic_profile_plugin_and_desktop_responses_match() {
     let loaded = load_profile_by_id(dir.path(), "graphic-parity").expect("plugin load");
 
     for sample_rate in [44_100_u32, 48_000, 96_000] {
-        // The plugin's graphic correction is merged into its EQ graphic
-        // stage, so the plugin response is the correction stage plus the
-        // EQ stage. The target is flat here, so the EQ adds nothing.
-        let plugin = CorrectionCoreBank::from_settings_with_merged_graphic(
-            sample_rate,
-            &loaded.correction,
-            loaded.correction_graphic_db,
-        )
-        .expect("plugin bank")
-        .with_channel_delay_ms(loaded.channel_delay_ms)
-        .expect("plugin delay");
+        // Both play the fitted correction stage, followed by the EQ stage.
+        // The target is flat here, so the EQ adds nothing.
+        let plugin = CorrectionCoreBank::from_settings(sample_rate, &loaded.correction)
+            .expect("plugin bank")
+            .with_channel_delay_ms(loaded.channel_delay_ms)
+            .expect("plugin delay");
         let plugin_eq = EqBank::from_settings_with_correction(
             sample_rate,
             &GlobalEq::default(),
             loaded.target.as_ref(),
-            &plugin.merged_graphic_db(),
         )
         .expect("plugin EQ");
         let desktop =
@@ -49,7 +43,7 @@ fn graphic_profile_plugin_and_desktop_responses_match() {
 }
 
 #[test]
-fn graphic_correction_is_sampled_at_the_graphic_centres() {
+fn graphic_correction_is_fitted_to_the_curve() {
     let mut selected = profile("graphic", "Graphic");
     selected.correction = Correction::Headphone(nf_profile::HeadphoneCorrection {
         model_name: "Test".to_string(),
@@ -76,9 +70,10 @@ fn graphic_correction_is_sampled_at_the_graphic_centres() {
         correction.source,
         nf_correction::CorrectionSource::Headphone
     );
-    assert_eq!(correction.bands.len(), GRAPHIC_FREQUENCIES_HZ.len());
+    assert_eq!(correction.bands.len(), 10);
+    assert!((correction.preamp_db + 6.0).abs() < 0.05);
     let bank = CorrectionCoreBank::from_settings(48_000, &correction).expect("bank");
-    for frequency_hz in GRAPHIC_FREQUENCIES_HZ {
+    for frequency_hz in [20.0_f32, 50.0, 200.0, 1_000.0, 5_000.0, 20_000.0] {
         let played = bank.response_db(frequency_hz);
         assert!(
             (played + 6.0).abs() < 0.05,

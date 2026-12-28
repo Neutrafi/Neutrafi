@@ -256,8 +256,7 @@ export function HeadphonesRoute({
               </div>
               {correction.kind !== 'parametric' && (
                 <p className="mt-2 text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
-                  {correction.points.length} points of a curve. Ten bands play it, exact at their
-                  own frequencies, up to ±20 dB.
+                  {correction.points.length} points of a curve. Ten filters follow it, up to ±20 dB.
                 </p>
               )}
 
@@ -354,8 +353,8 @@ export function HeadphonesRoute({
                   (peak), LSC (low shelf) or HSC (high shelf) filters.
                 </li>
                 <li>
-                  GraphicEQ files and tables are curves. Neutrafi keeps every point, and ten bands
-                  play the curve, exact at their own frequencies.
+                  GraphicEQ files and tables are curves. Neutrafi keeps every point and fits ten
+                  filters to the curve.
                 </li>
                 <li>
                   A gain table is used as it is. A raw table is a measurement: Neutrafi makes the

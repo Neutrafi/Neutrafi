@@ -28,6 +28,7 @@
 
 mod bank;
 pub mod chain;
+mod fit;
 mod night;
 mod settings;
 mod stage;

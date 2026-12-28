@@ -141,7 +141,7 @@ fn a_graphic_change_keeps_the_bass_level() {
         let mut bands = [0.0; GRAPHIC_BAND_COUNT];
         bands[0] = 12.0;
         bands[9] = treble_db;
-        merged_banks(RATE, [0.0; GRAPHIC_BAND_COUNT], &graphic_eq(bands)).with_auto_headroom(false)
+        cascade_banks(RATE, [0.0; GRAPHIC_BAND_COUNT], &graphic_eq(bands)).with_auto_headroom(false)
     };
     let mut processor = MonitorProcessor::new(RATE);
     processor.set_banks(bank(0.0));

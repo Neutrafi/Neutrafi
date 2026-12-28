@@ -445,8 +445,8 @@ function PreviewBody({
           )}
           {graphic && (
             <p className="text-[12px] leading-[17px] text-[var(--nf-color-text-secondary)]">
-              {preview.pointCount} points of a curve. Ten bands play it, exact at their own
-              frequencies: as EQ up to ±12 dB, as a correction up to ±20 dB.
+              {preview.pointCount} points of a curve. As EQ, ten bands play it, exact at their own
+              frequencies, up to ±12 dB. As a correction, ten filters follow it, up to ±20 dB.
             </p>
           )}
         </div>

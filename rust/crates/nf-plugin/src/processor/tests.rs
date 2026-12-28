@@ -1,7 +1,7 @@
+mod cascade;
 mod correction;
 mod helpers;
 mod legacy;
-mod merged;
 mod response;
 mod smooth;
 mod strength;
@@ -135,25 +135,32 @@ fn measured_gain_db(
     (20.0 * (magnitude / amp).log10()) as f32
 }
 
-/// Single-stage reference: one peaking biquad per ISO centre carrying the
-/// given summed gain, plus the preamp in dB.
-fn single_stage_db(
+/// Analytic response of the correction cascade and the user EQ graphic stage:
+/// one peaking biquad per non-zero correction band, then one per non-zero
+/// graphic band, plus the preamp in dB.
+fn cascade_db(
     sample_rate: u32,
     frequency_hz: f32,
-    graphic_db: &[f32; GRAPHIC_BAND_COUNT],
+    correction_db: &[f32; GRAPHIC_BAND_COUNT],
+    eq_db: &[f32; GRAPHIC_BAND_COUNT],
     preamp_db: f32,
 ) -> f32 {
     let sr = sample_rate as f32;
     let mut total = preamp_db;
-    for (index, gain_db) in graphic_db.iter().enumerate() {
-        total += BiquadCoeffs::new(
-            FilterKind::Peaking,
-            sr,
-            GRAPHIC_FREQUENCIES_HZ[index],
-            *gain_db,
-            1.0,
-        )
-        .response_db(frequency_hz, sr);
+    for graphic_db in [correction_db, eq_db] {
+        for (index, gain_db) in graphic_db.iter().enumerate() {
+            if gain_db.abs() < 0.0001 {
+                continue;
+            }
+            total += BiquadCoeffs::new(
+                FilterKind::Peaking,
+                sr,
+                GRAPHIC_FREQUENCIES_HZ[index],
+                *gain_db,
+                1.0,
+            )
+            .response_db(frequency_hz, sr);
+        }
     }
     total
 }
@@ -171,44 +178,47 @@ fn graphic_eq(bands_db: [f32; GRAPHIC_BAND_COUNT]) -> GlobalEq {
     eq
 }
 
-/// A processor built the way the plugin publishes one: the correction's
-/// ISO gains are merged with the EQ's graphic gains into one biquad per
-/// centre, and the correction bank is headroom-compensated.
-fn merged_processor(
+/// A processor built the way the plugin publishes one: the correction curve
+/// plays as ten peaking bands in the correction cascade, the user EQ graphic
+/// gains play in the EQ stage, and the banks are headroom-compensated.
+fn cascade_processor(
     sample_rate: u32,
     correction_db: [f32; GRAPHIC_BAND_COUNT],
     eq: &GlobalEq,
 ) -> MonitorProcessor {
     let mut processor = MonitorProcessor::new(sample_rate);
-    processor.set_banks(merged_banks(sample_rate, correction_db, eq));
+    processor.set_banks(cascade_banks(sample_rate, correction_db, eq));
     processor
 }
 
-/// The published set behind [`merged_processor`], with automatic headroom on.
-fn merged_banks(
+/// The published set behind [`cascade_processor`], with automatic headroom on.
+fn cascade_banks(
     sample_rate: u32,
     correction_db: [f32; GRAPHIC_BAND_COUNT],
     eq: &GlobalEq,
 ) -> BankSet {
+    let bands: Vec<ParametricBand> = GRAPHIC_FREQUENCIES_HZ
+        .iter()
+        .zip(correction_db)
+        .filter(|(_, gain_db)| gain_db.abs() >= 0.0001)
+        .map(|(frequency_hz, gain_db)| ParametricBand {
+            enabled: true,
+            kind: FilterKind::Peaking,
+            frequency_hz: *frequency_hz,
+            gain_db,
+            q: 1.0,
+            channel: Channel::Both,
+        })
+        .collect();
     let settings = nf_correction::CorrectionSettings {
         enabled: true,
         source: nf_correction::CorrectionSource::Headphone,
-        bands: Vec::new(),
+        bands,
         preamp_db: 0.0,
     };
-    let correction = CorrectionCoreBank::from_settings_with_merged_graphic(
-        sample_rate,
-        &settings,
-        correction_db,
-    )
-    .expect("merged correction");
-    let eq = EqBank::from_settings_with_correction(
-        sample_rate,
-        eq,
-        None,
-        &correction.merged_graphic_db(),
-    )
-    .expect("merged EQ");
+    let correction =
+        CorrectionCoreBank::from_settings(sample_rate, &settings).expect("correction bank");
+    let eq = EqBank::from_settings_with_correction(sample_rate, eq, None).expect("EQ bank");
     BankSet::new(correction, eq)
 }
 
@@ -218,24 +228,20 @@ fn played_preamp_db(banks: &BankSet, headroom_db: f32) -> f32 {
     20.0 * (banks.correction.preamp_linear() * banks.eq.preamp_linear()).log10() + headroom_db
 }
 
-/// Correction gains and target+user gains used by the merged tests. The
+/// Correction gains and target+user gains used by the cascade tests. The
 /// EQ gains are the sum of a target and a user graphic.
 const CORRECTION_DB: [f32; GRAPHIC_BAND_COUNT] =
     [-4.0, -2.5, -1.0, 0.0, 1.5, 2.5, 1.0, -1.5, -3.0, -4.5];
 const EQ_DB: [f32; GRAPHIC_BAND_COUNT] = [4.0, 2.0, 0.0, 2.0, -0.5, -3.0, 1.0, -0.5, 0.5, 1.0];
 
-/// Real per-centre gain limits behind the merged graphic stage, as enforced
-/// by the code (not assumed):
+/// Real per-centre gain limits behind the correction cascade and user
+/// graphic stage, as enforced by the code (not assumed):
 ///
-/// * correction graphic gain is `-20 ..= +20` dB: `MIN_HEADPHONE_CORRECTION_GAIN_DB`
+/// * correction band gain is `-20 ..= +20` dB: `MIN_HEADPHONE_CORRECTION_GAIN_DB`
 ///   and `MAX_HEADPHONE_CORRECTION_BOOST_DB`, enforced by `CorrectionBank::build`.
-///   The stress cases use the room caps their tolerances were set for. Headphone
-///   graphic gains reach ±20 dB; `merged_gains_are_validated_on_the_control_thread`
-///   covers that range at the guard and the loader, not in the tight stress tolerances.
+///   The stress cases use the room caps their tolerances were set for.
 /// * EQ graphic gain is `-12 ..= +12` dB: `MAX_GRAPHIC_GAIN_DB`, enforced by
 ///   `GraphicEq::validate`.
-/// * the merged gain per centre is therefore `-32 ..= +32` dB. Nothing clamps
-///   that sum: `EqBank` builds one biquad from `correction + EQ` unchanged.
 const CORRECTION_LIMIT_MIN_DB: f32 = nf_correction::MIN_ROOM_CORRECTION_GAIN_DB;
 const CORRECTION_LIMIT_MAX_DB: f32 = nf_correction::MAX_ROOM_CORRECTION_BOOST_DB;
 const EQ_LIMIT_DB: f32 = MAX_GRAPHIC_GAIN_DB;
@@ -303,13 +309,6 @@ fn stress_cases() -> Vec<StressCase> {
     ]
 }
 
-fn summed_db(
-    correction_db: &[f32; GRAPHIC_BAND_COUNT],
-    eq_db: &[f32; GRAPHIC_BAND_COUNT],
-) -> [f32; GRAPHIC_BAND_COUNT] {
-    core::array::from_fn(|index| correction_db[index] + eq_db[index])
-}
-
 /// Full-scale (0 dBFS peak) sine through `process_block`. Returns the peak
 /// over the whole block (transients included), the peak over the settled
 /// second half, and whether every output sample is finite. The processor
@@ -349,18 +348,19 @@ fn dense_frequencies() -> Vec<f32> {
         .collect()
 }
 
-/// Analytic peak of the full single-stage response, searched densely.
-/// Returns the peak in dB and the frequency where it occurs.
-fn composite_peak(
+/// Analytic peak of the full correction and user EQ response, searched
+/// densely. Returns the peak in dB and the frequency where it occurs.
+fn cascade_peak(
     sample_rate: u32,
-    summed: &[f32; GRAPHIC_BAND_COUNT],
+    correction_db: &[f32; GRAPHIC_BAND_COUNT],
+    eq_db: &[f32; GRAPHIC_BAND_COUNT],
     preamp_db: f32,
 ) -> (f32, f32) {
     dense_frequencies()
         .into_iter()
         .map(|frequency| {
             (
-                single_stage_db(sample_rate, frequency, summed, preamp_db),
+                cascade_db(sample_rate, frequency, correction_db, eq_db, preamp_db),
                 frequency,
             )
         })

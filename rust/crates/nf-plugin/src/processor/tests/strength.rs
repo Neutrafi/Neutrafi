@@ -47,7 +47,7 @@ fn every_kind() -> [(&'static str, BankSet); 4] {
         ("room with a speaker delay", room_banks([1.25, 0.0])),
         (
             "headphones",
-            merged_banks(RATE, CORRECTION_DB, &graphic_eq(EQ_DB)),
+            cascade_banks(RATE, CORRECTION_DB, &graphic_eq(EQ_DB)),
         ),
         (
             "stored",

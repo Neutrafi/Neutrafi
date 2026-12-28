@@ -243,6 +243,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- GraphicEQ files and tables play much closer to their curve.
 - On Linux, changing the output no longer cuts the sound off or leaves a pause. It fades out on one output and in on the other. A change made in the system settings can still play a short uncorrected piece on the new output first.
 - The Boost and Cut limits of a room correction hold at every frequency. Before, filters could add up between the measured points, in one test room to 7.5 dB with a Boost limit of 6 dB.
 - In a list, the tick no longer covers the first letter of the chosen entry.

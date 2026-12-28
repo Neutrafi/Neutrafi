@@ -3,10 +3,10 @@
 //! into the document the live stage applies.
 
 use nf_correction::{
-    CorrectionBank, CorrectionError, CorrectionSettings, CorrectionSource, MAX_CORRECTION_BANDS,
-    MAX_ROOM_CORRECTION_BOOST_DB, MIN_ROOM_CORRECTION_GAIN_DB,
+    CorrectionBank, CorrectionError, CorrectionSettings, CorrectionSource, CorrectionStage,
+    MAX_CORRECTION_BANDS, MAX_ROOM_CORRECTION_BOOST_DB, MIN_ROOM_CORRECTION_GAIN_DB,
 };
-use nf_eq::{Channel, FilterKind, ParametricBand, GRAPHIC_BAND_COUNT, GRAPHIC_FREQUENCIES_HZ};
+use nf_eq::{BiquadCoeffs, Channel, FilterKind, ParametricBand};
 use nf_profile::{
     ChannelDelayMs, Correction, HeadphoneCorrection, HeadphoneCorrectionKind, Profile,
     ResponsePoint, RoomRef,
@@ -252,100 +252,272 @@ fn headphone_bands_outside_the_correction_caps_are_a_profile_error() {
     assert!(matches!(error, CorrectionError::Profile(_)), "{error:?}");
 }
 
+fn fitted_profile(
+    kind: HeadphoneCorrectionKind,
+    points: Vec<ResponsePoint>,
+    preamp_db: f32,
+) -> CorrectionSettings {
+    let mut correction = headphone(kind);
+    correction.points = points;
+    correction.preamp_db = preamp_db;
+    let mut profile = fixture();
+    profile.correction = Correction::Headphone(correction);
+    CorrectionSettings::from_profile(&profile).expect("fitted correction")
+}
+
+/// A smooth curve made of known filters plus an offset.
+fn known_curve(hz: f32) -> f32 {
+    let mut total = -5.0_f32;
+    for (kind, fc, gain, q) in [
+        (FilterKind::LowShelf, 100.0, -4.0, 0.7),
+        (FilterKind::Peaking, 1_200.0, 4.5, 2.0),
+        (FilterKind::HighShelf, 8_000.0, -3.0, 0.7),
+    ] {
+        total += BiquadCoeffs::new(kind, 48_000.0, fc, gain, q).response_db(hz, 48_000.0);
+    }
+    total
+}
+
 #[test]
-fn graphic_and_response_imports_play_the_file_s_curve_at_the_iso_centres() {
-    let points = vec![
-        ResponsePoint { hz: 20.0, db: 0.0 },
-        ResponsePoint {
-            hz: 20_000.0,
-            db: -6.0,
-        },
-    ];
+fn graphic_and_response_curves_are_fitted_with_ten_bands() {
     for kind in [
         HeadphoneCorrectionKind::Graphic,
         HeadphoneCorrectionKind::Response,
     ] {
-        let mut correction = headphone(kind);
-        correction.points = points.clone();
-        let mut profile = fixture();
-        profile.correction = Correction::Headphone(correction.clone());
-
-        let document = CorrectionSettings::from_profile(&profile).expect("sampled");
-        assert_eq!(document.bands.len(), GRAPHIC_BAND_COUNT);
-        for (band, frequency) in document.bands.iter().zip(GRAPHIC_FREQUENCIES_HZ) {
-            assert_eq!(band.frequency_hz, frequency);
-            assert_eq!(band.kind, FilterKind::Peaking);
-            assert_eq!(band.q, 1.0);
-        }
-        // The bands overlap, so the curve must hold for what they play together.
-        let bank = CorrectionBank::from_settings(48_000, &document).expect("bank");
-        for frequency in GRAPHIC_FREQUENCIES_HZ {
-            let wanted = correction.point_response_db(frequency).expect("in range");
-            let played = bank.channel_filter_response_db(0, frequency);
-            assert!(
-                (played - wanted).abs() < 0.05,
-                "{frequency} Hz plays {played} dB, the file says {wanted} dB"
-            );
-        }
+        let settings = fitted_profile(
+            kind,
+            vec![
+                ResponsePoint { hz: 20.0, db: 0.0 },
+                ResponsePoint {
+                    hz: 20_000.0,
+                    db: -6.0,
+                },
+            ],
+            -3.0,
+        );
+        assert_eq!(settings.source, CorrectionSource::Headphone);
+        assert_eq!(settings.bands.len(), 10);
+        assert_eq!(settings.bands[0].kind, FilterKind::LowShelf);
+        assert_eq!(settings.bands[9].kind, FilterKind::HighShelf);
+        assert!(settings.bands[1..9]
+            .iter()
+            .all(|band| band.kind == FilterKind::Peaking));
+        assert!(settings
+            .bands
+            .iter()
+            .all(|band| band.channel == Channel::Both));
+        settings.validate().expect("fitted bands validate");
     }
 }
 
 #[test]
-fn split_moves_sampled_graphic_gains_out_of_the_cascade() {
-    let mut correction = headphone(HeadphoneCorrectionKind::Graphic);
-    correction.points = vec![
-        ResponsePoint { hz: 20.0, db: 0.0 },
-        ResponsePoint {
-            hz: 20_000.0,
-            db: 4.0,
-        },
+fn a_curve_of_known_filters_plus_an_offset_is_reproduced() {
+    let points: Vec<ResponsePoint> = (0..128)
+        .map(|index| {
+            let hz = 20.0 * 1_000.0_f32.powf(index as f32 / 127.0);
+            ResponsePoint {
+                hz,
+                db: known_curve(hz),
+            }
+        })
+        .collect();
+    let settings = fitted_profile(HeadphoneCorrectionKind::Graphic, points, 0.0);
+    let bank = CorrectionBank::from_settings(48_000, &settings).expect("bank");
+    for index in 0..128 {
+        let hz = 20.0 * 1_000.0_f32.powf(index as f32 / 127.0);
+        let wanted = known_curve(hz);
+        let played = bank.response_db(hz);
+        assert!(
+            (played - wanted).abs() < 0.5,
+            "{hz} Hz plays {played} dB, the curve says {wanted} dB"
+        );
+    }
+}
+
+/// Curves with a detail at every tenth of the range, as measured headphones
+/// have. A fit that starts badly stays flat on some of them.
+#[test]
+fn a_fit_never_stalls_far_from_the_curve() {
+    for seed in 0..24_u32 {
+        let points: Vec<ResponsePoint> = (0..31)
+            .map(|index| {
+                let step = index as f32;
+                let phase = seed as f32;
+                ResponsePoint {
+                    hz: 20.0 * 1_000.0_f32.powf(step / 30.0),
+                    db: 5.0 * (step * 0.35 + phase).sin()
+                        + 3.0 * (step * (0.6 + phase * 0.02) + 2.0 * phase).cos(),
+                }
+            })
+            .collect();
+        let settings = fitted_profile(HeadphoneCorrectionKind::Graphic, points.clone(), 0.0);
+        let bank = CorrectionBank::from_settings(48_000, &settings).expect("bank");
+        let errors: Vec<f32> = points
+            .iter()
+            .map(|point| bank.channel_filter_response_db(0, point.hz) - point.db)
+            .collect();
+        // A level that the preamp or the headroom takes is no error of shape.
+        let mean = errors.iter().sum::<f32>() / errors.len() as f32;
+        let rms =
+            (errors.iter().map(|e| (e - mean).powi(2)).sum::<f32>() / errors.len() as f32).sqrt();
+        assert!(rms < 0.6, "curve {seed}: {rms} dB off");
+    }
+}
+
+#[test]
+fn a_constant_offset_goes_to_the_preamp_once() {
+    for kind in [
+        HeadphoneCorrectionKind::Graphic,
+        HeadphoneCorrectionKind::Response,
+    ] {
+        let points = vec![
+            ResponsePoint { hz: 20.0, db: -6.0 },
+            ResponsePoint {
+                hz: 20_000.0,
+                db: -6.0,
+            },
+        ];
+        let settings = fitted_profile(kind, points, 0.0);
+        assert!(
+            (settings.preamp_db + 6.0).abs() < 0.01,
+            "{}",
+            settings.preamp_db
+        );
+        assert!(
+            settings.bands.iter().all(|band| band.gain_db.abs() < 0.1),
+            "bands {:?}",
+            settings.bands
+        );
+        let bank = CorrectionBank::from_settings(48_000, &settings).expect("bank");
+        for hz in [20.0, 50.0, 200.0, 1_000.0, 5_000.0, 20_000.0] {
+            let played = bank.response_db(hz);
+            assert!((played + 6.0).abs() < 0.05, "{hz} Hz plays {played} dB");
+        }
+    }
+    // The file preamp is added, and a positive level is dropped.
+    let cut = fitted_profile(
+        HeadphoneCorrectionKind::Graphic,
+        vec![
+            ResponsePoint { hz: 20.0, db: -6.0 },
+            ResponsePoint {
+                hz: 20_000.0,
+                db: -6.0,
+            },
+        ],
+        -3.0,
+    );
+    assert!((cut.preamp_db + 9.0).abs() < 0.01);
+    let boost = fitted_profile(
+        HeadphoneCorrectionKind::Graphic,
+        vec![
+            ResponsePoint { hz: 20.0, db: 6.0 },
+            ResponsePoint {
+                hz: 20_000.0,
+                db: 6.0,
+            },
+        ],
+        -3.0,
+    );
+    assert!((boost.preamp_db + 3.0).abs() < 0.01, "{}", boost.preamp_db);
+    let clamped = fitted_profile(
+        HeadphoneCorrectionKind::Graphic,
+        vec![
+            ResponsePoint {
+                hz: 20.0,
+                db: -20.0,
+            },
+            ResponsePoint {
+                hz: 20_000.0,
+                db: -20.0,
+            },
+        ],
+        -20.0,
+    );
+    assert_eq!(clamped.preamp_db, -24.0);
+}
+
+#[test]
+fn hard_curves_stay_finite_and_validate() {
+    let mut cases: Vec<(&str, Vec<ResponsePoint>)> = vec![
+        (
+            "flat",
+            vec![
+                ResponsePoint { hz: 20.0, db: 0.0 },
+                ResponsePoint {
+                    hz: 20_000.0,
+                    db: 0.0,
+                },
+            ],
+        ),
+        (
+            "all -20 dB",
+            vec![
+                ResponsePoint {
+                    hz: 20.0,
+                    db: -20.0,
+                },
+                ResponsePoint {
+                    hz: 20_000.0,
+                    db: -20.0,
+                },
+            ],
+        ),
+        (
+            "two points -20 to +20",
+            vec![
+                ResponsePoint {
+                    hz: 20.0,
+                    db: -20.0,
+                },
+                ResponsePoint {
+                    hz: 20_000.0,
+                    db: 20.0,
+                },
+            ],
+        ),
+        (
+            "thousands of points zigzag",
+            (0..1_024)
+                .map(|index| {
+                    let hz = 20.0 * 1_000.0_f32.powf(index as f32 / 1_023.0);
+                    ResponsePoint {
+                        hz,
+                        db: if index % 2 == 0 { -20.0 } else { 20.0 },
+                    }
+                })
+                .collect(),
+        ),
     ];
-    let mut profile = fixture();
-    profile.correction = Correction::Headphone(correction);
-
-    let unsplit = CorrectionSettings::from_profile(&profile).expect("unsplit");
-    let (document, graphic_db) = CorrectionSettings::from_profile_split(&profile).expect("split");
-    assert!(document.bands.is_empty());
-    assert_eq!(document.source, CorrectionSource::Headphone);
-    for (slot, band) in graphic_db.iter().zip(unsplit.bands) {
-        assert_eq!(*slot, band.gain_db, "{} Hz", band.frequency_hz);
+    for (name, points) in cases.drain(..) {
+        for kind in [
+            HeadphoneCorrectionKind::Graphic,
+            HeadphoneCorrectionKind::Response,
+        ] {
+            let settings = fitted_profile(kind, points.clone(), 0.0);
+            settings.validate().expect(name);
+            assert_eq!(settings.bands.len(), 10);
+            assert!(settings.preamp_db.is_finite());
+            let bank = CorrectionBank::from_settings(48_000, &settings).expect("bank");
+            assert!(bank.response_db(1_000.0).is_finite(), "{name}");
+            for (index, band) in settings.bands.iter().enumerate() {
+                assert!(band.frequency_hz.is_finite(), "{name} band {index}");
+                assert!(band.gain_db.is_finite(), "{name} band {index}");
+                assert!(band.q.is_finite(), "{name} band {index}");
+                assert!((20.0..=20_000.0).contains(&band.frequency_hz), "{name}");
+                assert!((-20.0..=20.0).contains(&band.gain_db), "{name}");
+                let (q_lo, q_hi) = if index == 0 || index == 9 {
+                    (0.4, 1.0)
+                } else {
+                    (0.3, 6.0)
+                };
+                assert!((q_lo..=q_hi).contains(&band.q), "{name} Q {}", band.q);
+            }
+        }
     }
 }
 
 #[test]
-fn split_keeps_parametric_bands_in_the_cascade_with_zero_graphic_gains() {
-    let mut correction = headphone(HeadphoneCorrectionKind::Parametric);
-    correction.bands = vec![peaking(1_000.0, 2.0)];
-    let mut profile = fixture();
-    profile.correction = Correction::Headphone(correction);
-
-    let (document, graphic_db) = CorrectionSettings::from_profile_split(&profile).expect("split");
-    assert_eq!(document.bands, vec![peaking(1_000.0, 2.0)]);
-    assert_eq!(graphic_db, [0.0; GRAPHIC_BAND_COUNT]);
-}
-
-#[test]
-fn split_of_a_profile_without_correction_is_flat() {
-    let mut profile = fixture();
-    profile.correction = Correction::None;
-    let (document, graphic_db) = CorrectionSettings::from_profile_split(&profile).expect("split");
-    assert_eq!(document, CorrectionSettings::none());
-    assert_eq!(graphic_db, [0.0; GRAPHIC_BAND_COUNT]);
-}
-
-#[test]
-fn split_of_a_room_correction_keeps_its_bands_in_the_cascade() {
-    let mut profile = fixture();
-    let bands = vec![peaking(60.0, -5.0)];
-    profile.correction = Correction::Room(room_ref(bands.clone(), -5.0));
-    let (document, graphic_db) = CorrectionSettings::from_profile_split(&profile).expect("split");
-    assert_eq!(document.bands, bands);
-    assert_eq!(graphic_db, [0.0; GRAPHIC_BAND_COUNT]);
-}
-
-#[test]
-fn a_single_point_import_has_no_range_and_samples_as_flat() {
-    // One point gives no interpolation range, so every centre reads 0 dB.
+fn a_single_point_import_has_no_range_and_fits_flat() {
     let mut correction = headphone(HeadphoneCorrectionKind::Graphic);
     correction.points = vec![ResponsePoint {
         hz: 1_000.0,
@@ -353,43 +525,43 @@ fn a_single_point_import_has_no_range_and_samples_as_flat() {
     }];
     let mut profile = fixture();
     profile.correction = Correction::Headphone(correction);
-    let document = CorrectionSettings::from_profile(&profile).expect("sampled");
-    assert_eq!(document.bands.len(), GRAPHIC_BAND_COUNT);
+    let document = CorrectionSettings::from_profile(&profile).expect("fitted");
+    assert_eq!(document.bands.len(), 10);
     assert!(document.bands.iter().all(|band| band.gain_db == 0.0));
 }
 
-/// What a headphone table plays at `hz`, and the gains the plug-in gets.
-fn played(points: &[(f32, f32)], hz: f32) -> f32 {
-    let mut correction = headphone(HeadphoneCorrectionKind::Graphic);
-    correction.points = points
-        .iter()
-        .map(|&(hz, db)| ResponsePoint { hz, db })
-        .collect();
-    let mut profile = fixture();
-    profile.correction = Correction::Headphone(correction);
-    let document = CorrectionSettings::from_profile(&profile).expect("sampled");
-    let (_, plugin_db) = CorrectionSettings::from_profile_split(&profile).expect("split");
-    for (gain, band) in plugin_db.iter().zip(&document.bands) {
-        assert_eq!(*gain, band.gain_db, "{} Hz", band.frequency_hz);
-    }
-    let bank = CorrectionBank::from_settings(48_000, &document).expect("bank");
-    bank.channel_filter_response_db(0, hz)
-}
-
 #[test]
-fn a_curve_that_ends_beside_a_band_still_sets_that_band() {
-    // The usual labels of the lowest band, and the last point just short of 16 kHz.
-    for (low, high) in [(31.25, 15_900.0), (31.5, 15_500.0), (32.0, 15_400.0)] {
-        let curve = [(low, 6.0), (125.0, 6.0), (1_000.0, 0.0), (high, -4.0)];
-        for (hz, wanted) in [(31.0, 6.0), (16_000.0, -4.0)] {
-            let db = played(&curve, hz);
-            assert!((db - wanted).abs() < 0.05, "{low} to {high}: {db} at {hz}");
-        }
-    }
-    // Further away the file says nothing about the band, so it stays flat.
-    let curve = [(33.0, 6.0), (125.0, 6.0), (1_000.0, 0.0), (15_000.0, -4.0)];
-    for hz in [31.0, 16_000.0] {
-        let db = played(&curve, hz);
-        assert!(db.abs() < 0.05, "{db} at {hz}");
+fn a_fitted_graphic_correction_stage_follows_the_curve() {
+    let points = vec![
+        ResponsePoint { hz: 20.0, db: -6.0 },
+        ResponsePoint {
+            hz: 20_000.0,
+            db: -6.0,
+        },
+    ];
+    let settings = fitted_profile(HeadphoneCorrectionKind::Graphic, points, 0.0);
+    let bank = CorrectionBank::from_settings(48_000, &settings).expect("bank");
+    let expected_gain = 10.0_f32.powf(-6.0 / 20.0);
+    let mut stage = CorrectionStage::with_bank(bank);
+    for frequency_hz in [100.0_f32, 1_000.0, 5_000.0] {
+        let frames = 9_600;
+        let mut left: Vec<f32> = (0..frames)
+            .map(|frame| {
+                0.25 * (2.0 * std::f32::consts::PI * frequency_hz * frame as f32 / 48_000.0).sin()
+            })
+            .collect();
+        let mut right = left.clone();
+        stage.process_stereo(&mut left, &mut right, false);
+        let rms = (left[4_800..]
+            .iter()
+            .map(|sample| sample * sample)
+            .sum::<f32>()
+            / 4_800.0)
+            .sqrt();
+        let expected = 0.25 / 2.0_f32.sqrt() * expected_gain;
+        assert!(
+            (rms / expected - 1.0).abs() < 0.01,
+            "{frequency_hz} Hz: RMS {rms}, expected {expected}"
+        );
     }
 }

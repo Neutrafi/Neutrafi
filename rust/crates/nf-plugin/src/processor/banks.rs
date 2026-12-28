@@ -27,7 +27,7 @@ pub struct BankSet {
 // Realtime payload: this size is copied on the audio thread through the triple
 // buffer. A size change needs a realtime review (REALTIME_AUDIO.md).
 #[cfg(target_pointer_width = "64")]
-const _: () = assert!(std::mem::size_of::<BankSet>() == 2808);
+const _: () = assert!(std::mem::size_of::<BankSet>() == 2728);
 
 impl BankSet {
     /// Bundle two already-compiled banks for publication.
@@ -35,18 +35,6 @@ impl BankSet {
     /// Automatic headroom is on. The composite peak search runs here, on the
     /// control thread, so the audio thread only copies a gain.
     pub fn new(correction: CorrectionCoreBank, eq: EqBank) -> Self {
-        // The EQ graphic stage must have been merged with exactly this
-        // correction's graphic gains, or it plays those of another one.
-        debug_assert!(
-            correction.merged_graphic_db() == eq.correction_graphic_db(),
-            "EQ bank was not merged with this correction's graphic gains"
-        );
-        // The merged gains play whenever the chain does, so a correction that is
-        // switched off must not leave any behind.
-        debug_assert!(
-            correction.enabled() || correction.merged_graphic_db() == [0.0; GRAPHIC_BAND_COUNT],
-            "a disabled correction still has graphic gains"
-        );
         let (peak_db, _) = played_peak(&correction, &eq);
         Self {
             correction,

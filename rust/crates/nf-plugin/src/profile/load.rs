@@ -57,9 +57,10 @@ fn load_profile(
         _ => target.resolved(Some(app_target.unwrap_or(&profile.eq.target))),
     };
     // Room and headphone corrections share the same dedicated stage; the
-    // conversion (including graphic/response sampling and per-channel bands)
-    // lives in `nf-correction` so the plugin cannot drift from the desktop.
-    let (correction, correction_graphic_db) = CorrectionSettings::from_profile_split(&profile)
+    // conversion (including fitting graphic/response curves and per-channel
+    // bands) lives in `nf-correction` so the plugin cannot drift from the
+    // desktop.
+    let correction = CorrectionSettings::from_profile(&profile)
         .map_err(|error| ProfileLoadError::Correction(error.to_string()))?;
     let channel_delay_ms = match &profile.correction {
         nf_profile::Correction::Room(room) => {
@@ -75,7 +76,6 @@ fn load_profile(
         name: profile.name,
         designed_sample_rate: profile.output.sample_rate,
         correction,
-        correction_graphic_db,
         target: selected_target,
         systemwide_correction: false,
         systemwide_device_uid: None,

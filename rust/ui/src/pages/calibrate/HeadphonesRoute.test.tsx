@@ -130,7 +130,7 @@ describe('HeadphonesRoute headphone import', () => {
   it.each([
     ['curve.txt', 'GraphicEQ: 31 3; 1000 0; 16000 -2'],
     ['curve.csv', '31,3\n1000,0\n16000,-2'],
-  ])('says that ten bands play the curve of %s', async (name, text) => {
+  ])('says that ten filters follow the curve of %s', async (name, text) => {
     render(
       <AppearanceProvider>
         <HeadphonesRoute
@@ -144,13 +144,13 @@ describe('HeadphonesRoute headphone import', () => {
 
     upload(text, name)
     expect(await screen.findByTestId('import-preview')).toHaveTextContent(
-      '3 points of a curve. Ten bands play it, exact at their own frequencies, up to ±20 dB.',
+      '3 points of a curve. Ten filters follow it, up to ±20 dB.',
     )
     expect(screen.queryByText(/nothing is fitted/)).not.toBeInTheDocument()
 
     upload(synthetic)
     expect(await screen.findByText('2 parametric bands')).toBeInTheDocument()
-    expect(screen.getByTestId('import-preview')).not.toHaveTextContent('Ten bands play it')
+    expect(screen.getByTestId('import-preview')).not.toHaveTextContent('Ten filters follow it')
   })
 
   it('shows the saved profile as active and restores Make active after a switch', async () => {

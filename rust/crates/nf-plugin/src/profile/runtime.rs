@@ -203,14 +203,7 @@ impl ProfileRuntime {
         target: TargetSettings,
     ) -> Result<BankSet, nf_eq::EqError> {
         let selected_target = target.resolved(None);
-        let compile = |target| {
-            EqBank::from_settings_with_correction(
-                sample_rate,
-                &base,
-                target,
-                &[0.0; GRAPHIC_BAND_COUNT],
-            )
-        };
+        let compile = |target| EqBank::from_settings_with_correction(sample_rate, &base, target);
         let eq_bank = compile(selected_target.as_ref())?;
         let base_bank = compile(None)?;
 
@@ -256,7 +249,6 @@ impl ProfileRuntime {
                 previous.id == loaded.id
                     && previous.designed_sample_rate == loaded.designed_sample_rate
                     && previous.correction == loaded.correction
-                    && previous.correction_graphic_db == loaded.correction_graphic_db
                     && previous.channel_delay_ms == loaded.channel_delay_ms
                     && previous.auto_headroom == loaded.auto_headroom
                     && previous.target == loaded.target
@@ -265,29 +257,20 @@ impl ProfileRuntime {
             self.last_good = Some(loaded);
             return None;
         }
-        let correction_bank = match CorrectionCoreBank::from_settings_with_merged_graphic(
-            sample_rate,
-            &loaded.correction,
-            loaded.correction_graphic_db,
-        )
-        .and_then(|bank| {
-            bank.with_channel_delay_ms(loaded.channel_delay_ms)
-                .map_err(|error| nf_correction::CorrectionError::Profile(error.to_string()))
-        }) {
-            Ok(bank) => bank,
-            Err(error) => {
-                return self.fail(ProfileLoadError::Correction(error.to_string()));
-            }
-        };
-        // The EQ graphic stage plays the graphic gains of the correction.
-        let merged_graphic = correction_bank.merged_graphic_db();
+        let correction_bank =
+            match CorrectionCoreBank::from_settings(sample_rate, &loaded.correction).and_then(
+                |bank| {
+                    bank.with_channel_delay_ms(loaded.channel_delay_ms)
+                        .map_err(|error| nf_correction::CorrectionError::Profile(error.to_string()))
+                },
+            ) {
+                Ok(bank) => bank,
+                Err(error) => {
+                    return self.fail(ProfileLoadError::Correction(error.to_string()));
+                }
+            };
         let compile = |target| {
-            EqBank::from_settings_with_correction(
-                sample_rate,
-                &GlobalEq::default(),
-                target,
-                &merged_graphic,
-            )
+            EqBank::from_settings_with_correction(sample_rate, &GlobalEq::default(), target)
         };
         let (eq_bank, eq_without_target) = match (compile(loaded.target.as_ref()), compile(None)) {
             (Ok(eq_bank), Ok(eq_without_target)) => (eq_bank, eq_without_target),

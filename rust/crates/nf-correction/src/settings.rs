@@ -6,11 +6,9 @@
 //! user EQ caps (±24 dB), and correction is a separate stage in the signal
 //! path. Imported headphone correction uses its own wider caps (±20 dB).
 
+use crate::fit::fit_curve;
 use crate::{MAX_SAMPLE_RATE, MIN_SAMPLE_RATE};
-use nf_eq::{
-    graphic_gains_for_curve, Channel, FilterKind, ParametricBand, GRAPHIC_BAND_COUNT,
-    GRAPHIC_FREQUENCIES_HZ, GRAPHIC_Q,
-};
+use nf_eq::ParametricBand;
 use nf_profile::{Correction, HeadphoneCorrectionKind, Profile};
 use serde::{Deserialize, Serialize};
 
@@ -172,9 +170,9 @@ impl CorrectionSettings {
     ///   reference (the authoritative room document remains the source of the
     ///   design).
     /// * `Correction::Headphone` uses the parametric bands directly. Graphic
-    ///   and response imports are sampled at the ten ISO graphic centres, the
-    ///   same approximation the plugin uses, so they never fall back to the
-    ///   user EQ.
+    ///   and response imports are fitted with ten shelf/peaking bands; the
+    ///   constant level of the fit goes into the preamp, so it is not applied
+    ///   twice.
     pub fn from_profile(profile: &Profile) -> Result<Self, CorrectionError> {
         match &profile.correction {
             Correction::None => Ok(Self::none()),
@@ -191,17 +189,22 @@ impl CorrectionSettings {
                 Ok(settings)
             }
             Correction::Headphone(headphone) => {
-                let bands = match headphone.kind {
-                    HeadphoneCorrectionKind::Parametric => headphone.bands.clone(),
+                let (bands, preamp_db) = match headphone.kind {
+                    HeadphoneCorrectionKind::Parametric => {
+                        (headphone.bands.clone(), headphone.preamp_db)
+                    }
                     HeadphoneCorrectionKind::Graphic | HeadphoneCorrectionKind::Response => {
-                        sample_graphic_bands(headphone)
+                        let fit = fit_curve(headphone);
+                        let preamp_db = (headphone.preamp_db + fit.level_db.min(0.0))
+                            .clamp(MIN_CORRECTION_PREAMP_DB, MAX_CORRECTION_PREAMP_DB);
+                        (fit.bands, preamp_db)
                     }
                 };
                 let settings = Self {
                     enabled: true,
                     source: CorrectionSource::Headphone,
                     bands,
-                    preamp_db: headphone.preamp_db,
+                    preamp_db,
                 };
                 settings
                     .validate()
@@ -209,33 +212,6 @@ impl CorrectionSettings {
                 Ok(settings)
             }
         }
-    }
-
-    /// Like [`from_profile`](Self::from_profile), but the ten ISO-centre graphic
-    /// bands of a sampled graphic/response headphone correction are returned as
-    /// gains instead of cascade bands. The plugin sums those gains with its
-    /// target and user graphic bands into one biquad per centre, so they must
-    /// not also run as a separate cascade stage. Desktop paths keep using
-    /// [`from_profile`](Self::from_profile).
-    pub fn from_profile_split(
-        profile: &Profile,
-    ) -> Result<(Self, [f32; GRAPHIC_BAND_COUNT]), CorrectionError> {
-        let mut settings = Self::from_profile(profile)?;
-        let mut graphic_db = [0.0_f32; GRAPHIC_BAND_COUNT];
-        if let Correction::Headphone(headphone) = &profile.correction {
-            if matches!(
-                headphone.kind,
-                HeadphoneCorrectionKind::Graphic | HeadphoneCorrectionKind::Response
-            ) {
-                // `sample_graphic_bands` yields exactly one band per centre, in
-                // centre order.
-                for (slot, band) in graphic_db.iter_mut().zip(settings.bands.iter()) {
-                    *slot = band.gain_db;
-                }
-                settings.bands.clear();
-            }
-        }
-        Ok((settings, graphic_db))
     }
 
     /// Convert to the `nf-profile` representation for a room correction. This
@@ -246,30 +222,10 @@ impl CorrectionSettings {
     }
 }
 
-/// Ten bands that together play the imported curve at their centres.
-fn sample_graphic_bands(headphone: &nf_profile::HeadphoneCorrection) -> Vec<ParametricBand> {
-    let curve = GRAPHIC_FREQUENCIES_HZ.map(|hz| headphone.band_response_db(hz).unwrap_or(0.0));
-    GRAPHIC_FREQUENCIES_HZ
-        .into_iter()
-        .zip(graphic_gains_for_curve(
-            curve,
-            nf_profile::MAX_HEADPHONE_CORRECTION_BOOST_DB,
-        ))
-        .map(|(frequency_hz, gain_db)| ParametricBand {
-            enabled: true,
-            kind: FilterKind::Peaking,
-            frequency_hz,
-            gain_db,
-            q: GRAPHIC_Q,
-            channel: Channel::Both,
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nf_eq::FilterKind;
+    use nf_eq::{Channel, FilterKind};
     use nf_profile::{Correction, HeadphoneCorrection, RoomRef};
 
     fn band(frequency_hz: f32, gain_db: f32) -> ParametricBand {
@@ -378,58 +334,6 @@ mod tests {
     }
 
     #[test]
-    fn split_moves_graphic_headphone_bands_out_of_the_cascade() {
-        let mut profile = nf_profile::Profile::from_json(include_str!(
-            "../../../fixtures/profiles/example-profile.json"
-        ))
-        .expect("fixture");
-        profile.correction = Correction::Headphone(HeadphoneCorrection {
-            model_name: "Test".to_string(),
-            source: "graphic.txt".to_string(),
-            file_sha256: "a".repeat(64),
-            kind: HeadphoneCorrectionKind::Graphic,
-            bands: Vec::new(),
-            points: vec![
-                nf_profile::ResponsePoint { hz: 20.0, db: 4.0 },
-                nf_profile::ResponsePoint {
-                    hz: 20_000.0,
-                    db: -3.0,
-                },
-            ],
-            preamp_db: -4.0,
-        });
-        let unsplit = CorrectionSettings::from_profile(&profile).expect("unsplit");
-        let (split, graphic) = CorrectionSettings::from_profile_split(&profile).expect("split");
-        assert!(split.bands.is_empty());
-        assert_eq!(split.preamp_db, unsplit.preamp_db);
-        assert_eq!(split.source, unsplit.source);
-        for (index, gain) in graphic.iter().enumerate() {
-            assert_eq!(*gain, unsplit.bands[index].gain_db);
-        }
-    }
-
-    #[test]
-    fn split_keeps_parametric_and_room_bands_in_the_cascade() {
-        let mut profile = nf_profile::Profile::from_json(include_str!(
-            "../../../fixtures/profiles/example-profile.json"
-        ))
-        .expect("fixture");
-        profile.correction = Correction::Room(RoomRef {
-            channel_delay_ms: Default::default(),
-            profile_id: "rm_1".to_string(),
-            path: "room/rm_1/profile.json".to_string(),
-            sha256: "a".repeat(64),
-            bands: vec![band(1_000.0, -2.0)],
-            preamp_db: -1.0,
-            target: None,
-            saved_targets: Vec::new(),
-        });
-        let (split, graphic) = CorrectionSettings::from_profile_split(&profile).expect("split");
-        assert_eq!(split.bands.len(), 1);
-        assert!(graphic.iter().all(|gain| *gain == 0.0));
-    }
-
-    #[test]
     fn graphic_headphone_correction_is_routed_into_the_stage() {
         let mut profile = nf_profile::Profile::from_json(include_str!(
             "../../../fixtures/profiles/example-profile.json"
@@ -452,8 +356,16 @@ mod tests {
         });
         let settings = CorrectionSettings::from_profile(&profile).expect("settings");
         assert_eq!(settings.source, CorrectionSource::Headphone);
-        assert_eq!(settings.bands.len(), GRAPHIC_FREQUENCIES_HZ.len());
-        assert!(settings.bands[0].gain_db > 0.0);
-        assert!(settings.bands[9].gain_db < 0.0);
+        assert_eq!(settings.bands.len(), 10);
+        assert_eq!(settings.bands[0].kind, FilterKind::LowShelf);
+        assert_eq!(settings.bands[9].kind, FilterKind::HighShelf);
+        assert!(settings.bands[1..9]
+            .iter()
+            .all(|band| band.kind == FilterKind::Peaking));
+        assert!(settings
+            .bands
+            .iter()
+            .all(|band| band.channel == Channel::Both));
+        settings.validate().expect("fit validates");
     }
 }

@@ -260,14 +260,10 @@ pub struct LoadedProfile {
     pub name: String,
     /// Sample rate the profile was designed for.
     pub designed_sample_rate: u32,
-    /// Dedicated correction stage: room or headphone parametric bands,
-    /// including per-channel bands and the correction design's preamp. A
-    /// sampled graphic headphone correction is not in here; see
-    /// `correction_graphic_db`.
+    /// Dedicated correction stage: room or headphone bands, including
+    /// per-channel bands, fitted graphic/response curves, and the correction
+    /// design's preamp.
     pub correction: CorrectionSettings,
-    /// ISO-centre gains of a sampled graphic/response headphone correction.
-    /// They play in the EQ stage's graphic biquads, one per centre.
-    pub correction_graphic_db: [f32; GRAPHIC_BAND_COUNT],
     pub channel_delay_ms: [f32; 2],
     /// Automatic headroom switch, from the profile's `safety.autoGain`.
     pub auto_headroom: bool,

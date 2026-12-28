@@ -58,10 +58,8 @@
 //!   [`nf_correction::CorrectionBank`]. It runs in the dedicated correction
 //!   stage, before the plugin's target/EQ stage.
 //! * Parametric headphone corrections map directly to correction parametric
-//!   bands. Graphic/response headphone corrections are sampled at the ten
-//!   `nf-eq` graphic centres (31 Hz…16 kHz). An end of the imported range within
-//!   4 % of a centre counts for it (`nf_profile::BAND_EDGE_TOLERANCE`); further
-//!   outside the response is left at 0 dB, as on the desktop.
+//!   bands. Graphic/response headphone corrections are fitted with ten bands
+//!   in the correction stage, as on the desktop.
 //! * The target plays with the filters the desktop uses for it
 //!   ([`TargetRef::filters`]), in the EQ stage.
 //! * The user's EQ is not part of a profile. The desktop keeps it with the
@@ -83,7 +81,7 @@ use std::time::Duration;
 use nf_correction::{
     CorrectionBank as CorrectionCoreBank, CorrectionSettings, CorrectionSource, Producer,
 };
-use nf_eq::{GlobalEq, GRAPHIC_BAND_COUNT};
+use nf_eq::GlobalEq;
 use nf_profile::{Profile, TargetRef};
 use serde::{Deserialize, Deserializer, Serialize};
 

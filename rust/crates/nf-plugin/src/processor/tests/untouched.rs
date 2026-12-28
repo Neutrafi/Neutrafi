@@ -32,7 +32,7 @@ fn untouched_settings() -> [MonitorSettings; 2] {
 /// A profile as the worker publishes one: correction and target, and
 /// optionally a speaker delay, which is what adds latency.
 fn profile_banks(delay_ms: [f32; 2]) -> BankSet {
-    let banks = merged_banks(RATE, CORRECTION_DB, &graphic_eq(EQ_DB));
+    let banks = cascade_banks(RATE, CORRECTION_DB, &graphic_eq(EQ_DB));
     let correction = banks
         .correction
         .with_channel_delay_ms(delay_ms)

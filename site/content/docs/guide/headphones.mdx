@@ -56,7 +56,7 @@ Have a headphone correction file you obtained yourself. Neutrafi fetches and upl
 </Steps>
 
 <Callout type="warn" title="Import limits">
-The import rejects duplicate or non-monotonic frequencies, NaN or non-finite values, and values outside the Correction caps. The first or last point also sets a band within 4 % of its frequency. Beyond that, the import never extrapolates outside the file's frequency range.
+The import rejects duplicate or non-monotonic frequencies, NaN or non-finite values, and values outside the Correction caps. Outside the file's frequency range, the end value is held.
 </Callout>
 
 ## Online search
@@ -74,7 +74,7 @@ Neutrafi reads these files:
 - Two-column `frequency,gain` CSV or text files. Neutrafi uses the gains as they are.
 - Two-column `frequency,raw` CSV or text files. They hold a measurement, and Neutrafi makes the correction from it.
 
-`GraphicEQ` files and tables are curves. Neutrafi keeps every point, and ten bands play the curve: 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k and 16k Hz. It is exact at these frequencies. Between them the sound can differ from the curve in the preview. A `ParametricEQ` file plays its own filters.
+`GraphicEQ` files and tables are curves. Neutrafi keeps every point. The Correction stage fits ten filters to the curve: one low shelf, eight peaking filters and one high shelf. A small detail of the curve can sound a little different from the preview. A `ParametricEQ` file plays its own filters.
 
 ### Raw measurements
 

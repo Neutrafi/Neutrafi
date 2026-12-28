@@ -1,19 +1,24 @@
 use super::*;
 
-/// Stress cases: the merged stage must still equal one biquad per centre
-/// carrying the summed gain, within the same 0.01 dB as the moderate test.
+/// Stress cases: the correction cascade plus the user EQ must match the
+/// analytic response, within the same 0.01 dB as the moderate test.
 #[test]
-fn stress_merged_response_matches_single_stage_reference() {
+fn stress_cascade_response_matches_analytic_reference() {
     for case in stress_cases() {
-        let summed = summed_db(&case.correction_db, &case.eq_db);
         for sample_rate in SAMPLE_RATES {
-            let banks = merged_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db));
+            let banks = cascade_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db));
             let preamp_db = played_preamp_db(&banks, banks.applied_headroom_db());
             let mut processor = MonitorProcessor::new(sample_rate);
             processor.set_banks(banks);
             let mut worst = 0.0_f32;
             for frequency in check_frequencies() {
-                let reference = single_stage_db(sample_rate, frequency, &summed, preamp_db);
+                let reference = cascade_db(
+                    sample_rate,
+                    frequency,
+                    &case.correction_db,
+                    &case.eq_db,
+                    preamp_db,
+                );
                 let measured = measured_gain_db(
                     &mut processor,
                     &MonitorSettings::default(),
@@ -24,7 +29,7 @@ fn stress_merged_response_matches_single_stage_reference() {
             }
             assert!(
                 worst < 0.01,
-                "{}, {sample_rate} Hz: merged response deviates {worst} dB from the single-stage reference",
+                "{}, {sample_rate} Hz: cascade response deviates {worst} dB from the analytic reference",
                 case.name
             );
         }
@@ -37,14 +42,14 @@ fn stress_merged_response_matches_single_stage_reference() {
 #[test]
 fn stress_output_peak_matches_the_analytic_composite_peak() {
     for case in stress_cases() {
-        let summed = summed_db(&case.correction_db, &case.eq_db);
         for sample_rate in SAMPLE_RATES {
-            let banks = merged_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db))
+            let banks = cascade_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db))
                 .with_auto_headroom(false);
             let preamp_db = played_preamp_db(&banks, 0.0);
             let mut processor = MonitorProcessor::new(sample_rate);
             processor.set_banks(banks);
-            let (analytic_peak_db, peak_hz) = composite_peak(sample_rate, &summed, preamp_db);
+            let (analytic_peak_db, peak_hz) =
+                cascade_peak(sample_rate, &case.correction_db, &case.eq_db, preamp_db);
             let mut measured_peak = 0.0_f32;
             // The check set plus the analytic peak frequency, which can sit
             // between the check points.
@@ -86,7 +91,7 @@ fn stress_headroom_keeps_both_ends_of_strength_at_or_below_full_scale() {
     let transient_limit = 10.0_f32.powf(TRANSIENT_CEILING_DB / 20.0);
     for case in stress_cases() {
         for sample_rate in SAMPLE_RATES {
-            let banks = merged_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db));
+            let banks = cascade_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db));
             let headroom_db = banks.applied_headroom_db();
             assert!(
                 headroom_db > MIN_AUTO_HEADROOM_DB,
@@ -147,7 +152,7 @@ fn a_correction_that_never_overshoots_gets_no_headroom() {
         .find(|case| case.name.starts_with("room cut"))
         .expect("room case");
     for sample_rate in SAMPLE_RATES {
-        let banks = merged_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db));
+        let banks = cascade_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db));
         let headroom_db = banks.applied_headroom_db();
         let (_, peak_hz) = played_peak(&banks.correction, &banks.eq);
         let mut processor = MonitorProcessor::new(sample_rate);
@@ -189,7 +194,7 @@ fn switching_bypass_never_overshoots() {
     let limit = 10.0_f32.powf(0.25 / 20.0);
     for case in stress_cases() {
         for sample_rate in SAMPLE_RATES {
-            let banks = merged_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db));
+            let banks = cascade_banks(sample_rate, case.correction_db, &graphic_eq(case.eq_db));
             let (_, frequency) = played_peak(&banks.correction, &banks.eq);
             let mut processor = MonitorProcessor::new(sample_rate);
             processor.set_banks(banks);
@@ -241,7 +246,7 @@ fn switching_bypass_never_overshoots() {
 fn headroom_covers_target_and_user_boosts_without_correction() {
     let boost = graphic_eq([MAX_GRAPHIC_GAIN_DB; GRAPHIC_BAND_COUNT]);
     for sample_rate in SAMPLE_RATES {
-        let banks = merged_banks(sample_rate, [0.0; GRAPHIC_BAND_COUNT], &boost);
+        let banks = cascade_banks(sample_rate, [0.0; GRAPHIC_BAND_COUNT], &boost);
         let applied_db = banks.applied_headroom_db();
         assert!(
             applied_db < -6.0,
@@ -325,7 +330,7 @@ fn headroom_gain_ramps_without_steps() {
 fn steady_block_processing_does_not_allocate_or_free() {
     use crate::test_alloc::assert_no_alloc;
 
-    let banks = merged_banks(ALLOC_RATE, CORRECTION_DB, &graphic_eq(EQ_DB));
+    let banks = cascade_banks(ALLOC_RATE, CORRECTION_DB, &graphic_eq(EQ_DB));
     let mut processor = MonitorProcessor::new(ALLOC_RATE);
     processor.set_banks(banks);
     let settings = MonitorSettings::default();

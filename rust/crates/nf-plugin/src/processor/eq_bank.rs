@@ -2,7 +2,6 @@
 #![allow(clippy::wildcard_imports)]
 
 use super::*;
-use nf_correction::CorrectionGainCap;
 
 /// The most stages a bank holds: the filters of a target (bass, tilt, treble
 /// and ear gain) and the parametric bands.
@@ -49,9 +48,8 @@ impl Stage {
 /// run on the control thread.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EqBank {
-    /// Correction and EQ gain summed into one biquad per ISO centre.
+    /// The user EQ's graphic gains, one biquad per ISO centre.
     pub(super) graphic_summed: [BiquadCoeffs; GRAPHIC_BAND_COUNT],
-    pub(super) correction_graphic_db: [f32; GRAPHIC_BAND_COUNT],
     /// The target's filters and the parametric bands, applied after the graphic
     /// stage.
     pub(super) stages: [Stage; MAX_STAGES],
@@ -62,20 +60,14 @@ pub struct EqBank {
 }
 
 impl EqBank {
-    /// Compile a bank from an `nf-eq` configuration with no target and no
-    /// correction graphic gains.
+    /// Compile a bank from an `nf-eq` configuration with no target.
     pub fn from_settings(sample_rate: u32, settings: &GlobalEq) -> Result<Self, nf_eq::EqError> {
-        Self::from_settings_with_correction(sample_rate, settings, None, &[0.0; GRAPHIC_BAND_COUNT])
+        Self::from_settings_with_correction(sample_rate, settings, None)
     }
 
     /// Compile a bank that also plays `target`, with the filters the desktop
-    /// uses for it, and whose graphic stage carries the correction stage's
-    /// ISO-centre gains. The target plays also when `settings` is switched off.
-    ///
-    /// Each centre's gain is summed with `correction_graphic_db`
-    /// into one biquad, which is the merged graphic stage. Pass the correction
-    /// bank's [`merged_graphic_db`](nf_correction::CorrectionBank::merged_graphic_db)
-    /// so the two banks always agree. Control-thread only.
+    /// uses for it. The target plays also when `settings` is switched off.
+    /// Control-thread only.
     ///
     /// The returned bank is validated, so the audio thread can rely on finite
     /// coefficients and a stage count within [`MAX_STAGES`].
@@ -83,22 +75,9 @@ impl EqBank {
         sample_rate: u32,
         settings: &GlobalEq,
         target: Option<&TargetRef>,
-        correction_graphic_db: &[f32; GRAPHIC_BAND_COUNT],
     ) -> Result<Self, nf_eq::EqError> {
         validate_sample_rate(sample_rate)?;
         settings.validate()?;
-        // The correction bank validates its own gains; this keeps the audio
-        // thread's inputs finite even for a caller that bypasses that check.
-        // Only imported headphone graphic/response corrections reach here, so
-        // the headphone caps (±20 dB) are the ones a profile may carry.
-        for (index, gain_db) in correction_graphic_db.iter().enumerate() {
-            if !CorrectionGainCap::Headphone.contains(*gain_db) {
-                return Err(EqError::InvalidGraphicGain {
-                    index,
-                    value: *gain_db,
-                });
-            }
-        }
 
         let mut eq_graphic_db = [0.0_f32; GRAPHIC_BAND_COUNT];
         let mut stages = [Stage::identity(); MAX_STAGES];
@@ -138,17 +117,11 @@ impl EqBank {
             }
         }
 
-        let graphic_summed = core::array::from_fn(|index| {
-            graphic_coeffs(
-                sample_rate,
-                index,
-                correction_graphic_db[index] + eq_graphic_db[index],
-            )
-        });
+        let graphic_summed =
+            core::array::from_fn(|index| graphic_coeffs(sample_rate, index, eq_graphic_db[index]));
 
         Ok(Self {
             graphic_summed,
-            correction_graphic_db: *correction_graphic_db,
             stages,
             stage_count,
             preamp_linear,
@@ -190,11 +163,6 @@ impl EqBank {
     /// whether a published bank is newer than the one it is using.
     pub fn build_id(&self) -> u64 {
         self.build_id
-    }
-
-    /// The correction gains this bank's graphic stage was merged with.
-    pub fn correction_graphic_db(&self) -> [f32; GRAPHIC_BAND_COUNT] {
-        self.correction_graphic_db
     }
 
     #[cfg(test)]
