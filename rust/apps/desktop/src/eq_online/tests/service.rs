@@ -1,6 +1,7 @@
 use super::super::service::{allowed_url, append_capped, Fetch, FetchError, MAX_DATABASE_BYTES};
 use super::super::{
-    corrections, is_credit_link, match_device, search, sources, Memory, OPRA_HOST, SOURCES,
+    correction_link, corrections, is_credit_link, match_device, search, sources, Memory, OPRA_HOST,
+    SOURCES,
 };
 use super::{age_saved_list, code, scratch_cache, scratch_cache_at, MemoryFetch, TEST_SOURCES};
 use crate::eq_online::index::HeadphoneKind;
@@ -327,4 +328,43 @@ fn source_metadata_has_description_licence_and_no_old_fields() {
     assert_eq!(opra["homepage"], "https://github.com/opra-project/OPRA");
     assert!(opra["headphones"].is_null());
     assert!(opra.get("allowed").is_none());
+}
+
+#[test]
+fn a_correction_link_is_looked_up_by_id_and_only_https_is_returned() {
+    let fetch = MemoryFetch::valid();
+    let (cache, memory) = (scratch_cache(), Memory::default());
+    let link = |memory: &Memory, id: &str| correction_link(TEST_SOURCES, &cache, memory, id);
+    let gone = link(&memory, "e_best").unwrap_err();
+    assert_eq!(
+        code(gone),
+        "eq.online.unknown_correction",
+        "nothing saved yet"
+    );
+
+    search(TEST_SOURCES, true, &fetch, &cache, &memory, "test", "hd").unwrap();
+    let best = link(&memory, "e_best").unwrap();
+    assert_eq!(best, "https://example.test/harman.pdf");
+    assert_eq!(fetch.calls.get(), 1, "the lookup never downloads");
+    let unknown = link(&memory, "nope").unwrap_err();
+    assert_eq!(code(unknown), "eq.online.unknown_correction");
+    let none = link(&memory, "e_merge2").unwrap_err();
+    assert_eq!(code(none), "eq.online.no_link");
+
+    // A saved list that was edited by hand can hold any address.
+    let (text, _) = cache.read("list:test").unwrap();
+    for address in [
+        "http://example.test/harman.pdf",
+        "file:///etc/passwd",
+        "harman.pdf",
+    ] {
+        cache
+            .write(
+                "list:test",
+                &text.replace("https://example.test/harman.pdf", address),
+            )
+            .unwrap();
+        let refused = link(&Memory::default(), "e_best").unwrap_err();
+        assert_eq!(code(refused), "eq.online.link_refused", "{address}");
+    }
 }

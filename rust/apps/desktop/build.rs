@@ -179,6 +179,7 @@ const APP_COMMANDS: &[&str] = &[
     "eq_online_search",
     "eq_online_match",
     "eq_online_corrections",
+    "eq_online_open_link",
     "eq_export",
     "eq_export_file",
     "target_export_file",

@@ -182,6 +182,16 @@ impl Loaded {
         best.and_then(|(_, position)| self.index.products.get(position).map(Product::hit))
     }
 
+    /// The link of one correction: `None` when the list does not hold it.
+    pub fn link(&self, correction_id: &str) -> Option<Option<String>> {
+        self.index
+            .products
+            .iter()
+            .flat_map(|product| &product.corrections)
+            .find(|correction| correction.id == correction_id)
+            .map(|correction| correction.link.clone())
+    }
+
     /// The corrections of one headphone, best suggestion first, or `None`
     /// when the list does not hold it.
     pub fn corrections(&self, headphone_id: &str) -> Option<Vec<CorrectionItem>> {

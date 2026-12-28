@@ -188,6 +188,7 @@
     "allow-eq-online-sources",
     "allow-eq-online-search",
     "allow-eq-online-match",
+    "allow-eq-online-open-link",
     "allow-eq-online-corrections",
     "allow-eq-export",
     "allow-eq-export-file",

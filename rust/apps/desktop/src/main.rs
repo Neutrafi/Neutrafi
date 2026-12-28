@@ -501,6 +501,7 @@ fn run_gui(hidden: bool) {
             eq_online::commands::eq_online_search,
             eq_online::commands::eq_online_match,
             eq_online::commands::eq_online_corrections,
+            eq_online::commands::eq_online_open_link,
             eq_library_commands::eq_export,
             eq_library_commands::eq_export_file,
             eq_library_commands::target_export_file,

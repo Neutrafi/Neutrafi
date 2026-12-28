@@ -292,3 +292,32 @@ pub fn match_device(
     let source = sources.iter().find(|source| source.id == id)?;
     saved(source, cache, memory)?.list.match_device(device_name)
 }
+
+/// The `https` link of the correction with `correction_id`, from the saved list only.
+pub fn correction_link(
+    sources: &[Source],
+    cache: &Cache,
+    memory: &Memory,
+    correction_id: &str,
+) -> Result<String, CommandError> {
+    let link = sources
+        .iter()
+        .filter_map(|source| saved(source, cache, memory))
+        .find_map(|held| held.list.link(correction_id))
+        .ok_or_else(|| {
+            CommandError::new(
+                "eq.online.unknown_correction",
+                "This correction is no longer in the list. Search again.",
+            )
+        })?
+        .ok_or_else(|| {
+            CommandError::new("eq.online.no_link", "This correction has no page to open.")
+        })?;
+    match reqwest::Url::parse(&link) {
+        Ok(url) if url.scheme() == "https" => Ok(url.into()),
+        _ => Err(CommandError::new(
+            "eq.online.link_refused",
+            "Neutrafi does not open this address.",
+        )),
+    }
+}

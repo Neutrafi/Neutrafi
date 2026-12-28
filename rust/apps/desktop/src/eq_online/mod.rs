@@ -15,7 +15,7 @@ mod tests;
 
 pub use cache::Cache;
 pub use index::{CorrectionItem, Hit};
-pub use service::{corrections, match_device, search, sources, HttpFetch, Memory};
+pub use service::{correction_link, corrections, match_device, search, sources, HttpFetch, Memory};
 
 use serde::Serialize;
 

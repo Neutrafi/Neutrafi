@@ -1,9 +1,10 @@
 //! Tauri commands for online headphone corrections. Every source is checked
 //! against `SOURCES`, and nothing reaches the network unless search is on.
 use super::{
-    corrections, match_device, search, sources, Cache, CorrectionItem, Hit, HttpFetch, Memory,
-    SourceInfo, SOURCES,
+    correction_link, corrections, match_device, search, sources, Cache, CorrectionItem, Hit,
+    HttpFetch, Memory, SourceInfo, SOURCES,
 };
+use crate::host_commands::open_target;
 use crate::{config, offload, CommandError};
 use std::sync::OnceLock;
 use tauri::{AppHandle, Manager};
@@ -70,6 +71,21 @@ pub async fn eq_online_match(
             &source_id,
             &device_name,
         ))
+    })
+    .await
+}
+
+/// Opens the link of one correction. The interface names the correction; the
+/// address comes from the saved list, never from the caller.
+#[tauri::command]
+pub async fn eq_online_open_link(
+    app: AppHandle,
+    correction_id: String,
+) -> Result<(), CommandError> {
+    let cache = cache(&app)?;
+    offload(move || {
+        let link = correction_link(SOURCES, &cache, memory(), &correction_id)?;
+        open_target(&link)
     })
     .await
 }
