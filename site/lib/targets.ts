@@ -13,7 +13,7 @@ const tilt = (f: number, s: number, a: number, b: number) =>
   s * log2(Math.min(Math.max(f, a), b) / 1000);
 
 const P: Record<string, (f: number) => number> = {
-  'Living-room warm': (f) => low(f, 150, 6.6, 4) + high(f, 1800, -2.4, 4),
+  'Living-room warm': (f) => low(f, 118, 6.6, 3) + high(f, 2500, -2.4, 2),
   'Natural slope': (f) => tilt(f, -1, 20, 20000),
   'Classic hi-fi': (f) => tilt(f, -0.86, 160, 20000),
   'Studio flat': () => 0,

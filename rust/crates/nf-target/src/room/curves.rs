@@ -29,7 +29,7 @@ pub(crate) fn tilt(f: f64, slope: f64, from: f64, to: f64) -> f64 {
 
 fn preset_raw_db(preset: RoomTargetPreset, adaptive_slope: f64, f: f64) -> f64 {
     match preset {
-        RoomTargetPreset::LivingRoomWarm => low(f, 150.0, 6.6, 4.0) + high(f, 1_800.0, -2.4, 4.0),
+        RoomTargetPreset::LivingRoomWarm => low(f, 118.0, 6.6, 3.0) + high(f, 2_500.0, -2.4, 2.0),
         RoomTargetPreset::NaturalSlope => tilt(f, -1.0, 20.0, 20_000.0),
         RoomTargetPreset::RoomAdaptive => tilt(f, adaptive_slope, 20.0, 20_000.0),
         RoomTargetPreset::ClassicHifi => tilt(f, -0.86, 160.0, 20_000.0),

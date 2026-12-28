@@ -16,7 +16,7 @@ fn presets_match_reference_values() {
     let rows: [(RoomTargetPreset, [f64; 7]); 11] = [
         (
             RoomTargetPreset::LivingRoomWarm,
-            [6.80, 6.79, 5.72, 0.0, -1.92, -2.19, -2.19],
+            [6.89, 6.81, 4.42, 0.0, -1.10, -1.94, -2.04],
         ),
         (
             RoomTargetPreset::NaturalSlope,
