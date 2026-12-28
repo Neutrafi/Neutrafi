@@ -120,6 +120,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The headphone Target presets are Flat (the default), More bass and Less bass. A saved Target keeps its bass, tilt and treble. The plugin's Target bass and tilt start at 0 dB.
 - The Bass slider of the headphone Target goes from −6 to +12 dB.
 - A measurement shows one bar with its four phases. Its first step is one card with the microphone, output, speakers, listening area and a room picture, and Start begins.
+- The EQ tab is one large graph. The name of the EQ is the title and opens the library. One row under the graph edits the selected band, with Previous and Next, and one row holds the preamp, A/B, Reset and Save. The first use offers the first band, Import… and the Target presets.
+- The Target page lists the targets with a small curve of each, beside a large graph with the sliders under it. With a room Correction the list marks the applied Target.
 - The top bar names the EQ of an output that plays without a Correction, where it said Flat.
 - The main switch is named Neutrafi in the window, the tray, the phone, the plugin and the command line (`neutrafi on`, `off` and `toggle`). Turning it off, or holding Bypass, plays the original sound: no correction, Target or EQ. Profiles no longer change it.
 - The filters of a room correction are fitted together, so it comes nearer to the target, mostly near the ends of its range. A saved room keeps its filters until you change its target, refine it or measure it again.
