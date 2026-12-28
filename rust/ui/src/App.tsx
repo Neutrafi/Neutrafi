@@ -462,7 +462,7 @@ function MainShell({
           activeProfileId={shownProfile?.id ?? null}
         />
       )}
-      {activeTab === 'emulation' && <EmulationPage />}
+      {activeTab === 'emulation' && <EmulationPage correction={correction} />}
       {activeTab === 'apps' && <AppsPage />}
       {activeTab === 'outputs' && <OutputsPage profiles={profiles} />}
       {activeTab === 'settings' && (

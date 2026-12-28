@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -10,44 +10,50 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Emulation', exact: true })).toBeVisible()
 })
 
-test('opens Translation Check and selects devices up to the cap', async ({ page }) => {
-  await page.getByRole('button', { name: 'Open Translation Check' }).click()
-  await expect(page.getByRole('heading', { name: 'Translation Check' })).toBeVisible()
+const row = (page: Page, name: string) =>
+  page.getByRole('group', { name: 'Devices' }).getByRole('button', { name, exact: true })
 
-  await expect(page.getByRole('button', { name: /^Laptop/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await page.getByRole('button', { name: /^Phone/ }).click()
-  await page.getByRole('button', { name: /^Earbuds/ }).click()
-  await page.getByRole('button', { name: /^Car/ }).click()
+const mark = (page: Page, name: string) =>
+  page.getByRole('checkbox', { name: `Include ${name} in Prev and Next` })
 
-  await expect(page.getByText('4 of 4 active')).toBeVisible()
+test('plays devices and keeps the round at four', async ({ page }) => {
+  await expect(row(page, 'Your sound')).toHaveAttribute('aria-pressed', 'true')
+  await row(page, 'Car').click()
+  await expect(row(page, 'Car')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: 'Car', exact: true })).toBeVisible()
+  await expect(page.getByText(/^Built-in model ·/)).toBeVisible()
 
-  await page.getByRole('button', { name: /^Club PA/ }).click()
+  await expect(page.getByText('4 of 4 picked')).toBeVisible()
+  await mark(page, 'Club PA').click()
   await expect(page.getByText('Up to 4 devices at once. Deselect one first.')).toBeVisible()
-  await expect(page.getByText('4 of 4 active')).toBeVisible()
+  await expect(page.getByText('4 of 4 picked')).toBeVisible()
 
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('heading', { name: 'Phone' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Built-in model' })).toBeVisible()
-
-  await page.getByRole('button', { name: 'Exit' }).click()
-  await expect(page.getByRole('heading', { name: 'Emulation', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'TV bar', exact: true })).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('heading', { name: 'Car', exact: true })).toBeVisible()
 })
 
-test('Compare exposes temporary mono, solo and report controls', async ({ page }) => {
-  await page.getByRole('button', { name: 'Open Compare' }).click()
-  await expect(page.getByRole('heading', { name: 'Compare' })).toBeVisible()
+test('mono, solo, the note and the report work by keyboard', async ({ page }) => {
+  await page.getByRole('switch', { name: 'Mono' }).press('Space')
+  await expect(page.getByTestId('emulation-status')).toContainText('in mono')
 
-  await page.getByRole('switch', { name: 'Mono' }).click()
-  await expect(page.getByText('Mono is temporary. It reverts on navigation.')).toBeVisible()
+  await page.getByRole('button', { name: 'L', exact: true }).press('Enter')
+  await expect(page.getByText('Solo is not a balance change.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'L', exact: true }).click()
-  await expect(page.getByText('This is not a balance change.')).toBeVisible()
-
-  await page.getByRole('textbox', { name: 'Emulation note' }).fill('Bass is tighter')
-  await page.getByRole('button', { name: 'Build report' }).click()
+  await page.getByRole('textbox', { name: 'Note' }).fill('Bass is tighter')
+  await page.getByRole('button', { name: 'Build report' }).press('Enter')
   await expect(page.getByText('Report ready below · nothing uploaded')).toBeVisible()
   await expect(page.getByLabel('Report preview')).toContainText('Bass is tighter')
+  await page.getByRole('button', { name: 'Back to note' }).press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Note' })).toBeFocused()
+})
+
+test('the whole page is visible without scrolling at 1180 x 820', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await row(page, 'Car').click()
+  const hidden = await page
+    .locator('main')
+    .evaluate((main) => main.scrollHeight - main.clientHeight)
+  expect(hidden).toBe(0)
 })

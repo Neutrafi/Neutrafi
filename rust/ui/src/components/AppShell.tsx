@@ -181,7 +181,7 @@ export function AppShell({
               className="min-w-[120px] max-w-[280px]"
             />
             {emulationLabel && (
-              <span role="status" className="shrink-0" data-testid="emulation-badge">
+              <span role="status" className="flex max-w-48 shrink-0" data-testid="emulation-badge">
                 <StatusBadge label={emulationLabel} tone="measuring" className="h-8" />
               </span>
             )}

@@ -122,11 +122,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A measurement shows one bar with its four phases. Its first step is one card with the microphone, output, speakers, listening area and a room picture, and Start begins.
 - The EQ tab is one large graph. The name of the EQ is the title and opens the library. One row under the graph edits the selected band, with Previous and Next, and one row holds the preamp, A/B, Reset and Save. The first use offers the first band, Import… and the Target presets.
 - The Target page lists the targets with a small curve of each, beside a large graph with the sliders under it. With a room Correction the list marks the applied Target.
-- The Check tab is now called Emulation.
+- The Check tab is now called Emulation, and is one page. It opens on your sound and changes nothing until you choose. One click plays a device, round marks choose up to four for Prev and Next, Before and After take the Correction out and in, and mono, solo and the reference level work together with a device.
 - The top bar names the EQ of an output that plays without a Correction, where it said Flat.
 - The main switch is named Neutrafi in the window, the tray, the phone, the plugin and the command line (`neutrafi on`, `off` and `toggle`). Turning it off, or holding Bypass, plays the original sound: no correction, Target or EQ. Profiles no longer change it.
 - The filters of a room correction are fitted together, so it comes nearer to the target, mostly near the ends of its range. A saved room keeps its filters until you change its target, refine it or measure it again.
-- The documentation opens on the guide: a start page with five steps in order, instead of a page that asks you to choose. The install page has only the steps you need on your system, and the menu follows the order you need the pages in. The Check tab has its own page.
+- The documentation opens on the guide: a start page with five steps in order, instead of a page that asks you to choose. The install page has only the steps you need on your system, and the menu follows the order you need the pages in. The Emulation tab has its own page.
 - Every guide clip runs at a smooth 60 pictures a second. The camera moves to each control, the rest of the window goes dark and a numbered label at the control says what to do.
 - The website's first page moves in both directions: pieces come in from below as you scroll down and from above as you scroll up, the top drifts away behind the page and the last call to action grows in. The header no longer pushes the page when it shrinks.
 - The guide says each thing once. The phone, plugin, privacy and room pages repeated their steps under Details.

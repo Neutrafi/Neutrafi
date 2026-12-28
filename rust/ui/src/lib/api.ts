@@ -213,12 +213,14 @@ export const correctionCompareOffsetDb = (
 ): Promise<number> =>
   call<number>('correction_compare_offset_db', { frequenciesHz, beforeDb, afterDb })
 
-export const emulationGet = (): Promise<EmulationSnapshot> => call<EmulationSnapshot>('emulation_get')
+export const emulationGet = (): Promise<EmulationSnapshot> =>
+  call<EmulationSnapshot>('emulation_get')
 
 export const emulationSet = (settings: EmulationSettings): Promise<EmulationSnapshot> =>
   call<EmulationSnapshot>('emulation_set', { settings })
 
-export const emulationClear = (): Promise<EmulationSnapshot> => call<EmulationSnapshot>('emulation_clear')
+export const emulationClear = (): Promise<EmulationSnapshot> =>
+  call<EmulationSnapshot>('emulation_clear')
 
 /** Subscribe to Remote status changes from the backend. */
 export const subscribeRemoteStatus = (onChange: () => void): Promise<() => void> =>

@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_COMPARE_SETTINGS,
+  DEFAULT_MARKS,
+  IDLE_CONTROLS,
   IDLE_EMULATION,
   MAX_TRANSLATION_DEVICES,
   TRANSLATION_DEVICES,
   USER_FILE_DEVICE_ID,
-  activeTranslationDevice,
-  buildCompareReport,
+  buildEmulationReport,
+  emulationSettings,
   emulationSummary,
-  compareEmulationSettings,
-  cycleTranslationDevice,
+  stepDevice,
   toggleTranslationDevice,
-  translationEmulationSettings,
+  type EmulationControls,
 } from '@/lib/emulation'
 
-describe('translation device selection', () => {
+const controls = (patch: Partial<EmulationControls>): EmulationControls => ({
+  ...IDLE_CONTROLS,
+  ...patch,
+})
+
+describe('the marked devices', () => {
   it('adds and removes a device', () => {
     const added = toggleTranslationDevice([], 'laptop')
     expect(added.selection).toEqual(['laptop'])
@@ -24,7 +29,7 @@ describe('translation device selection', () => {
     expect(removed.accepted).toBe(true)
   })
 
-  it('caps the selection at four and explains why the fifth was rejected', () => {
+  it('caps the marks at four and explains why the fifth was rejected', () => {
     let selection: string[] = []
     for (const device of TRANSLATION_DEVICES.slice(0, MAX_TRANSLATION_DEVICES)) {
       const result = toggleTranslationDevice(selection, device.id)
@@ -44,64 +49,63 @@ describe('translation device selection', () => {
     expect(result.selection).toEqual(['laptop'])
   })
 
-  it('cycles the active device and wraps', () => {
-    const selection = ['laptop', 'phone', 'car']
-    expect(activeTranslationDevice(selection, 0)?.id).toBe('laptop')
-    expect(cycleTranslationDevice(selection, 2, 1)).toBe(0)
-    expect(cycleTranslationDevice(selection, 0, -1)).toBe(2)
-    expect(activeTranslationDevice([], 0)).toBeNull()
+  it('starts with laptop, phone, car and TV bar', () => {
+    expect(DEFAULT_MARKS).toEqual(['laptop', 'phone', 'car', 'tv'])
   })
 
-  it('keeps built-in provenance as an original approximation', () => {
-    for (const device of TRANSLATION_DEVICES.filter((d) => d.kind === 'built-in')) {
-      expect(device.detail).toBe('Our own approximation, not a measured device.')
-    }
+  it('goes through the marked devices in the order of the list and wraps', () => {
+    const marks = ['car', 'laptop', 'phone']
+    expect(stepDevice(marks, 'laptop', 1)).toBe('phone')
+    expect(stepDevice(marks, 'car', 1)).toBe('laptop')
+    expect(stepDevice(marks, 'laptop', -1)).toBe('car')
+    expect(stepDevice([], 'car', 1)).toBeNull()
+  })
+
+  it('starts at an end of the round from a device outside it', () => {
+    expect(stepDevice(['phone', 'tv'], 'club', 1)).toBe('phone')
+    expect(stepDevice(['phone', 'tv'], null, 1)).toBe('phone')
+    expect(stepDevice(['phone', 'tv'], null, -1)).toBe('tv')
   })
 })
 
-describe('translation check settings', () => {
-  const phone = TRANSLATION_DEVICES.find((device) => device.id === 'phone') ?? null
-  const file = TRANSLATION_DEVICES.find((device) => device.id === USER_FILE_DEVICE_ID) ?? null
+describe('the settings for the stage', () => {
+  it('changes nothing while nothing is chosen', () => {
+    expect(emulationSettings(IDLE_CONTROLS)).toEqual(IDLE_EMULATION)
+    expect(emulationSettings(controls({ levelDb: 3 }))).toEqual(IDLE_EMULATION)
+  })
 
-  it('plays a built-in by id with the offset', () => {
-    expect(translationEmulationSettings(phone, -2, null)).toEqual({
-      mix: 'stereo',
-      offsetDb: -2,
-      device: { kind: 'builtIn', id: 'phone' },
-    })
+  it('puts the device, mono and the reference level into one object', () => {
+    expect(
+      emulationSettings(controls({ device: 'car', mono: true, reference: true, levelDb: 2 })),
+    ).toEqual({ mix: 'mono', offsetDb: -8, device: { kind: 'builtIn', id: 'car' } })
+  })
+
+  it('lets solo win over mono', () => {
+    expect(emulationSettings(controls({ mono: true, solo: 'right' })).mix).toBe('right')
+  })
+
+  it('keeps the level sum inside the limits of the engine', () => {
+    const low = controls({ device: 'car', reference: true, referenceDb: -40, levelDb: -6 })
+    expect(emulationSettings(low).offsetDb).toBe(-40)
+    expect(emulationSettings(controls({ device: 'car', levelDb: 6 })).offsetDb).toBe(6)
+    expect(emulationSettings(controls({ device: 'car', levelDb: 9 })).offsetDb).toBe(6)
   })
 
   it('plays the user file only once one is chosen', () => {
-    expect(translationEmulationSettings(file, 0, null)).toEqual(IDLE_EMULATION)
-    expect(translationEmulationSettings(file, 1, { name: 'a.txt', text: 'Preamp: -1 dB' })).toEqual({
-      mix: 'stereo',
-      offsetDb: 1,
-      device: { kind: 'file', name: 'a.txt', text: 'Preamp: -1 dB' },
+    expect(emulationSettings(controls({ device: USER_FILE_DEVICE_ID }))).toEqual(IDLE_EMULATION)
+    const file = { name: 'a.txt', text: 'Preamp: -1 dB' }
+    expect(emulationSettings(controls({ device: USER_FILE_DEVICE_ID, file })).device).toEqual({
+      kind: 'file',
+      ...file,
     })
-  })
-
-  it('is the plain path with nothing selected', () => {
-    expect(translationEmulationSettings(null, 3, null)).toEqual(IDLE_EMULATION)
   })
 })
 
-describe('compare check settings', () => {
-  it('maps mono, solo and reference level onto the stage', () => {
-    expect(compareEmulationSettings(DEFAULT_COMPARE_SETTINGS)).toEqual(IDLE_EMULATION)
-    expect(compareEmulationSettings({ ...DEFAULT_COMPARE_SETTINGS, mono: true }).mix).toBe('mono')
-    expect(
-      compareEmulationSettings({ ...DEFAULT_COMPARE_SETTINGS, mono: true, solo: 'right' }).mix,
-    ).toBe('right')
-    expect(
-      compareEmulationSettings({ ...DEFAULT_COMPARE_SETTINGS, referenceLevel: true, referenceDb: -12 })
-        .offsetDb,
-    ).toBe(-12)
-  })
-
-  it('summarises an active override for the header pill', () => {
+describe('the header pill', () => {
+  it('summarises an active override', () => {
     expect(emulationSummary(IDLE_EMULATION)).toBeNull()
     expect(emulationSummary({ mix: 'left', offsetDb: -6, device: null })).toBe(
-      'Emulation · Solo L · -6.0 dB',
+      'Emulation · Solo L · −6.0 dB',
     )
     expect(
       emulationSummary({ mix: 'stereo', offsetDb: 0, device: { kind: 'builtIn', id: 'club' } }),
@@ -116,19 +120,16 @@ describe('compare check settings', () => {
   })
 })
 
-describe('compare report', () => {
-  it('includes settings and the note but no audio metadata', () => {
-    const report = buildCompareReport({
-      mono: true,
-      solo: 'left',
-      referenceLevel: true,
-      referenceDb: -10,
-      note: 'Bass is tighter',
-    })
-    const text = report.lines.join('\n')
-    expect(text).toContain('Mono: on')
+describe('the report', () => {
+  it('names the device and its level, the settings and the note, and no audio metadata', () => {
+    const text = buildEmulationReport(
+      controls({ device: 'car', levelDb: 1.5, solo: 'left', reference: true }),
+      'Bass is tighter',
+    )
+    expect(text).toContain('Device: Car')
+    expect(text).toContain('Emulation level: +1.5 dB')
     expect(text).toContain('Solo: Left')
-    expect(text).toContain('-10.0 dB (relative)')
+    expect(text).toContain('−10.0 dB (relative)')
     expect(text).toContain('Bass is tighter')
     expect(text).not.toContain('Track name')
   })

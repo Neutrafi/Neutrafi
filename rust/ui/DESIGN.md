@@ -108,9 +108,12 @@ danger. Status badges always include text.
   saved drafts, the microphone library, headphone import, IR/REW import and
   Verify. The survey is keyboard navigable and has one step bar, `SurveyPhases`:
   it shows the four phases and goes back to a finished one.
-- `EmulationPage` — overview, Translation Check with up to four device cards,
-  level-matched cycling and user-file transfer curves, and Compare with
-  temporary mono, L/R solo, reference level and a local report preview.
+- `EmulationPage` — one page, no sub-pages: the devices with your sound first
+  (`DeviceList`), what plays with Before/After of the correction and the
+  emulation level (`NowPlaying`), mono, solo and reference level
+  (`MixControls`), the note and local report (`NotePanel`) and one line that says
+  what you hear, or why not (`StatusBar`, `useNotHeard`). The controls become one
+  `EmulationSettings` in `lib/emulation.ts`.
 - `AppsPage` — per-app attenuation and mute, ducking controls and DAW
   exclusions, with platform capability notes.
 - `OutputsPage` — Devices, Routes & Compare and experimental Groups views with

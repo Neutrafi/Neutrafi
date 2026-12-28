@@ -79,7 +79,9 @@ test('new Settings sections, wizard and manage-profiles sheet pass axe', async (
   await expectNoSeriousViolations(page)
 })
 
-test('calibrate and emulation surfaces have no serious or critical violations', async ({ page }) => {
+test('calibrate and emulation surfaces have no serious or critical violations', async ({
+  page,
+}) => {
   await page.goto('/')
   await page.getByRole('tab', { name: 'Calibrate' }).click()
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
@@ -93,14 +95,14 @@ test('calibrate and emulation surfaces have no serious or critical violations', 
   await page.getByRole('button', { name: 'Keep draft and exit' }).click()
   await expect(page.getByRole('heading', { name: 'Calibrate', exact: true })).toBeVisible()
 
+  // Emulation: idle while system audio is stopped, then with a device playing.
   await page.getByRole('tab', { name: 'Emulation' }).click()
-  await page.getByRole('button', { name: 'Open Translation Check' }).click()
-  await expect(page.getByRole('heading', { name: 'Translation Check' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
   await expectNoSeriousViolations(page)
 
-  await page.getByRole('button', { name: 'Exit' }).click()
-  await page.getByRole('button', { name: 'Open Compare' }).click()
-  await expect(page.getByRole('heading', { name: 'Compare' })).toBeVisible()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByRole('button', { name: 'Car', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Car', exact: true })).toBeVisible()
   await expectNoSeriousViolations(page)
 })
 

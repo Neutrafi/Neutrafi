@@ -14,7 +14,7 @@
 //! every launch. They end when the live session stops
 //! (`CorrectionControl::clear_session`), when the main window closes and when
 //! the default output changes ([`end`]); the UI also clears them when the
-//! Emulation tab or one of its screens closes. Every change emits `emulation://changed`.
+//! Emulation tab is left. Every change emits `emulation://changed`.
 //!
 //! The hand-off mirrors the EQ stage: the control thread builds a complete
 //! `EqEngine` for the emulation and publishes it with the mix matrix and gain
@@ -35,9 +35,6 @@ pub use nf_live::EmulationPacket;
 
 /// Tauri event emitted after every Emulation change.
 pub const EMULATION_EVENT: &str = "emulation://changed";
-/// Tauri event emitted when an override ends outside the Emulation tab, so the
-/// tab returns to its overview instead of showing an emulation that no longer plays.
-pub const EMULATION_ENDED_EVENT: &str = "emulation://ended";
 /// Same name as `device_commands::DEVICE_EVENT`.
 const DEVICE_EVENT: &str = "device://changed";
 
@@ -498,7 +495,6 @@ pub fn end(app: &AppHandle) {
     control.publish_live_params();
     drop(control);
     let _ = app.emit(EMULATION_EVENT, &snapshot);
-    let _ = app.emit(EMULATION_ENDED_EVENT, ());
 }
 
 /// Closing the main window (it hides to the tray) ends the override.

@@ -2,7 +2,13 @@ import { MOCK_OUTPUT_ID, mockState } from './mockState'
 import { resolvePlatform } from '../platform'
 import { defaultSettings, usesGain } from '../eq'
 import { DEFAULT_PROFILE_ID, seedProfiles, targetValues } from '../profiles'
-import { IDLE_EMULATION, MAX_EMULATION_OFFSET_DB, MIN_EMULATION_OFFSET_DB, TRANSLATION_DEVICES } from '../emulation'
+import {
+  IDLE_EMULATION,
+  MAX_EMULATION_OFFSET_DB,
+  MIN_EMULATION_OFFSET_DB,
+  TRANSLATION_DEVICES,
+  USER_FILE_DEVICE_ID,
+} from '../emulation'
 import type {
   AudioStatus,
   EmulationSettings,
@@ -340,7 +346,11 @@ export function emulationSnapshot(): EmulationSnapshot {
 export function validateEmulation(settings: EmulationSettings | undefined): EmulationSettings {
   if (!settings) mockError('emulation.invalid', 'missing emulation settings')
   const offset = settings.offsetDb
-  if (!Number.isFinite(offset) || offset < MIN_EMULATION_OFFSET_DB || offset > MAX_EMULATION_OFFSET_DB) {
+  if (
+    !Number.isFinite(offset) ||
+    offset < MIN_EMULATION_OFFSET_DB ||
+    offset > MAX_EMULATION_OFFSET_DB
+  ) {
     mockError(
       'emulation.offset',
       `The level offset must be between ${MIN_EMULATION_OFFSET_DB} and +${MAX_EMULATION_OFFSET_DB} dB.`,
@@ -348,14 +358,19 @@ export function validateEmulation(settings: EmulationSettings | undefined): Emul
   }
   const device = settings.device
   if (device?.kind === 'builtIn') {
-    const known = TRANSLATION_DEVICES.some((d) => d.kind === 'built-in' && d.id === device.id)
+    const known = TRANSLATION_DEVICES.some(
+      (d) => d.id !== USER_FILE_DEVICE_ID && d.id === device.id,
+    )
     if (!known) mockError('emulation.device', `Unknown device \`${device.id}\`.`)
   }
   if (device?.kind === 'file') {
     try {
       parseMockApo(device.text)
     } catch (error) {
-      mockError('emulation.file', error instanceof Error ? error.message : String(error))
+      // Like the desktop, the refused line goes beside the message.
+      const message = error instanceof Error ? error.message : String(error)
+      const at = /^line (\d+): (.*)$/.exec(message)
+      mockError('emulation.file', at?.[2] ?? message, at ? Number(at[1]) : undefined)
     }
   }
   return clone(settings)

@@ -261,7 +261,9 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     case 'emulation_get':
       return emulationSnapshot() as T
     case 'emulation_set':
-      mockState.emulationSettings = validateEmulation(args?.settings as EmulationSettings | undefined)
+      mockState.emulationSettings = validateEmulation(
+        args?.settings as EmulationSettings | undefined,
+      )
       return emulationSnapshot() as T
     case 'emulation_clear':
       mockState.emulationSettings = IDLE_EMULATION

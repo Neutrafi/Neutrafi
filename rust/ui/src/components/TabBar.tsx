@@ -2,7 +2,8 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { osFromUserAgent } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-export type AppTabId = 'home' | 'calibrate' | 'sound' | 'emulation' | 'apps' | 'outputs' | 'settings'
+export type AppTabId =
+  'home' | 'calibrate' | 'sound' | 'emulation' | 'apps' | 'outputs' | 'settings'
 
 export interface AppTab {
   id: AppTabId

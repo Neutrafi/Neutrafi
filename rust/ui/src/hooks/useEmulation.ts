@@ -9,7 +9,12 @@ import type { EmulationSettings, EmulationSnapshot } from '../types'
  * surface refetches on `emulation://changed`, and on `audio://changed` because
  * stopping processing ends the override.
  */
-let snapshot: EmulationSnapshot = { settings: IDLE_EMULATION, active: false, live: false, matchDb: 0 }
+let snapshot: EmulationSnapshot = {
+  settings: IDLE_EMULATION,
+  active: false,
+  live: false,
+  matchDb: 0,
+}
 let generation = 0
 const listeners = new Set<() => void>()
 

@@ -1,97 +1,39 @@
 /**
- * Data and pure helpers for the Emulation tab (S-CHK-*).
+ * Data and pure helpers for the Emulation tab.
  *
- * The audio itself runs in the desktop Emulation stage (emulation_commands.rs). These
- * helpers keep the selection rules — including the four-device cap — and the
- * mapping from page controls to `EmulationSettings` in one testable place.
+ * The audio itself runs in the desktop Emulation stage (emulation_commands.rs).
+ * These helpers keep the round of marked devices, with its cap of four, and the
+ * one place that turns the page controls into `EmulationSettings`.
  */
 import type { EmulationSettings } from '../types'
 
-type TranslationProvenance = 'built-in' | 'your-file'
-
-export interface TranslationDevice {
+export interface EmulationDevice {
   id: string
   name: string
-  provenance: TranslationProvenance
   summary: string
-  detail: string
-  kind: 'built-in' | 'user-file'
 }
 
 export const MAX_TRANSLATION_DEVICES = 4
 
-/** The id of the card that plays the user's own filter file. */
+/** The id of the row that plays the user's own filter file. */
 export const USER_FILE_DEVICE_ID = 'my-file'
 
-const BUILT_IN_DETAIL = 'Our own approximation, not a measured device.'
+export const BUILT_IN_ORIGIN = 'Built-in model · Our own approximation, not a measured device.'
 
 /** Built-in ids match `BUILT_IN_DEVICES` in emulation_commands.rs. */
-export const TRANSLATION_DEVICES: ReadonlyArray<TranslationDevice> = [
-  {
-    id: 'laptop',
-    name: 'Laptop',
-    provenance: 'built-in',
-    summary: 'Small sealed speakers, thin bass',
-    detail: BUILT_IN_DETAIL,
-    kind: 'built-in',
-  },
-  {
-    id: 'phone',
-    name: 'Phone',
-    provenance: 'built-in',
-    summary: 'Mono-ish, 500 Hz–8 kHz',
-    detail: BUILT_IN_DETAIL,
-    kind: 'built-in',
-  },
-  {
-    id: 'earbuds',
-    name: 'Earbuds',
-    provenance: 'built-in',
-    summary: 'Sealed fit, lifted 2–5 kHz',
-    detail: BUILT_IN_DETAIL,
-    kind: 'built-in',
-  },
-  {
-    id: 'car',
-    name: 'Car',
-    provenance: 'built-in',
-    summary: 'Cabin gain, 60–120 Hz',
-    detail: BUILT_IN_DETAIL,
-    kind: 'built-in',
-  },
-  {
-    id: 'club',
-    name: 'Club PA',
-    provenance: 'built-in',
-    summary: 'Sub-heavy, long low end',
-    detail: BUILT_IN_DETAIL,
-    kind: 'built-in',
-  },
-  {
-    id: 'tv',
-    name: 'TV bar',
-    provenance: 'built-in',
-    summary: 'Thin, narrow stereo image',
-    detail: BUILT_IN_DETAIL,
-    kind: 'built-in',
-  },
-  {
-    id: 'cube',
-    name: 'Mix cube',
-    provenance: 'built-in',
-    summary: 'Mid-forward, no sub',
-    detail: BUILT_IN_DETAIL,
-    kind: 'built-in',
-  },
-  {
-    id: USER_FILE_DEVICE_ID,
-    name: 'Your file',
-    provenance: 'your-file',
-    summary: 'Equalizer APO filter text',
-    detail: 'Filters from the file you chose. Kept only while this screen is open.',
-    kind: 'user-file',
-  },
+export const TRANSLATION_DEVICES: ReadonlyArray<EmulationDevice> = [
+  { id: 'laptop', name: 'Laptop', summary: 'Small sealed speakers, thin bass' },
+  { id: 'phone', name: 'Phone', summary: 'Mono-ish, 500 Hz–8 kHz' },
+  { id: 'earbuds', name: 'Earbuds', summary: 'Sealed fit, lifted 2–5 kHz' },
+  { id: 'car', name: 'Car', summary: 'Cabin gain, 60–120 Hz' },
+  { id: 'club', name: 'Club PA', summary: 'Sub-heavy, long low end' },
+  { id: 'tv', name: 'TV bar', summary: 'Thin, narrow stereo image' },
+  { id: 'cube', name: 'Mix cube', summary: 'Mid-forward, no sub' },
+  { id: USER_FILE_DEVICE_ID, name: 'Your file', summary: 'Equalizer APO filter text' },
 ]
+
+/** The devices Prev and Next go through before the user changes the marks. */
+export const DEFAULT_MARKS: ReadonlyArray<string> = ['laptop', 'phone', 'car', 'tv']
 
 export interface TranslationSelectionResult {
   selection: string[]
@@ -100,16 +42,15 @@ export interface TranslationSelectionResult {
 }
 
 /**
- * Toggle one device while enforcing the four-card cap. Selecting a fifth
- * returns the unchanged selection and a sentence the UI can show inline.
+ * Mark or unmark one device while enforcing the cap of four. Marking a fifth
+ * returns the unchanged marks and a sentence the UI can show inline.
  */
 export function toggleTranslationDevice(
   selection: readonly string[],
   id: string,
   max = MAX_TRANSLATION_DEVICES,
 ): TranslationSelectionResult {
-  const device = TRANSLATION_DEVICES.find((candidate) => candidate.id === id)
-  if (!device) {
+  if (!TRANSLATION_DEVICES.some((candidate) => candidate.id === id)) {
     return { selection: [...selection], accepted: false, message: 'That device is not available.' }
   }
   if (selection.includes(id)) {
@@ -129,23 +70,20 @@ export function toggleTranslationDevice(
   return { selection: [...selection, id], accepted: true, message: null }
 }
 
-export function activeTranslationDevice(
-  selection: readonly string[],
-  index: number,
-): TranslationDevice | null {
-  if (selection.length === 0) return null
-  const id = selection[((index % selection.length) + selection.length) % selection.length]
-  return TRANSLATION_DEVICES.find((device) => device.id === id) ?? null
-}
-
-export function cycleTranslationDevice(
-  selection: readonly string[],
-  index: number,
+/**
+ * The device Prev or Next plays: the marked ones in the order of the list. From
+ * a device outside the round, Next starts with the first and Prev with the last.
+ */
+export function stepDevice(
+  marks: readonly string[],
+  playing: string | null,
   direction: 1 | -1,
-): number {
-  if (selection.length === 0) return 0
-  const length = selection.length
-  return (((index + direction) % length) + length) % length
+): string | null {
+  const round = TRANSLATION_DEVICES.map((device) => device.id).filter((id) => marks.includes(id))
+  if (round.length === 0) return null
+  const at = playing === null ? -1 : round.indexOf(playing)
+  if (at < 0) return round[direction === 1 ? 0 : round.length - 1]
+  return round[(at + direction + round.length) % round.length]
 }
 
 /** The plain path: no override. */
@@ -155,49 +93,59 @@ export const IDLE_EMULATION: EmulationSettings = { mix: 'stereo', offsetDb: 0, d
 export const MIN_EMULATION_OFFSET_DB = -40
 export const MAX_EMULATION_OFFSET_DB = 6
 
-/** What Translation Check asks the stage to play for one device card. */
-export function translationEmulationSettings(
-  device: TranslationDevice | null,
-  offsetDb: number,
-  file: { name: string; text: string } | null,
-): EmulationSettings {
-  if (!device) return IDLE_EMULATION
-  if (device.kind === 'user-file') {
-    return file
-      ? { mix: 'stereo', offsetDb, device: { kind: 'file', name: file.name, text: file.text } }
-      : IDLE_EMULATION
-  }
-  return { mix: 'stereo', offsetDb, device: { kind: 'builtIn', id: device.id } }
-}
+export type Solo = 'both' | 'left' | 'right'
 
-export interface CompareSettings {
+/** Everything on the page that changes what is heard. */
+export interface EmulationControls {
+  /** The device that plays, or null for your sound. */
+  device: string | null
+  /** The user's filter file, kept only while the page is open. */
+  file: { name: string; text: string } | null
+  /** Emulation level on top of the level match, in dB. Only with a device. */
+  levelDb: number
   mono: boolean
-  solo: 'both' | 'left' | 'right'
-  referenceLevel: boolean
-  /** Fixed attenuation the reference level plays at, in dB (< 0). */
+  solo: Solo
+  /** Play at the reference level, `referenceDb` below your level. */
+  reference: boolean
   referenceDb: number
-  note: string
 }
 
-export const DEFAULT_COMPARE_SETTINGS: CompareSettings = {
+export const IDLE_CONTROLS: EmulationControls = {
+  device: null,
+  file: null,
+  levelDb: 0,
   mono: false,
   solo: 'both',
-  referenceLevel: false,
+  reference: false,
   referenceDb: -10,
-  note: '',
 }
 
-/** What Compare asks the stage to play. Solo wins over mono. */
-export function compareEmulationSettings(settings: CompareSettings): EmulationSettings {
+/** What the stage is asked to play for the controls. Solo wins over mono. */
+export function emulationSettings(controls: EmulationControls): EmulationSettings {
+  const { device: id, file, mono, solo } = controls
+  const device: EmulationSettings['device'] =
+    id === null
+      ? null
+      : id === USER_FILE_DEVICE_ID
+        ? file && { kind: 'file', name: file.name, text: file.text }
+        : { kind: 'builtIn', id }
+  const offsetDb = (device ? controls.levelDb : 0) + (controls.reference ? controls.referenceDb : 0)
   return {
-    mix: settings.solo !== 'both' ? settings.solo : settings.mono ? 'mono' : 'stereo',
-    offsetDb: settings.referenceLevel ? settings.referenceDb : 0,
-    device: null,
+    mix: solo !== 'both' ? solo : mono ? 'mono' : 'stereo',
+    offsetDb: Math.min(MAX_EMULATION_OFFSET_DB, Math.max(MIN_EMULATION_OFFSET_DB, offsetDb)),
+    device,
   }
 }
 
-function formatDb(db: number): string {
-  return `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`
+export function formatDb(db: number): string {
+  return `${db > 0 ? '+' : db < 0 ? '−' : ''}${Math.abs(db).toFixed(1)} dB`
+}
+
+/** The name of what plays: the device, the user's file, or your sound. */
+export function playingName(controls: EmulationControls): string {
+  if (controls.device === null) return 'Your sound'
+  if (controls.device === USER_FILE_DEVICE_ID && controls.file) return controls.file.name
+  return TRANSLATION_DEVICES.find((device) => device.id === controls.device)?.name ?? 'Your sound'
 }
 
 /** Header pill text for an active override, or null when nothing is changed. */
@@ -218,21 +166,17 @@ export function emulationSummary(settings: EmulationSettings): string | null {
   return parts.length > 0 ? `Emulation · ${parts.join(' · ')}` : null
 }
 
-export interface CompareReport {
-  title: string
-  lines: string[]
-}
-
-export function buildCompareReport(settings: CompareSettings): CompareReport {
-  const solo = settings.solo === 'both' ? 'Both' : settings.solo === 'left' ? 'Left' : 'Right'
-  return {
-    title: 'Neutrafi emulation report',
-    lines: [
-      `Mono: ${settings.mono ? 'on' : 'off'}`,
-      `Solo: ${solo}`,
-      `Reference level: ${settings.referenceLevel ? `${formatDb(settings.referenceDb)} (relative)` : 'off'}`,
-      `Note: ${settings.note.trim() || '(none)'}`,
-      'No audio, track metadata or identifiers are included.',
-    ],
-  }
+export function buildEmulationReport(controls: EmulationControls, note: string): string {
+  const solo = controls.solo === 'both' ? 'Both' : controls.solo === 'left' ? 'Left' : 'Right'
+  return [
+    'Neutrafi emulation report',
+    '',
+    `Device: ${playingName(controls)}`,
+    `Emulation level: ${controls.device === null ? 'off' : formatDb(controls.levelDb)}`,
+    `Mono: ${controls.mono ? 'on' : 'off'}`,
+    `Solo: ${solo}`,
+    `Reference level: ${controls.reference ? `${formatDb(controls.referenceDb)} (relative)` : 'off'}`,
+    `Note: ${note.trim() || '(none)'}`,
+    'No audio, track metadata or identifiers are included.',
+  ].join('\n')
 }

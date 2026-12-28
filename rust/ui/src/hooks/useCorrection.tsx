@@ -31,7 +31,7 @@ export interface CorrectionContextValue {
   endBypass: () => void
   releaseBypass: () => void
   latchBypass: () => void
-  /** Whether a bypass takes out the correction only. Changing it ends a held one. */
+  /** Whether a new bypass takes out the correction only. Turning it off ends such a bypass. */
   setKeepEq: (keepEq: boolean) => void
 }
 
@@ -120,6 +120,8 @@ export function CorrectionProvider({
   const holdingRef = useRef(false)
   const timerRef = useRef<number | null>(null)
   const keepEqRef = useRef(false)
+  /** The bypass that is on takes out the correction alone. */
+  const correctionOnlyRef = useRef(false)
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -130,6 +132,7 @@ export function CorrectionProvider({
 
   const publishBypass = useCallback(
     (bypassed: boolean) => {
+      correctionOnlyRef.current = bypassed && keepEqRef.current
       onBypassChange?.(bypassed, keepEqRef.current)
     },
     [onBypassChange],
@@ -183,7 +186,8 @@ export function CorrectionProvider({
   const setKeepEq = useCallback(
     (keepEq: boolean) => {
       keepEqRef.current = keepEq
-      releaseBypass()
+      // A bypass of the whole sound is the person's own choice and goes on.
+      if (!keepEq && correctionOnlyRef.current) releaseBypass()
     },
     [releaseBypass],
   )
@@ -202,6 +206,7 @@ export function CorrectionProvider({
     if (holdingRef.current) return
     if (!bypassedProp) {
       latchedRef.current = false
+      correctionOnlyRef.current = false
       dispatch({ type: 'release' })
     } else {
       latchedRef.current = true
