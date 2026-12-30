@@ -12,7 +12,7 @@ Every Windows build given to other people needs a new version: the installed eff
 
 ## Make a release
 
-1. Set the new version in `rust/Cargo.toml`, then run `python3 -I rust/scripts/check-version.py` and correct each file it names. Set `pkgver` in `packaging/aur/neutrafi-bin/PKGBUILD` too.
+1. Set the new version in `rust/Cargo.toml`, then run `python3 -I rust/scripts/check-version.py` and correct each file it names.
 2. Run `cargo check --workspace` in `rust/`, and `npm install --package-lock-only` in `rust/ui` and `mobile/`, to update the lock files.
 3. In CHANGELOG.md, move the `Unreleased` entries under a new `## [X.Y.Z] - YYYY-MM-DD` heading.
 4. Commit and push to `main`, and wait for CI to pass.

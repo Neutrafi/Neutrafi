@@ -88,7 +88,9 @@ plugin() {
   local out version name stage="${work}/plugin" bundle
   mkdir -p "$1" "${stage}"
   out="$(cd "$1" && pwd)"
-  NF_LICENCES=1 "${rust}/scripts/build-plugin.sh"
+  # Compiling runs third-party build scripts, which get no secrets.
+  env -u APPLE_API_KEY -u APPLE_API_KEY_ID -u APPLE_API_ISSUER_ID NF_LICENCES=1 \
+    "${rust}/scripts/build-plugin.sh"
   name="Neutrafi Monitor Correction"
   cp -R "${rust}/target/bundled/${name}.clap" "${rust}/target/plugin-wrapper/bundled/${name}".{vst3,component} "${stage}/"
   version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "${rust}/Cargo.toml" | head -n 1)"
