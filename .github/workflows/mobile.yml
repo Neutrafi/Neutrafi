@@ -43,7 +43,7 @@ jobs:
             fi
           fi
           changed="$(git diff --name-only "$base" "${{ github.sha }}")"
-          if grep -Eq '(^|/)(mobile/ios/|mobile/modules/neutrafi-pinned-ws/ios/|mobile/patches/|mobile/modules/neutrafi-pinned-ws/expo-module\.config\.json$|mobile/app\.json$|mobile/package\.json$|mobile/package-lock\.json$)' <<< "$changed"; then
+          if grep -Eq '(^|/)(mobile/ios/|mobile/modules/neutrafi-pinned-ws/ios/|mobile/patches/|mobile/plugins/|mobile/app\.config\.js$|mobile/modules/neutrafi-pinned-ws/expo-module\.config\.json$|mobile/app\.json$|mobile/package\.json$|mobile/package-lock\.json$)' <<< "$changed"; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
             echo "ios=false" >> "$GITHUB_OUTPUT"
@@ -101,6 +101,20 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
         working-directory: mobile/android
+      - name: Test the native module
+        run: ./gradlew :neutrafi-pinned-ws:testDebugUnitTest --no-daemon
+        working-directory: mobile/android
+      - name: List the release libraries
+        run: ./gradlew -q -I ../scripts/licences.gradle :app:neutrafiLibraries --no-daemon
+        working-directory: mobile/android
+      - name: No Google services in the release build
+        run: |
+          if grep -E '^com\.google\.(mlkit|android\.gms|firebase|android\.datatransport)[.:]' android/libraries.txt; then
+            echo "::error::The release build must not contain ML Kit, Play services, Firebase or datatransport."
+            exit 1
+          fi
+      - name: Licence list is current
+        run: node scripts/licences.js --check android android/libraries.txt
 
   ios:
     name: mobile / ios build
@@ -129,6 +143,8 @@ jobs:
       - name: Install CocoaPods
         run: pod install
         working-directory: mobile/ios
+      - name: Licence list is current
+        run: node scripts/licences.js --check ios ios/Podfile.lock
       - name: Build simulator app
         run: |
           xcodebuild \
