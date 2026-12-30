@@ -20,6 +20,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   };
 
   add('/', 1.0);
+  add('/privacy', 0.5);
+  add('/support', 0.5);
 
   for (const page of source.getPages()) {
     add(page.url, page.url === '/docs/guide' ? 0.9 : 0.7);

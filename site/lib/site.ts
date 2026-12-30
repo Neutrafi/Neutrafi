@@ -2,6 +2,7 @@ export const SITE_NAME = 'Neutrafi';
 const DEFAULT_PRODUCTION_SITE_URL = 'https://neutrafi.com';
 export const GITHUB_URL = 'https://github.com/Neutrafi/Neutrafi';
 export const SPONSORS_URL = 'https://github.com/sponsors/Kallz02';
+export const SUPPORT_EMAIL = 'support@neutrafi.com';
 export const OG_IMAGE_PATH = '/og-image.png';
 export const OG_IMAGE_ALT =
   'Neutrafi — open-source, system-wide EQ with room and headphone correction for macOS, Windows and Linux';
