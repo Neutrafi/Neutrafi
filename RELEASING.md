@@ -106,8 +106,30 @@ Still to set on GitHub:
 
 `rust/scripts/build-plugin.sh` builds the CLAP, VST3 and AUv2 bundles and signs them ad hoc, or with `APPLE_SIGNING_IDENTITY`. Before a release, run `auval` (`--auval`) and load the bundles in a host.
 
-## Mobile companion
+## Phone app
 
-Store builds go through Expo / EAS with the owner's Apple and Google accounts. Never commit signing keys.
+The phone app is built here, not by Expo's cloud service (EAS), and signed with the owner's Apple and Google accounts. Never commit signing keys. Both scripts run `npm ci` and generate `mobile/android` or `mobile/ios` afresh.
+
+**Build number.** `android.versionCode` and `ios.buildNumber` follow the version: MAJOR × 1000000 + MINOR × 10000 + PATCH × 100, so 0.1.0 is 10000. The stores take each number once. To upload the same version again, set `NEUTRAFI_BUILD` to 1, then 2, up to 99.
+
+**Google Play.** Needs JDK 17, the Android SDK (`ANDROID_HOME`) and the upload key:
+
+```sh
+NEUTRAFI_KEYSTORE=… NEUTRAFI_KEYSTORE_PASSWORD=… NEUTRAFI_KEY_ALIAS=… NEUTRAFI_KEY_PASSWORD=… \
+  mobile/scripts/build-android.sh
+```
+
+The signed bundle is `mobile/android/app/build/outputs/bundle/release/app-release.aab`. Without `NEUTRAFI_KEYSTORE`, a release build is unsigned; it is never signed with the debug key.
+
+**App Store.** Needs a Mac with Xcode, CocoaPods, and an App Store Connect API key with the right to manage signing. Xcode makes the certificate and profile itself:
+
+```sh
+APPLE_TEAM_ID=… ASC_KEY_PATH=…/AuthKey_….p8 ASC_KEY_ID=… ASC_ISSUER_ID=… \
+  mobile/scripts/build-ios.sh
+```
+
+The `.ipa` is in `mobile/build/ios/export`; upload it with Xcode's Transporter app. `build-ios.sh --unsigned` stops after an unsigned archive and needs no account.
+
+**Before each upload.** When a dependency changed, write the licence list again and commit it (`mobile/scripts/licences.js` says how); CI fails while it is out of date. The app sets `ITSAppUsesNonExemptEncryption` to false, because it uses only the system's TLS and hashing. Check that this is still true when a native dependency is added.
 
 Core functionality is entirely offline.

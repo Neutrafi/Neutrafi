@@ -18,6 +18,7 @@ account, cloud relay or telemetry.
 | `src/screens/HomeScreen.tsx`                | S-MOB-HOME: SVG volume knob, mute, main switch, hold-to-bypass, profiles, output picker |
 | `src/screens/CalibrateScreen.tsx`           | S-MOB-MEASURE / POSITION / RESULT: consent, top-down map, capture, result               |
 | `src/screens/SettingsScreen.tsx`            | Appearance accent card, About, licence, protocol version, privacy                       |
+| `src/screens/LicencesSheet.tsx`             | Every library in the build with its licence text, from `src/licences/`                  |
 | `src/components/`                           | Liquid Glass UI primitives, knob, map, chart, tab bar                                   |
 | `src/protocol/types.ts`                     | Typed messages mirroring `docs/protocol/schema.json`                                    |
 | `src/protocol/messages.ts`                  | Parse/encode + shape validation                                                         |
@@ -27,7 +28,8 @@ account, cloud relay or telemetry.
 | `src/protocol/capture.ts`                   | 48 kHz mono f32 microphone capture and chunking                                         |
 | `src/protocol/mockServer.ts`                | In-process desktop: handshake, control, output switching, simple survey                 |
 | `src/protocol/{sha256,pcm,knob,pairing}.ts` | Pure helpers with unit tests                                                            |
-| `modules/neutrafi-pinned-ws/`               | Local Expo module: Swift/Kotlin pinned TLS + PCM capture                                |
+| `modules/neutrafi-pinned-ws/`               | Local Expo module: Swift/Kotlin pinned TLS + PCM capture, Android QR scanner            |
+| `plugins/`, `app.config.js`, `scripts/`     | Build numbers, Android release signing, store builds, licence list                      |
 | `src/theme/`                                | Liquid Glass mobile tokens (light + dark, system)                                       |
 
 Screens use a 390 × 844 reference, 44 pt targets and bottom tabs
@@ -45,7 +47,7 @@ npm test                    # jest-expo, no watchman needed
 npx expo start              # Expo Go on a phone, or a development build
 ```
 
-`npx expo start` in Expo Go has no native module, so that build can only show the demo desktop and the Pair screen says so. A development or release build contains the native module and uses the real transport by default. Camera QR scanning needs a physical device or development build; on a simulator without a camera, use the manual six-digit code.
+`npx expo start` in Expo Go has no native module, so that build can only show the demo desktop and the Pair screen says so. A development or release build contains the native module and uses the real transport by default. Camera QR scanning needs a physical device or a development build; on a simulator without a camera, use the manual six-digit code.
 
 One build does both: tap **Try the demo desktop** to run the in-process `MockServer` in any build, and **Forget** or pairing a real desktop leaves the demo again. The demo completes the handshake, mirrors a realistic state snapshot with three outputs, switches volume, mute, Neutrafi, profiles and outputs, and runs a simple nine-point survey. It does not show the desktop-led step-by-step measurement: that needs a real desktop. Six digits are always a real pairing code when the module is present; only in the forced demo-only mode (`EXPO_PUBLIC_NEUTRAFI_TRANSPORT=mock`) is the demo the only choice. The mock pairing token is stored with Expo SecureStore (Keychain / Keystore) so a restart in demo mode opens the demo again; a restart after a real pairing connects to the real desktop. **Forget** removes the stored pairing. The accent colour chosen in Settings is stored separately and keeps its value across pairing changes.
 
@@ -66,7 +68,7 @@ npx expo run:android
 ```
 
 The module is linked automatically from `modules/`
-(`npx expo-modules-autolinking search` shows it). It does two things:
+(`npx expo-modules-autolinking search` shows it). It does three things:
 
 - **Pinned TLS.** The QR payload carries `fp=sha256:<64 hex>`; the native side
   hashes the DER leaf certificate and compares it in constant time before the
@@ -76,6 +78,9 @@ The module is linked automatically from `modules/`
   QR). A pin from mDNS may be another device's, so pairing with the code also
   compares a check number on both screens (`src/protocol/codePairing.ts`). The
   module gives it random bytes from the platform.
+- **QR scanning on Android.** CameraX and ZXing (`QrScanView.kt`), so that no ML Kit
+  or Play services code is in the app. `expo-camera` is used on iOS only, and
+  `package.json` keeps it out of the Android build.
 - **48 kHz mono float32 capture.** `AudioRecord`/`AVAudioEngine` records the
   requested `capture_request.durationMs`, returns little-endian f32 base64, and
   `src/protocol/capture.ts` splits it into protocol chunks with a SHA-256 per
@@ -86,6 +91,21 @@ The phone talks only to your desktop: pinned WSS messages for pairing, control,
 the survey and the phone log you choose to send, and mDNS discovery on the
 local network. There is no cloud, account, relay or telemetry. Captures go
 phone → desktop and are deconvolved into room IRs on the desktop.
+
+## Licence list
+
+`src/licences/*.json` holds the licence text of every library in the release builds. Write it
+again after a dependency change:
+
+```sh
+node scripts/licences.js npm
+(cd android && ./gradlew -q -I ../scripts/licences.gradle :app:neutrafiLibraries)
+node scripts/licences.js android android/libraries.txt   # after a release build, for its notices
+node scripts/licences.js ios ios/Podfile.lock       # on a Mac, after pod install
+```
+
+`npm test` checks the npm list against the lock file; the CI Android and iOS builds check the
+native lists.
 
 ## Protocol and license boundary
 
@@ -104,6 +124,7 @@ Design-token values are transcribed from the Neutrafi design tokens; see
 ```sh
 npm run typecheck
 npm test
+(cd android && ./gradlew :neutrafi-pinned-ws:testDebugUnitTest)   # the QR decoder
 ```
 
 Jest covers:
@@ -116,7 +137,8 @@ Jest covers:
 - the mock/network session seam, token selection and pin requirement;
 - the check number, against the examples that the desktop's tests read too;
 - native f32 base64 decoding, protocol chunk splitting and WSS URL building;
-- mock control semantics (a bypass never turns Neutrafi off), output switching and the survey flow.
+- mock control semantics (a bypass never turns Neutrafi off), output switching and the survey flow;
+- the build number rule, Android release signing and the licence list.
 
 ## Known gaps / next steps
 
@@ -127,4 +149,4 @@ Jest covers:
   `NativeCaptureBackend`, chunking) are unit-tested with fakes.
 - Camera QR scanning requires a physical device / development build; the
   manual code path is always available.
-- No App Store metadata, EAS config, screenshots or accessibility audit yet.
+- No store listing, screenshots or accessibility audit yet. The iOS app has not been signed.

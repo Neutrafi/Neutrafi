@@ -65,10 +65,10 @@ Outputs land in `rust/target/bundled` and `rust/target/plugin-wrapper/bundled`. 
 cd mobile
 npm ci
 npm run typecheck && npm test
-npx expo start
+npx expo run:android   # or run:ios, on a Mac with Xcode and CocoaPods
 ```
 
-A development build is needed for the real pinned-TLS transport. See `mobile/README.md`.
+`npx expo start` in Expo Go can only show the demo desktop: the real transport needs the native module, which `expo run` builds in. A store build is made with `mobile/scripts/build-android.sh` or `mobile/scripts/build-ios.sh`; see [RELEASING.md](RELEASING.md#phone-app). See also `mobile/README.md`.
 
 ## Offline audio fixture helper
 

@@ -13,6 +13,7 @@ The phone as microphone is not verified on real phones. Its connection, its micr
 
 ## Before you start
 
+- Install Neutrafi on your computer first. The phone app controls it and does nothing for the computer's sound by itself.
 - Build the Neutrafi Remote app and install it on an iPhone or Android phone. It is not in an app store yet, so for now you have to build it yourself: [Building](/docs/developers/building#mobile-companion) says how.
 - Connect the phone and the desktop to the same local network.
 
@@ -46,7 +47,7 @@ The phone as microphone is not verified on real phones. Its connection, its micr
 
 <Step>
 
-**Scan or enter the code.** Scan the QR code on the phone, or enter the 6-digit code. The QR code pairs the phone at once. After the 6-digit code, you compare a number first.
+**Scan or enter the code.** Press <Ui>Scan QR code</Ui> on the phone and point it at the code, or enter the 6-digit code. The QR code pairs the phone at once. After the 6-digit code, you compare a number first. If you do not allow the camera, the 6-digit code still works.
 
 </Step>
 
@@ -180,9 +181,14 @@ Neutrafi Remote is a remote, not a streaming client. The phone receives no deskt
 - A paired phone finds a desktop that changed address by its pin. When the saved address fails, the phone searches the network once for a desktop with the same pin, and connects to its new address if it finds one. The pin decides which desktop it is, not the address. A desktop with another certificate is not used.
 - The phone stores its pairing token in the platform secure store: Keychain on iOS, Keystore-backed storage on Android. It is sent only to your desktop. A backup does not carry it to another phone, so pair a new phone again.
 
+### Privacy
+
+- The app has no account and sends no telemetry. On Android it reads QR codes with the open-source ZXing library, so no Google scanner or Google Play service is in the app.
+
 ### Licence
 
 - The phone companion is licensed MIT OR Apache-2.0. It links no GPL DSP code.
+- <Ui>Open source licences</Ui> in the app's <Ui>Settings</Ui> shows every library in it, with its licence text.
 - The desktop stays AGPL-3.0-only.
 
 To build the phone app yourself, read [Building](/docs/developers/building#mobile-companion). The [Remote protocol](/docs/developers/remote-protocol) page has the message details.
