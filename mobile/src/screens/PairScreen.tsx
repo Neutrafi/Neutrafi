@@ -15,6 +15,7 @@ import Svg, { Path } from 'react-native-svg'
 import { BrandMark } from '../components/BrandMark'
 import { CheckNumber } from '../components/CheckNumber'
 import { CodeInput } from '../components/CodeInput'
+import { LinkRow, openWebPage, PRIVACY_URL } from '../components/LinkRow'
 import { NearbyDesktops } from '../components/NearbyDesktops'
 import { Notice, useAnnouncement } from '../components/Notice'
 import { QrScannerCard } from '../components/QrScannerCard'
@@ -296,6 +297,7 @@ export function PairScreen() {
                   No account, no cloud relay, no telemetry. The phone never processes or uploads
                   desktop audio.
                 </Body>
+                <LinkRow label="Privacy policy" role="link" onPress={() => openWebPage(PRIVACY_URL)} />
               </Card>
 
               <Button label="Done" height={52} onPress={closePair} />
@@ -366,8 +368,10 @@ export function PairScreen() {
                   </Text>
                 </View>
                 <Body muted style={{ fontSize: 13, lineHeight: 19 }}>
-                  No cloud relay, no account. Pairing is explicit and stays on this phone.
+                  No account, no cloud relay, no telemetry. Pairing is explicit and stays on this
+                  phone.
                 </Body>
+                <LinkRow label="Privacy policy" role="link" onPress={() => openWebPage(PRIVACY_URL)} />
                 <Button
                   label="Try the demo desktop"
                   variant="secondary"

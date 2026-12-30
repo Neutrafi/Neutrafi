@@ -3,6 +3,7 @@ import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { BrandMark } from '../components/BrandMark'
+import { LinkRow, openWebPage, PRIVACY_URL, SUPPORT_URL } from '../components/LinkRow'
 import {
   backdrop,
   Body,
@@ -27,21 +28,6 @@ import { ACCENTS, DEFAULT_ACCENT, type AccentName } from '../theme/tokens'
 import { LicencesSheet } from './LicencesSheet'
 
 const ACCENT_NAMES = Object.keys(ACCENTS) as AccentName[]
-
-function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
-  const { theme } = useTheme()
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={{ minHeight: 44, justifyContent: 'center' }}
-    >
-      <Text style={{ color: theme.color.accentInk, fontSize: 14, fontWeight: '600' }}>
-        {label} →
-      </Text>
-    </Pressable>
-  )
-}
 
 export function SettingsScreen() {
   const { theme, accentName, setAccent } = useTheme()
@@ -260,6 +246,8 @@ export function SettingsScreen() {
           processes or uploads desktop audio. App light and dark follow your phone; accent is set
           above.
         </Body>
+        <LinkRow label="Privacy policy" role="link" onPress={() => openWebPage(PRIVACY_URL)} />
+        <LinkRow label="Support" role="link" onPress={() => openWebPage(SUPPORT_URL)} />
       </Card>
 
       <Button
