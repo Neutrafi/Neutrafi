@@ -11,12 +11,12 @@
   <a href="https://neutrafi.com"><b>Website</b></a> ·
   <a href="https://neutrafi.com/docs/guide/"><b>Guide</b></a> ·
   <a href="#get-neutrafi"><b>Get Neutrafi</b></a> ·
-  <a href="https://github.com/neutrafi/neutrafi/discussions"><b>Discussions</b></a>
+  <a href="https://github.com/Neutrafi/Neutrafi/discussions"><b>Discussions</b></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/neutrafi/neutrafi/actions/workflows/rust.yml"><img src="https://img.shields.io/github/actions/workflow/status/neutrafi/neutrafi/rust.yml?branch=main&label=rust&style=flat&color=1c1e26&labelColor=0d0f14" alt="Rust CI"></a>
-  <a href="https://github.com/neutrafi/neutrafi/actions/workflows/mobile.yml"><img src="https://img.shields.io/github/actions/workflow/status/neutrafi/neutrafi/mobile.yml?branch=main&label=mobile&style=flat&color=1c1e26&labelColor=0d0f14" alt="Mobile CI"></a>
+  <a href="https://github.com/Neutrafi/Neutrafi/actions/workflows/rust.yml"><img src="https://img.shields.io/github/actions/workflow/status/Neutrafi/Neutrafi/rust.yml?branch=main&label=rust&style=flat&color=1c1e26&labelColor=0d0f14" alt="Rust CI"></a>
+  <a href="https://github.com/Neutrafi/Neutrafi/actions/workflows/mobile.yml"><img src="https://img.shields.io/github/actions/workflow/status/Neutrafi/Neutrafi/mobile.yml?branch=main&label=mobile&style=flat&color=1c1e26&labelColor=0d0f14" alt="Mobile CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-1c1e26?labelColor=0d0f14" alt="License: AGPL-3.0-only"></a>
   <a href="https://github.com/sponsors/Kallz02"><img src="https://img.shields.io/badge/sponsor-Kallz02-1c1e26?logo=githubsponsors&logoColor=f5f7fb&labelColor=0d0f14" alt="Sponsor on GitHub"></a>
 </p>
@@ -73,7 +73,7 @@ No account, no telemetry and no cloud. Your music is processed in memory and nev
 | **Windows** | Windows 11 | [Install on Windows](https://neutrafi.com/docs/guide/install/#install-on-windows) |
 | **Linux** | PipeWire | [Install on Linux](https://neutrafi.com/docs/guide/install/#install-on-linux) |
 
-Then follow [Get started](https://neutrafi.com/docs/guide/): five steps from the first launch to your own sound. If something does not work, see [Troubleshooting](https://neutrafi.com/docs/guide/troubleshooting/) or [ask in Discussions](https://github.com/neutrafi/neutrafi/discussions).
+Then follow [Get started](https://neutrafi.com/docs/guide/): five steps from the first launch to your own sound. If something does not work, see [Troubleshooting](https://neutrafi.com/docs/guide/troubleshooting/) or [ask in Discussions](https://github.com/Neutrafi/Neutrafi/discussions).
 
 ## Help build it
 

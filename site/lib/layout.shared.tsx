@@ -21,6 +21,6 @@ export function baseOptions(): BaseLayoutProps {
         </span>
       ),
     },
-    githubUrl: 'https://github.com/neutrafi/neutrafi',
+    githubUrl: 'https://github.com/Neutrafi/Neutrafi',
   };
 }

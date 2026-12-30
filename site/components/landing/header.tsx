@@ -23,7 +23,7 @@ const menuLinks = [
   { label: 'Changelog', href: '#changelog' },
   { label: 'FAQ', href: '#faq' },
   { label: 'Docs', href: '/docs/guide/' },
-  { label: 'GitHub', href: 'https://github.com/neutrafi/neutrafi' },
+  { label: 'GitHub', href: 'https://github.com/Neutrafi/Neutrafi' },
   { label: 'Get started', href: '/docs/guide/' },
 ];
 
@@ -150,7 +150,7 @@ export function Header() {
         <div className="actions">
           <a
             className="round glass gh"
-            href="https://github.com/neutrafi/neutrafi"
+            href="https://github.com/Neutrafi/Neutrafi"
             aria-label="GitHub"
           >
             <GitHubIcon />

@@ -63,7 +63,7 @@ describe('settings panels', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open the guide' }))
     await waitFor(() =>
       expect(open.mock.calls.map(([url]) => url)).toEqual([
-        'https://github.com/neutrafi/neutrafi/discussions',
+        'https://github.com/Neutrafi/Neutrafi/discussions',
         'https://neutrafi.com/docs/guide/',
       ]),
     )

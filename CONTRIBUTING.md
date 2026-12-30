@@ -4,7 +4,7 @@ Thanks for helping with Neutrafi. This guide covers where to ask, how to send a 
 
 ## Where to go
 
-- **Questions and ideas:** [Discussions](https://github.com/neutrafi/neutrafi/discussions). See [SUPPORT.md](SUPPORT.md).
+- **Questions and ideas:** [Discussions](https://github.com/Neutrafi/Neutrafi/discussions). See [SUPPORT.md](SUPPORT.md).
 - **Bugs, audio or device problems, feature requests:** open an issue with one of the forms.
 - **Security vulnerabilities:** never in public. Follow [SECURITY.md](SECURITY.md).
 

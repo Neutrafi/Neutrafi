@@ -212,7 +212,7 @@ mod tests {
             "pass",
         ));
         assert!(link.starts_with(
-            "https://github.com/neutrafi/neutrafi/issues/new?template=bug_report.yml&component=Desktop%20app&version=0.1.0&platform=Linux%20Arch%20Linux%2C%20x86_64&logs="
+            "https://github.com/Neutrafi/Neutrafi/issues/new?template=bug_report.yml&component=Desktop%20app&version=0.1.0&platform=Linux%20Arch%20Linux%2C%20x86_64&logs="
         ));
         let body = decode(&link);
         assert!(body.contains("Hardware check: pass"), "{body}");
@@ -265,6 +265,6 @@ mod tests {
         big.system.os_version = "y".repeat(12_000);
         let link = bug_report_url(&big);
         assert!(link.len() <= MAX_URL_LEN, "{}", link.len());
-        assert!(link.starts_with("https://github.com/neutrafi/neutrafi/issues/new?"));
+        assert!(link.starts_with("https://github.com/Neutrafi/Neutrafi/issues/new?"));
     }
 }

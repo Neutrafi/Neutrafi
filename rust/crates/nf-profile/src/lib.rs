@@ -209,4 +209,4 @@ mod tests;
 
 /// Public source repository, shared by the desktop app and the plugin.
 // TODO(owner): confirm the public source URL (AGPL §13)
-pub const SOURCE_URL: &str = "https://github.com/neutrafi/neutrafi";
+pub const SOURCE_URL: &str = "https://github.com/Neutrafi/Neutrafi";

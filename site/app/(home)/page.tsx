@@ -611,8 +611,8 @@ export default function HomePage() {
             <div className="help glass">
               <b>Still stuck?</b>
               <Link href="/docs/guide/troubleshooting">Troubleshooting</Link>
-              <a href="https://github.com/neutrafi/neutrafi/discussions">Ask in Discussions</a>
-              <a href="https://github.com/neutrafi/neutrafi/issues/new/choose">Report a bug</a>
+              <a href="https://github.com/Neutrafi/Neutrafi/discussions">Ask in Discussions</a>
+              <a href="https://github.com/Neutrafi/Neutrafi/issues/new/choose">Report a bug</a>
             </div>
           </div>
           <div className="faq">

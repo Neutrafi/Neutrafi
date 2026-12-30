@@ -69,4 +69,4 @@ export function getChangelogEntries(): ChangelogEntry[] {
 }
 
 export const CHANGELOG_URL =
-  'https://github.com/neutrafi/neutrafi/blob/main/CHANGELOG.md';
+  'https://github.com/Neutrafi/Neutrafi/blob/main/CHANGELOG.md';

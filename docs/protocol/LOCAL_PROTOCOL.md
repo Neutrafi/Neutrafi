@@ -6,7 +6,7 @@
 **Licence.** This specification prose is licensed
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (SPDX:
 `CC-BY-4.0`). The JSON Schema, example messages and reference code in
-[`docs/protocol`](https://github.com/neutrafi/neutrafi/tree/main/docs/protocol)
+[`docs/protocol`](https://github.com/Neutrafi/Neutrafi/tree/main/docs/protocol)
 are licensed `MIT OR Apache-2.0` (SPDX: `MIT OR Apache-2.0`). You may implement the protocol without a licence from
 the Neutrafi project; the licence grants are for the artefacts here.
 
@@ -263,9 +263,9 @@ with `unknown_message` / `invalid_argument` rather than guessing. Arrays are
 order-significant only where stated.
 
 The JSON Schema is
-[`schema.json`](https://github.com/neutrafi/neutrafi/blob/main/docs/protocol/schema.json).
+[`schema.json`](https://github.com/Neutrafi/Neutrafi/blob/main/docs/protocol/schema.json).
 Examples are in
-[`examples/`](https://github.com/neutrafi/neutrafi/tree/main/docs/protocol/examples).
+[`examples/`](https://github.com/Neutrafi/Neutrafi/tree/main/docs/protocol/examples).
 
 ### 5.2 Correlation
 
@@ -425,7 +425,7 @@ Phone                                          Desktop
 
 The texts are ASCII without a terminator. The pin and both nonces are 32 raw
 bytes each, not hexadecimal text, so the input has one length and one reading.
-[`examples/pairing_number.jsonl`](https://github.com/neutrafi/neutrafi/blob/main/docs/protocol/examples/pairing_number.jsonl)
+[`examples/pairing_number.jsonl`](https://github.com/Neutrafi/Neutrafi/blob/main/docs/protocol/examples/pairing_number.jsonl)
 has worked examples.
 
 The order of steps 1 to 3 is what makes six digits enough. The desktop is bound
@@ -1392,7 +1392,7 @@ remote support.
   `MIT OR Apache-2.0`; the desktop may use them without affecting the phone's
   licence.
 * Fixtures in
-  [`examples/`](https://github.com/neutrafi/neutrafi/tree/main/docs/protocol/examples)
+  [`examples/`](https://github.com/Neutrafi/Neutrafi/tree/main/docs/protocol/examples)
   are the interoperability tests. Both the Rust crate and the mobile Jest suite read the same files.
 
 ## 14. Change log

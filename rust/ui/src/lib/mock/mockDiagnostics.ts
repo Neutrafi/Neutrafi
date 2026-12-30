@@ -223,7 +223,7 @@ export function mockDiagnostics<T>(command: string, args?: Record<string, unknow
     }
     case 'diagnostics_report_link':
       // The browser preview has no logs or devices to put in the form.
-      return 'https://github.com/neutrafi/neutrafi/issues/new?template=bug_report.yml&component=Desktop%20app' as T
+      return 'https://github.com/Neutrafi/Neutrafi/issues/new?template=bug_report.yml&component=Desktop%20app' as T
     case 'diagnostics_pending_crash':
       return null as T
     default:

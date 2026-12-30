@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license = "MIT OR Apache-2.0"
 description = "Neutrafi Remote Protocol v1 wire types (serde only, no networking)"
-repository = "https://github.com/neutrafi/neutrafi"
+repository = "https://github.com/Neutrafi/Neutrafi"
 keywords = ["audio", "protocol", "serde", "remote"]
 categories = ["encoding", "multimedia"]
 

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 description = "Neutrafi Remote Protocol v1 desktop server: mDNS, pinned TLS, pairing and survey capture"
-repository = "https://github.com/neutrafi/neutrafi"
+repository = "https://github.com/Neutrafi/Neutrafi"
 
 [dependencies]
 nf-remote-proto = { path = "../nf-remote-proto" }

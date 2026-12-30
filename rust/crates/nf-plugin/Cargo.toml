@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 description = "Neutrafi Monitor Correction: a CLAP monitor-correction plugin built on nice-plug"
-repository = "https://github.com/neutrafi/neutrafi"
+repository = "https://github.com/Neutrafi/Neutrafi"
 
 [lib]
 # `lib` is needed for the offline unit tests; the host loads the `cdylib`.

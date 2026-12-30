@@ -3,7 +3,7 @@ import { resolvePlatform } from '../platform'
 import type { HostInfo, HostPermissions, PermissionState, PluginStatus } from '../hostApi'
 
 // TODO(owner): confirm the public source URL (AGPL §13)
-const SOURCE_URL = 'https://github.com/neutrafi/neutrafi'
+const SOURCE_URL = 'https://github.com/Neutrafi/Neutrafi'
 
 interface PluginInstall {
   format: 'AU' | 'VST3' | 'CLAP'
