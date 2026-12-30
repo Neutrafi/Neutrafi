@@ -4,7 +4,7 @@
     "linux": {
       "deb": {
         "depends": [
-          "libpipewire-0.3-0",
+          "libpipewire-0.3-0 (>= 0.3.49)",
           "pipewire",
           "pipewire-bin",
           "pipewire-pulse | pulseaudio",
@@ -17,7 +17,7 @@
         }
       },
       "rpm": {
-        "depends": ["pipewire", "pipewire-utils", "pulseaudio-utils"],
+        "depends": ["libpipewire-0.3.so.0()(64bit)", "pipewire", "pipewire-utils", "pulseaudio-utils"],
         "files": {
           "/usr/share/applications/com.neutrafi.eq.desktop": "../../../packaging/linux/com.neutrafi.eq.desktop",
           "/usr/share/metainfo/com.neutrafi.eq.metainfo.xml": "../../../packaging/linux/com.neutrafi.eq.metainfo.xml"

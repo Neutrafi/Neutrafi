@@ -94,7 +94,17 @@ jobs:
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             config+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
           fi
+          # The AppImage carries system libraries. Their copyright files name
+          # these licence texts, so it carries the texts too.
+          config+=(--config '{"bundle":{"linux":{"appimage":{"files":{"/usr/share/common-licenses":"/usr/share/common-licenses"}}}}}')
           ../../ui/node_modules/.bin/tauri bundle --bundles deb,rpm,appimage "${config[@]}"
+      - name: Check the AppImage carries its libraries' copyright files
+        run: |
+          image=$(realpath rust/target/release/bundle/appimage/*.AppImage)
+          cd "$(mktemp -d)"
+          "$image" --appimage-extract 'usr/share/*' > /dev/null
+          test -s squashfs-root/usr/share/doc/libwebkit2gtk-4.1-0/copyright
+          test -e squashfs-root/usr/share/common-licenses/LGPL-2.1
       - name: Name the files
         run: python3 -I rust/scripts/release.py collect --os linux --out dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
