@@ -52,7 +52,9 @@ export function SettingsScreen() {
   const sendLogHint =
     connection !== 'connected'
       ? 'Connect to your desktop to send the log.'
-      : 'This desktop is too old to keep phone logs.'
+      : mode === 'mock'
+        ? 'The demo desktop does not keep phone logs.'
+        : 'This desktop is too old to keep phone logs.'
 
   const onShareLog = async () => {
     const problem = await shareEventLog()
@@ -284,8 +286,8 @@ export function SettingsScreen() {
             <Card style={{ gap: 6 }}>
               <Eyebrow>Privacy</Eyebrow>
               <Body muted style={{ fontSize: 13, lineHeight: 19 }}>
-                LAN only. The phone never receives or processes desktop playback audio and never
-                uploads captures. Captures travel phone → desktop for the survey only.
+                Direct connection only. The phone never receives or processes desktop playback audio
+                and never uploads captures. Captures travel phone → desktop for the survey only.
               </Body>
             </Card>
             <Button label="Done" height={48} onPress={() => setProtocolOpen(false)} />
