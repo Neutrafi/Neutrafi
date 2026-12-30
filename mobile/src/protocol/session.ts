@@ -577,7 +577,7 @@ export class SwitchableSession implements RemoteSession {
     }
     if (!this.allowNetwork) {
       throw new Error(
-        'This build can only show the demo desktop. Use a development build of Neutrafi Remote to pair with Neutrafi.',
+        'This copy of the app can only show the demo desktop. Install Neutrafi Remote again to pair.',
       )
     }
     this.select(this.network)

@@ -310,8 +310,8 @@ export function PairScreen() {
               {REAL_TRANSPORT_AVAILABLE ? (
                 <>
                   <Body muted>
-                    This app controls Neutrafi on your computer. Install Neutrafi there first. Then
-                    open Settings &gt; Remote devices &gt; Pair a phone.
+                    This app needs Neutrafi on your computer: get it at neutrafi.com, then open
+                    Settings &gt; Remote devices &gt; Pair a phone.
                   </Body>
 
                   <QrScannerCard onScanned={onScanned} />
@@ -352,10 +352,10 @@ export function PairScreen() {
                 </>
               ) : (
                 <Card style={{ gap: 6 }}>
-                  <Body>This build can only show the demo desktop.</Body>
+                  <Body>This copy of the app can only show the demo desktop.</Body>
                   <Body muted style={{ fontSize: 13, lineHeight: 19 }}>
-                    Use a development build of Neutrafi Remote to pair with Neutrafi on your
-                    desktop.
+                    Pairing needs Neutrafi Remote from the app store, and Neutrafi on your computer
+                    from neutrafi.com.
                   </Body>
                 </Card>
               )}

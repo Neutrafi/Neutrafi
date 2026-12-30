@@ -47,7 +47,7 @@ export function addPinnedListener<T>(event: string, handler: (payload: T) => voi
 export function connectPinnedSocket(id: string, url: string, fingerprint: string): Promise<void> {
   if (!nativeModule) {
     return Promise.reject(
-      new Error('The pinned transport is not in this build. Use an Expo development build.'),
+      new Error('This copy of the app cannot connect to a desktop. Install the app again.'),
     )
   }
   return nativeModule.connect(id, url, fingerprint)
@@ -75,7 +75,7 @@ export function randomNonce(): string {
 export function recordPcmBase64(id: string, durationMs: number): Promise<string> {
   if (!nativeModule) {
     return Promise.reject(
-      new Error('Microphone capture is not in this build. Use an Expo development build.'),
+      new Error('This copy of the app cannot use the microphone. Install the app again.'),
     )
   }
   return nativeModule.record(id, durationMs)

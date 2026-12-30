@@ -37,7 +37,7 @@ export class PinnedWebSocketTransport implements ClientTransport {
       throw new Error('A pinned certificate fingerprint is required.')
     }
     if (!isNativeTransportAvailable()) {
-      throw new Error('The pinned transport is not in this build. Use an Expo development build.')
+      throw new Error('This copy of the app cannot connect to a desktop. Install the app again.')
     }
     nextConnection += 1
     this.id = `pc-${Date.now().toString(36)}-${nextConnection}`
