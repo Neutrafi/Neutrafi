@@ -37,6 +37,9 @@ nf-measure = { path = "../../crates/nf-measure" }
 nf-audio-windows = { path = "../../crates/nf-audio-windows" }
 tauri-plugin-dialog = { version = "2.9", default-features = false, features = ["xdg-portal"] }
 tauri-plugin-autostart = "2.7"
+# TLS comes from the reqwest features below (aws-lc-rs); the plugin's own
+# feature would add ring.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["system-proxy"] }
 global-hotkey = "0.11"
 gethostname = "1"
 base64 = "0.23"
@@ -63,6 +66,7 @@ cc = "1"
 
 [dev-dependencies]
 nf-test-support.workspace = true
+tauri = { version = "2.13", features = ["test"] }
 nf-windows-effect = { path = "../../crates/nf-windows-effect" }
 nf-plugin = { path = "../../crates/nf-plugin" }
 futures-util = "0.3"
