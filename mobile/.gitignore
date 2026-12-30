@@ -44,3 +44,7 @@ yarn-error.*
 # native module build outputs
 modules/**/android/build/
 modules/**/ios/build/
+
+# store build output
+/build
+*.keystore

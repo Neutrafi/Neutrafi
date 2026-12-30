@@ -15,6 +15,8 @@ export default tseslint.config(
       'ios',
       'modules/**/android',
       'modules/**/ios',
+      'build',
+      'coverage',
     ],
   },
   {

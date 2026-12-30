@@ -13,7 +13,8 @@
         "NSCameraUsageDescription": "Neutrafi Remote uses the camera only to scan the pairing QR code from your computer.",
         "NSMicrophoneUsageDescription": "Neutrafi Remote uses the phone microphone only while you join a room survey; captures go only to your computer.",
         "NSLocalNetworkUsageDescription": "Neutrafi Remote connects to your computer on the same Wi-Fi network. There is no cloud service.",
-        "NSBonjourServices": ["_neutrafi._tcp"]
+        "NSBonjourServices": ["_neutrafi._tcp"],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -43,6 +44,7 @@
           "microphonePermission": "Allow Neutrafi Remote to use the phone microphone during a room survey."
         }
       ],
+      "./plugins/withReleaseSigning",
       "expo-secure-store",
       "expo-sharing"
     ],
