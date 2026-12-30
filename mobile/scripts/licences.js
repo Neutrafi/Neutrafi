@@ -100,14 +100,18 @@ function compiledIn(platform, lockfile) {
   const pods = lockfile === undefined ? new Map() : podVersions(lockfile)
   return COMPILED_IN.filter((l) => !l.only || l.only === platform).map((l) => {
     const must = (version) => {
-      if (!version) throw new Error(`${l.name} is no longer where it was: update scripts/licences.js.`)
+      if (!version)
+        throw new Error(`${l.name} is no longer where it was: update scripts/licences.js.`)
       return version
     }
     let version = ''
     if (l.file === 'zxingobjc') version = zxingObjcVersion()
     else if (platform === 'ios' && l.pod) version = must(pods.get(l.pod))
     else if (l.tag) {
-      version = must(new RegExp(`^${l.tag}\\s*=\\s*"([^"]+)"`, 'm').exec(toml)?.[1]).replace(/_/g, '.')
+      version = must(new RegExp(`^${l.tag}\\s*=\\s*"([^"]+)"`, 'm').exec(toml)?.[1]).replace(
+        /_/g,
+        '.',
+      )
     }
     return { ...l, version }
   })
@@ -179,7 +183,9 @@ function npmTexts(library) {
   const dir = path.join(ROOT, library.where)
   const manifest = JSON.parse(read(dir, 'package.json'))
   if (manifest.version !== library.version) {
-    throw new Error(`${library.name}: installed ${manifest.version}, locked ${library.version}. Run npm ci.`)
+    throw new Error(
+      `${library.name}: installed ${manifest.version}, locked ${library.version}. Run npm ci.`,
+    )
   }
   const found = fs
     .readdirSync(dir, { withFileTypes: true })
@@ -188,7 +194,11 @@ function npmTexts(library) {
   if (found.length > 0) return found
   const repository = manifest.repository?.url ?? String(manifest.repository ?? '')
   // Meta's repositories publish many packages without their licence file.
-  if (/(github\.com[/:])?(facebook|react)\/(react|react-native|metro|hermes|flow|dotslash)\b/.test(repository)) {
+  if (
+    /(github\.com[/:])?(facebook|react)\/(react|react-native|metro|hermes|flow|dotslash)\b/.test(
+      repository,
+    )
+  ) {
     return [metaLicence()]
   }
   const author = manifest.author?.name ?? String(manifest.author ?? '').replace(/\s*[<(].*$/, '')
@@ -351,7 +361,9 @@ function main(args) {
   const problems = differences(source.wanted(), JSON.parse(read(file)))
   for (const problem of problems) console.error(problem)
   if (problems.length > 0) {
-    console.error(`src/licences/${platform}.json is out of date: run node scripts/licences.js ${platform}`)
+    console.error(
+      `src/licences/${platform}.json is out of date: run node scripts/licences.js ${platform}`,
+    )
     return 1
   }
   console.log(`licences up to date: ${platform}`)

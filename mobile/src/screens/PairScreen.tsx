@@ -297,7 +297,11 @@ export function PairScreen() {
                   No account, no cloud relay, no telemetry. The phone never processes or uploads
                   desktop audio.
                 </Body>
-                <LinkRow label="Privacy policy" role="link" onPress={() => openWebPage(PRIVACY_URL)} />
+                <LinkRow
+                  label="Privacy policy"
+                  role="link"
+                  onPress={() => openWebPage(PRIVACY_URL)}
+                />
               </Card>
 
               <Button label="Done" height={52} onPress={closePair} />
@@ -371,7 +375,11 @@ export function PairScreen() {
                   No account, no cloud relay, no telemetry. Pairing is explicit and stays on this
                   phone.
                 </Body>
-                <LinkRow label="Privacy policy" role="link" onPress={() => openWebPage(PRIVACY_URL)} />
+                <LinkRow
+                  label="Privacy policy"
+                  role="link"
+                  onPress={() => openWebPage(PRIVACY_URL)}
+                />
                 <Button
                   label="Try the demo desktop"
                   variant="secondary"
