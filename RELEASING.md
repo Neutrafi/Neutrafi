@@ -42,6 +42,8 @@ The systems above are what the build needs, not a list of tested ones: DEVICE_CO
 
 The plug-ins go in a zip rather than an installer package: a `.pkg` needs a second certificate (Developer ID Installer), and a zip of stapled bundles keeps the notarization tickets.
 
+The desktop app looks for a new version in `latest.json` on the newest published release and installs it only on a click. `tauri.release.conf.json` marks a build as one that may replace itself: the macOS app, the Windows installer version and the AppImage. Every other copy, the `.deb`, `.rpm` and AUR packages among them, opens the release page instead.
+
 Every program and plug-in bundle carries the licence texts of its libraries, which `rust/scripts/licences.py` collects during the release. It fails when a package has none: add the upstream licence file to `rust/scripts/licence-texts`.
 
 ## Signing secrets

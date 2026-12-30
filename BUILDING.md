@@ -36,7 +36,7 @@ A release carries the licence texts of its libraries; a copy built by hand does 
 python3 -I rust/scripts/licences.py --target <target triple> --out rust/apps/desktop/licences/licences.txt
 ```
 
-Then add `--config tauri.release.conf.json` to the `tauri build` command.
+Then add `--config tauri.release.conf.json` to the `tauri build` command. Such a copy also offers to replace itself with a newer release.
 
 ## Windows installer
 
