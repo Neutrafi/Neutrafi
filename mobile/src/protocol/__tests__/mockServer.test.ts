@@ -187,6 +187,34 @@ describe('MockServer', () => {
     expect(next.pointIndex).toBe(4)
   })
 
+  test('guides each spot from the spot before, as the desktop does', async () => {
+    await server.connect({ demo: true })
+    server.send(makeMessage('c-1', 'survey_join', { role: 'phone_mic' }))
+    const guide = (spot: number) => {
+      ;(server as unknown as { pointIndex: number }).pointIndex = spot
+      server.redoPoint()
+      return (last(ofType(events, 'position_guidance')).payload as PositionGuidance).guidance
+    }
+    expect(guide(1)).toEqual({
+      action: 'hold',
+      text: 'Place the phone at the seat at ear height and hold still.',
+    })
+    const moves = [2, 3, 4, 5, 6, 7, 8, 9].map((spot) => {
+      const { text, directionDeg } = guide(spot)
+      return `${text}, ${Math.round(directionDeg ?? NaN)}`
+    })
+    expect(moves).toEqual([
+      'Move 90 cm right, 90',
+      'Move 90 cm right, 90',
+      'Move 68 cm back, 144',
+      'Move 68 cm back, 216',
+      'Move 90 cm left, 270',
+      'Move 90 cm left, 270',
+      'Move 68 cm forward, 324',
+      'Move 177 cm right, 133',
+    ])
+  })
+
   test('offers a survey from the start and again after one ended', async () => {
     await server.connect({ demo: true })
     const waiting = { surveyId: 'srv_room01', pointIndex: 3 }

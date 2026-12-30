@@ -254,4 +254,38 @@ describe('CalibrateScreen', () => {
     expect(join?.props.accessibilityState).toMatchObject({ disabled: true })
     act(() => root.unmount())
   })
+
+  it('turns the guidance arrow to the move, and shows none for a hold', async () => {
+    mockApp.surveyView = 'position'
+    const sign = (guidance: object) => {
+      const point = { id: 'pt_002', label: '2', xM: 3, yM: 2, status: 'current' }
+      mockApp.guidance = {
+        pointIndex: 2,
+        pointCount: 9,
+        nextPoint: point,
+        map: { widthM: 6, heightM: 4, speakers: [], seat: { xM: 3, yM: 2.9 }, points: [point] },
+        uncertainty: { radiusM: 0.12 },
+        guidance,
+      } as never
+      const root = mount()
+      const found = root.container.queryAll((node) => node.props.testID === 'guidance-sign')
+      const style = found[0]?.props.style as { transform: unknown } | undefined
+      act(() => root.unmount())
+      return style?.transform
+    }
+    expect(sign({ action: 'move', directionDeg: 144, text: 'Move' })).toEqual([
+      { rotate: '144deg' },
+    ])
+    expect(sign({ action: 'hold', text: 'Hold' })).toBeUndefined()
+    mockApp.guidance = null
+  })
+
+  it('says the demo does not use the microphone', () => {
+    mockApp.surveyView = 'idle'
+    mockApp.mode = 'mock'
+    const root = mount()
+    expect(text(root)).toContain('Not used in the demo')
+    act(() => root.unmount())
+    mockApp.mode = 'network'
+  })
 })

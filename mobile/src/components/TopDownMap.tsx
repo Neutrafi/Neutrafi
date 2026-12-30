@@ -40,6 +40,42 @@ export function mapSummary(
   return `Top-down map. ${point}${direction} Position uncertainty plus or minus ${Math.round(uncertaintyRadiusM * 100)} cm.`
 }
 
+/**
+ * The move to the current spot: it comes from the spot before and its tip stops at the current
+ * spot's outer ring. `nearest` is the distance to the closest other spot, which it keeps clear of.
+ */
+export function moveArrow(
+  x: number,
+  y: number,
+  directionDeg: number,
+  ring: number,
+  nearest: number,
+) {
+  const rad = (directionDeg * Math.PI) / 180
+  const ux = Math.sin(rad)
+  const uy = -Math.cos(rad)
+  const length = Math.min(20, Math.max(10, nearest - ring - 11))
+  const back = (distance: number, side = 0) => ({
+    x: x - ux * distance - uy * side,
+    y: y - uy * distance + ux * side,
+  })
+  return {
+    tail: back(ring + length),
+    neck: back(ring + 4),
+    head: [back(ring), back(ring + 6, 5), back(ring + 6, -5)],
+  }
+}
+
+/** The seat label goes beside the dot when a spot lies just below it. */
+export function seatLabelBeside(
+  seat: { x: number; y: number },
+  spots: Array<{ x: number; y: number }>,
+): boolean {
+  return spots.some(
+    (spot) => Math.abs(spot.x - seat.x) < 24 && spot.y > seat.y && spot.y - seat.y < 40,
+  )
+}
+
 export function TopDownMap({
   map,
   current,
@@ -67,15 +103,26 @@ export function TopDownMap({
   const currentX = current ? sx(current.xM) : 0
   const currentY = current ? sy(current.yM) : 0
   const radius = Math.max(8, uncertaintyRadiusM * scale)
-  const arrowRad = ((directionDeg ?? 270) * Math.PI) / 180
-  const arrowLength = Math.min(56, radius + 36)
-  const arrowX = currentX + Math.sin(arrowRad) * arrowLength
-  const arrowY = currentY - Math.cos(arrowRad) * arrowLength
-  const arrowHead = [
-    `${arrowX},${arrowY}`,
-    `${arrowX - 7 * Math.cos(arrowRad) - 4 * Math.sin(arrowRad)},${arrowY - 7 * Math.sin(arrowRad) + 4 * Math.cos(arrowRad)}`,
-    `${arrowX + 7 * Math.cos(arrowRad) - 4 * Math.sin(arrowRad)},${arrowY + 7 * Math.sin(arrowRad) + 4 * Math.cos(arrowRad)}`,
-  ].join(' ')
+  const arrow =
+    current !== undefined && directionDeg !== undefined
+      ? moveArrow(
+          currentX,
+          currentY,
+          directionDeg,
+          radius + 10,
+          Math.min(
+            ...map.points
+              .filter((point) => point.id !== current.id)
+              .map((point) => Math.hypot(sx(point.xM) - currentX, sy(point.yM) - currentY)),
+          ),
+        )
+      : null
+  const seatX = sx(map.seat.xM)
+  const seatY = sy(map.seat.yM)
+  const besideSeat = seatLabelBeside(
+    { x: seatX, y: seatY },
+    [...map.points, ...(rings ?? [])].map((spot) => ({ x: sx(spot.xM), y: sy(spot.yM) })),
+  )
 
   const gridX = Array.from({ length: Math.floor(map.widthM) + 1 }, (_, index) => index)
   const gridY = Array.from({ length: Math.floor(map.heightM) + 1 }, (_, index) => index)
@@ -167,13 +214,13 @@ export function TopDownMap({
         ))}
 
         <G>
-          <Circle cx={sx(map.seat.xM)} cy={sy(map.seat.yM)} r={4} fill={theme.color.inkTertiary} />
+          <Circle cx={seatX} cy={seatY} r={4} fill={theme.color.inkTertiary} />
           <SvgText
-            x={sx(map.seat.xM)}
-            y={sy(map.seat.yM) + 17}
+            x={besideSeat ? seatX + 13 : seatX}
+            y={besideSeat ? seatY + 8 : seatY + 17}
             fontSize={11}
             fill={theme.color.inkTertiary}
-            textAnchor="middle"
+            textAnchor={besideSeat ? 'start' : 'middle'}
           >
             seat
           </SvgText>
@@ -315,27 +362,27 @@ export function TopDownMap({
           </G>
         ) : null}
 
-        {current !== undefined && directionDeg !== undefined ? (
+        {arrow ? (
           <G>
             <Line
-              x1={currentX}
-              y1={currentY}
-              x2={arrowX}
-              y2={arrowY}
+              x1={arrow.tail.x}
+              y1={arrow.tail.y}
+              x2={arrow.neck.x}
+              y2={arrow.neck.y}
               stroke={alpha(accent, 0.25 * glowK)}
               strokeWidth={7}
               strokeLinecap="round"
             />
             <Line
-              x1={currentX}
-              y1={currentY}
-              x2={arrowX}
-              y2={arrowY}
+              x1={arrow.tail.x}
+              y1={arrow.tail.y}
+              x2={arrow.neck.x}
+              y2={arrow.neck.y}
               stroke={accent}
               strokeWidth={2.5}
               strokeLinecap="round"
             />
-            <Polygon points={arrowHead} fill={accent} />
+            <Polygon points={arrow.head.map((p) => `${p.x},${p.y}`).join(' ')} fill={accent} />
           </G>
         ) : null}
       </Svg>

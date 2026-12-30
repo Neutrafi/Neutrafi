@@ -356,12 +356,11 @@ export class MockServer {
 
   private guidance(): PositionGuidance {
     const current = POINT_POSITIONS[this.pointIndex - 1]
-    const next = POINT_POSITIONS[Math.min(this.pointIndex, POINT_POSITIONS.length - 1)]
-    const dx = next.xM - current.xM
-    const dy = next.yM - current.yM
+    const previous = POINT_POSITIONS[Math.max(0, this.pointIndex - 2)]
+    const dx = current.xM - previous.xM
+    const dy = current.yM - previous.yM
     const distanceM = Math.sqrt(dx * dx + dy * dy)
-    const rawAngle = (Math.atan2(dx, -dy) * 180) / Math.PI
-    const directionDeg = (rawAngle + 360) % 360
+    const directionDeg = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360
     const cardinal = GUIDANCE_BY_DIRECTION[Math.round(directionDeg / 90) % 4]
     const points: MapPoint[] = POINT_POSITIONS.map((position, index) => ({
       id: pointId(index + 1),
@@ -392,15 +391,19 @@ export class MockServer {
         points,
       },
       uncertainty: { radiusM: 0.12, improvedPct: 12 },
-      guidance: {
-        action: this.pointIndex >= POINT_COUNT ? 'done' : 'move',
-        directionDeg,
-        distanceM,
-        text:
-          this.pointIndex >= POINT_COUNT
-            ? 'Last point: hold still'
-            : `Move ${Math.max(10, Math.round(distanceM * 100))} cm ${cardinal}`,
-      },
+      // As the desktop does: the move from the spot before, or hold where there is none.
+      guidance:
+        distanceM < 0.05
+          ? {
+              action: 'hold',
+              text: 'Place the phone at the seat at ear height and hold still.',
+            }
+          : {
+              action: 'move',
+              directionDeg,
+              distanceM,
+              text: `Move ${Math.max(10, Math.round(distanceM * 100))} cm ${cardinal}`,
+            },
       level: { dbfs: -18, snrDb: 42, clipping: false },
     }
   }

@@ -325,6 +325,7 @@ export function CalibrateScreen() {
       ? Math.max(0, Math.ceil((captureRequest.durationMs * (100 - captureProgress)) / 100000))
       : null
     const level = guidance?.level
+    const directionDeg = guidance?.guidance.directionDeg
     return (
       <Screen contentStyle={{ gap: 14 }}>
         <View
@@ -343,7 +344,7 @@ export function CalibrateScreen() {
             map={guidance.map}
             current={current}
             uncertaintyRadiusM={guidance.uncertainty.radiusM}
-            directionDeg={capturing ? undefined : guidance.guidance.directionDeg}
+            directionDeg={capturing ? undefined : directionDeg}
             height={250}
           />
         ) : (
@@ -378,16 +379,26 @@ export function CalibrateScreen() {
                   : 'Keep the mic at ear height and point it at the room.'}
               </Body>
             </View>
-            <View
-              style={[
-                glass(theme.glass.control, 20),
-                { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-              ]}
-            >
-              <Text style={{ color: theme.color.accentInk, fontSize: 18 }}>
-                {capturing ? '◌' : '↰'}
-              </Text>
-            </View>
+            {capturing || directionDeg !== undefined ? (
+              <View
+                style={[
+                  glass(theme.glass.control, 20),
+                  { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+                ]}
+              >
+                <Text
+                  testID="guidance-sign"
+                  style={{
+                    color: theme.color.accentInk,
+                    fontSize: 18,
+                    // 0 degrees is up on the map, clockwise.
+                    transform: [{ rotate: `${capturing ? 0 : directionDeg}deg` }],
+                  }}
+                >
+                  {capturing ? '◌' : '↑'}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </Card>
 
@@ -451,9 +462,13 @@ export function CalibrateScreen() {
   }
 
   // Consent (idle): the desktop has not asked this phone to join yet.
-  const mic = micBlocked
-    ? { value: 'Off. Turn it on in Settings', allowed: false }
-    : micPermissionLabel(micReading)
+  // The demo never opens the microphone, so it never asks for it.
+  const mic =
+    mode === 'mock'
+      ? { value: 'Not used in the demo', allowed: false }
+      : micBlocked
+        ? { value: 'Off. Turn it on in Settings', allowed: false }
+        : micPermissionLabel(micReading)
   const online = connection === 'connected'
   const survey = online ? snapshot.survey : undefined
   const surveyReady = survey !== undefined
