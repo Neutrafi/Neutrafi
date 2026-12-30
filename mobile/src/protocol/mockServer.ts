@@ -76,7 +76,12 @@ export class MockServer {
     activeProfileId: 'prf_studio',
     profiles: [
       { id: 'prf_studio', name: 'Studio room', kind: 'speaker', correctionEnabled: true },
-      { id: 'prf_hd600', name: 'HD 600 (imported)', kind: 'headphone', correctionEnabled: false },
+      {
+        id: 'prf_hd600',
+        name: 'Headphones (imported)',
+        kind: 'headphone',
+        correctionEnabled: false,
+      },
       { id: FLAT_ID, name: 'Flat', kind: 'none', correctionEnabled: false },
     ],
     output: {

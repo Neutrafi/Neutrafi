@@ -105,10 +105,10 @@ describe('MockServer', () => {
       expect(state.plays).toBe(active?.kind === 'none' ? 'Nothing to change' : active?.name)
       return active?.name
     }
-    expect(play('mock:headphones')).toBe('HD 600 (imported)')
+    expect(play('mock:headphones')).toBe('Headphones (imported)')
     expect(play('mock:desk-speakers')).toBe('Flat')
     server.send(makeMessage('c-1', 'switch_profile', { profileId: 'prf_studio' }))
-    expect(play('mock:headphones')).toBe('HD 600 (imported)')
+    expect(play('mock:headphones')).toBe('Headphones (imported)')
     expect(play('mock:desk-speakers')).toBe('Studio room')
   })
 
