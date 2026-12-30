@@ -10,6 +10,10 @@
 # network access for the pinned clap-wrapper / VST3 SDK / AudioUnitSDK
 # downloads. Set CMAKE_BIN=/path/to/cmake if CMake is not on PATH.
 #
+# APPLE_SIGNING_IDENTITY names a Developer ID identity to sign with; without it
+# the bundles are signed ad hoc. NF_LICENCES=1 puts the licence texts into each
+# bundle, as a release must (needs cargo-about, see rust/scripts/licences.py).
+#
 # Usage:
 #   rust/scripts/build-plugin.sh                 build, sign, print paths
 #   rust/scripts/build-plugin.sh --install       also copy into ~/Library/Audio/Plug-Ins
@@ -37,7 +41,7 @@ for arg in "$@"; do
     --auval) run_auval=1 ;;
     --install) install=1 ;;
     --help|-h)
-      sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -87,12 +91,31 @@ rm -rf "${wrapper_dir}/neutrafi_monitor_correction_auv2-build-helper-output"
   -DCLAP_BUNDLE="${clap_bundle}"
 "${cmake_bin}" --build "${wrapper_dir}" --config Release --parallel
 
-# The wrappers embed the CLAP and load it through CFBundle/dlopen. Ad-hoc deep
-# signing is required on current macOS before auval/hosts will load the bundle.
-for bundle in "${vst3_bundle}" "${au_bundle}"; do
-  if [[ -d "${bundle}" ]]; then
-    codesign --force --deep --sign - "${bundle}"
+if [[ -n "${NF_LICENCES:-}" ]]; then
+  licences="${wrapper_dir}/licences.txt"
+  python3 -I "${script_dir}/licences.py" --plugin --target "$(rustc -vV | sed -n 's/^host: //p')" \
+    --sdks "${wrapper_dir}" --out "${licences}"
+fi
+
+# The wrappers embed the CLAP and load it through CFBundle/dlopen. A signature
+# is required on current macOS before auval/hosts will load the bundle, and the
+# embedded CLAP is signed before the bundle around it.
+identity="${APPLE_SIGNING_IDENTITY:--}"
+sign=(codesign --force --sign "${identity}")
+if [[ "${identity}" != "-" ]]; then
+  # What notarization asks for.
+  sign+=(--options runtime --timestamp)
+fi
+for bundle in "${clap_bundle}" "${vst3_bundle}" "${au_bundle}"; do
+  [[ -d "${bundle}" ]] || continue
+  if [[ -n "${NF_LICENCES:-}" ]]; then
+    mkdir -p "${bundle}/Contents/Resources"
+    cp "${licences}" "${bundle}/Contents/Resources/licences.txt"
   fi
+  for embedded in "${bundle}/Contents/PlugIns/"*.clap; do
+    [[ -e "${embedded}" ]] && "${sign[@]}" "${embedded}"
+  done
+  "${sign[@]}" "${bundle}"
 done
 
 for bundle in "${clap_bundle}" "${vst3_bundle}" "${au_bundle}"; do
