@@ -10,12 +10,83 @@ Versions are plain `MAJOR.MINOR.PATCH` numbers without a suffix, because the App
 
 Every Windows build given to other people needs a new version: the installed effect file has the version in its name. The protocol, Profile and plugin state formats keep their own version numbers.
 
-For each release:
+## Make a release
 
-1. Set the new version in `rust/Cargo.toml`, then run `python3 -I rust/scripts/check-version.py` and correct each file it names.
+1. Set the new version in `rust/Cargo.toml`, then run `python3 -I rust/scripts/check-version.py` and correct each file it names. Set `pkgver` in `packaging/aur/neutrafi-bin/PKGBUILD` too.
 2. Run `cargo check --workspace` in `rust/`, and `npm install --package-lock-only` in `rust/ui` and `mobile/`, to update the lock files.
-3. Move the `Unreleased` entries in CHANGELOG.md under a new version heading.
-4. Commit, run `python3 -I rust/scripts/check-version.py vX.Y.Z` and tag the commit `vX.Y.Z`.
+3. In CHANGELOG.md, move the `Unreleased` entries under a new `## [X.Y.Z] - YYYY-MM-DD` heading.
+4. Commit and push to `main`, and wait for CI to pass.
+5. Do a dry run: GitHub → Actions → Release → Run workflow. It builds everything and keeps the files as workflow artifacts, among them `release` with the checksums and the release text. It makes no release.
+6. Tag the commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow checks the tag against the version and the changelog, builds, and makes a **draft** release.
+7. Download the files from the draft, check them against `SHA256SUMS` (`sha256sum --check SHA256SUMS`) and test them on real machines: install, start, play sound, update from the last release, uninstall.
+8. Sign the Windows files by hand (below) if the certificate is ready.
+9. Publish the draft on GitHub. The workflow never does. The app's updater sees a release only once it is published.
+10. Do the steps under [After publishing](#after-publishing).
+
+A draft whose text starts with "Not ready to publish" holds unsigned files. A wrong draft: delete it and the tag (`git push origin :vX.Y.Z`), fix, and tag again. Never reuse the number of a published release.
+
+## What the workflow makes
+
+`.github/workflows/release.yml` builds these, all named `Neutrafi_<version>_<os>_<arch>`:
+
+| File | Needs | Signing |
+|---|---|---|
+| `_linux_x86_64.deb`, `.rpm`, `.AppImage` | glibc 2.39, PipeWire 0.3.49 and `pactl` 16 or newer: Ubuntu 24.04, Debian 13, Fedora 40, Arch or newer | none |
+| `_macos_aarch64.dmg` (for people) and `.app.tar.gz` (for the updater) | macOS 14.2, Apple silicon | Developer ID, notarized, stapled |
+| `_macos_aarch64_plugin.zip` (CLAP, VST3, AU) | macOS 11, Apple silicon | Developer ID, notarized, each bundle stapled |
+| `_windows_x86_64.exe` | Windows 11, x86-64 | by hand |
+| `latest.json`, `*.sig` | | the updater key |
+| `SHA256SUMS` | | build provenance: `gh attestation verify <file> --repo Neutrafi/Neutrafi` |
+
+The systems above are what the build needs, not a list of tested ones: DEVICE_COMPATIBILITY.md says what was tested. Ubuntu 22.04 is left out because its PipeWire is too old for the live engine.
+
+The plug-ins go in a zip rather than an installer package: a `.pkg` needs a second certificate (Developer ID Installer), and a zip of stapled bundles keeps the notarization tickets.
+
+Every program and plug-in bundle carries the licence texts of its libraries, which `rust/scripts/licences.py` collects during the release. It fails when a package has none: add the upstream licence file to `rust/scripts/licence-texts`.
+
+## Signing secrets
+
+All are optional. Without one, its step does nothing and the build still succeeds. Put them in GitHub → Settings → Environments → `release` → Environment secrets, never in the repository. Create that environment once, before the first run, and limit its deployment branches and tags to `main` and `v*`.
+
+| Secret | What it is and where it comes from |
+|---|---|
+| `APPLE_CERTIFICATE_BASE64` | A "Developer ID Application" certificate with its private key. Create it in the Apple Developer account, export it from Keychain Access as `.p12`, then `base64 -i certificate.p12`. |
+| `APPLE_CERTIFICATE_PASSWORD` | The password you gave the `.p12` export. |
+| `APPLE_TEAM_ID` | The ten characters under Membership details in the Apple Developer account. |
+| `APPLE_API_KEY` | The text of the `.p8` file of an App Store Connect API team key (Users and Access → Integrations). It downloads once. |
+| `APPLE_API_KEY_ID` | The key ID beside that key. |
+| `APPLE_API_ISSUER_ID` | The issuer ID above the list of keys. |
+| `TAURI_SIGNING_PRIVATE_KEY` | The updater's private key, from `npx tauri signer generate` in `rust/ui`. Its public half is `plugins.updater.pubkey` in `tauri.conf.json`. Keep a copy offline: without it, installed apps refuse every later update. |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password of that key. |
+
+A new Developer ID identity can change what macOS remembers about the app, such as its permissions.
+
+## Windows signing
+
+The certificate is Certum's open source code signing certificate, held in Certum's cloud (SimplySign). Certum offers no tool for CI: SimplySign Desktop logs in with a one-time code from a phone, and only then is the certificate usable. So the workflow builds Windows files unsigned, and they are signed on a Windows PC:
+
+1. Once: get the certificate, install SimplySign Desktop, the Windows SDK and the [build tools](BUILDING.md), and `cargo install cargo-about --version 0.9.3 --locked --features cli`.
+2. Log in to SimplySign Desktop. Set `WINDOWS_CERTIFICATE_THUMBPRINT` to the certificate's thumbprint (`certmgr.msc`), and `TAURI_SIGNING_PRIVATE_KEY` with its password so that the updater signature is made again.
+3. Check out the tag, run `npm ci` in `rust/ui`, then `powershell -ExecutionPolicy Bypass -File rust\scripts\build-windows-installer.ps1 -Release`. `rust/scripts/sign-windows.ps1` signs the effect DLL, the app, the uninstaller and the installer.
+4. Put the files into the draft in place of the unsigned ones, in Git Bash:
+
+```sh
+gh release download vX.Y.Z --dir files
+python -I rust/scripts/release.py collect --os windows --out files
+python -I rust/scripts/release.py finalize files --extra extra
+gh release upload vX.Y.Z files/*_windows_x86_64.exe* files/latest.json files/SHA256SUMS --clobber
+gh release edit vX.Y.Z --notes-file extra/notes.md
+```
+
+The provenance attestation does not cover a file replaced this way. `finalize` here does not know about other unsigned systems, so check that the draft did not name macOS.
+
+Still missing for signing in CI: a self-hosted Windows runner with a logged-in SimplySign, or a certificate service that CI can use. No unofficial action is used for this.
+
+## After publishing
+
+- **AUR.** The workflow's `release` artifact holds `extra/PKGBUILD` with the version and checksum filled in. In a clone of `ssh://aur@aur.archlinux.org/neutrafi-bin.git`: copy it, run `makepkg --printsrcinfo > .SRCINFO`, test with `makepkg -si`, commit and push. After signing Windows by hand, use the `PKGBUILD` that `finalize` wrote.
+- **winget**, later: the first submission with `wingetcreate new <installer URL>`, then for each release `wingetcreate update Neutrafi.Neutrafi --version X.Y.Z --urls <installer URL> --submit`. Only for a signed installer.
+- **Homebrew**, later: a tap repository `Neutrafi/homebrew-tap` with `Casks/neutrafi.rb` for the `.dmg`, then for each release `brew bump-cask-pr --version X.Y.Z neutrafi/tap/neutrafi`.
 
 ## Repository settings
 
@@ -29,16 +100,12 @@ Still to set on GitHub:
 2. Settings → General → Social preview: upload `docs/assets/social-preview.png`.
 3. Set the repository homepage once the site in `site/` is deployed.
 
-## Desktop app
-
-Build the macOS app with `npm run tauri:build -- --bundles app` in `rust/ui`, and the Windows installer with `rust/scripts/build-windows-installer.ps1`. A public macOS build must be signed with a Developer ID Application identity and notarized with Apple, then stapled. A development build is not Developer ID signed and is not notarized. The bundle must hold the licence notices of every library in it: generate them from `rust/Cargo.lock` and `rust/ui/package-lock.json` and open them from Settings › About. That is not built yet, and MIT, BSD, ISC and Apache-2.0 require it. Upload only the tested signed artifact and its SHA-256 checksum after reviewing the release report. Release automation is not yet in place and nothing here publishes a release.
-
 ## Plugin
 
-`rust/scripts/build-plugin.sh` builds the CLAP, VST3 and AUv2 bundles and signs them ad hoc. Public distribution needs Developer ID signing and notarization of the same bundles, and a passing `auval` run (`--auval`).
+`rust/scripts/build-plugin.sh` builds the CLAP, VST3 and AUv2 bundles and signs them ad hoc, or with `APPLE_SIGNING_IDENTITY`. Before a release, run `auval` (`--auval`) and load the bundles in a host.
 
 ## Mobile companion
 
 Store builds go through Expo / EAS with the owner's Apple and Google accounts. Never commit signing keys.
 
-Sparkle-style update feeds and package-manager entries are deferred until a signed public distribution exists. Do not publish placeholder URLs or checksums. Core functionality is entirely offline.
+Core functionality is entirely offline.

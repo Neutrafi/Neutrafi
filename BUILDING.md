@@ -19,6 +19,25 @@ npm run tauri:build -- --bundles app   # macOS: Neutrafi.app in rust/target/rele
 
 Starting live processing on macOS asks for System Audio Recording permission. The app bundle's `Info.plist` is `rust/apps/desktop/Info.plist`. A development build is not Developer ID signed and not notarized, and macOS may ask again for permission after a rebuild. On Windows and Linux, Neutrafi asks no permission for system audio or the microphone.
 
+## Linux packages
+
+```sh
+cd rust/apps/desktop
+../../ui/node_modules/.bin/tauri build --bundles deb,rpm,appimage
+```
+
+They land in `rust/target/release/bundle`. `tauri.linux.conf.json` names what they depend on and the files in `packaging/linux`. On a system newer than the AppImage tools, such as Arch, set `NO_STRIP=true`.
+
+## Licence texts
+
+A release carries the licence texts of its libraries; a copy built by hand does not, and Settings › About says so. To include them, install `cargo install cargo-about --version 0.9.3 --locked --features cli` and run from the repository root:
+
+```sh
+python3 -I rust/scripts/licences.py --target <target triple> --out rust/apps/desktop/licences/licences.txt
+```
+
+Then add `--config tauri.release.conf.json` to the `tauri build` command.
+
 ## Windows installer
 
 Neutrafi changes the sound on Windows through an effect on each output, and the installer sets that effect up. Build it on Windows after `npm ci` in `rust/ui`:
@@ -27,7 +46,7 @@ Neutrafi changes the sound on Windows through an effect on each output, and the 
 powershell -ExecutionPolicy Bypass -File rust\scripts\build-windows-installer.ps1
 ```
 
-The installer lands in `rust\target\release\bundle\nsis`. It asks for administrator rights and is not code-signed, so SmartScreen warns the first time.
+The installer lands in `rust\target\release\bundle\nsis`. It asks for administrator rights. It is code-signed only with a certificate (RELEASING.md, "Windows signing"), and SmartScreen warns about an unsigned one the first time.
 
 ## Plugin (CLAP, VST3, AU)
 

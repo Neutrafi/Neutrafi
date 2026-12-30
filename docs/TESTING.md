@@ -143,8 +143,9 @@ end. Until it lands, the mocked level is the only browser-level check.
 ## Other checks
 
 These are not test levels, but a change must pass them too. `quality.yml`
-runs knip, the license boundary, cargo-machete, and the docs link and spelling
-checks. `workflow-lint.yml` runs actionlint and zizmor on the workflows.
+runs knip, the license boundary, cargo-machete, the self-tests of the release
+scripts, and the docs link and spelling checks. `release.yml` builds and signs
+the packages on a version tag, or by hand as a dry run (RELEASING.md). `workflow-lint.yml` runs actionlint and zizmor on the workflows.
 `rust.yml` runs `cargo deny`, Clippy and rustfmt. `mobile.yml` builds the
 Android and iOS apps.
 
