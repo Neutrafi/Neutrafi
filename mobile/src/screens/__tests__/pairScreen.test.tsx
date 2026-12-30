@@ -1,4 +1,5 @@
 import { act } from 'react'
+import { Linking } from 'react-native'
 import { createRoot, type TestInstance } from 'test-renderer'
 import * as SecureStore from 'expo-secure-store'
 
@@ -180,6 +181,17 @@ describe('PairScreen pairing with the code', () => {
   beforeEach(() => {
     ;(SecureStore as unknown as { __data: Map<string, string> }).__data.clear()
     jest.clearAllMocks()
+  })
+
+  test('opens the privacy policy in the browser', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
+    const { root, snapshot } = mountPair(sessionThatFails(new Error('unused')))
+    await settle()
+
+    pressNode(snapshot().find((node) => node.props.accessibilityRole === 'link')!)
+
+    expect(open).toHaveBeenCalledWith('https://neutrafi.com/privacy')
+    act(() => root.unmount())
   })
 
   test('keeps the manual fields open and the typed code after a failure that is not a refusal', async () => {
