@@ -1,0 +1,257 @@
+name: Release
+
+# A tag `vX.Y.Z` builds every package and makes a draft GitHub release, which a
+# person checks and publishes. A run by hand is a dry run: it only keeps the
+# files as workflow artifacts. RELEASING.md has the steps and the secrets.
+#
+# No caches: a release must not take over what another run left behind.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: version and changelog
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the release scripts
+        run: |
+          python3 -I rust/scripts/release.py self-test
+          python3 -I rust/scripts/licences.py --self-test
+      - name: Check the version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: python3 -I rust/scripts/release.py check ${TAG:+"$TAG"}
+
+  linux:
+    name: Linux packages
+    needs: check
+    # Built on Ubuntu 24.04, so the packages need its glibc 2.39 or newer.
+    # 22.04 cannot build them: its PipeWire 0.3.48 is older than the live
+    # engine needs.
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            appstream \
+            build-essential \
+            desktop-file-utils \
+            libayatana-appindicator3-dev \
+            libclang-dev \
+            libgl-dev \
+            libpipewire-0.3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libx11-xcb-dev \
+            libxdo-dev \
+            patchelf
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install cargo-about and the frontend dependencies
+        run: |
+          cargo install cargo-about --version 0.9.3 --locked --features cli
+          npm ci --prefix rust/ui
+      - name: Check the package metadata
+        run: |
+          appstreamcli validate --no-net packaging/linux/com.neutrafi.eq.metainfo.xml
+          desktop-file-validate packaging/linux/com.neutrafi.eq.desktop
+      - name: Collect the licence texts
+        run: python3 -I rust/scripts/licences.py --target x86_64-unknown-linux-gnu --out rust/apps/desktop/licences/licences.txt
+      - name: Build
+        working-directory: rust/apps/desktop
+        run: ../../ui/node_modules/.bin/tauri build --no-bundle --config tauri.release.conf.json
+      - name: Bundle
+        working-directory: rust/apps/desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          config=(--config tauri.release.conf.json)
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            config+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
+          ../../ui/node_modules/.bin/tauri bundle --bundles deb,rpm,appimage "${config[@]}"
+      - name: Name the files
+        run: python3 -I rust/scripts/release.py collect --os linux --out dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-linux
+          path: dist/
+          if-no-files-found: error
+
+  macos:
+    name: macOS app and dmg
+    needs: check
+    runs-on: macos-26
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install cargo-about and the frontend dependencies
+        run: |
+          cargo install cargo-about --version 0.9.3 --locked --features cli
+          npm ci --prefix rust/ui
+      - name: Collect the licence texts
+        run: python3 -I rust/scripts/licences.py --target aarch64-apple-darwin --out rust/apps/desktop/licences/licences.txt
+      - name: Build
+        working-directory: rust/apps/desktop
+        run: ../../ui/node_modules/.bin/tauri build --no-bundle --config tauri.release.conf.json
+      - name: Import the signing certificate
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: rust/scripts/macos-release.sh keychain
+      - name: Bundle, sign and notarize
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: rust/scripts/macos-release.sh app dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-macos
+          path: dist/
+          if-no-files-found: error
+
+  plugin:
+    name: macOS plug-ins
+    needs: check
+    runs-on: macos-26
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - name: Install cargo-about
+        run: cargo install cargo-about --version 0.9.3 --locked --features cli
+      - name: Import the signing certificate
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: rust/scripts/macos-release.sh keychain
+      - name: Build, sign and notarize
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: rust/scripts/macos-release.sh plugin dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-plugin
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer
+    needs: check
+    runs-on: windows-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install cargo-about and the frontend dependencies
+        run: |
+          cargo install cargo-about --version 0.9.3 --locked --features cli
+          npm ci --prefix rust/ui
+      - name: Build
+        run: ./rust/scripts/build-windows-installer.ps1 -Release -Stage build
+      - name: Bundle
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: ./rust/scripts/build-windows-installer.ps1 -Release -Stage bundle
+      # This runner has no certificate (RELEASING.md), so the file is unsigned.
+      - name: Name the files
+        run: python -I rust/scripts/release.py collect --os windows --unsigned --out dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-windows
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: draft release
+    needs: [linux, macos, plugin, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the draft release
+      id-token: write # signs the provenance
+      attestations: write # stores the provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: files-*
+          merge-multiple: true
+          path: dist
+      - name: Add latest.json, checksums and the release text
+        run: |
+          python3 -I rust/scripts/release.py finalize dist --extra extra
+          rm -f dist/*.unsigned
+          cat extra/notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/
+            extra/
+          if-no-files-found: error
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: github.ref_type == 'tag'
+        with:
+          subject-path: dist/*
+      - name: Make the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --draft --verify-tag --title "Neutrafi ${TAG#v}" --notes-file extra/notes.md

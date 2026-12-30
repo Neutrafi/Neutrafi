@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""The steps of a release that are the same on every system.
+
+    release.py check [vX.Y.Z]   versions agree, and a tag has its CHANGELOG.md heading
+    release.py collect --os linux|macos|windows --out DIR
+                                copy the bundles of a build to DIR under their release names
+    release.py finalize DIR     add latest.json, SHA256SUMS, the release text and the PKGBUILD
+
+`collect --unsigned` leaves a marker, and the release text then says on top
+which system's files are not signed. `finalize` reads every file in DIR, so it
+can run again after a file was replaced by hand. Run with `python3 -I`.
+"""
+
+import argparse
+import datetime
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DOWNLOADS = "https://github.com/Neutrafi/Neutrafi/releases/download"
+ARCH = {"linux": "x86_64", "macos": "aarch64", "windows": "x86_64"}
+# What each system releases: end of the bundler's file name, end of the release
+# name, whether a build has to make it.
+BUNDLES = {
+    "linux": [
+        ("deb/*.deb", ".deb", True),
+        ("rpm/*.rpm", ".rpm", True),
+        ("appimage/*.AppImage", ".AppImage", True),
+    ],
+    "macos": [("dmg/*.dmg", ".dmg", True), ("macos/*.app.tar.gz", ".app.tar.gz", False)],
+    "windows": [("nsis/*.exe", ".exe", True)],
+}
+# The updater's platform keys, and the release file each one installs.
+PLATFORMS = {
+    "linux-x86_64": "linux_x86_64.AppImage",
+    "linux-x86_64-appimage": "linux_x86_64.AppImage",
+    "linux-x86_64-deb": "linux_x86_64.deb",
+    "linux-x86_64-rpm": "linux_x86_64.rpm",
+    "darwin-aarch64": "macos_aarch64.app.tar.gz",
+    "darwin-aarch64-app": "macos_aarch64.app.tar.gz",
+    "windows-x86_64": "windows_x86_64.exe",
+    "windows-x86_64-nsis": "windows_x86_64.exe",
+}
+
+
+def product_version():
+    manifest = tomllib.loads((ROOT / "rust/Cargo.toml").read_text(encoding="utf-8"))
+    return manifest["workspace"]["package"]["version"]
+
+
+def changelog_section(text, version):
+    """The notes under `## [version]`, or None without that heading."""
+    found = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## |^\[[^\]]+\]: |\Z)", text, re.M | re.S)
+    return found and found.group(1).strip()
+
+
+def check(tag):
+    command = [sys.executable, "-I", str(ROOT / "rust/scripts/check-version.py")]
+    if subprocess.run(command + ([tag] if tag else [])).returncode:
+        return 1
+    version = product_version()
+    if tag and not changelog_section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), version):
+        print(f"CHANGELOG.md has no notes under a '## [{version}]' heading")
+        return 1
+    return 0
+
+
+def collect(system, out, unsigned, version, bundle_dir):
+    out.mkdir(parents=True, exist_ok=True)
+    stem = f"Neutrafi_{version}_{system}_{ARCH[system]}"
+    for pattern, ending, required in BUNDLES[system]:
+        found = sorted(bundle_dir.glob(pattern))
+        if len(found) != 1:
+            if not found and not required:
+                continue
+            raise SystemExit(f"expected one {pattern} in {bundle_dir}, found {[f.name for f in found]}")
+        shutil.copy2(found[0], out / (stem + ending))
+        signature = found[0].with_name(found[0].name + ".sig")
+        if signature.is_file():
+            shutil.copy2(signature, out / (stem + ending + ".sig"))
+        print(f"{found[0].name} -> {stem + ending}")
+    if unsigned:
+        (out / f"{system}.unsigned").write_text("", encoding="utf-8")
+
+
+def latest_json(directory, version, notes, now):
+    """The updater's file, or None when no file has a signature."""
+    platforms = {}
+    for platform, ending in PLATFORMS.items():
+        name = f"Neutrafi_{version}_{ending}"
+        signature = directory / (name + ".sig")
+        if signature.is_file() and (directory / name).is_file():
+            platforms[platform] = {
+                "signature": signature.read_text(encoding="utf-8").strip(),
+                "url": f"{DOWNLOADS}/v{version}/{name}",
+            }
+    return platforms and {"version": version, "notes": notes, "pub_date": now, "platforms": platforms}
+
+
+def release_text(notes, unsigned, updates):
+    warnings = []
+    if unsigned:
+        names = {"macos": "macOS", "windows": "Windows"}
+        systems = " and ".join(names[s] for s in unsigned)
+        warnings.append(f"**Not ready to publish: the {systems} files are not signed.** See RELEASING.md.")
+    if not updates:
+        warnings.append("**No update files:** this release has no `latest.json`, so no app will offer it.")
+    return "".join(f"> {w}\n>\n" for w in warnings) + ("\n" if warnings else "") + notes + "\n"
+
+
+def finalize(directory, version, changelog, extra, now):
+    notes = changelog_section(changelog, version) or "No changelog entry yet."
+    for stale in ("latest.json", "SHA256SUMS"):
+        (directory / stale).unlink(missing_ok=True)
+    manifest = latest_json(directory, version, notes, now)
+    if manifest:
+        (directory / "latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    unsigned = sorted(marker.stem for marker in directory.glob("*.unsigned"))
+    sums = {
+        f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+        for f in sorted(directory.iterdir())
+        if f.is_file() and f.suffix != ".unsigned"
+    }
+    (directory / "SHA256SUMS").write_text("".join(f"{h}  {n}\n" for n, h in sums.items()), encoding="utf-8")
+    extra.mkdir(parents=True, exist_ok=True)
+    (extra / "notes.md").write_text(release_text(notes, unsigned, bool(manifest)), encoding="utf-8")
+    deb = f"Neutrafi_{version}_linux_x86_64.deb"
+    if deb in sums:
+        pkgbuild = (ROOT / "packaging/aur/neutrafi-bin/PKGBUILD").read_text(encoding="utf-8")
+        pkgbuild = re.sub(r"(?m)^pkgver=.*$", f"pkgver={version}", pkgbuild).replace("@SHA256@", sums[deb])
+        (extra / "PKGBUILD").write_text(pkgbuild, encoding="utf-8")
+
+
+def self_test():
+    log = "## [Unreleased]\n\n## [0.2.0] - 2027-01-01\n\n- two\n\n## [0.1.0]\n- one\n\n[0.1.0]: https://x\n"
+    assert changelog_section(log, "0.2.0") == "- two"
+    assert changelog_section(log, "0.1.0") == "- one"
+    assert changelog_section(log, "9.9.9") is None
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        bundle, out, extra = root / "bundle", root / "out", root / "extra"
+        for name in ("deb/a.deb", "deb/a.deb.sig", "rpm/a.rpm", "appimage/a.AppImage"):
+            (bundle / name).parent.mkdir(parents=True, exist_ok=True)
+            (bundle / name).write_text("sig\n" if name.endswith(".sig") else "x", encoding="utf-8")
+        collect("linux", out, False, "0.2.0", bundle)
+        (out / "windows.unsigned").write_text("", encoding="utf-8")
+        finalize(out, "0.2.0", log, extra, "2027-01-01T00:00:00Z")
+        manifest = json.loads((out / "latest.json").read_text(encoding="utf-8"))
+        assert list(manifest["platforms"]) == ["linux-x86_64-deb"]
+        assert manifest["platforms"]["linux-x86_64-deb"]["url"].endswith("/v0.2.0/Neutrafi_0.2.0_linux_x86_64.deb")
+        sums = (out / "SHA256SUMS").read_text(encoding="utf-8")
+        assert "latest.json" in sums and "unsigned" not in sums
+        assert (extra / "notes.md").read_text(encoding="utf-8").startswith("> **Not ready to publish: the Windows")
+        assert "@SHA256@" not in (extra / "PKGBUILD").read_text(encoding="utf-8")
+        assert release_text("n", [], True) == "n\n"
+    print("release self-test passed")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["check", "collect", "finalize", "self-test"])
+    parser.add_argument("value", nargs="?", help="tag for check, folder for finalize")
+    parser.add_argument("--os", choices=sorted(BUNDLES))
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--unsigned", action="store_true")
+    parser.add_argument("--bundles", type=Path, default=ROOT / "rust/target/release/bundle")
+    parser.add_argument("--extra", type=Path, help="folder for the release text and the PKGBUILD")
+    args = parser.parse_args()
+    if args.command == "self-test":
+        self_test()
+    elif args.command == "check":
+        return check(args.value)
+    elif args.command == "collect":
+        if not args.os or not args.out:
+            parser.error("collect needs --os and --out")
+        collect(args.os, args.out, args.unsigned, product_version(), args.bundles)
+    else:
+        if not args.value or not args.extra:
+            parser.error("finalize needs a folder and --extra")
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        finalize(Path(args.value), product_version(), changelog, args.extra, now)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
