@@ -50,3 +50,7 @@ hda = "hda"
 "neutrafi-desktop" = "neutrafi-desktop"
 "neutrafi-pinned-ws" = "neutrafi-pinned-ws"
 xtask = "xtask"
+
+[files]
+# Licence texts of other projects, word for word.
+extend-exclude = ["rust/scripts/licence-texts/"]
