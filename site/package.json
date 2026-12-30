@@ -10,9 +10,9 @@
     "knip": "knip"
   },
   "dependencies": {
-    "fumadocs-core": "17.0.4",
-    "fumadocs-mdx": "16.1.6",
-    "fumadocs-ui": "17.0.4",
+    "fumadocs-core": "17.0.7",
+    "fumadocs-mdx": "16.1.7",
+    "fumadocs-ui": "17.0.7",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
@@ -24,7 +24,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "knip": "^6.57.0",
+    "knip": "^6.58.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2"
