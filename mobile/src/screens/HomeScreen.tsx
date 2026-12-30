@@ -239,23 +239,9 @@ export function HomeScreen() {
 
   return (
     <Screen>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <View style={{ gap: 2, flex: 1 }}>
-          <Title>Home</Title>
-          <Meta numberOfLines={1}>
-            {desktopLabel} · {snapshot.output?.name ?? 'No output'} ·{' '}
-            {snapshot.output ? rateText(snapshot.output.sampleRateHz) : '—'}
-          </Meta>
-          {retryLine ? <Meta numberOfLines={1}>{retryLine}</Meta> : null}
-        </View>
+      <View style={{ gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Title style={{ flex: 1 }}>Home</Title>
           <StatusBadge
             label={connection === 'connected' ? 'Connected' : 'Offline'}
             tone={connection === 'connected' ? 'live' : 'neutral'}
@@ -272,6 +258,11 @@ export function HomeScreen() {
             <GearIcon color={theme.color.inkSecondary} />
           </Pressable>
         </View>
+        <Meta numberOfLines={1}>
+          {desktopLabel} · {snapshot.output?.name ?? 'No output'} ·{' '}
+          {snapshot.output ? rateText(snapshot.output.sampleRateHz) : '—'}
+        </Meta>
+        {retryLine ? <Meta numberOfLines={1}>{retryLine}</Meta> : null}
       </View>
 
       {notice ? <Notice text={notice} onDismiss={clearNotice} /> : null}
