@@ -187,11 +187,13 @@ describe('MockServer', () => {
     expect(next.pointIndex).toBe(4)
   })
 
-  test('ends the survey', async () => {
+  test('offers a survey from the start and again after one ended', async () => {
     await server.connect({ demo: true })
+    const waiting = { surveyId: 'srv_room01', pointIndex: 3 }
+    expect(last(ofType(events, 'state')).payload.survey).toMatchObject(waiting)
     server.send(makeMessage('c-1', 'survey_join', { role: 'phone_mic' }))
     server.endSurvey('completed')
     expect(last(ofType(events, 'survey_ended')).payload.reason).toBe('completed')
-    expect(last(ofType(events, 'state')).payload.survey).toBeUndefined()
+    expect(last(ofType(events, 'state')).payload.survey).toMatchObject(waiting)
   })
 })

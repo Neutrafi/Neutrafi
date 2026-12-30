@@ -162,6 +162,7 @@ describe('connection loss, offline state and reconnect', () => {
     await settle()
     expect(app!.phase).toBe('ready')
     expect(app!.mode).toBe('mock')
+    expect(app!.tab).toBe('home')
     expect(session.mode).toBe('mock')
     await act(async () => {
       await app!.forget()

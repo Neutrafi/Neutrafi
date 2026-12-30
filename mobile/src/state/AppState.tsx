@@ -246,7 +246,9 @@ export function AppStateProvider({
           setSnapshot(event.payload)
           if (justPairedRef.current) {
             justPairedRef.current = false
-            setTabState(event.payload.survey ? 'calibrate' : 'home')
+            // A real desktop has a survey only when someone waits for this phone.
+            const waits = event.payload.survey && session.mode === 'network'
+            setTabState(waits ? 'calibrate' : 'home')
           }
           return
         case 'position_guidance':

@@ -167,6 +167,7 @@ export class MockServer {
         },
       }),
     )
+    this.offerSurvey()
     this.emit(this.event('state', this.snapshot()))
   }
 
@@ -297,9 +298,8 @@ export class MockServer {
     this.finishSurvey(reason)
   }
 
-  private joinSurvey(message: ClientMessage): void {
-    if (message.type !== 'survey_join') return
-    this.joinedSurvey = true
+  /** Nobody can start a survey on the demo desktop, so one always waits for the phone. */
+  private offerSurvey(): void {
     this.pointIndex = START_POINT
     this.state.survey = {
       surveyId: SURVEY_ID,
@@ -307,6 +307,12 @@ export class MockServer {
       pointCount: POINT_COUNT,
       role: 'phone_mic',
     }
+  }
+
+  private joinSurvey(message: ClientMessage): void {
+    if (message.type !== 'survey_join') return
+    this.joinedSurvey = true
+    this.offerSurvey()
     this.ack(message)
     this.publishState()
     this.emitGuidanceAndRequest()
@@ -429,7 +435,7 @@ export class MockServer {
   private finishSurvey(reason: SurveyEndReason): void {
     this.emit(this.event('survey_ended', { surveyId: SURVEY_ID, reason }))
     this.joinedSurvey = false
-    this.state = { ...this.state, survey: undefined }
+    this.offerSurvey()
     this.publishState()
   }
 
