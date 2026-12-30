@@ -1,0 +1,33 @@
+{
+  "bundle": {
+    "icon": ["icons/icon.png", "icons/32x32.png", "icons/128x128.png", "icons/256x256.png"],
+    "linux": {
+      "deb": {
+        "depends": [
+          "libpipewire-0.3-0",
+          "pipewire",
+          "pipewire-bin",
+          "pipewire-pulse | pulseaudio",
+          "pulseaudio-utils"
+        ],
+        "section": "sound",
+        "files": {
+          "/usr/share/applications/com.neutrafi.eq.desktop": "../../../packaging/linux/com.neutrafi.eq.desktop",
+          "/usr/share/metainfo/com.neutrafi.eq.metainfo.xml": "../../../packaging/linux/com.neutrafi.eq.metainfo.xml"
+        }
+      },
+      "rpm": {
+        "depends": ["pipewire", "pipewire-utils", "pulseaudio-utils"],
+        "files": {
+          "/usr/share/applications/com.neutrafi.eq.desktop": "../../../packaging/linux/com.neutrafi.eq.desktop",
+          "/usr/share/metainfo/com.neutrafi.eq.metainfo.xml": "../../../packaging/linux/com.neutrafi.eq.metainfo.xml"
+        }
+      },
+      "appimage": {
+        "files": {
+          "/usr/share/metainfo/com.neutrafi.eq.metainfo.xml": "../../../packaging/linux/com.neutrafi.eq.metainfo.xml"
+        }
+      }
+    }
+  }
+}

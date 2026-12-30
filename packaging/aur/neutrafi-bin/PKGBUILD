@@ -1,0 +1,21 @@
+# Repackages the .deb of a GitHub release. The release workflow writes pkgver
+# and the checksum of each release into a copy of this file.
+pkgname=neutrafi-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Global EQ, headphone correction and room correction'
+arch=('x86_64')
+url='https://neutrafi.com'
+license=('AGPL-3.0-only')
+depends=('gtk3' 'libayatana-appindicator' 'libpipewire' 'libpulse' 'pipewire' 'webkit2gtk-4.1')
+optdepends=('pipewire-pulse: the sound server that pactl talks to')
+provides=('neutrafi')
+conflicts=('neutrafi')
+options=('!strip' '!debug')
+source=("Neutrafi_${pkgver}_linux_x86_64.deb::https://github.com/Neutrafi/Neutrafi/releases/download/v${pkgver}/Neutrafi_${pkgver}_linux_x86_64.deb")
+noextract=("Neutrafi_${pkgver}_linux_x86_64.deb")
+sha256sums=('@SHA256@')
+
+package() {
+  bsdtar -xOf "Neutrafi_${pkgver}_linux_x86_64.deb" 'data.tar.*' | bsdtar -xf - -C "$pkgdir"
+}

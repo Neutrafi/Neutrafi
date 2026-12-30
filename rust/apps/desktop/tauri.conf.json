@@ -38,8 +38,17 @@
   "bundle": {
     "active": false,
     "targets": "all",
+    "category": "Music",
+    "shortDescription": "Global EQ, headphone correction and room correction",
+    "publisher": "Neutrafi",
+    "homepage": "https://neutrafi.com",
+    "license": "AGPL-3.0-only",
     "icon": [
-      "icons/icon.png"
+      "icons/icon.png",
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/256x256.png",
+      "icons/512x512@2x.png"
     ],
     "macOS": {
       "infoPlist": "Info.plist",

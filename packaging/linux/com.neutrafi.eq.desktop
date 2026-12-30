@@ -1,0 +1,8 @@
+[Desktop Entry]
+# The entry in the app menu is Neutrafi.desktop. This one only carries the app
+# ID, which the Wayland shortcuts portal asks for, so it stays hidden.
+Type=Application
+Name=Neutrafi
+Exec=neutrafi
+Icon=neutrafi
+NoDisplay=true

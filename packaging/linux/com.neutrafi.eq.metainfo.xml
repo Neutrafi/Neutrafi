@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.neutrafi.eq</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>Neutrafi</name>
+  <summary>Global EQ, headphone correction and room correction</summary>
+  <developer id="com.neutrafi">
+    <name>Neutrafi</name>
+  </developer>
+  <description>
+    <p>Neutrafi changes the sound of everything that plays on this computer, on its way to your speakers or headphones.</p>
+    <ul>
+      <li>A global EQ with saved Profiles</li>
+      <li>Headphone correction towards a Target</li>
+      <li>Room correction from measurements with your microphone or your phone</li>
+      <li>Level and mute per app</li>
+    </ul>
+    <p>Neutrafi needs PipeWire.</p>
+  </description>
+  <launchable type="desktop-id">Neutrafi.desktop</launchable>
+  <url type="homepage">https://neutrafi.com</url>
+  <url type="bugtracker">https://github.com/Neutrafi/Neutrafi/issues</url>
+  <url type="vcs-browser">https://github.com/Neutrafi/Neutrafi</url>
+  <provides>
+    <binary>neutrafi</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>
