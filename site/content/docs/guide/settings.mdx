@@ -20,6 +20,12 @@ On Windows 11, hovering the maximise button for a moment opens the snap layouts 
 - <Ui>Re-measure reminder</Ui>: Off, 1, 3 or 6 months. The default is 3 months. Home shows the reminder when it falls due.
 - <Ui>Config file</Ui>: shows the path of the [preferences file](/docs/guide/config-file) and any error in it, with its line. <Ui>Open</Ui> opens the file.
 
+### Updates
+
+The <Ui>Updates</Ui> card shows the version you run, when Neutrafi last checked for a new one and what it found. <Ui>Check now</Ui> checks at once. <Ui>Check for updates automatically</Ui> is on by default: Neutrafi then checks when it starts, at most once a day. The value is `check` under `[updates]` in the [preferences file](/docs/guide/config-file).
+
+When a new version is out, the card and Home offer it. [Update](/docs/guide/install#update) says which copies can install it, and [Privacy](/docs/guide/privacy#check-for-new-versions) says what the check sends.
+
 ### Volume keys
 
 On Windows, Neutrafi takes the volume keys and shows its own display. On Linux, Neutrafi has no system-wide way to capture the volume keys, so they keep using the system volume. On macOS there are two ways:

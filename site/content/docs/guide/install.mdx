@@ -126,7 +126,27 @@ The setup wizard opens once on every system. [First launch](/docs/guide/first-la
 
 ## Update
 
-Quit Neutrafi, run `git pull` in the `neutrafi` folder and repeat the steps for your system. Your Profiles and settings stay. On macOS, the new build counts as a changed app, so macOS may ask for its permissions again.
+Neutrafi checks for a new version when it starts, at most once a day, and says so on Home. It never installs without your click. You can switch the check off: see [Privacy](/docs/guide/privacy#check-for-new-versions).
+
+A copy from a release can replace itself: the macOS app in a folder that you can write to, such as Applications, the Windows installer version and the Linux AppImage. A copy from a package, or one that you built yourself, shows <Ui>Download</Ui> in place of <Ui>Install and restart</Ui>.
+
+<Steps>
+
+<Step>
+
+**Look at the new version.** On Home, or in <Ui>Settings</Ui> › <Ui>General</Ui>, press <Ui>What's new</Ui> to read the release page. <Ui>Later</Ui> on Home hides the notice until there is a newer version.
+
+</Step>
+
+<Step>
+
+**Install it.** Press <Ui>Install and restart</Ui>. Neutrafi downloads the version, gives your sound back as it does when you quit, and starts again. On Windows the installer asks for administrator rights. Finish or cancel a room measurement first. If the update fails, the version you have keeps working, and <Ui>Download</Ui> opens the release page.
+
+</Step>
+
+</Steps>
+
+For a build from source, quit Neutrafi, run `git pull` in the `neutrafi` folder and repeat the steps for your system. Your Profiles and settings stay. On macOS, a new build counts as a changed app, so macOS may ask for its permissions again.
 
 ## Remove
 

@@ -104,6 +104,36 @@ On Linux, Neutrafi does not ask for microphone access. Room measurement can use 
 
 </Steps>
 
+## Check for new versions
+
+<Steps>
+
+<Step>
+
+**It is on by default.** Neutrafi asks for the newest version when it starts, at most once a day. A check that fails, for example offline, is tried again at the next start. <Ui>Check now</Ui> in <Ui>Settings</Ui> › <Ui>General</Ui> asks at once.
+
+</Step>
+
+<Step>
+
+**What is requested, and from where.** Neutrafi reads `latest.json` from the newest release at `https://github.com/Neutrafi/Neutrafi/releases/latest/download/latest.json`. GitHub forwards the request to its download servers on `githubusercontent.com`. GitHub sees your IP address, the time of the request and that Neutrafi's updater asks, as with any web request. Neutrafi sends no setting, no audio, no account and no device identifier.
+
+</Step>
+
+<Step>
+
+**Nothing is installed by itself.** The new version is downloaded from the same place only when you press <Ui>Install and restart</Ui>, and Neutrafi installs it only if it carries the project's signature. <Ui>Download</Ui> and <Ui>What's new</Ui> open the release page in your browser.
+
+</Step>
+
+<Step>
+
+**Turn it off.** Switch <Ui>Check for updates automatically</Ui> off in <Ui>Settings</Ui> › <Ui>General</Ui>, or set `check = false` in the `[updates]` table of `config.toml`. To switch it off before the first check, create `config.toml` with that setting before you start Neutrafi for the first time.
+
+</Step>
+
+</Steps>
+
 ## Search online for headphone corrections
 
 <Steps>
