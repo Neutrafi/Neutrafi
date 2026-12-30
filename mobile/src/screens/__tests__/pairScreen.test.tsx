@@ -184,7 +184,7 @@ describe('PairScreen pairing with the code', () => {
   })
 
   test('opens the privacy policy in the browser', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
     const { root, snapshot } = mountPair(sessionThatFails(new Error('unused')))
     await settle()
 
