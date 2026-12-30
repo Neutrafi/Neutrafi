@@ -33,7 +33,7 @@ keychain() {
   security set-key-partition-list -S apple-tool:,apple: -s -k "${password}" "${file}" >/dev/null
   security list-keychains -d user -s "${file}" login.keychain-db
   identity="$(security find-identity -v -p codesigning "${file}" |
-    sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | grep -F "${APPLE_TEAM_ID:-}" | head -n 1)"
+    sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | grep -F "${APPLE_TEAM_ID:-}" | head -n 1 || true)"
   if [[ -z "${identity}" ]]; then
     echo "The certificate holds no Developer ID Application identity for the team." >&2
     exit 1
