@@ -186,6 +186,11 @@ const APP_COMMANDS: &[&str] = &[
     "eq_export_file",
     "target_export_file",
     "log_ui_error",
+    "update_status",
+    "update_check",
+    "update_dismiss",
+    "update_open_release",
+    "update_install",
 ];
 
 fn main() {

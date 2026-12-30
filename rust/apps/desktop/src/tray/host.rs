@@ -79,3 +79,11 @@ fn has_owner(bus: &DBusConnection, name: &str) -> Result<bool, gtk::glib::Error>
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
+
+/// Hides the icon while the Windows installer replaces the app, and shows it
+/// again if that fails.
+pub(crate) fn set_icon_visible(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id(super::TRAY_ID) {
+        let _ = tray.set_visible(visible);
+    }
+}

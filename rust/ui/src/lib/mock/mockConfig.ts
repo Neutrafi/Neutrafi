@@ -24,6 +24,7 @@ export function loadMockConfig(): UserConfig {
         volume_keys: { ...defaults.volume_keys, ...stored.volume_keys },
         remote: { ...defaults.remote, ...stored.remote },
         eq: { ...defaults.eq, ...stored.eq },
+        updates: { ...defaults.updates, ...stored.updates },
         apps: { ...defaults.apps, ...stored.apps },
         hud: { ...defaults.hud, ...stored.hud },
         window: { ...defaults.window, ...stored.window },

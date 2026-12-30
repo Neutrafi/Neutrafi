@@ -9,6 +9,7 @@ import { navigateTo } from '@/onboarding/navigation'
 import { openWizard } from '@/onboarding/onboardingStore'
 import { LaunchAtLoginRow } from './LaunchAtLoginRow'
 import { Row, SettingsCard, SettingsPanel, messageOf } from './SettingsParts'
+import { UpdatesCard } from './UpdatesCard'
 import { VolumeKeysRow } from './VolumeKeysRow'
 import { SOUND_UNAVAILABLE } from '@/lib/hostApi'
 
@@ -101,6 +102,7 @@ export function GeneralPanel() {
           These live under Appearance.
         </Row>
       </SettingsCard>
+      <UpdatesCard />
     </SettingsPanel>
   )
 }

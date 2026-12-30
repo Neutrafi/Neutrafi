@@ -3,5 +3,10 @@
     "resources": {
       "licences/licences.txt": "licences.txt"
     }
+  },
+  "plugins": {
+    "updater": {
+      "releaseBuild": true
+    }
   }
 }

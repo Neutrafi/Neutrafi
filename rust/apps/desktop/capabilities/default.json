@@ -195,6 +195,11 @@
     "allow-eq-export",
     "allow-eq-export-file",
     "allow-target-export-file",
-    "allow-log-ui-error"
+    "allow-log-ui-error",
+    "allow-update-status",
+    "allow-update-check",
+    "allow-update-dismiss",
+    "allow-update-open-release",
+    "allow-update-install"
   ]
 }

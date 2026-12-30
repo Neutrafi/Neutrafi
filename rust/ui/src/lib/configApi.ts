@@ -9,6 +9,7 @@ export type ConfigSection =
   | 'outputs'
   | 'volume_keys'
   | 'eq'
+  | 'updates'
   | 'apps'
   | 'hud'
   | 'window'

@@ -201,6 +201,13 @@ pub struct EqConfig {
     pub online_search: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdatesConfig {
+    /// Look for a new version when the app starts.
+    pub check: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DiagnosticsConfig {
@@ -225,6 +232,7 @@ pub struct UserConfig {
     pub volume_keys: VolumeKeysConfig,
     pub remote: RemoteConfig,
     pub eq: EqConfig,
+    pub updates: UpdatesConfig,
     pub apps: AppsConfig,
     pub hud: HudConfig,
     pub window: WindowConfig,
@@ -262,6 +270,7 @@ defaults!(RemoteConfig { enabled: false });
 defaults!(EqConfig {
     online_search: true
 });
+defaults!(UpdatesConfig { check: true });
 defaults!(AppsConfig {
     ducking: true,
     duck_level: 35,
@@ -286,6 +295,7 @@ defaults!(UserConfig {
     volume_keys: VolumeKeysConfig::default(),
     remote: RemoteConfig::default(),
     eq: EqConfig::default(),
+    updates: UpdatesConfig::default(),
     apps: AppsConfig::default(),
     hud: HudConfig::default(),
     window: WindowConfig::default(),

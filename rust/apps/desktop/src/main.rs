@@ -47,6 +47,7 @@ mod snap_picker;
 mod test_alloc;
 mod tray;
 mod ui_errors;
+mod updates;
 mod volume_control;
 mod window_chrome;
 #[cfg(target_os = "windows")]
@@ -90,7 +91,6 @@ pub(crate) use eq_commands::{
 
 mod audio_commands;
 mod audio_start;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) use audio_commands::stop_on_exit;
 pub(crate) use audio_commands::{
     audio_status, audio_status_for, live_tap_running, restart_audio, start_audio, stop_audio,
@@ -179,6 +179,7 @@ fn run_gui(hidden: bool) {
     };
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .arg("--hidden")
@@ -232,6 +233,7 @@ fn run_gui(hidden: bool) {
             bit_perfect::sync(app.handle());
             remote_commands::start_on_launch(app.handle());
             app.manage(wired_tracking::WiredTracking::default());
+            app.manage(updates::Updates::open(data_dir.join("updates.json")));
             app.manage(eq_library_commands::EqLibraryStore::new(
                 app.path().app_data_dir()?.join("eq-library"),
             ));
@@ -310,6 +312,7 @@ fn run_gui(hidden: bool) {
             emulation_commands::watch_output(app.handle());
             audio_commands::start_at_launch(app.handle());
             eq_online::commands::prepare_at_launch(app.handle());
+            updates::check_at_launch(app.handle());
             if !hidden {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.unminimize();
@@ -509,20 +512,20 @@ fn run_gui(hidden: bool) {
             eq_library_commands::eq_export,
             eq_library_commands::eq_export_file,
             eq_library_commands::target_export_file,
-            ui_errors::log_ui_error
+            ui_errors::log_ui_error,
+            updates::update_status,
+            updates::update_check,
+            updates::update_dismiss,
+            updates::update_open_release,
+            updates::update_install
         ])
         .build(tauri::generate_context!())
         .expect("error while building Neutrafi")
         .run(|app, event| {
             let exits = matches!(event, tauri::RunEvent::Exit);
             if exits {
-                // The default output goes back before the process ends.
-                #[cfg(any(target_os = "linux", target_os = "windows"))]
-                stop_on_exit(app);
-                if let Ok(control) = app.state::<AppState>().correction.lock() {
-                    control.flush_saved();
-                }
-                measure_commands::restore_rates_on_exit();
+                // Quit menu, tray Quit or ⌘Q (GLB-12 fail-open).
+                release_audio(app);
             }
             tray::on_run_event(app, event);
             // Last, so the log has the errors of every step above. `run` exits the
@@ -531,6 +534,19 @@ fn run_gui(hidden: bool) {
                 logging::shutdown();
             }
         });
+}
+
+/// Gives the sound back before the process ends or the updater replaces the
+/// app: the default output and apps on Linux, the tap on macOS, the effect's
+/// lock on Windows.
+pub(crate) fn release_audio(app: &AppHandle) {
+    stop_on_exit(app);
+    device_commands::stop_group_on_exit(app);
+    output_fallback::unmute_on_exit(app);
+    if let Ok(control) = app.state::<AppState>().correction.lock() {
+        control.flush_saved();
+    }
+    measure_commands::restore_rates_on_exit();
 }
 
 #[cfg(test)]

@@ -80,6 +80,10 @@ enabled = false
 # Search OPRA by Roon for headphone corrections. Downloads its list when Neutrafi starts, at most once every 7 days.
 online_search = true
 
+[updates]
+# Look for a new version when Neutrafi starts, at most once a day. Nothing is installed without your click.
+check = true
+
 [apps]
 ducking = true
 # Duck level, 0 to 100.

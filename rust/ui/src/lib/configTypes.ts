@@ -56,6 +56,10 @@ interface EqConfig {
   online_search: boolean
 }
 
+interface UpdatesConfig {
+  check: boolean
+}
+
 interface RemoteConfig {
   enabled: boolean
 }
@@ -82,6 +86,7 @@ export interface UserConfig {
   volume_keys: VolumeKeysConfig
   remote: RemoteConfig
   eq: EqConfig
+  updates: UpdatesConfig
   apps: AppsConfig
   hud: HudConfig
   window: WindowConfig
@@ -132,6 +137,7 @@ export function defaultUserConfig(): UserConfig {
     volume_keys: { enabled: true, take_over: false },
     remote: { enabled: false },
     eq: { online_search: true },
+    updates: { check: true },
     apps: {
       ducking: true,
       duck_level: 35,

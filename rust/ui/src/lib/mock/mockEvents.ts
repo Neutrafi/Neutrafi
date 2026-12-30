@@ -1,4 +1,5 @@
 import { REMOTE_STATUS_EVENT } from '../remoteEvents'
+import type { UpdateStatus } from '../updatesApi'
 import type { VolumeChange } from '../volumeApi'
 import type { CorrectionSnapshot } from '../../types'
 
@@ -25,6 +26,10 @@ function mockEmit(event: string, payload?: unknown): void {
 
 export function emitMockRemoteStatus(): void {
   mockEmit(REMOTE_STATUS_EVENT)
+}
+
+export function emitMockUpdate(status: UpdateStatus): void {
+  mockEmit('update://changed', status)
 }
 
 export function emitMockOutputNotice(text: string): void {

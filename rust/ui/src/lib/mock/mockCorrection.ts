@@ -23,6 +23,7 @@ import { mockError } from './index'
 import { resetMockEvents } from './mockEvents'
 import { clone, parseMockApo } from './mockParse'
 import { MOCK_CONFIG_KEY, seedRemoteDevices } from './mockFixtures'
+import { resetUpdatesMock } from './updates'
 
 /** As the desktop's EQ engine: a filter or a preamp to apply. */
 function eqActive(eq: GlobalEq): boolean {
@@ -168,6 +169,7 @@ export function initialCorrection(): typeof mockState.correction {
 /** Reset all in-memory backend state (used by Vitest between cases). */
 export function resetMockBackend(): void {
   resetMockEvents()
+  resetUpdatesMock()
   mockState.playing = MOCK_OUTPUT_ID
   mockState.playingName = ''
   mockState.target = { preset: 'flat' }

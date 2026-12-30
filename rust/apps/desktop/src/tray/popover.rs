@@ -1,9 +1,9 @@
 use super::{
-    apply_profile, close_to_tray, device_commands, geometry, open_main, popover_origin,
-    request_quit, shows_icon, AppHandle, CommandError, Emitter, Instant, Manager, MouseButton,
-    MouseButtonState, PhysicalPosition, PxRect, RunEvent, Tray, TrayIconEvent, WebviewUrl,
-    WebviewWindowBuilder, Window, WindowEvent, MAIN_WINDOW, POPOVER_SHOWN_EVENT, POPOVER_SIZE,
-    POPOVER_WINDOW, REOPEN_GUARD,
+    apply_profile, close_to_tray, geometry, open_main, popover_origin, request_quit, shows_icon,
+    AppHandle, CommandError, Emitter, Instant, Manager, MouseButton, MouseButtonState,
+    PhysicalPosition, PxRect, RunEvent, Tray, TrayIconEvent, WebviewUrl, WebviewWindowBuilder,
+    Window, WindowEvent, MAIN_WINDOW, POPOVER_SHOWN_EVENT, POPOVER_SIZE, POPOVER_WINDOW,
+    REOPEN_GUARD,
 };
 #[cfg(target_os = "macos")]
 use super::{nf_panel_convert, nf_panel_show_key, nf_tray_accept_press};
@@ -222,13 +222,6 @@ pub fn on_run_event(app: &AppHandle, event: RunEvent) {
         RunEvent::ExitRequested {
             code: None, api, ..
         } if app.try_state::<Tray>().is_some() => api.prevent_exit(),
-        // Quit menu, tray Quit or ⌘Q: stop the live tap so system playback is
-        // restored before the process ends (GLB-12 fail-open).
-        RunEvent::Exit => {
-            crate::audio_commands::stop_on_exit(app);
-            device_commands::stop_group_on_exit(app);
-            crate::output_fallback::unmute_on_exit(app);
-        }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => open_main(app, None, None, None),
         _ => {}

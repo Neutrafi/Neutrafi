@@ -8,6 +8,7 @@ import { phoneCommands } from './phone'
 import { trayCommands } from './tray'
 import { measureCommands } from './measure'
 import { eqOnlineCommands } from './eqOnline'
+import { updateCommands } from './updates'
 import { editSound, forgetProfile, setCorrection, snapshotOf, soundCommands } from './sounds'
 import { mockState } from './mockState'
 import {
@@ -95,6 +96,7 @@ const domainCommandMaps = [
   trayCommands,
   measureCommands,
   eqOnlineCommands,
+  updateCommands,
   soundCommands,
 ]
 
@@ -152,6 +154,9 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
           break
         case 'eq':
           next.eq = { ...next.eq, ...(value as unknown as UserConfig['eq']) }
+          break
+        case 'updates':
+          next.updates = { ...next.updates, ...(value as unknown as UserConfig['updates']) }
           break
         case 'remote':
           next.remote = { ...next.remote, ...(value as unknown as UserConfig['remote']) }

@@ -9,6 +9,7 @@ import { ReMeasureNotice } from '@/components/home/ReMeasureNotice'
 import { YourSound } from '@/components/home/YourSound'
 import { EffectSetupNotice } from '@/components/EffectSetupNotice'
 import { VolumeKeysNotice } from '@/components/VolumeKeysNotice'
+import { UpdateNotice } from '@/components/update/UpdateNotice'
 import type { AppTabId } from '@/components/TabBar'
 import { useCorrection } from '@/hooks/useCorrection'
 import type { useEq } from '@/hooks/useEq'
@@ -116,6 +117,8 @@ export function HomePage({
       <div className="grid min-h-full gap-4 md:grid-cols-[minmax(0,1fr)_clamp(300px,33vw,372px)] md:gap-x-5">
         <div className="flex min-w-0 flex-col gap-4">
           <EffectSetupNotice />
+
+          <UpdateNotice />
 
           <VolumeKeysNotice ownVolume={volumePathLabel(master.path) !== 'Software'} />
 
