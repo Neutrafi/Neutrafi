@@ -215,6 +215,12 @@ pub(super) fn platform_arguments_are_filtered_and_gui_launches_detected() {
     let hidden = vec![OsString::from("neutrafi"), OsString::from("--hidden")];
     assert!(is_gui_invocation(&hidden));
     assert!(wants_hidden(&hidden));
+    assert!(!starts_after_update(&hidden));
+
+    let updated = vec![OsString::from("neutrafi"), OsString::from(AFTER_UPDATE)];
+    assert!(is_gui_invocation(&updated));
+    assert!(starts_after_update(&updated));
+    assert!(!wants_hidden(&updated));
 
     let cli = vec![OsString::from("neutrafi"), OsString::from("status")];
     assert!(!is_gui_invocation(&cli));

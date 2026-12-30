@@ -202,3 +202,16 @@ fn only_one_copy_claims_the_start() {
         assert!(second.join().expect("second copy"));
     });
 }
+
+#[test]
+fn a_copy_started_by_an_update_waits_for_the_old_one() {
+    let rig = TestRig::new("after-update");
+    let server = rig.server();
+    assert!(!wait_until_gone_at(&rig.path, Duration::from_millis(120)));
+    let old = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        drop(server);
+    });
+    assert!(wait_until_gone_at(&rig.path, Duration::from_secs(10)));
+    old.join().expect("old copy");
+}

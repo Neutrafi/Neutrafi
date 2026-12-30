@@ -1,6 +1,7 @@
 //! Which copies can replace themselves, and replacing one.
 
 use super::{updater_setting, Progress};
+use crate::cli::AFTER_UPDATE;
 use crate::AppState;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -183,12 +184,15 @@ pub(super) fn refuse_in_a_measurement(running: bool) -> Result<(), String> {
 }
 
 /// Starts the new version with its window: a copy that was started hidden at
-/// login would otherwise come back with nothing to see.
+/// login would otherwise come back with nothing to see. The new copy waits
+/// until this one has ended.
 fn restart(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let mut env = handle.env();
-        env.args_os.retain(|argument| argument != "--hidden");
+        env.args_os
+            .retain(|argument| argument != "--hidden" && argument != AFTER_UPDATE);
+        env.args_os.push(AFTER_UPDATE.into());
         handle.cleanup_before_exit();
         crate::logging::shutdown();
         tauri::process::restart(&env);

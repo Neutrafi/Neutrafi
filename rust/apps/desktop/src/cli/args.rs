@@ -266,9 +266,19 @@ pub fn filter_platform_args(args: Vec<OsString>) -> Vec<OsString> {
 }
 
 /// True when this launch should start the desktop app rather than run a CLI
-/// command. `--hidden` is the internal tray-only launch.
+/// command. `--hidden` is the internal tray-only launch, and `--after-update`
+/// the restart into a new version.
 pub fn is_gui_invocation(args: &[OsString]) -> bool {
-    args.len() <= 1 || (args.len() == 2 && args[1] == "--hidden")
+    args.iter()
+        .skip(1)
+        .all(|arg| arg == "--hidden" || arg == AFTER_UPDATE)
+}
+
+/// The copy that an update starts: the old one may still be on its way out.
+pub const AFTER_UPDATE: &str = "--after-update";
+
+pub fn starts_after_update(args: &[OsString]) -> bool {
+    args.iter().skip(1).any(|arg| arg == AFTER_UPDATE)
 }
 
 pub fn wants_hidden(args: &[OsString]) -> bool {

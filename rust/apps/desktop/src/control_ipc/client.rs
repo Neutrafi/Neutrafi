@@ -246,3 +246,23 @@ pub fn probe_running() -> bool {
     };
     local_ipc::connect(&path).is_ok()
 }
+
+/// Wait until the copy that an update replaced has ended. Without it, the new
+/// one could take the old one for a running copy and leave.
+pub fn wait_until_gone(timeout: Duration) {
+    if let Some(path) = default_socket_path() {
+        wait_until_gone_at(&path, timeout);
+    }
+}
+
+/// Returns whether nothing answers at `path` any more.
+pub(super) fn wait_until_gone_at(path: &Path, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    while local_ipc::connect(path).is_ok() {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    true
+}

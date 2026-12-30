@@ -119,6 +119,9 @@ fn main() {
     if cli::is_gui_invocation(&args) {
         // Only the app writes the log file; CLI commands report to the terminal.
         logging::start();
+        if cli::starts_after_update(&args) {
+            control_ipc::wait_until_gone(std::time::Duration::from_secs(10));
+        }
         run_gui(cli::wants_hidden(&args));
         logging::shutdown();
         return;
