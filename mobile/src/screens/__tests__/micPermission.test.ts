@@ -1,6 +1,7 @@
-import { PermissionsAndroid, Platform } from 'react-native'
+import { PermissionsAndroid } from 'react-native'
 import { Camera } from 'expo-camera'
 
+import * as android from '../../protocol/systemMic.android'
 import { micPermissionLabel, readMicPermission } from '../micPermission'
 
 describe('microphone permission label', () => {
@@ -31,24 +32,30 @@ describe('microphone permission label', () => {
 })
 
 describe('readMicPermission reads the API that asked', () => {
-  const originalOs = Platform.OS
-
   afterEach(() => {
-    Platform.OS = originalOs
     jest.restoreAllMocks()
   })
 
   test('Android reads PermissionsAndroid after a request', async () => {
-    Platform.OS = 'android'
     const check = jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(false)
     const camera = jest.spyOn(Camera, 'getMicrophonePermissionsAsync')
-    await expect(readMicPermission()).resolves.toEqual({ granted: false, canAskAgain: true })
+    await expect(android.readSystemMic()).resolves.toEqual({ granted: false, canAskAgain: true })
     expect(check).toHaveBeenCalled()
     expect(camera).not.toHaveBeenCalled()
   })
 
+  test('Android asks with PermissionsAndroid', async () => {
+    const request = jest
+      .spyOn(PermissionsAndroid, 'request')
+      .mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED)
+    await expect(android.requestSystemMic()).resolves.toBe(true)
+    expect(request).toHaveBeenCalledWith(
+      PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+      expect.objectContaining({ title: 'Microphone for room measurement' }),
+    )
+  })
+
   test('iOS reads the expo-camera microphone status', async () => {
-    Platform.OS = 'ios'
     jest
       .spyOn(Camera, 'getMicrophonePermissionsAsync')
       .mockResolvedValue({ granted: true, canAskAgain: false } as never)

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import { CameraView, useCameraPermissions } from 'expo-camera'
 
 import { useTheme } from '../theme/ThemeProvider'
 import { CAMERA, QR_CODE } from '../theme/tokens'
 import { openAppSettings } from './Notice'
+import { QrCamera, useCameraPermissions } from './QrCamera'
 import { Body, Button, Card, Meta, well } from './ui'
 
 function Corners({ color }: { color: string }) {
@@ -101,13 +101,14 @@ export function QrScannerCard({ onScanned }: { onScanned: (uri: string) => void 
     return (
       <Card style={{ padding: 0, overflow: 'hidden' }}>
         <View style={styles.cameraFrame}>
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            facing="back"
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={({ data }) => {
+          <QrCamera
+            onScanned={(data) => {
               setScanning(false)
               onScanned(data)
+            }}
+            onError={() => {
+              setScanning(false)
+              setCameraError('The camera could not be opened. Enter the code below instead.')
             }}
           />
           <View style={styles.cameraOverlay} pointerEvents="none">

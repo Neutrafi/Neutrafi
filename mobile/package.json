@@ -49,6 +49,15 @@
     "postinstall": "patch-package",
     "knip": "knip"
   },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "expo-camera"
+        ]
+      }
+    }
+  },
   "private": true,
   "description": "Neutrafi Remote companion (MIT/Apache-2.0) for the local-network protocol",
   "overrides": {

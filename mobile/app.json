@@ -40,8 +40,7 @@
         "expo-camera",
         {
           "cameraPermission": "Allow Neutrafi Remote to scan the pairing QR code from your computer.",
-          "microphonePermission": "Allow Neutrafi Remote to use the phone microphone during a room survey.",
-          "recordAudioAndroid": false
+          "microphonePermission": "Allow Neutrafi Remote to use the phone microphone during a room survey."
         }
       ],
       "expo-secure-store",

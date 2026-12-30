@@ -1,12 +1,11 @@
-import { Camera, type PermissionResponse } from 'expo-camera'
-import { PermissionsAndroid, Platform } from 'react-native'
+import { readSystemMic, type MicReading } from '../protocol/systemMic'
+
+export type { MicReading }
 
 export interface MicPermissionLabel {
   value: string
   allowed: boolean
 }
-
-export type MicReading = Pick<PermissionResponse, 'granted' | 'canAskAgain'>
 
 /** Text for the Microphone permission row on the Calibrate screen. */
 export function micPermissionLabel(permission: MicReading | null): MicPermissionLabel {
@@ -18,14 +17,6 @@ export function micPermissionLabel(permission: MicReading | null): MicPermission
 
 /**
  * Reads the microphone status from the API that asked for it on this platform,
- * so the row matches what the request changed. Android asks with
- * PermissionsAndroid (see `protocol/audio.ts`), so it reads from there too.
+ * so the row matches what the request changed.
  */
-export async function readMicPermission(): Promise<MicReading> {
-  if (Platform.OS === 'android') {
-    const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)
-    return { granted, canAskAgain: true }
-  }
-  const status = await Camera.getMicrophonePermissionsAsync()
-  return { granted: status.granted, canAskAgain: status.canAskAgain }
-}
+export const readMicPermission: () => Promise<MicReading> = readSystemMic

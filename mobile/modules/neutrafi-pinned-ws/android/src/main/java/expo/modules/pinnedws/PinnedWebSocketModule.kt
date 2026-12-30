@@ -51,6 +51,12 @@ class PinnedWebSocketModule : Module() {
     Name("NeutrafiPinnedWs")
     Events("onMessage", "onClose", "onMicStreamEnd")
 
+    // The pairing scanner. iOS uses expo-camera, which has Apple's own.
+    View(QrScanView::class) {
+      Events("onScanned", "onCameraError")
+      OnViewDestroys { view: QrScanView -> view.stop() }
+    }
+
     AsyncFunction("connect") { id: String, url: String, fingerprint: String, promise: Promise ->
       if (!Regex("^sha256:[0-9a-f]{64}$").matches(fingerprint.lowercase())) {
         promise.reject("invalid_argument", "The certificate pin must be sha256:<64 lowercase hex>.", null)
