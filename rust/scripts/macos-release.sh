@@ -93,7 +93,10 @@ plugin() {
   cp -R "${rust}/target/bundled/${name}.clap" "${rust}/target/plugin-wrapper/bundled/${name}".{vst3,component} "${stage}/"
   version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "${rust}/Cargo.toml" | head -n 1)"
   local zip="${out}/Neutrafi_${version}_macos_aarch64_plugin.zip"
-  ditto -c -k "${stage}" "${zip}"
+  # No extended attributes: other unzip tools write them out as `._` files,
+  # which break the signatures.
+  local pack=(ditto -c -k --norsrc --noextattr --noacl)
+  "${pack[@]}" "${stage}" "${zip}"
   if notarizes; then
     # A zip holds no ticket, so staple each bundle and zip them again.
     printf '%s' "${APPLE_API_KEY}" >"${work}/key.p8"
@@ -102,7 +105,7 @@ plugin() {
       xcrun stapler staple "${bundle}"
     done
     rm "${zip}"
-    ditto -c -k "${stage}" "${zip}"
+    "${pack[@]}" "${stage}" "${zip}"
   else
     : >"${out}/macos.unsigned"
   fi
