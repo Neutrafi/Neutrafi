@@ -33,19 +33,20 @@ export function ProfilePicker({
   const insets = useSafeAreaInsets()
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-        style={[styles.scrim, { backgroundColor: theme.color.scrim }]}
-        onPress={onClose}
-      >
+      <View style={styles.screen}>
+        {/* Beside the sheet, not around it: a screen reader sees nothing inside a button. */}
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.scrim }]}
+          onPress={onClose}
+        />
+        <View
           style={[
             glass(theme.glass.bar, theme.radius.sheet),
             styles.sheet,
             { marginBottom: Math.max(insets.bottom, 8) },
           ]}
-          onPress={(event) => event.stopPropagation()}
         >
           <View
             style={{
@@ -106,6 +107,8 @@ export function ProfilePicker({
             )
           })}
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
             onPress={onClose}
             style={[
               glass(theme.glass.control, theme.radius.full),
@@ -114,14 +117,14 @@ export function ProfilePicker({
           >
             <Text style={{ color: theme.color.ink, fontWeight: '600', fontSize: 15 }}>Cancel</Text>
           </Pressable>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   )
 }
 
 const styles = StyleSheet.create({
-  scrim: {
+  screen: {
     flex: 1,
     justifyContent: 'flex-end',
   },
