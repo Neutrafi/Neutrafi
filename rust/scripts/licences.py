@@ -47,6 +47,8 @@ TEXTS = {
 }
 
 LICENCE_FILE = re.compile(r"^(licen[cs]e|copying|copyright|notice|unlicense|ofl|ufl)", re.IGNORECASE)
+# These name holders or add to a licence, but are not the licence by themselves.
+NOTICE_FILE = re.compile(r"^(copyright|notice)", re.IGNORECASE)
 
 # The C++ sources that CMake fetches for the VST3 and AU wrappers, below the
 # CMake build folder: name, and the files that hold its licence.
@@ -77,10 +79,12 @@ def texts_of(name, repository, folder, declared=None, stored=None):
     files = licence_files(folder)
     if declared and (folder / declared).is_file() and folder / declared not in files:
         files.append(folder / declared)
-    if not files:
+    if all(NOTICE_FILE.match(f.name) for f in files):
         stored = TEXTS if stored is None else stored
         key = next((k for k in stored if k == name or k in (repository or "")), None)
-        files = [TEXTS_DIR / stored[key]] if key else []
+        if not key:
+            return None
+        files.append(TEXTS_DIR / stored[key])
     texts = [f.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").strip() for f in files]
     return [t for t in texts if t] or None
 
@@ -148,6 +152,9 @@ def self_test():
         (root / "with" / "LICENSE-MIT").write_text("text a\r\n", encoding="utf-8")
         (root / "without").mkdir()
         (root / "without" / "license.rs").write_text("not a licence", encoding="utf-8")
+        (root / "notice").mkdir()
+        (root / "notice" / "NOTICE").write_text("holders only", encoding="utf-8")
+        assert texts_of("d", None, root / "notice") is None
         sections, missing = {}, []
         collect([("a", "1", None, root / "with", None), ("b", "2", None, root / "with", None),
                  ("c", "3", "https://example.invalid/c", root / "without", None)], sections, missing)
