@@ -16,7 +16,9 @@ truth for CI.
   profile directories.
 - **Runs:** `cargo test --workspace` (`rust.yml`, `test` on Linux and Windows);
   `npm test` in `rust/ui` (`rust.yml`, `frontend`); `npm test` in `mobile`
-  (`mobile.yml`, `check`).
+  (`mobile.yml`, `check`); the QR decoder of the phone app's Android module,
+  `./gradlew :neutrafi-pinned-ws:testDebugUnitTest` in `mobile/android`
+  (`mobile.yml`, `android`).
 - **Pass/fail:** non-zero exit fails the job.
 
 ### Component
