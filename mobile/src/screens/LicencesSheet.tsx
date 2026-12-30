@@ -51,7 +51,7 @@ export function LicencesSheet({ visible, onClose }: { visible: boolean; onClose:
       <SafeAreaView style={[backdrop(theme), { flex: 1 }]}>
         <View style={{ padding: 20, paddingBottom: 8, gap: 8 }}>
           <Title style={{ fontSize: 24 }}>Licences</Title>
-          <Meta>
+          <Meta maxFontSizeMultiplier={2}>
             Neutrafi Remote is MIT OR Apache-2.0. The desktop app has its own licence,
             AGPL-3.0-only. Press a name to read its licence.
           </Meta>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { Body, Title, glass, tinted } from '../../components/ui'
+import { Body, MAX_SCALE, Title, glass, tinted } from '../../components/ui'
 import { useTheme } from '../../theme/ThemeProvider'
 
 export function ViewHead({
@@ -20,6 +20,7 @@ export function ViewHead({
       <Title>Calibrate</Title>
       {mark}
       <Text
+        maxFontSizeMultiplier={MAX_SCALE.heading}
         style={{
           color: theme.color.ink,
           fontSize: 22,
@@ -54,7 +55,12 @@ export function ViewMark({ glyph, color, ink }: { glyph: string; color: string; 
         },
       ]}
     >
-      <Text style={{ color: ink, fontSize: 30, fontWeight: '600' }}>{glyph}</Text>
+      <Text
+        maxFontSizeMultiplier={MAX_SCALE.symbol}
+        style={{ color: ink, fontSize: 30, fontWeight: '600' }}
+      >
+        {glyph}
+      </Text>
     </View>
   )
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native'
+import { Alert, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { BrandMark } from '../components/BrandMark'
@@ -31,6 +31,9 @@ const ACCENT_NAMES = Object.keys(ACCENTS) as AccentName[]
 
 export function SettingsScreen() {
   const { theme, accentName, setAccent } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  // With large text the two desktop buttons take a line each.
+  const half = { flexGrow: 1, flexShrink: 1, flexBasis: 120 * fontScale }
   const {
     desktopName,
     connection,
@@ -97,9 +100,17 @@ export function SettingsScreen() {
         <View style={{ gap: 6 }}>
           <Eyebrow>Paired desktop</Eyebrow>
           <View
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
           >
-            <Text style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600' }}>
+            <Text
+              style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600', flexShrink: 1 }}
+            >
               {desktopLabel}
             </Text>
             <StatusBadge
@@ -109,14 +120,14 @@ export function SettingsScreen() {
           </View>
           <Meta>{snapshot?.output?.name ?? 'No output'}</Meta>
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Button
             label={connection === 'connecting' ? 'Connecting…' : 'Reconnect'}
             variant="secondary"
             height={44}
             disabled={connection === 'connecting'}
             onPress={() => void reconnect()}
-            style={{ flex: 1 }}
+            style={half}
           />
           <Button
             label="Forget"
@@ -128,7 +139,7 @@ export function SettingsScreen() {
                 { text: 'Forget', style: 'destructive', onPress: () => void forget() },
               ])
             }
-            style={{ flex: 1 }}
+            style={half}
           />
         </View>
       </Card>
@@ -239,7 +250,7 @@ export function SettingsScreen() {
       <Card tone="live" style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Dot color={theme.signal.live} />
-          <Text style={{ color: theme.color.ink, fontSize: 14, fontWeight: '600' }}>
+          <Text style={{ color: theme.color.ink, fontSize: 14, fontWeight: '600', flexShrink: 1 }}>
             No account · no telemetry
           </Text>
         </View>

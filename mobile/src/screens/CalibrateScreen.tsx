@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { Notice, openAppSettings, useAnnouncement } from '../components/Notice'
 import { ResponseChart } from '../components/ResponseChart'
@@ -13,6 +13,7 @@ import {
   Dot,
   Eyebrow,
   glass,
+  MAX_SCALE,
   Meta,
   Meter,
   MetricCard,
@@ -63,13 +64,22 @@ function PermissionRow({ label, value, tone }: { label: string; value: string; t
     <View
       style={{
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
+        columnGap: 8,
         minHeight: 32,
         alignItems: 'center',
       }}
     >
       <Text style={{ color: theme.color.ink, fontSize: 14 }}>{label}</Text>
-      <Text style={{ color: tone ?? theme.color.inkTertiary, fontSize: 13, fontWeight: '500' }}>
+      <Text
+        style={{
+          color: tone ?? theme.color.inkTertiary,
+          fontSize: 13,
+          fontWeight: '500',
+          flexShrink: 1,
+        }}
+      >
         {value}
       </Text>
     </View>
@@ -86,7 +96,12 @@ function StatusMark({ glyph, color, ink }: { glyph: string; color: string; ink: 
         { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
       ]}
     >
-      <Text style={{ color: ink, fontSize: 26, fontWeight: '600' }}>{glyph}</Text>
+      <Text
+        maxFontSizeMultiplier={MAX_SCALE.symbol}
+        style={{ color: ink, fontSize: 26, fontWeight: '600' }}
+      >
+        {glyph}
+      </Text>
     </View>
   )
 }
@@ -96,7 +111,7 @@ function Footnote({ children }: { children: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
       <Dot color={theme.signal.live} size={6} />
-      <Meta>{children}</Meta>
+      <Meta style={{ flexShrink: 1 }}>{children}</Meta>
     </View>
   )
 }
@@ -200,9 +215,7 @@ export function CalibrateScreen() {
   if (surveyView === 'ended') {
     return (
       <Screen>
-        <View
-          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-        >
+        <View style={styles.titleRow}>
           <Title>Calibrate</Title>
           <StatusBadge label="Survey ended" tone="neutral" />
         </View>
@@ -228,9 +241,7 @@ export function CalibrateScreen() {
     const accepted = result.accepted
     return (
       <Screen>
-        <View
-          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-        >
+        <View style={styles.titleRow}>
           <Title>Calibrate</Title>
           <Meta>{guidance ? `Spot ${guidance.pointIndex} of ${guidance.pointCount}` : ''}</Meta>
         </View>
@@ -273,7 +284,7 @@ export function CalibrateScreen() {
           <ResponseChart points={result.responsePreview} height={170} />
         </Card>
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={styles.metrics}>
           <MetricCard label="SNR" value={`${result.metrics.snrDb.toFixed(0)} dB`} />
           <MetricCard label="Drift" value={`${result.metrics.driftMs.toFixed(1)} ms`} />
           <MetricCard
@@ -328,9 +339,7 @@ export function CalibrateScreen() {
     const directionDeg = guidance?.guidance.directionDeg
     return (
       <Screen contentStyle={{ gap: 14 }}>
-        <View
-          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-        >
+        <View style={styles.titleRow}>
           <Title>Calibrate</Title>
           {guidance ? <Meta>{`Spot ${guidance.pointIndex} of ${guidance.pointCount}`}</Meta> : null}
         </View>
@@ -388,6 +397,7 @@ export function CalibrateScreen() {
               >
                 <Text
                   testID="guidance-sign"
+                  maxFontSizeMultiplier={MAX_SCALE.symbol}
                   style={{
                     color: theme.color.accentInk,
                     fontSize: 18,
@@ -405,13 +415,7 @@ export function CalibrateScreen() {
         {capturing ? (
           <>
             <Card style={{ gap: 10 }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
+              <View style={styles.titleRow}>
                 <Text style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600' }}>
                   {index !== undefined ? `Measuring spot ${index}` : 'Measuring'}
                 </Text>
@@ -443,7 +447,7 @@ export function CalibrateScreen() {
           </>
         )}
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={styles.metrics}>
           <MetricCard
             label="Mic level"
             value={level ? `${signed(level.dbfs)} dBFS` : '—'}
@@ -482,7 +486,7 @@ export function CalibrateScreen() {
   const localNetworkProven = mode === 'network' && connection === 'connected'
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View style={styles.titleRow}>
         <Title>Calibrate</Title>
         {spots ? <Meta>{`Spot ${spots.pointIndex} of ${spots.pointCount}`}</Meta> : null}
       </View>
@@ -505,7 +509,10 @@ export function CalibrateScreen() {
       {micBlocked ? (
         <Button label="Open Settings" variant="secondary" height={44} onPress={openAppSettings} />
       ) : null}
-      <Text style={{ color: theme.color.ink, fontSize: 22, lineHeight: 28, fontWeight: '600' }}>
+      <Text
+        maxFontSizeMultiplier={MAX_SCALE.heading}
+        style={{ color: theme.color.ink, fontSize: 22, lineHeight: 28, fontWeight: '600' }}
+      >
         Use your phone as the mic
       </Text>
       <Body muted>
@@ -542,7 +549,9 @@ export function CalibrateScreen() {
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Dot color={theme.signal.live} />
-              <Text style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600' }}>
+              <Text
+                style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600', flexShrink: 1 }}
+              >
                 {spots ? `Spot ${spots.pointIndex} of ${spots.pointCount}` : 'Ready to join'}
               </Text>
             </View>
@@ -572,3 +581,19 @@ export function CalibrateScreen() {
     </Screen>
   )
 }
+
+const styles = StyleSheet.create({
+  // With large text the second item moves to its own line.
+  titleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    columnGap: 8,
+  },
+  metrics: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+})

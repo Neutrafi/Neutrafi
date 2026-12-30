@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextStyle,
@@ -12,6 +13,9 @@ import {
 
 import { useTheme } from '../theme/ThemeProvider'
 import { alpha, type GlassLayer, type Theme } from '../theme/tokens'
+
+/** Largest text growth per kind of text; running text is not limited. */
+export const MAX_SCALE = { symbol: 1.2, title: 1.3, heading: 1.5, control: 1.6 }
 
 /** Glass surface: gradient fill, rim bright on top and fading down, layered shadow. */
 export function glass(layer: GlassLayer, radius: number): ViewStyle {
@@ -131,6 +135,7 @@ export function Title({
   const { theme } = useTheme()
   return (
     <Text
+      maxFontSizeMultiplier={MAX_SCALE.title}
       style={[
         {
           color: theme.color.ink,
@@ -152,6 +157,7 @@ export function SectionTitle({ children }: { children: React.ReactNode }) {
   const { theme } = useTheme()
   return (
     <Text
+      maxFontSizeMultiplier={2}
       style={{
         color: theme.color.ink,
         fontFamily: theme.font.sans,
@@ -200,15 +206,18 @@ export function Meta({
   children,
   style,
   numberOfLines,
+  maxFontSizeMultiplier,
 }: {
   children: React.ReactNode
   style?: StyleProp<TextStyle>
   numberOfLines?: number
+  maxFontSizeMultiplier?: number
 }) {
   const { theme } = useTheme()
   return (
     <Text
       numberOfLines={numberOfLines}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[
         {
           color: theme.color.inkTertiary,
@@ -225,10 +234,17 @@ export function Meta({
   )
 }
 
-export function Eyebrow({ children }: { children: React.ReactNode }) {
+export function Eyebrow({
+  children,
+  maxFontSizeMultiplier = 2,
+}: {
+  children: React.ReactNode
+  maxFontSizeMultiplier?: number
+}) {
   const { theme } = useTheme()
   return (
     <Text
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={{
         color: theme.color.inkTertiary,
         fontFamily: theme.font.sans,
@@ -318,11 +334,13 @@ export function Button({
       ]}
     >
       <Text
+        maxFontSizeMultiplier={MAX_SCALE.control}
         style={{
           color: foreground,
           fontFamily: theme.font.sans,
           fontSize: theme.type.label,
           fontWeight: '600',
+          textAlign: 'center',
         }}
       >
         {label}
@@ -417,11 +435,13 @@ export function StatusBadge({
     >
       <Dot color={color} />
       <Text
+        maxFontSizeMultiplier={MAX_SCALE.heading}
         style={{
           color: theme.color.ink,
           fontFamily: theme.font.sans,
           fontSize: 12,
           fontWeight: '600',
+          flexShrink: 1,
         }}
       >
         {label}
@@ -489,16 +509,25 @@ export function MetricCard({
   accessibilityLabel?: string
 }) {
   const { theme } = useTheme()
+  const { fontScale } = useWindowDimensions()
   const surface = [
     glass(theme.glass.card, theme.radius.tile),
-    { flex: 1, padding: 12, minHeight: 72, gap: 4 },
+    // With large text, cards in a wrapping row move down instead of getting narrow.
+    {
+      flex: 1,
+      minWidth: 100 * Math.min(fontScale, MAX_SCALE.heading),
+      padding: 12,
+      minHeight: 72,
+      gap: 4,
+    },
     style,
   ]
   const content = (
     <>
-      <Eyebrow>{label}</Eyebrow>
+      <Eyebrow maxFontSizeMultiplier={MAX_SCALE.heading}>{label}</Eyebrow>
       <Text
-        numberOfLines={1}
+        numberOfLines={fontScale > 1 ? undefined : 1}
+        maxFontSizeMultiplier={MAX_SCALE.heading}
         ellipsizeMode="tail"
         style={{
           color: tone ?? theme.color.ink,
@@ -511,7 +540,11 @@ export function MetricCard({
         {value}
       </Text>
       {level !== undefined ? <Meter value={level} height={5} /> : null}
-      {note ? <Meta style={{ fontSize: 11, lineHeight: 14 }}>{note}</Meta> : null}
+      {note ? (
+        <Meta maxFontSizeMultiplier={MAX_SCALE.heading} style={{ fontSize: 11, lineHeight: 14 }}>
+          {note}
+        </Meta>
+      ) : null}
     </>
   )
   if (onPress) {

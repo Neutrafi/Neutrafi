@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg'
 
 import { useTheme } from '../theme/ThemeProvider'
-import { accentPill, glass } from './ui'
+import { accentPill, glass, MAX_SCALE } from './ui'
 import type { Tab } from '../state/AppState'
 
 function TabIcon({ tab, color }: { tab: Tab; color: string }) {
@@ -100,7 +100,10 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => vo
             style={[styles.item, active ? accentPill(theme, theme.radius.full) : null]}
           >
             <TabIcon tab={item} color={color} />
-            <Text style={{ color, fontSize: 11, fontWeight: active ? '600' : '500', marginTop: 2 }}>
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE.symbol}
+              style={{ color, fontSize: 11, fontWeight: active ? '600' : '500', marginTop: 2 }}
+            >
               {LABELS[item]}
             </Text>
           </Pressable>

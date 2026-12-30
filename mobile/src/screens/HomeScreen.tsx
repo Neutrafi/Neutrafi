@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 
 import { Notice, useAnnouncement } from '../components/Notice'
@@ -11,6 +11,7 @@ import {
   Card,
   Dot,
   glass,
+  MAX_SCALE,
   Meta,
   MetricCard,
   Screen,
@@ -69,6 +70,10 @@ function ChevronDown({ color }: { color: string }) {
 
 export function HomeScreen() {
   const { theme } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const oneLine = fontScale > 1 ? undefined : 1
+  // At accessibility text sizes the text would be too narrow beside its button.
+  const stacked = fontScale > 1.5
   const {
     phase,
     mode,
@@ -258,11 +263,11 @@ export function HomeScreen() {
             <GearIcon color={theme.color.inkSecondary} />
           </Pressable>
         </View>
-        <Meta numberOfLines={1}>
+        <Meta numberOfLines={oneLine}>
           {desktopLabel} · {snapshot.output?.name ?? 'No output'} ·{' '}
           {snapshot.output ? rateText(snapshot.output.sampleRateHz) : '—'}
         </Meta>
-        {retryLine ? <Meta numberOfLines={1}>{retryLine}</Meta> : null}
+        {retryLine ? <Meta numberOfLines={oneLine}>{retryLine}</Meta> : null}
       </View>
 
       {notice ? <Notice text={notice} onDismiss={clearNotice} /> : null}
@@ -296,10 +301,11 @@ export function HomeScreen() {
           disabled={!controlsEnabled}
           onPress={() => controlsEnabled && setPicker('profile')}
           style={[
-            glass(theme.glass.control, theme.radius.full),
+            glass(theme.glass.control, 28),
             {
               flex: 1,
               minHeight: 56,
+              paddingVertical: 8,
               paddingLeft: 18,
               paddingRight: 16,
               flexDirection: 'row',
@@ -312,12 +318,13 @@ export function HomeScreen() {
           <Dot color={theme.color.accent} size={8} />
           <View style={{ flex: 1 }}>
             <Text
-              numberOfLines={1}
+              numberOfLines={oneLine}
+              maxFontSizeMultiplier={MAX_SCALE.control}
               style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600' }}
             >
               {profileName}
             </Text>
-            <Meta>
+            <Meta maxFontSizeMultiplier={2}>
               {activeProfile?.kind === 'headphone'
                 ? 'Headphone correction'
                 : activeProfile?.kind === 'speaker'
@@ -336,8 +343,9 @@ export function HomeScreen() {
           style={[
             snapshot.mute ? tinted(theme, theme.signal.danger, 28) : glass(theme.glass.control, 28),
             {
-              width: 64,
-              height: 56,
+              minWidth: 64,
+              minHeight: 56,
+              paddingHorizontal: 4,
               alignItems: 'center',
               justifyContent: 'center',
               opacity: controlsEnabled ? 1 : 0.45,
@@ -349,6 +357,7 @@ export function HomeScreen() {
             muted={snapshot.mute}
           />
           <Text
+            maxFontSizeMultiplier={MAX_SCALE.heading}
             style={{
               color: snapshot.mute ? theme.color.danger : theme.color.inkSecondary,
               fontSize: 11,
@@ -407,6 +416,8 @@ export function HomeScreen() {
               : glass(theme.glass.control, 24),
             {
               minHeight: 48,
+              paddingHorizontal: 16,
+              paddingVertical: 8,
               flexDirection: 'row',
               gap: 8,
               alignItems: 'center',
@@ -418,7 +429,16 @@ export function HomeScreen() {
           {({ pressed }) => (
             <>
               {bypassed ? <Dot color={theme.signal.warning} /> : null}
-              <Text style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600' }}>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE.control}
+                style={{
+                  color: theme.color.ink,
+                  fontSize: 15,
+                  fontWeight: '600',
+                  flexShrink: 1,
+                  textAlign: 'center',
+                }}
+              >
                 {!bypassed ? 'Hold to bypass' : pressed ? 'Bypassed' : 'Bypassed · tap to restore'}
               </Text>
             </>
@@ -431,7 +451,7 @@ export function HomeScreen() {
         </Meta>
       </Card>
 
-      <View style={{ flexDirection: 'row', gap: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <MetricCard
           label="Safety"
           value={`${snapshot.headroomDb >= 0 ? '' : '−'}${Math.abs(snapshot.headroomDb).toFixed(1)} dB`}
@@ -447,8 +467,14 @@ export function HomeScreen() {
         />
       </View>
 
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1, gap: 2 }}>
+      <Card
+        style={{
+          flexDirection: stacked ? 'column' : 'row',
+          alignItems: stacked ? 'stretch' : 'center',
+          gap: 12,
+        }}
+      >
+        <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
           <Text style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600' }}>
             {activeProfile?.kind === 'speaker' ? 'Re-verify this room' : 'Measure your room'}
           </Text>
@@ -468,7 +494,7 @@ export function HomeScreen() {
         style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
       >
         <Dot color={theme.signal.live} size={6} />
-        <Text style={{ color: theme.color.inkTertiary, fontSize: 12 }}>
+        <Text style={{ color: theme.color.inkTertiary, fontSize: 12, flexShrink: 1 }}>
           Direct connection · no cloud · no account
         </Text>
       </View>

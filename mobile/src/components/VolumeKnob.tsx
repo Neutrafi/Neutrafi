@@ -16,7 +16,7 @@ import {
   stepVolume,
   volumeToAngle,
 } from '../protocol/knob'
-import { glass } from './ui'
+import { glass, MAX_SCALE } from './ui'
 
 // drawKnob in 28-liquid-glass.mjs: lit arc with round caps, recessed well, raised disc.
 const SIZE = 264
@@ -248,7 +248,12 @@ export function VolumeKnob({
           onPress={() => onChange(stepVolume(current, -1))}
           style={stepStyle}
         >
-          <Text style={[styles.stepLabel, { color: theme.color.ink }]}>−</Text>
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE.symbol}
+            style={[styles.stepLabel, { color: theme.color.ink }]}
+          >
+            −
+          </Text>
         </Pressable>
         <View pointerEvents="none" style={styles.readout}>
           <Text
@@ -285,7 +290,12 @@ export function VolumeKnob({
           onPress={() => onChange(stepVolume(current, 1))}
           style={stepStyle}
         >
-          <Text style={[styles.stepLabel, { color: theme.color.ink }]}>+</Text>
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE.symbol}
+            style={[styles.stepLabel, { color: theme.color.ink }]}
+          >
+            +
+          </Text>
         </Pressable>
       </View>
     </View>

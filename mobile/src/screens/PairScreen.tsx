@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
@@ -28,6 +29,7 @@ import {
   Dot,
   Eyebrow,
   glass,
+  MAX_SCALE,
   Meta,
   SectionTitle,
   StatusBadge,
@@ -58,6 +60,9 @@ type Nearby =
 
 export function PairScreen() {
   const { theme } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  // At accessibility text sizes the paired desktop's name takes the card's full width.
+  const stacked = fontScale > 1.5
   const {
     phase,
     pairing,
@@ -204,14 +209,19 @@ export function PairScreen() {
           <View
             style={{
               flexDirection: 'row',
+              flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: 8,
               minHeight: 44,
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <BrandMark size={30} />
-              <Text style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600' }}>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE.title}
+                style={{ color: theme.color.ink, fontSize: 15, fontWeight: '600' }}
+              >
                 Neutrafi Remote
               </Text>
             </View>
@@ -219,6 +229,7 @@ export function PairScreen() {
               <Text
                 accessibilityRole="button"
                 onPress={closePair}
+                maxFontSizeMultiplier={MAX_SCALE.control}
                 style={{
                   color: theme.color.accentInk,
                   fontSize: 15,
@@ -245,7 +256,13 @@ export function PairScreen() {
               <Body muted>This phone can now control {desktopLabel}.</Body>
 
               <Card style={{ gap: 12 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View
+                  style={{
+                    flexDirection: stacked ? 'column' : 'row',
+                    alignItems: stacked ? 'flex-start' : 'center',
+                    gap: 12,
+                  }}
+                >
                   <View
                     style={[
                       glass(theme.glass.control, 22),
@@ -254,7 +271,7 @@ export function PairScreen() {
                   >
                     <DesktopIcon color={theme.color.ink} />
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: stacked ? undefined : 1 }}>
                     <SectionTitle>{desktopLabel}</SectionTitle>
                     {outputLine ? <Meta style={{ marginTop: 2 }}>{outputLine}</Meta> : null}
                   </View>
@@ -289,7 +306,14 @@ export function PairScreen() {
               <Card tone="live" style={{ gap: 6 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Dot color={theme.signal.live} />
-                  <Text style={{ color: theme.color.ink, fontSize: 14, fontWeight: '600' }}>
+                  <Text
+                    style={{
+                      color: theme.color.ink,
+                      fontSize: 14,
+                      fontWeight: '600',
+                      flexShrink: 1,
+                    }}
+                  >
                     Direct connection
                   </Text>
                 </View>
@@ -333,7 +357,9 @@ export function PairScreen() {
                   <View style={{ gap: 12 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <View style={{ flex: 1, height: 1, backgroundColor: theme.color.hairline }} />
-                      <Meta>or enter the 6-digit code</Meta>
+                      <Meta style={{ flexShrink: 1, textAlign: 'center' }}>
+                        or enter the 6-digit code
+                      </Meta>
                       <View style={{ flex: 1, height: 1, backgroundColor: theme.color.hairline }} />
                     </View>
                     <CodeInput value={code} onChange={setCode} />
@@ -367,7 +393,14 @@ export function PairScreen() {
               <Card style={{ gap: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Dot color={theme.signal.live} />
-                  <Text style={{ color: theme.color.ink, fontSize: 14, fontWeight: '600' }}>
+                  <Text
+                    style={{
+                      color: theme.color.ink,
+                      fontSize: 14,
+                      fontWeight: '600',
+                      flexShrink: 1,
+                    }}
+                  >
                     Direct connection
                   </Text>
                 </View>
@@ -403,6 +436,7 @@ export function PairScreen() {
                       <Eyebrow>Desktop address</Eyebrow>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <TextInput
+                          maxFontSizeMultiplier={MAX_SCALE.control}
                           value={host}
                           onChangeText={setHost}
                           autoCapitalize="none"
@@ -413,6 +447,7 @@ export function PairScreen() {
                           style={[field, { flex: 2 }]}
                         />
                         <TextInput
+                          maxFontSizeMultiplier={MAX_SCALE.control}
                           value={port}
                           onChangeText={setPort}
                           keyboardType="number-pad"
@@ -423,6 +458,7 @@ export function PairScreen() {
                       </View>
                       <Eyebrow>Certificate pin</Eyebrow>
                       <TextInput
+                        maxFontSizeMultiplier={MAX_SCALE.control}
                         value={fingerprint}
                         onChangeText={setFingerprint}
                         autoCapitalize="none"
