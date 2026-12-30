@@ -131,5 +131,3 @@ APPLE_TEAM_ID=… ASC_KEY_PATH=…/AuthKey_….p8 ASC_KEY_ID=… ASC_ISSUER_ID=�
 The `.ipa` is in `mobile/build/ios/export`; upload it with Xcode's Transporter app. `build-ios.sh --unsigned` stops after an unsigned archive and needs no account.
 
 **Before each upload.** When a dependency changed, write the licence list again and commit it (`mobile/scripts/licences.js` says how); CI fails while it is out of date. The app sets `ITSAppUsesNonExemptEncryption` to false, because it uses only the system's TLS and hashing. Check that this is still true when a native dependency is added.
-
-Core functionality is entirely offline.

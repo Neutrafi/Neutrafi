@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Neutrafi looks for a new version once a day, and with Check now in Settings › General. The macOS app, the Windows installer version and the AppImage install it after you click Install and restart; other copies open the release page. Switch the automatic check off in Settings › General or with `check` under `[updates]` in `config.toml`.
+- Linux packages: `.deb`, `.rpm`, AppImage and a recipe for the AUR.
+- A `.dmg` for macOS, and a zip with the CLAP, VST3 and AU plugins.
+- Settings › About shows the licence texts of the libraries in the app, and so does the phone app under Settings › Open source licences.
+- The phone app links to the privacy policy and to support.
 - The in-ear headphone reference: a raw measurement can be corrected toward more bass and less upper treble for in-ear headphones. The Import EQ sheet asks Over-ear or In-ear only for a raw measurement.
 - Each output has its own Correction, Target and EQ. Choose another output in the window, in the tray, on the phone or with a shortcut, or let a fallback do it: it plays with its own sound. A new output starts flat.
 - On Windows, Neutrafi changes the sound live through its audio effect. Every output that has the effect plays its own Correction, Target, EQ and route, also when an app plays on one that is not the default output. Home, the tray, the CLI and Remote show what the effect of the default output is doing.
@@ -116,6 +121,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The Android app scans the pairing code with open-source code. Before, it used a Google library that reports usage data to Google.
+- The phone app no longer asks for the biometric permissions, which it did not use.
 - Calibrate is one page with a Speakers and Headphones switch. The Headphones side searches headphone corrections, takes a file by choosing, dropping or pasting, and saves and turns on a correction with one button.
 - Living-room warm has up to 1.4 dB less bass around 110 Hz and up to 0.8 dB more around 3 kHz.
 - The headphone Target presets are Flat (the default), More bass and Less bass. A saved Target keeps its bass, tilt and treble. The plugin's Target bass and tilt start at 0 dB.
@@ -252,6 +259,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The phone app no longer tells you to use a development build.
 - Apps shows the app that plays and not its helper process: Safari has its own row on macOS, and so has each app that plays through WebKit, Chromium, Electron or WebView2. Before, Safari and every other WebKit app shared one row with the name of one of them, so a level, mute or exclusion for one was for all. Saved entries for the helper of a browser move to the browser. The shared WebKit row goes away; set the level or exclusion again for the app you want.
 - A call keeps its level on macOS while Neutrafi is on. When an app such as FaceTime uses Apple's voice processing, macOS lowers every other app by about 15 dB, and that lowered Neutrafi too, which plays the call.
 - FaceTime calls and Zoom meetings count as FaceTime and Zoom in Apps on macOS, so their level, mute, exclusion and Duck other apps work. Both play through a helper that Neutrafi did not know.
