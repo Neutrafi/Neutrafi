@@ -109,6 +109,7 @@
     "allow-host-open-system-settings",
     "allow-host-open-url",
     "allow-host-plugin-status",
+    "allow-licences-text",
     "allow-effect-setup",
     "allow-saved-files-problems",
     "allow-diagnostics-devices",

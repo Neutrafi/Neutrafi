@@ -11,6 +11,9 @@ interface PluginInstall {
   scope: 'user' | 'system'
 }
 
+const RULE = '='.repeat(72)
+const LICENCES = `Licences of Neutrafi\n\n${RULE}\nexample 1.0.0\n${RULE}\n\nMIT License\n`
+
 let mockMic: PermissionState | null = null
 
 /** Test hook: forget simulated permission changes. */
@@ -104,4 +107,6 @@ export const hostCommands: Record<string, (args: Record<string, unknown>) => unk
   host_open_system_settings: () => undefined,
   host_open_url: (args) => openUrl(String(args.url)),
   host_plugin_status: () => pluginStatus(),
+  // Only a release bundles the file; `?mockLicences` shows what one looks like.
+  licences_text: () => (query().has('mockLicences') ? LICENCES : null),
 }

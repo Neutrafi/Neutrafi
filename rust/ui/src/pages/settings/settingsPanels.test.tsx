@@ -51,7 +51,24 @@ describe('settings panels', () => {
     render(<AboutPanel />)
     expect(await screen.findByTestId('about-version')).toHaveTextContent('0.1.0')
     expect(screen.getByTestId('about-licence')).toHaveTextContent('AGPL-3.0-only')
-    expect(screen.getByTestId('about-third-party').children.length).toBeGreaterThan(0)
+  })
+
+  it('About says so when a self-built copy has no licence file', async () => {
+    render(<AboutPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Open source licences' }))
+    const dialog = screen.getByRole('dialog', { name: 'Open source licences' })
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent('This copy of Neutrafi has no licence file'),
+    )
+  })
+
+  it('About shows the licence texts of the build', async () => {
+    window.history.replaceState({}, '', '/?mockLicences')
+    render(<AboutPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Open source licences' }))
+    expect(await screen.findByText(/MIT License/)).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('About opens the guide and the place for questions', async () => {

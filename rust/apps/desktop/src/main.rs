@@ -19,6 +19,7 @@ mod glass;
 mod host_commands;
 mod issue_link;
 mod launch_at_login;
+mod licences;
 #[cfg(target_os = "linux")]
 mod linux_audio;
 #[cfg(test)]
@@ -419,6 +420,7 @@ fn run_gui(hidden: bool) {
             host_commands::host_open_system_settings,
             host_commands::host_open_url,
             host_commands::host_plugin_status,
+            licences::licences_text,
             host_commands::effect_setup,
             saved_files::saved_files_problems,
             diagnostics_commands::diagnostics_devices,

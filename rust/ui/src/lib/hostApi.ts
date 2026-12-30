@@ -63,6 +63,9 @@ export const isHostSimulated = (): boolean => !isTauri
 
 export const hostAppInfo = (): Promise<HostInfo> => call<HostInfo>('host_app_info')
 
+/** The licence texts of every library in this build, or null in a copy built without them. */
+export const licencesText = (): Promise<string | null> => call<string | null>('licences_text')
+
 export async function hostPermissions(): Promise<HostPermissions> {
   const permissions = await call<HostPermissions>('host_permissions')
   if (isTauri) setHostPlatform(permissions.platform)

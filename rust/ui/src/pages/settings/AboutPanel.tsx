@@ -1,24 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { LicencesDialog } from './LicencesDialog'
 import { hostAppInfo, hostOpenUrl, isHostSimulated, type HostInfo } from '@/lib/hostApi'
 import { Row, SettingsCard, SettingsPanel, messageOf } from './SettingsParts'
 
 /** `GUIDE_URL` of the desktop, which opens only its own pages. */
 const GUIDE_URL = 'https://neutrafi.com/docs/guide/'
 
-/** Components shipped with, or built into, Neutrafi, with their licences. */
-const THIRD_PARTY: ReadonlyArray<{ name: string; licence: string; used: string }> = [
-  { name: 'nice-plug', licence: 'ISC', used: 'Plugin framework (bundled)' },
-  { name: 'clap-wrapper', licence: 'MIT', used: 'Wraps the plugin as VST3 and AU' },
-  { name: 'VST3 SDK (3.8 or newer)', licence: 'MIT', used: 'VST3 plugin format' },
-  { name: 'AudioUnitSDK', licence: 'Apache-2.0', used: 'AU plugin format' },
-  { name: 'Inter', licence: 'OFL-1.1', used: 'Plugin editor text' },
-  { name: 'JetBrains Mono', licence: 'OFL-1.1', used: 'Plugin editor wordmark and numbers' },
-]
-
 export function AboutPanel() {
   const [info, setInfo] = useState<HostInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [showLicences, setShowLicences] = useState(false)
 
   useEffect(() => {
     hostAppInfo()
@@ -90,24 +82,18 @@ export function AboutPanel() {
       </SettingsCard>
 
       <SettingsCard title="Third-party components">
-        <p className="mb-2 text-[11px] text-[var(--nf-color-text-secondary)]">
-          The plugin builds use the components below. A generated list of every library in the
-          desktop app is not bundled yet.
-        </p>
-        <ul className="flex flex-col" data-testid="about-third-party">
-          {THIRD_PARTY.map((item) => (
-            <li
-              key={item.name}
-              className="flex flex-wrap items-baseline justify-between gap-2 border-t border-[var(--nf-color-border-subtle)] py-1.5 first:border-t-0"
-            >
-              <span className="text-[12px] font-medium">{item.name}</span>
-              <span className="text-[11px] text-[var(--nf-color-text-secondary)]">
-                {item.licence} · {item.used}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <Row
+          label="Libraries"
+          action={
+            <Button size="sm" variant="secondary" onClick={() => setShowLicences(true)}>
+              Open source licences
+            </Button>
+          }
+        >
+          Neutrafi is built with other people’s open source libraries and fonts.
+        </Row>
       </SettingsCard>
+      {showLicences && <LicencesDialog onClose={() => setShowLicences(false)} />}
     </SettingsPanel>
   )
 }

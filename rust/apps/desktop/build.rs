@@ -99,6 +99,7 @@ const APP_COMMANDS: &[&str] = &[
     "host_open_system_settings",
     "host_open_url",
     "host_plugin_status",
+    "licences_text",
     "effect_setup",
     "saved_files_problems",
     "diagnostics_devices",
