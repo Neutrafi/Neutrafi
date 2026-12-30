@@ -1,0 +1,41 @@
+// Lists every Maven library of the Android release build, with the licence names in its POM or
+// in a parent POM, for licences.js:
+//
+//   ./gradlew -q -I ../scripts/licences.gradle :app:neutrafiLibraries   (writes libraries.txt)
+
+allprojects { project ->
+    if (project.path != ':app') return
+    project.tasks.register('neutrafiLibraries') {
+        doLast {
+            // Gradle downloads a POM when asked for it, so this works with any cache.
+            def pom = { id ->
+                def component = project.dependencies.createArtifactResolutionQuery()
+                        .forComponents([id])
+                        .withArtifacts(MavenModule, MavenPomArtifact)
+                        .execute().resolvedComponents.first()
+                new groovy.xml.XmlSlurper().parse(component.getArtifacts(MavenPomArtifact).first().file)
+            }
+            def licences
+            licences = { xml ->
+                def names = xml.licenses.license.name.collect { it.text().trim() }
+                if (names || xml.parent.isEmpty()) return names
+                def parent = xml.parent
+                def id = org.gradle.internal.component.external.model.DefaultModuleComponentIdentifier.newId(
+                        org.gradle.api.internal.artifacts.DefaultModuleIdentifier.newId(
+                                parent.groupId.text(), parent.artifactId.text()),
+                        parent.version.text())
+                licences(pom(id))
+            }
+            def lines = project.configurations.releaseRuntimeClasspath.incoming.resolutionResult
+                    .allComponents.collect { it.id }
+                    .findAll { it instanceof ModuleComponentIdentifier }
+                    // Libraries that Expo publishes from npm packages are in the npm list.
+                    .findAll { !(it.group ==~ /(host\.exp|expo)(\..*)?/) }
+                    // A bill of materials is a list of versions, with no code. The POM packaging
+                    // does not tell: React Native says `pom` for its AARs.
+                    .findAll { !it.module.endsWith('-bom') }
+                    .collect { "${it.group}:${it.module}:${it.version}\t${licences(pom(it)).join('|')}" }
+            project.rootProject.file('libraries.txt').text = lines.sort().join('\n') + '\n'
+        }
+    }
+}

@@ -24,6 +24,7 @@ import { PROTOCOL_VERSION } from '../protocol/types'
 import { useApp } from '../state/AppState'
 import { useTheme } from '../theme/ThemeProvider'
 import { ACCENTS, DEFAULT_ACCENT, type AccentName } from '../theme/tokens'
+import { LicencesSheet } from './LicencesSheet'
 
 const ACCENT_NAMES = Object.keys(ACCENTS) as AccentName[]
 
@@ -271,60 +272,7 @@ export function SettingsScreen() {
         Neutrafi Remote {APP_VERSION} · local protocol v{PROTOCOL_VERSION}
       </Meta>
 
-      <Modal
-        visible={licencesOpen}
-        animationType="slide"
-        onRequestClose={() => setLicencesOpen(false)}
-      >
-        <SafeAreaView style={[backdrop(theme), { flex: 1 }]}>
-          <View style={{ padding: 20, paddingBottom: 8 }}>
-            <Title style={{ fontSize: 24 }}>Licences</Title>
-            <Meta style={{ marginTop: 4 }}>Neutrafi Remote is MIT OR Apache-2.0.</Meta>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 12 }}>
-            <Card style={{ gap: 6 }}>
-              <SectionTitle>Neutrafi Remote</SectionTitle>
-              <Meta>MIT OR Apache-2.0</Meta>
-              <Body muted style={{ fontSize: 13, lineHeight: 19 }}>
-                The licence texts and notices ship with the app's source code. The desktop app has
-                its own licence, AGPL-3.0-only.
-              </Body>
-            </Card>
-            <Card style={{ paddingVertical: 6 }}>
-              {[
-                ['Expo', 'MIT'],
-                ['React', 'MIT'],
-                ['React Native', 'MIT'],
-                ['react-native-svg', 'MIT'],
-                ['react-native-safe-area-context', 'MIT'],
-                ['expo-camera', 'MIT'],
-                ['expo-file-system', 'MIT'],
-                ['expo-haptics', 'MIT'],
-                ['expo-secure-store', 'MIT'],
-                ['expo-sharing', 'MIT'],
-                ['expo-status-bar', 'MIT'],
-              ].map(([name, licence], index) => (
-                <View key={name}>
-                  {index ? <Divider /> : null}
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      minHeight: 40,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text style={{ color: theme.color.ink, fontSize: 14 }}>{name}</Text>
-                    <Meta>{licence}</Meta>
-                  </View>
-                </View>
-              ))}
-            </Card>
-            <Meta>Full third-party notices ship with the app's source code.</Meta>
-            <Button label="Done" height={48} onPress={() => setLicencesOpen(false)} />
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
+      <LicencesSheet visible={licencesOpen} onClose={() => setLicencesOpen(false)} />
 
       <Modal
         visible={protocolOpen}

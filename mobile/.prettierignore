@@ -9,3 +9,5 @@ package-lock.json
 patches
 assets
 *.tsbuildinfo
+build
+src/licences/*.json
