@@ -112,7 +112,7 @@ function AutomaticCheckRow() {
         />
       }
     >
-      Asks GitHub when Neutrafi starts, at most once a day. Nothing is installed without your click.
+      Asks GitHub once a day. Nothing is installed without your click.
       {error && (
         <span role="alert" className="block text-[var(--nf-color-feedback-danger)]">
           {error}

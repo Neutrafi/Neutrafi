@@ -81,7 +81,7 @@ enabled = false
 online_search = true
 
 [updates]
-# Look for a new version when Neutrafi starts, at most once a day. Nothing is installed without your click.
+# Look for a new version once a day. Nothing is installed without your click.
 check = true
 
 [apps]

@@ -126,8 +126,8 @@ impl Record {
         write_atomic(path, &serde_json::to_string(self)?)
     }
 
-    /// Whether to check at this start: never when switched off, else a day
-    /// after the last check, at once after one that failed, and at once when
+    /// Whether to check now: never when switched off, else a day after the last
+    /// check, at the next opportunity after one that failed, and at once when
     /// the clock went back past it.
     pub(super) fn due(&self, enabled: bool, now: u64) -> bool {
         enabled

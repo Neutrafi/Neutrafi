@@ -1,5 +1,5 @@
-//! Updates inside the app: look for a newer release at start (at most once a
-//! day) or with "Check now", and install it only on a click. The check reads
+//! Updates inside the app: look for a newer release once a day or with "Check
+//! now", and install it only on a click. The check reads
 //! the version in `latest.json`; the download and its signature are the updater
 //! plugin's, driven from here so that no window has the permission to install.
 
@@ -16,10 +16,12 @@ use check::{Record, Version};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 pub(crate) const UPDATE_EVENT: &str = "update://changed";
+/// How often a running copy asks itself if a check is due.
+const LOOK_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// Where the download has got to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -164,15 +166,18 @@ async fn look(app: &AppHandle) -> UpdateStatus {
     })
 }
 
-/// The check at start: only when `[updates] check` is on, and once a day.
-pub(crate) fn check_at_launch(app: &AppHandle) {
-    let enabled = config::manager(app).config().updates.check;
-    if !app.state::<Updates>().lock().record.due(enabled, now()) {
-        return;
-    }
+/// The check once a day while `[updates] check` is on: at start, and later for
+/// a copy that keeps running for weeks.
+pub(crate) fn check_daily(app: &AppHandle) {
     let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        look(&app).await;
+    std::thread::spawn(move || loop {
+        let enabled = config::manager(&app).config().updates.check;
+        let due = app.state::<Updates>().lock().record.due(enabled, now());
+        if due {
+            tauri::async_runtime::block_on(look(&app));
+        }
+        // By the clock, not one sleep of a day: a computer that sleeps stops the timer.
+        std::thread::sleep(LOOK_EVERY);
     });
 }
 

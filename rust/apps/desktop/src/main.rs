@@ -315,7 +315,7 @@ fn run_gui(hidden: bool) {
             emulation_commands::watch_output(app.handle());
             audio_commands::start_at_launch(app.handle());
             eq_online::commands::prepare_at_launch(app.handle());
-            updates::check_at_launch(app.handle());
+            updates::check_daily(app.handle());
             if !hidden {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.unminimize();
