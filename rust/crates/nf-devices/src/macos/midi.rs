@@ -3,8 +3,10 @@
 // table and endpoint matching live in crate::midi_volume. Nothing is sent to
 // a MIDI device unless its USB vendor/product ID is in that table.
 
+use crate::midi_volume::levels::{reported, store, ucx2_line_out};
 use crate::midi_volume::{self as mv, MidiDevice, MidiEndpoint, Protocol};
 use crate::types::{AudioDevice, DeviceError, DeviceVolume};
+pub use mv::levels::knows_level;
 use std::collections::HashMap;
 use std::ffi::{c_char, CStr};
 use std::sync::{LazyLock, Mutex};
@@ -53,11 +55,6 @@ unsafe extern "C" {
     fn nf_midi_usb_ids(location: u32, vendor: *mut u16, product: *mut u16) -> i32;
 }
 
-/// Last known level per audio UID: what was last written, or what a UCX II
-/// reported. Absent means unknown and reads as 0.0, never unity, so the
-/// first relative change can only produce a quiet level.
-static LEVELS: LazyLock<Mutex<HashMap<String, f32>>> = LazyLock::new(Default::default);
-
 /// Connected UCX II sources: source unique ID -> (audio UID, reassembler).
 static LISTENERS: LazyLock<Mutex<HashMap<i32, (String, mv::SysexAssembler)>>> =
     LazyLock::new(Default::default);
@@ -78,13 +75,13 @@ pub fn volume(device: &AudioDevice) -> Result<Option<DeviceVolume>, DeviceError>
     if route.model.protocol == Protocol::RmeUcxII {
         listen(&device.uid, &route)?;
     }
-    Ok(Some(reported(level(&device.uid))))
+    Ok(Some(reported(&device.uid)))
 }
 
 /// Like [`volume`] but sends nothing: the last known level only. For device
 /// listings, which must stay free of MIDI traffic.
 pub fn known_volume(device: &AudioDevice) -> Result<Option<DeviceVolume>, DeviceError> {
-    Ok(route(device)?.map(|_| reported(level(&device.uid))))
+    Ok(route(device)?.map(|_| reported(&device.uid)))
 }
 
 /// Writes a level to a table device. `Ok(None)` for any device not in the
@@ -100,36 +97,8 @@ pub fn set_volume(device: &AudioDevice, level: f32) -> Result<Option<DeviceVolum
     }
     // shortcut: a UCX II dump already in flight may overwrite this with the
     // pre-write value until the device's next update; fine for a poll-driven UI.
-    let level = level.clamp(0.0, 1.0);
-    store(&device.uid, level);
-    Ok(Some(reported(level)))
-}
-
-fn reported(level: f32) -> DeviceVolume {
-    DeviceVolume {
-        level,
-        writable: true,
-        path: "midi".to_string(),
-    }
-}
-
-fn level(uid: &str) -> f32 {
-    LEVELS
-        .lock()
-        .ok()
-        .and_then(|levels| levels.get(uid).copied())
-        .unwrap_or(0.0)
-}
-
-/// Whether a level was written to this device, or reported by it.
-pub fn knows_level(uid: &str) -> bool {
-    LEVELS.lock().is_ok_and(|levels| levels.contains_key(uid))
-}
-
-fn store(uid: &str, level: f32) {
-    if let Ok(mut levels) = LEVELS.lock() {
-        levels.insert(uid.to_string(), level);
-    }
+    store(&device.uid, level.clamp(0.0, 1.0));
+    Ok(Some(reported(&device.uid)))
 }
 
 /// Matches the audio device to its table entry and MIDI ports. No MIDI
@@ -202,15 +171,7 @@ extern "C" fn on_midi(source: i32, bytes: *const u8, length: usize) {
     let Some((uid, assembler)) = listeners.get_mut(&source) else {
         return;
     };
-    let mut latest = None;
-    assembler.push(bytes, |frame| {
-        for (reg, value) in mv::ucx2_registers(frame) {
-            if reg == mv::UCX2_LINE_OUT_1 {
-                latest = Some(mv::ucx2_level(value));
-            }
-        }
-    });
-    if let Some(level) = latest {
+    if let Some(level) = ucx2_line_out(assembler, bytes) {
         store(uid, level);
     }
 }
@@ -292,17 +253,6 @@ mod tests {
     use super::*;
     use crate::service::DeviceBackend;
     use crate::types::Transport;
-
-    #[test]
-    fn write_only_level_starts_silent_and_tracks_writes() {
-        let uid = "test:midi:never-written";
-        assert_eq!(level(uid), 0.0);
-        assert_eq!(reported(level(uid)).path, "midi");
-        assert!(!knows_level(uid));
-        store(uid, 0.25);
-        assert_eq!(level(uid), 0.25);
-        assert!(knows_level(uid));
-    }
 
     #[test]
     fn ffi_endpoint_layout_matches_c() {

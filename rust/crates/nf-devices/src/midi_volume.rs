@@ -1,12 +1,14 @@
 //! Hardware volume over class-compliant USB MIDI, for interfaces whose main
 //! output level is a MIDI-controlled setting rather than a USB Audio Class
-//! feature unit. Pure logic only: the device table, message encoders, the
-//! UCX II register decoder and endpoint matching. The CoreMIDI transport
-//! lives in `macos/midi.rs`.
+//! feature unit. No device traffic here: the device table, message encoders,
+//! the UCX II register decoder, endpoint matching and the known levels. The
+//! transports live in `macos/midi.rs` and `windows/midi.rs`.
 //!
 //! Not included, for lack of verified protocol data: RME Fireface UFX II and
 //! 802 FS (probably the same register protocol as the UCX II, but their
 //! register maps are unverified) and Behringer XR18.
+
+pub mod levels;
 
 /// How a device's main output level is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -272,7 +274,7 @@ impl SysexAssembler {
     }
 }
 
-/// One CoreMIDI endpoint, flattened with its owning device's USB properties.
+/// One MIDI port, flattened with its owning device's USB properties.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MidiEndpoint {
     /// Enumeration index of the owning MIDI device.
