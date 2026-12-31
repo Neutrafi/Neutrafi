@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in the desktop app, plugin or phone companion does not work as expected.
+description: Something in the desktop app, plugin, phone companion or sync server does not work as expected.
 labels: [bug, needs-triage]
 body:
   - type: markdown
@@ -11,7 +11,7 @@ body:
     id: component
     attributes:
       label: Component
-      options: [Desktop app, Monitor Correction plugin (DAW), Phone companion, Command-line tool, Other]
+      options: [Desktop app, Monitor Correction plugin (DAW), Phone companion, Command-line tool, Sync server, Other]
     validations:
       required: true
   - type: input
@@ -50,7 +50,7 @@ body:
     id: logs
     attributes:
       label: Logs or diagnostics
-      description: Export the report zip from Settings › Diagnostics and attach it to this issue. Review device names before sharing; do not attach audio.
+      description: Export the report zip from Settings › Diagnostics and attach it to this issue. Review device names before sharing; do not attach audio. For the sync server, add what `docker compose logs sync` prints.
       render: text
   - type: checkboxes
     id: checks
