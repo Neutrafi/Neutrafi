@@ -29,6 +29,11 @@ fn a_server_that_does_not_answer_never_holds_the_app() {
     wait_for_sinks();
     Client::connect().set_configured(Some("fake-headphones"));
     let session = start_session(&pipe, 1.0);
+    // The start's own write travels through the session manager. If the server
+    // stopped before it arrived, the restore below would read an older default.
+    await_graph("neutrafi is the default", |snap| {
+        snap.configured().as_deref() == Some("neutrafi")
+    });
     let old = pipe.dir().join("old.json");
     std::fs::write(&old, r#"{"previous":"fake-speakers"}"#).expect("write");
 
