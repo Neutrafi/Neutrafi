@@ -305,17 +305,40 @@ impl SinkInput {
         let level = self.level_percent();
         let mute = self.mute;
         let running_output = !self.corked;
+        // Exclusions resolve to the streams they reach; 0 would mean none.
+        let object_id = self.index.saturating_add(1);
         Some(AudioProcess {
             pid,
             bundle_id: identifier,
             name,
             running_output,
             running_input: false,
-            object_id: 0,
+            object_id,
             level: Some(level),
             muted: Some(mute),
         })
     }
+}
+
+/// The app of a playback stream, from the properties of its node, which are
+/// those that `pactl` shows: the identity in the Apps list.
+pub fn app_identifier<'a>(
+    properties: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Option<String> {
+    let properties = properties
+        .into_iter()
+        .map(|(key, value)| (key.to_string(), value.into()))
+        .collect();
+    SinkInput {
+        index: 0,
+        sink: None,
+        corked: false,
+        mute: false,
+        channel_map: String::new(),
+        volume: BTreeMap::new(),
+        properties,
+    }
+    .identifier()
 }
 
 /// Drops Neutrafi's own sink: it is the system default while the engine runs,

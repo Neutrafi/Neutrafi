@@ -31,6 +31,8 @@ interface AppLevelRowProps {
   disabled: boolean
   disabledReason?: string | null
   supportsExclusions: boolean
+  /** The system keeps an excluded app's level and mute working. */
+  excludedKeepsLevel?: boolean
   /** Hide the activity meter when the tap cannot report per-app peaks. */
   showActivity?: boolean
   maxLevel?: number
@@ -51,6 +53,7 @@ export function AppLevelRow({
   disabled,
   disabledReason,
   supportsExclusions,
+  excludedKeepsLevel = false,
   showActivity = true,
   maxLevel = 100,
   callApp,
@@ -69,7 +72,9 @@ export function AppLevelRow({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const excluded = app.status === 'excluded'
   const status = STATUS[app.status]
-  const effectiveDisabled = disabled || excluded
+  // Excluded, without a level or mute of its own.
+  const bypassed = excluded && !excludedKeepsLevel
+  const effectiveDisabled = disabled || bypassed
 
   const { level, drag } = useLevelDrag(app.level, onLevelChange)
 
@@ -127,7 +132,7 @@ export function AppLevelRow({
         )}
       </div>
 
-      {excluded ? (
+      {bypassed ? (
         <p className="col-span-2 flex items-center gap-1.5 text-[12px] text-[var(--nf-color-text-secondary)] md:col-span-1">
           <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
           Bypassed · direct path, no gain or DSP

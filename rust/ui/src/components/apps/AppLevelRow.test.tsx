@@ -100,3 +100,14 @@ describe('AppLevelRow level slider', () => {
     expect(items.at(-1)).toHaveFocus()
   })
 })
+
+describe('AppLevelRow of an excluded app', () => {
+  it('has no slider where the app is left alone, and keeps it where the system holds the level', () => {
+    const { unmount } = render(row({ status: 'excluded' }))
+    expect(screen.queryByLabelText('Player level')).not.toBeInTheDocument()
+    unmount()
+    render(row({ status: 'excluded' }, { excludedKeepsLevel: true }))
+    expect(screen.getByLabelText('Player level')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Mute Player' })).toBeEnabled()
+  })
+})

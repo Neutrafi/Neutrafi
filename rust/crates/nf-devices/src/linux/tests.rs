@@ -369,6 +369,11 @@ fn sink_inputs_map_to_apps_with_real_world_identifiers() {
         ]
     );
 
+    // Every stream can be excluded: the status of an exclusion counts them.
+    let excluded = ["com.spotify.Client".to_string()];
+    let resolved = crate::resolve_exclusions(&excluded, &processes);
+    assert_eq!(resolved.objects.len(), 1);
+
     let firefox = &processes[0];
     assert_eq!(firefox.pid, 111);
     assert!(firefox.running_output);

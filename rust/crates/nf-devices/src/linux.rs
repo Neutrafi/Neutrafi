@@ -14,6 +14,8 @@ mod model;
 mod owner;
 mod pw_format;
 
+pub use model::app_identifier;
+
 use format_env::{output_within, FormatEnv, ANSWER_LIMIT};
 use model::{
     parse_sink_inputs, parse_sinks, resolve_default_output, scaled_volumes, scaled_volumes_to,
@@ -387,7 +389,11 @@ impl DeviceBackend for LinuxBackend {
                 }
             }
         }
-        ProcessAudioCapability::system_mixer(APP_MAX_PERCENT, MIXER_DETAIL)
+        ProcessAudioCapability {
+            // The live engine pins an excluded app past Neutrafi.
+            exclusions: true,
+            ..ProcessAudioCapability::system_mixer(APP_MAX_PERCENT, MIXER_DETAIL)
+        }
     }
 
     fn app_mixer(&self) -> Option<&dyn AppMixer> {

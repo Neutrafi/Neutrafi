@@ -51,11 +51,13 @@ fn pins_round_trip_with_and_without_a_previous_target() {
             node: 46,
             name: "neutrafi-test-pinned".into(),
             previous: Some(("Spa:Id".into(), "19".into())),
+            past: None,
         },
         Pin {
             node: 47,
             name: "neutrafi-test-unpinned".into(),
             previous: None,
+            past: None,
         },
     ];
     write(&path, &saved(Some("fake-headphones"), pins.clone())).expect("write");
@@ -145,6 +147,7 @@ fn the_previous_sink_and_pin_name_use_base_names() {
         node: 46,
         name: "app-stream.4".into(),
         previous: Some(("Spa:Id".into(), "19".into())),
+        past: None,
     }];
     write(&path, &saved(Some("fake-speakers.12"), pins)).expect("write");
     assert_eq!(
@@ -155,6 +158,7 @@ fn the_previous_sink_and_pin_name_use_base_names() {
                 node: 46,
                 name: "app-stream".into(),
                 previous: Some(("Spa:Id".into(), "19".into())),
+                past: None,
             }]
         ))
     );

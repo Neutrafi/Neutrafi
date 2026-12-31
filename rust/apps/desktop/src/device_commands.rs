@@ -108,6 +108,8 @@ use apps_state::apps_config_command;
 pub(crate) use apps_state::apps_state_for;
 use apps_state::build_apps_state;
 pub(crate) use apps_state::emit_apps_changed;
+#[cfg(target_os = "linux")]
+pub(crate) use apps_state::excluded_identifiers;
 #[cfg(all(target_os = "macos", test))]
 use apps_state::live_app_controls;
 #[cfg(test)]

@@ -67,9 +67,17 @@ export function resolvePlatform(search?: string): Platform {
   return parsePlatform(new URLSearchParams(query).get(PLATFORM_QUERY)) ?? 'mac'
 }
 
-/** DAW bypass needs a private process tap, which is macOS-only in v1. */
+/**
+ * DAW bypass: a private process tap on macOS, and on Linux the app plays past
+ * Neutrafi. The Windows effect hears one mix, so it cannot tell apps apart.
+ */
 export function supportsExclusions(platform: Platform): boolean {
-  return platform === 'mac'
+  return platform !== 'win'
+}
+
+/** The sound server holds each app's level, so it works while excluded too. */
+export function excludedAppsKeepLevel(platform: Platform): boolean {
+  return platform === 'linux'
 }
 
 /**
@@ -105,11 +113,7 @@ export function perAppNote(platform: Platform): string | null {
 }
 
 export function exclusionsNote(platform: Platform): string | null {
-  if (platform === 'mac') return null
-  if (platform === 'win') {
-    return 'Neutrafi cannot leave out single apps on Windows.'
-  }
-  return 'Neutrafi cannot leave out single apps on Linux yet.'
+  return platform === 'win' ? 'Neutrafi cannot leave out single apps on Windows.' : null
 }
 
 export function groupsNote(platform: Platform): string | null {

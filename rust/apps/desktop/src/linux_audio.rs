@@ -251,15 +251,25 @@ pub(crate) fn start_session(
         on_output: Some(Box::new(move |output| {
             crate::correction_commands::output_starts(&output_app, output);
         })),
+        excluded_apps: excluded_apps(app),
     };
     match LinuxAudioSession::start(Box::new(LiveEqProcessor::new(runtime)), options) {
-        Ok(session) => Ok(session),
+        Ok(session) => {
+            // One that changed while the session started.
+            nf_audio_linux::set_excluded_apps(excluded_apps(app));
+            Ok(session)
+        }
         Err(error) => {
             session_ended();
             tracing::warn!("Could not start the audio: {error:?}");
             Err(error.to_string())
         }
     }
+}
+
+/// The apps that keep their original sound.
+fn excluded_apps(app: &AppHandle) -> Vec<String> {
+    device_commands::excluded_identifiers(&crate::config::manager(app).config().apps)
 }
 
 /// Forgets the bridge when the session ends, so the next start begins from

@@ -35,6 +35,7 @@ import {
   perAppCaptureSummary,
   perAppNote,
   resolvePlatform,
+  excludedAppsKeepLevel,
   supportsExclusions,
 } from '@/lib/platform'
 import { messageOf } from '@/lib/utils'
@@ -337,6 +338,7 @@ export function AppsPage() {
                             : null
                       }
                       supportsExclusions={supportsExclusions(state.platform)}
+                      excludedKeepsLevel={excludedAppsKeepLevel(state.platform)}
                       showActivity={
                         isTauri
                           ? app.identifier.toLowerCase() in liveActivity

@@ -5,9 +5,20 @@ use super::client::{self, Snapshot};
 use super::pipe::Pipe;
 use nf_audio_linux::{LinuxAudioSession, SessionOptions, StereoProcessor};
 use std::path::PathBuf;
+use std::process::Child;
 use std::time::{Duration, Instant};
 
 pub const WAIT: Duration = Duration::from_secs(10);
+
+/// Kills the child engine process when the test leaves, including on panic.
+pub struct ChildGuard(pub Child);
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 /// Multiplies every sample by a fixed gain.
 pub struct Gain(pub f32);

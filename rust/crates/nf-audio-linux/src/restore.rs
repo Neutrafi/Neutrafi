@@ -18,6 +18,9 @@ pub struct Pin {
     pub node: u32,
     pub name: String,
     pub previous: Option<(String, String)>,
+    /// For the stream of an excluded app: the target it was pinned to, past
+    /// Neutrafi. A recovery undoes the pin only while the stream still has it.
+    pub past: Option<String>,
 }
 
 /// What a crash recovery restores.
@@ -40,7 +43,12 @@ pub fn write(path: &Path, saved: &Saved) -> Result<(), LinuxAudioError> {
                 Some((ty, value)) => json!({ "type": ty, "value": value }),
                 None => Value::Null,
             };
-            json!({ "node": pin.node, "name": base_name(&pin.name), "previous": previous })
+            json!({
+                "node": pin.node,
+                "name": base_name(&pin.name),
+                "previous": previous,
+                "past": pin.past,
+            })
         })
         .collect();
     let previous = saved
@@ -94,10 +102,12 @@ pub fn read(path: &Path) -> Result<Option<Saved>, LinuxAudioError> {
                     Some((ty.to_owned(), old.to_owned()))
                 }
             };
+            let past = item.get("past").and_then(Value::as_str);
             pins.push(Pin {
                 node,
                 name,
                 previous,
+                past: past.map(str::to_owned),
             });
         }
     }

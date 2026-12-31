@@ -11,9 +11,10 @@ import {
   type AppsState,
   type Exclusion,
   type ExclusionStatus,
+  runningAppsFor,
 } from '@/lib/appsApi'
 import { STEPPED_ASIDE_REASON } from '@/lib/appsAccess'
-import { exclusionsNote, supportsExclusions } from '@/lib/platform'
+import { excludedAppsKeepLevel, exclusionsNote, supportsExclusions } from '@/lib/platform'
 import { messageOf } from '@/lib/utils'
 
 const QUICK_ADD: ReadonlyArray<{ name: string; identifier: string }> = [
@@ -59,6 +60,14 @@ export function ExclusionsPanel({
   const steppedAside = state.steppedAside === true
   const blocked = !supported || steppedAside
   const platformNote = exclusionsNote(state.platform)
+  const keepsLevel = excludedAppsKeepLevel(state.platform)
+  // Linux names apps as they are installed there, so offer the ones that play.
+  const quickAdd =
+    state.platform === 'linux'
+      ? runningAppsFor(state).filter(
+          (app) => !state.exclusions.some((entry) => entry.identifier === app.identifier),
+        )
+      : QUICK_ADD
   const applied = state.capabilities ? state.capabilities.exclusionsApplied : false
   const disabledReason = steppedAside
     ? STEPPED_ASIDE_REASON
@@ -105,7 +114,9 @@ export function ExclusionsPanel({
   return (
     <div className="mt-5 grid gap-3">
       <p className="px-1 text-[13px] leading-5 text-[var(--nf-color-text-secondary)]">
-        Excluded apps play their original sound straight to the output, without app levels.
+        {keepsLevel
+          ? 'Excluded apps play their original sound straight to the output. Their level and mute still work.'
+          : 'Excluded apps play their original sound straight to the output, without app levels.'}
       </p>
 
       {platformNote && (
@@ -115,7 +126,10 @@ export function ExclusionsPanel({
       )}
 
       {platformSupported && !applied && (
-        <PlatformNote tone="warning" title="Exclusions are not applied on this macOS">
+        <PlatformNote
+          tone="warning"
+          title={`Exclusions are not applied on this ${state.platform === 'mac' ? 'macOS' : 'computer'}`}
+        >
           {state.capabilities?.detail ?? 'This version cannot exclude apps on this computer.'}
         </PlatformNote>
       )}
@@ -200,7 +214,11 @@ export function ExclusionsPanel({
           <Input
             id={inputId}
             className="min-w-[220px] flex-1"
-            placeholder="Identifier, e.g. com.cockos.reaper"
+            placeholder={
+              state.platform === 'linux'
+                ? 'Identifier, e.g. reaper'
+                : 'Identifier, e.g. com.cockos.reaper'
+            }
             value={identifier}
             disabled={blocked || busy}
             title={disabledReason}
@@ -223,10 +241,12 @@ export function ExclusionsPanel({
         <p id={`${inputId}-help`} className="nf-meta mt-2 leading-4">
           A running app is excluded at once.
         </p>
-        {platformSupported && (
+        {platformSupported && quickAdd.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="nf-group-label mr-1">Quick add</span>
-            {QUICK_ADD.map((app) => (
+            <span className="nf-group-label mr-1">
+              {state.platform === 'linux' ? 'Playing now' : 'Quick add'}
+            </span>
+            {quickAdd.map((app) => (
               <Button
                 key={app.identifier}
                 type="button"
@@ -239,7 +259,9 @@ export function ExclusionsPanel({
                 {app.name}
               </Button>
             ))}
-            <span className="nf-meta">Edition variants share the same identifier.</span>
+            {state.platform !== 'linux' && (
+              <span className="nf-meta">Edition variants share the same identifier.</span>
+            )}
           </div>
         )}
         {error && (
@@ -251,8 +273,8 @@ export function ExclusionsPanel({
       </section>
 
       <PlatformNote title="Why exclude a DAW?">
-        Neutrafi leaves an excluded app alone: it plays its original sound, without an app level.
-        Its playback still uses the device directly.
+        Neutrafi leaves an excluded app alone: it plays its original sound
+        {keepsLevel ? '.' : ', without an app level.'} Its playback still uses the device directly.
       </PlatformNote>
 
       {pendingRemove && (

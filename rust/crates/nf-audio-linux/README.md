@@ -169,6 +169,20 @@ While running:
 - Restore only the streams whose `target.object` still points at Neutrafi.
   A stream the user moved elsewhere with a mixer keeps that new route.
 
+Excluded apps (`src/engine/exclude.rs`):
+
+- `SessionOptions::excluded_apps` and `set_excluded_apps` name apps as the
+  Apps list does (`nf_devices::linux_app_identifier`). The engine reads each
+  stream's node properties, which are what `pactl` shows for it.
+- A stream of such an app gets `target.object` with the serial of the output
+  the sound plays on, and `target.node` = `-1`, so the session manager saves no
+  output for the app. It moves with the sound to the next output.
+- A stream that the user pinned to another real sink is left alone.
+- The restore file holds each such pin with the value written (`past`). Stop
+  and `restore_after_crash` take the pin off only while it still has that value.
+- On a new stream the pin is written when the node has said its app, before the
+  session manager links it.
+
 `restore_after_crash(path)`:
 
 - If the restore file exists and no `neutrafi` node exists, restores the saved

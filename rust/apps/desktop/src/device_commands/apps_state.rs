@@ -344,18 +344,28 @@ pub(super) fn live_app_controls(
 pub(super) fn sync_live_apps(settings: &AppsSettings, apps_config: &crate::config::AppsConfig) {
     #[cfg(target_os = "macos")]
     {
-        nf_audio_macos::set_excluded_bundles(
-            apps_config
-                .excluded_apps
-                .iter()
-                .map(|entry| entry.identifier.clone()),
-        );
+        nf_audio_macos::set_excluded_bundles(excluded_identifiers(apps_config));
         nf_audio_macos::set_app_controls(live_app_controls(settings, apps_config));
     }
-    #[cfg(not(target_os = "macos"))]
+    // Levels and mute stay with the sound server's mixer.
+    #[cfg(target_os = "linux")]
+    {
+        let _ = settings;
+        nf_audio_linux::set_excluded_apps(excluded_identifiers(apps_config));
+    }
+    #[cfg(target_os = "windows")]
     {
         let _ = (settings, apps_config);
     }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn excluded_identifiers(apps_config: &crate::config::AppsConfig) -> Vec<String> {
+    apps_config
+        .excluded_apps
+        .iter()
+        .map(|entry| entry.identifier.clone())
+        .collect()
 }
 
 pub(crate) fn emit_apps_changed(app: &AppHandle) {
@@ -481,9 +491,7 @@ where
         let mut apps_config = manager.config().apps;
         change(service(), &mut settings, &mut apps_config)?;
         let snapshot = manager.set_section("apps", &apps_config)?;
-        if service().backend().app_mixer().is_none() {
-            sync_live_apps(&settings, &snapshot.config.apps);
-        }
+        sync_live_apps(&settings, &snapshot.config.apps);
         let state = build_apps_state(service(), &settings, &snapshot.config.apps)?;
         drop(guard);
         Ok::<_, CommandError>((with_waiting_levels(&worker, state), snapshot))

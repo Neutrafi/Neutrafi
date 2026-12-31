@@ -7,12 +7,12 @@
 
 pub mod apps;
 mod away;
+mod exclude;
 mod playback;
 mod recover;
 mod sink_volume;
 
 use crate::conn::{Change, Conn, Defaults};
-use crate::format::Kind;
 use crate::graph::{base_name, check_target, choose_target, Graph, FALLBACK_RATE};
 use crate::rt::{Render, Shared};
 use crate::streams::{capture_flags, capture_listener, connect_with_format};
@@ -25,7 +25,7 @@ use pipewire::main_loop::MainLoopRc;
 use pipewire::spa::utils::Direction;
 use pipewire::stream::{StreamListener, StreamRc, StreamState};
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,6 +47,8 @@ pub enum Command {
     SetVolume(SinkVolume),
     /// Move the sound to the output with this name.
     PlayOn(String),
+    /// The apps that keep their original sound.
+    Exclude(Vec<String>),
 }
 
 /// Gets the node name of an output, without a duplicate suffix such as `.2`,
@@ -63,6 +65,7 @@ pub struct Setup {
     pub on_sink_volume: Option<Box<dyn Fn(SinkVolume) + Send>>,
     pub on_output: Option<OutputCallback>,
     pub initial_volume: Option<SinkVolume>,
+    pub excluded_apps: Vec<String>,
 }
 
 /// Start progress, written by the stream and timer callbacks.
@@ -110,6 +113,8 @@ struct State {
     volume: Rc<RefCell<sink_volume::Link>>,
     /// Application streams this session moved, by node id.
     moves: BTreeMap<u32, apps::Moved>,
+    /// The apps that keep their original sound, in lower case.
+    excluded: BTreeSet<String>,
     /// True once the takeover is complete; the stream moves run only then.
     live: bool,
     /// True between a restarted session manager and the engine's re-takeover.
@@ -197,6 +202,7 @@ pub fn run(
             Command::Stop => state.borrow_mut().shutdown(),
             Command::SetVolume(volume) => state.borrow().set_volume(volume),
             Command::PlayOn(name) => state.borrow_mut().play_on(name),
+            Command::Exclude(apps) => state.borrow_mut().set_excluded(apps),
         })
     };
     run_until(&conn, &state, &stopped);
@@ -377,6 +383,7 @@ impl State {
             on_output: setup.on_output,
             volume: Rc::new(RefCell::new(sink_volume::Link::new(setup.on_sink_volume))),
             moves: BTreeMap::new(),
+            excluded: exclude::keys(setup.excluded_apps),
             live: false,
             recovering: false,
             pending_reclaim: false,
@@ -488,9 +495,11 @@ impl State {
     /// again and move the applications that are pinned elsewhere.
     fn finish_start(&mut self) -> Result<(), LinuxAudioError> {
         self.mirror_volume();
+        self.live = true;
+        // Before the default changes, so that no excluded app goes through Neutrafi.
+        self.follow_excluded();
         let neutrafi = self.graph.borrow().full_name(SINK_NODE_NAME);
         self.defaults.write_configured(Some(&neutrafi))?;
-        self.live = true;
         self.running.store(true, Ordering::Release);
         self.reconcile_all();
         Ok(())
@@ -547,13 +556,21 @@ impl State {
         self.shared
             .capture
             .store(std::ptr::null_mut(), Ordering::Release);
-        let ids: Vec<u32> = self.moves.keys().copied().collect();
-        for id in ids {
+        let (past, into): (Vec<u32>, Vec<u32>) = self
+            .moves
+            .keys()
+            .copied()
+            .partition(|&id| self.passes_by(id));
+        for id in into {
             self.restore_stream(id);
         }
         // Already stopped: PipeWire is gone, and the next start restores.
         if self.taken && !self.stopped.get() {
             self.give_default_back();
+        }
+        // After the default, which they follow once their pin is gone.
+        for id in past {
+            self.restore_stream(id);
         }
         self.recover_sync = None;
         let (ml, stopped) = (self.ml.clone(), self.stopped.clone());
@@ -615,24 +632,6 @@ impl State {
         info.target = target.unwrap_or_default().to_owned();
         info.target_description = description.to_owned();
         info.sample_rate = f64::from(self.rate);
-    }
-
-    /// Publishes how many streams are moved and how many are encoded.
-    fn publish_streams(&self) {
-        let passthrough = {
-            let graph = self.graph.borrow();
-            graph
-                .streams()
-                .filter(|id| graph.format(*id) == Some(Kind::Encoded))
-                .count()
-        };
-        let mut info = self
-            .info
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let moved = self.moved_count();
-        info.moved_streams = u32::try_from(moved).unwrap_or(u32::MAX);
-        info.passthrough_streams = u32::try_from(passthrough).unwrap_or(u32::MAX);
     }
 
     fn snapshot_info(&self) -> LiveInfo {

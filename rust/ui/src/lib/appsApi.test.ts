@@ -150,11 +150,19 @@ describe('apps mock', () => {
     expect(removed.exclusions.map((entry) => entry.identifier)).not.toContain('com.test.daw')
   })
 
-  it('rejects exclusions on Windows and Linux with the platform reason', async () => {
+  it('rejects exclusions on Windows with the platform reason', async () => {
     resetAppsMock('win', 'default')
     await expect(addExclusion('com.test.daw')).rejects.toThrow(/on Windows/)
+  })
+
+  it('keeps the level and mute of an excluded app on Linux', async () => {
     resetAppsMock('linux', 'default')
-    await expect(addExclusion('com.test.daw')).rejects.toThrow(/on Linux/)
+    const row = (await getAppsState()).apps.find((app) => app.playing)
+    const excluded = await addExclusion(row?.identifier ?? '')
+    expect(excluded.apps.find((app) => app.id === row?.id)?.status).toBe('excluded')
+    const after = await setAppLevel(row?.id ?? '', 30)
+    expect(after.apps.find((app) => app.id === row?.id)?.level).toBe(30)
+    await expect(setAppMuted(row?.id ?? '', true)).resolves.toBeDefined()
   })
 
   it('supports ducking level updates within bounds', async () => {

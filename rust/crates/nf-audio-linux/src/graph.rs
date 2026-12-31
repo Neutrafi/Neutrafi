@@ -71,6 +71,8 @@ pub struct Graph {
     streams: BTreeSet<u32>,
     stream_names: HashMap<u32, String>,
     formats: HashMap<u32, Kind>,
+    /// The app of each stream, once its node has said.
+    apps: HashMap<u32, String>,
     defaults: HashMap<String, String>,
     settings: HashMap<String, String>,
     targets: HashMap<u32, Target>,
@@ -102,6 +104,21 @@ impl Graph {
 
     pub fn has_stream(&self, id: u32) -> bool {
         self.streams.contains(&id)
+    }
+
+    /// Records the app of stream `id`. Returns whether it is news.
+    pub fn set_app(&mut self, id: u32, app: Option<String>) -> bool {
+        let before = self.apps.get(&id).cloned();
+        match &app {
+            Some(app) => self.apps.insert(id, app.clone()),
+            None => self.apps.remove(&id),
+        };
+        before != app
+    }
+
+    /// The app of stream `id`, as the Apps list names it.
+    pub fn app(&self, id: u32) -> Option<&str> {
+        self.apps.get(&id).map(String::as_str)
     }
 
     /// Records the format an output port of node `id` negotiated.
@@ -172,6 +189,7 @@ impl Graph {
     pub fn remove(&mut self, id: u32) -> Option<Removed> {
         self.routes.remove(&id);
         self.formats.remove(&id);
+        self.apps.remove(&id);
         self.clear_stream(id);
         self.stream_names.remove(&id);
         if let Some(sink) = self.sinks.remove(&id) {

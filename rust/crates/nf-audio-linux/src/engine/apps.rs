@@ -5,7 +5,8 @@
 //!
 //! The session manager saves the output of each app by the app's name, and gives
 //! it to the app when it opens again. It goes on saving the user's output, not
-//! Neutrafi: see [`crate::conn::Defaults::write_target`].
+//! Neutrafi: see [`crate::conn::Defaults::write_target`]. The streams of
+//! excluded apps go the other way, past Neutrafi: see [`super::exclude`].
 
 use super::away::RETURN_WINDOW;
 use super::State;
@@ -14,16 +15,19 @@ use crate::graph::{base_name, points_to_neutrafi, SinkEntry, Target};
 use crate::{restore, LinuxAudioError};
 
 /// The metadata type pipewire-pulse writes with a sink serial.
-const SERIAL_TYPE: &str = "Spa:Id";
+pub(super) const SERIAL_TYPE: &str = "Spa:Id";
 
 /// What one moved stream had before, and whether the user has since moved it
 /// somewhere else.
 pub struct Moved {
-    previous: Option<Target>,
+    pub(super) previous: Option<Target>,
     /// Base name of the sink it was pinned to.
-    sink: String,
-    name: String,
-    released: bool,
+    pub(super) sink: String,
+    pub(super) name: String,
+    pub(super) released: bool,
+    /// For the stream of an excluded app: the target that keeps it past
+    /// Neutrafi. `None` for a stream that was moved into Neutrafi.
+    pub(super) past: Option<String>,
 }
 
 /// The target that puts a stream back on `sink`. `previous` is the `target.object`
@@ -66,6 +70,13 @@ impl State {
         if !self.live || self.stopping || self.recovering {
             return;
         }
+        if self.is_excluded(id) {
+            return self.pass_by(id);
+        }
+        // Its app is not excluded any more.
+        if self.passes_by(id) {
+            self.restore_stream(id);
+        }
         let (kind, elsewhere) = {
             let graph = self.graph.borrow();
             if !graph.has_stream(id) {
@@ -98,7 +109,8 @@ impl State {
     /// The user removed the pin of a moved stream. The older key would now take
     /// it back to the old output.
     pub(super) fn follow_default(&mut self, id: u32) {
-        if self.recovering || !self.moves.contains_key(&id) {
+        // A stream of an excluded app is pinned again by `pass_by`.
+        if self.recovering || !self.moves.contains_key(&id) || self.passes_by(id) {
             return;
         }
         if let Err(err) = self.write_target(id, None, None) {
@@ -124,11 +136,11 @@ impl State {
 
     /// Writes the target of a stream and notes it at once. The echo comes later,
     /// and until then the old target would look like a new choice of the user.
-    fn write_target(
+    pub(super) fn write_target(
         &self,
         id: u32,
         target: Option<Target>,
-        saved: Option<u32>,
+        saved: Option<i64>,
     ) -> Result<(), LinuxAudioError> {
         let written = target
             .as_ref()
@@ -169,6 +181,7 @@ impl State {
                 node,
                 name: moved.name.clone(),
                 previous: moved.previous.clone(),
+                past: moved.past.clone(),
             })
             .collect();
         restore::write(
@@ -194,8 +207,9 @@ impl State {
                 sink: base_name(&sink.name).to_owned(),
                 name: graph.stream_name(id).unwrap_or_default().to_owned(),
                 released: false,
+                past: None,
             };
-            (serial, moved, sink.id)
+            (serial, moved, i64::from(sink.id))
         };
         self.moves.insert(id, moved);
         if let Err(err) = self.save_restore() {
@@ -224,7 +238,15 @@ impl State {
 
     /// Number of streams the engine still moved into Neutrafi.
     pub(super) fn moved_count(&self) -> usize {
-        self.moves.values().filter(|moved| !moved.released).count()
+        let into = |moved: &&Moved| !moved.released && moved.past.is_none();
+        self.moves.values().filter(into).count()
+    }
+
+    /// Whether the engine keeps stream `id` past Neutrafi.
+    pub(super) fn passes_by(&self, id: u32) -> bool {
+        self.moves
+            .get(&id)
+            .is_some_and(|moved| moved.past.is_some())
     }
 
     /// Puts a moved stream back on its previous target, or clears the key
@@ -234,6 +256,9 @@ impl State {
     pub(super) fn restore_stream(&mut self, id: u32) {
         if !self.moves.contains_key(&id) {
             return;
+        }
+        if self.passes_by(id) {
+            return self.let_go(id);
         }
         if !self.still_ours(id) {
             self.moves.remove(&id);
@@ -247,7 +272,7 @@ impl State {
         let old = self.moves.get(&id).and_then(|moved| {
             let graph = self.graph.borrow();
             let sink = graph.sink(&moved.sink)?;
-            Some((target_on(sink, moved.previous.as_ref()), sink.id))
+            Some((target_on(sink, moved.previous.as_ref()), i64::from(sink.id)))
         });
         if let Some((target, saved)) = old {
             if let Err(err) = self.write_target(id, target, Some(saved)) {
@@ -268,13 +293,36 @@ impl State {
         let Some(serial) = self.graph.borrow().neutrafi_serial() else {
             return;
         };
-        for (&id, moved) in self.moves.iter().filter(|(_, moved)| !moved.released) {
-            let saved = self.graph.borrow().sink(&moved.sink).map(|sink| sink.id);
+        let into = |(_, moved): &(&u32, &Moved)| !moved.released && moved.past.is_none();
+        for (&id, moved) in self.moves.iter().filter(into) {
+            let graph = self.graph.borrow();
+            let saved = graph.sink(&moved.sink).map(|sink| i64::from(sink.id));
+            drop(graph);
             let target = (SERIAL_TYPE.to_owned(), serial.to_string());
             if let Err(err) = self.write_target(id, Some(target), saved) {
                 tracing::warn!(%err, id, "could not move a stream again");
             }
         }
+    }
+
+    /// Publishes how many streams are moved and how many are encoded.
+    pub(super) fn publish_streams(&self) {
+        let passthrough = {
+            let graph = self.graph.borrow();
+            graph
+                .streams()
+                .filter(|id| graph.format(*id) == Some(Kind::Encoded))
+                // An excluded app is past Neutrafi by the user's choice.
+                .filter(|id| !self.is_excluded_in(&graph, *id))
+                .count()
+        };
+        let mut info = self
+            .info
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let moved = self.moved_count();
+        info.moved_streams = u32::try_from(moved).unwrap_or(u32::MAX);
+        info.passthrough_streams = u32::try_from(passthrough).unwrap_or(u32::MAX);
     }
 }
 

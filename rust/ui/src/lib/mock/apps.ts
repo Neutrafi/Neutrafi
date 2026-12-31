@@ -1,4 +1,10 @@
-import { exclusionsNote, resolvePlatform, supportsExclusions, type Platform } from '../platform'
+import {
+  excludedAppsKeepLevel,
+  exclusionsNote,
+  resolvePlatform,
+  supportsExclusions,
+  type Platform,
+} from '../platform'
 import type {
   AddAppInput,
   AppActivity,
@@ -236,8 +242,8 @@ function mockCapabilities(platform: Platform): AppsCapabilities {
     perAppVolume: true,
     perAppMute: true,
     listProcesses: true,
-    exclusions: platform === 'mac',
-    exclusionsApplied: platform === 'mac',
+    exclusions: supportsExclusions(platform),
+    exclusionsApplied: supportsExclusions(platform),
     ducking: platform === 'mac',
     activityMeter: true,
     systemMixer: platform !== 'mac',
@@ -306,7 +312,7 @@ async function setAppLevel(id: string, level: number): Promise<AppsState> {
   const current = ensureStore()
   const app = current.apps.find((entry) => entry.id === id)
   if (!app) throw new AppsApiError('apps.not_found', 'That app is no longer in the list.')
-  if (app.status === 'excluded') {
+  if (app.status === 'excluded' && !excludedAppsKeepLevel(current.platform)) {
     throw new AppsApiError('apps.excluded', 'Excluded apps bypass gain and DSP.')
   }
   const max = current.capabilities?.maxLevel ?? 100
@@ -319,7 +325,7 @@ async function setAppMuted(id: string, muted: boolean): Promise<AppsState> {
   const current = ensureStore()
   const app = current.apps.find((entry) => entry.id === id)
   if (!app) throw new AppsApiError('apps.not_found', 'That app is no longer in the list.')
-  if (app.status === 'excluded') {
+  if (app.status === 'excluded' && !excludedAppsKeepLevel(current.platform)) {
     throw new AppsApiError('apps.excluded', 'An excluded app has no mute or level.')
   }
   app.muted = muted
@@ -445,6 +451,15 @@ async function unhideApp(id: string): Promise<AppsState> {
   return clone(current)
 }
 
+/** Each row says whether its app is excluded, as the app's state does. */
+function markExcluded(state: AppsState): void {
+  const excluded = new Set(state.exclusions.map((entry) => entry.identifier.toLowerCase()))
+  for (const app of state.apps) {
+    if (excluded.has(app.identifier.toLowerCase())) app.status = 'excluded'
+    else if (app.status === 'excluded') app.status = app.playing ? 'active' : 'waiting'
+  }
+}
+
 async function addExclusion(identifier: string, name?: string): Promise<AppsState> {
   const current = ensureStore()
   if (!supportsExclusions(current.platform)) {
@@ -463,12 +478,14 @@ async function addExclusion(identifier: string, name?: string): Promise<AppsStat
     identifier: value,
     status: mockExclusionStatus(current.platform, value),
   })
+  markExcluded(current)
   return clone(current)
 }
 
 async function removeExclusion(id: string): Promise<AppsState> {
   const current = ensureStore()
   current.exclusions = current.exclusions.filter((entry) => entry.id !== id)
+  markExcluded(current)
   return clone(current)
 }
 

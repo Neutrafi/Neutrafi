@@ -64,8 +64,8 @@ struct Bound {
     _listener: MetadataListener,
 }
 
-/// Proxies kept for their listeners: one per sink (its Props), one per card (its
-/// routes) and one per output port (its formats). A proxy's listener stops when the proxy drops.
+/// Proxies kept for their listeners: one per sink (its Props) and stream (its
+/// app), one per card (its routes) and one per output port (its formats). A proxy's listener stops when the proxy drops.
 #[derive(Default)]
 struct Held {
     nodes: Vec<(u32, Node, NodeListener)>,
@@ -105,7 +105,7 @@ impl Defaults {
         &self,
         subject: u32,
         target: Option<(&str, &str)>,
-        saved: Option<u32>,
+        saved: Option<i64>,
     ) -> Result<(), LinuxAudioError> {
         self.with_default(|proxy| {
             proxy.set_property(subject, graph::KEY_TARGET_NODE, None, None);
@@ -353,6 +353,7 @@ fn on_node(shared: &Shared, global: &GlobalObject<&DictRef>, props: &DictRef) {
                 .graph
                 .borrow_mut()
                 .add_stream_named(global.id, base_name(name));
+            bind_stream_app(shared, global);
             // PipeWire 1.0 sends no metadata of an object before the client has
             // answered since it was announced. The saved output of an app comes
             // right after its stream.
@@ -400,6 +401,30 @@ fn bind_sink_props(shared: &Shared, global: &GlobalObject<&DictRef>) {
             }
             if let Some(props) = param.and_then(|pod| read_props(pod.as_bytes())) {
                 graph.borrow_mut().note_sink_props(id, props);
+            }
+        })
+        .register();
+    shared.held.borrow_mut().nodes.push((id, node, listener));
+}
+
+/// Follows which app a stream is of. The registry leaves that out; the node
+/// says it.
+fn bind_stream_app(shared: &Shared, global: &GlobalObject<&DictRef>) {
+    let Ok(node) = shared.registry.bind::<Node, _>(global) else {
+        return;
+    };
+    let (graph, observer, id) = (shared.graph.clone(), shared.observer.clone(), global.id);
+    let listener = node
+        .add_listener_local()
+        .info(move |info| {
+            if !info.change_mask().contains(NodeChangeMask::PROPS) {
+                return;
+            }
+            let Some(props) = info.props() else { return };
+            let app = nf_devices::linux_app_identifier(props.iter());
+            let news = graph.borrow_mut().set_app(id, app);
+            if news {
+                notify(&observer, Change::Stream(id));
             }
         })
         .register();

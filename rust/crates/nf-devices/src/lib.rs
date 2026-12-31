@@ -35,6 +35,7 @@ pub use windows::output_playing;
 
 pub use coalesce::{CoalesceSink, Coalescer};
 pub use fake::{sample_output, sample_process, sample_process_with_object, FakeBackend};
+pub use linux::app_identifier as linux_app_identifier;
 pub use resolve::{
     resolve_exclusion_objects, resolve_exclusions, ExclusionResolution, ExclusionState,
 };
@@ -103,7 +104,11 @@ mod tests {
             assert_eq!(capability.system_mixer, capability.list_processes);
             assert_eq!(capability.system_mixer, capability.per_app_volume);
             assert_eq!(capability.system_mixer, capability.per_app_mute);
-            assert!(!capability.exclusions);
+            // Linux pins an excluded app past Neutrafi; Windows cannot.
+            assert_eq!(
+                capability.exclusions,
+                cfg!(target_os = "linux") && capability.system_mixer
+            );
             assert!(!capability.ducking);
             if capability.system_mixer && cfg!(target_os = "linux") {
                 assert_eq!(capability.max_level, 150);

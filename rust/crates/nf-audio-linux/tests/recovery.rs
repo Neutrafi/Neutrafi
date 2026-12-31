@@ -9,22 +9,12 @@ mod common;
 
 use common::client;
 use common::pipe;
-use common::session::{await_graph, options, settled_peak, wait_for_sinks, WAIT};
+use common::session::{await_graph, options, settled_peak, wait_for_sinks, ChildGuard, WAIT};
 use nf_audio_linux::{restore_after_crash, LinuxAudioSession, SessionOptions};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-
-/// Kills the child engine process when the test leaves, including on panic.
-struct ChildGuard(Child);
-
-impl Drop for ChildGuard {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 
 /// Helper test that runs the engine in a child process so the parent can kill
 /// it without a clean stop. Run normally, it has nothing to do.

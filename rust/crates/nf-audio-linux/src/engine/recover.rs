@@ -103,6 +103,8 @@ impl State {
         if self.stopping {
             return;
         }
+        // Before Neutrafi is the default again.
+        self.follow_excluded();
         let configured = self.graph.borrow().configured_name();
         match configured {
             Some(name) if name == SINK_NODE_NAME => {}

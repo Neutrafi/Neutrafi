@@ -67,6 +67,9 @@ pub struct SessionOptions {
     pub initial_volume: Option<SinkVolume>,
     pub on_sink_volume: Option<Box<dyn Fn(SinkVolume) + Send>>,
     pub on_output: Option<OutputCallback>,
+    /// The apps that keep their original sound, as the Apps list identifies
+    /// them. See [`set_excluded_apps`].
+    pub excluded_apps: Vec<String>,
 }
 
 /// A running live session. Dropping it, or calling [`stop`](Self::stop),
@@ -146,6 +149,7 @@ impl LinuxAudioSession {
             on_sink_volume: options.on_sink_volume,
             on_output: options.on_output,
             initial_volume: options.initial_volume,
+            excluded_apps: options.excluded_apps,
         };
         let thread = std::thread::Builder::new()
             .name("neutrafi-pipewire".into())
@@ -249,6 +253,19 @@ pub fn play_on(output: &str) -> bool {
     false
 }
 
+/// Gives the running session the apps that keep their original sound. Their
+/// streams play past Neutrafi, on the output it plays to. Does nothing while no
+/// session runs: the next start takes them in [`SessionOptions`].
+pub fn set_excluded_apps(apps: Vec<String>) {
+    let live = LIVE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    if let Some((commands, _)) = live {
+        let _ = commands.send(Command::Exclude(apps));
+    }
+}
+
 /// True when a PipeWire server answers.
 pub fn available() -> bool {
     Conn::open().is_ok()
@@ -299,9 +316,21 @@ fn restore_saved(
                 || graph
                     .stream_name(pin.node)
                     .is_some_and(|name| base_name(name) == base_name(&pin.name));
+            if !graph.has_stream(pin.node) || !same_name {
+                continue;
+            }
+            // An excluded app: undo the pin only while it is still there.
+            if let Some(past) = &pin.past {
+                if graph.target(pin.node).map(|(_, value)| value) == Some(past) {
+                    let previous = pin.previous.as_ref();
+                    let previous = previous.map(|(ty, value)| (ty.as_str(), value.as_str()));
+                    conn.defaults.write_target(pin.node, previous, None)?;
+                    restored = true;
+                }
+                continue;
+            }
             // The user has moved the app since the crash.
-            let moved = graph.has_live_target(pin.node);
-            if !graph.has_stream(pin.node) || !same_name || moved {
+            if graph.has_live_target(pin.node) {
                 continue;
             }
             let sink = match &pin.previous {
@@ -314,7 +343,8 @@ fn restore_saved(
         let target = target
             .as_ref()
             .map(|(ty, value)| (ty.as_str(), value.as_str()));
-        conn.defaults.write_target(pin.node, target, Some(sink))?;
+        conn.defaults
+            .write_target(pin.node, target, Some(i64::from(sink)))?;
         restored = true;
     }
     conn.sync_and_wait()?;

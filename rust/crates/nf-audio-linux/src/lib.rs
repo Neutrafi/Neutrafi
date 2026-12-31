@@ -23,7 +23,9 @@ pub use dropouts::{dropout_snapshot, DropoutCounts};
 pub use engine::OutputCallback;
 pub use measurement::live::waits_for_output;
 pub use rt::in_audio_callback;
-pub use session::{available, play_on, restore_after_crash, LinuxAudioSession, SessionOptions};
+pub use session::{
+    available, play_on, restore_after_crash, set_excluded_apps, LinuxAudioSession, SessionOptions,
+};
 pub use volume::SinkVolume;
 
 /// The sink Neutrafi publishes as the default output.

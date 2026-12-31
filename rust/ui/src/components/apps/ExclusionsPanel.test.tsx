@@ -82,4 +82,21 @@ describe('ExclusionsPanel status', () => {
     expect(screen.getByText(/cannot leave out single apps on Windows/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Exclude' })).toBeDisabled()
   })
+
+  it('offers the apps that play on Linux, and says their level still works', () => {
+    const state = appsState({
+      platform: 'linux',
+      exclusions: [{ id: 'mpv', name: 'mpv', identifier: 'mpv', status: 'applied' }],
+      runningApps: [
+        { name: 'mpv', identifier: 'mpv', initial: 'M', color: '#2F4A63' },
+        { name: 'REAPER', identifier: 'reaper', initial: 'R', color: '#24453A' },
+      ],
+    })
+    render(<ExclusionsPanel state={state} onState={vi.fn()} onToast={vi.fn()} />)
+    expect(screen.getByText('Playing now')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'REAPER' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'mpv' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Logic Pro' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Their level and mute still work/)).toBeInTheDocument()
+  })
 })

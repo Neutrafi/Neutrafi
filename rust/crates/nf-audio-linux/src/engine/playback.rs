@@ -326,6 +326,7 @@ impl State {
             .map_or_else(|| target.clone(), |sink| sink.description.clone());
         self.publish(Some(&target), &description);
         self.target = Some(target);
+        self.follow_excluded();
     }
 
     pub(super) fn disconnect_playback(&mut self) {

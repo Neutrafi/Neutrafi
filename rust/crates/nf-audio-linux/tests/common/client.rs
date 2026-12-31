@@ -631,20 +631,24 @@ pub fn node_volume(name: &str) -> Option<Volume> {
 /// Runs a PCM output stream called `name` on its own thread until `stop` is
 /// set. It plays silence and links like any application stream.
 pub fn hold_stream(name: &str, stop: Arc<AtomicBool>) -> JoinHandle<()> {
-    let name = name.to_owned();
+    hold_app(name, None, stop)
+}
+
+/// [`hold_stream`] for a stream that says which app it is of.
+pub fn hold_app(name: &str, app: Option<&str>, stop: Arc<AtomicBool>) -> JoinHandle<()> {
+    let (name, app) = (name.to_owned(), app.map(str::to_owned));
     thread::spawn(move || {
         let client = Client::connect();
-        let stream = StreamBox::new(
-            &client.core,
-            &name,
-            properties! {
-                *pipewire::keys::MEDIA_TYPE => "Audio",
-                *pipewire::keys::MEDIA_CATEGORY => "Playback",
-                *pipewire::keys::MEDIA_ROLE => "Music",
-                *pipewire::keys::NODE_NAME => name.as_str(),
-            },
-        )
-        .expect("held stream");
+        let mut props = properties! {
+            *pipewire::keys::MEDIA_TYPE => "Audio",
+            *pipewire::keys::MEDIA_CATEGORY => "Playback",
+            *pipewire::keys::MEDIA_ROLE => "Music",
+            *pipewire::keys::NODE_NAME => name.as_str(),
+        };
+        if let Some(app) = app {
+            props.insert("application.id", app);
+        }
+        let stream = StreamBox::new(&client.core, &name, props).expect("held stream");
         let listener = stream
             .add_local_listener_with_user_data(())
             .process(|stream, _| {

@@ -120,6 +120,7 @@ pub(crate) fn exclusion_verdict(
 
 #[tauri::command]
 pub async fn diagnostics_app_exclusion(
+    app: AppHandle,
     state: State<'_, AppState>,
     identifier: Option<String>,
 ) -> Result<AppExclusionCheck, CommandError> {
@@ -135,8 +136,17 @@ pub async fn diagnostics_app_exclusion(
             .iter()
             .any(|bundle| bundle.eq_ignore_ascii_case(id.trim()))
     });
-    #[cfg(not(target_os = "macos"))]
+    // The Linux engine keeps the saved exclusions past Neutrafi.
+    #[cfg(target_os = "linux")]
+    let excluded_in_live_tap = identifier.as_ref().is_some_and(|id| {
+        device_commands::excluded_identifiers(&crate::config::manager(&app).config().apps)
+            .iter()
+            .any(|excluded| excluded.eq_ignore_ascii_case(id.trim()))
+    });
+    #[cfg(target_os = "windows")]
     let excluded_in_live_tap = false;
+    #[cfg(not(target_os = "linux"))]
+    let _ = &app;
     tauri::async_runtime::spawn_blocking(move || -> Result<AppExclusionCheck, CommandError> {
         let backend = device_commands::service().backend();
         let capability = backend.process_capability();

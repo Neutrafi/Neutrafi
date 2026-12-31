@@ -3,7 +3,7 @@ title: Apps
 description: Set a level or mute for each app, pin or hide apps, exclude apps from Neutrafi and read the activity bar.
 ---
 
-The Apps page sets a level or a mute for each app that plays sound, without touching the master volume. Each app's level and mute apply on top of the master. On macOS, apps you exclude play their original sound.
+The Apps page sets a level or a mute for each app that plays sound, without touching the master volume. Each app's level and mute apply on top of the master. On macOS and Linux, apps you exclude play their original sound.
 
 <Clip name="apps" caption="On Apps, drag an app's level, press Mute on the app, then open Exclusions to see the apps that skip your sound settings." />
 
@@ -18,7 +18,7 @@ Each platform applies app levels in its own way. The page tells you when a contr
 | Highest app level | 200 % | 150 % | 100 % |
 | How levels apply | Core Audio tap in Neutrafi | PipeWire or PulseAudio, through the system mixer | Windows audio session volume |
 | Activity bar | Apps with their own level, mute or ducking role | Hidden | Every playing app |
-| Exclusions | Available | Not available on this platform | Not available on this platform |
+| Exclusions | Available | Available with PipeWire | Not available on this platform |
 | Ducking | Available | Not available | Not available |
 
 On macOS, app levels, mutes, ducking and exclusions need macOS 14.4 or newer. On Windows, the session volume also changes the app outside Neutrafi, so per-app levels are coarse. On Linux the system mixer applies a boost above 100 % itself, without Neutrafi's limiter.
@@ -99,7 +99,11 @@ App levels and mutes keep working while Neutrafi is switched off. On macOS they 
 
 ## Exclude an app
 
-Excluded apps keep their original output path. Neutrafi does not apply Correction, Target, EQ or a per-app level to them. Use exclusions for a DAW or a tool that must hear the unprocessed signal. Exclusions are available on macOS only. On a Mac that cannot apply them, every exclusion control is disabled and names the reason.
+Excluded apps keep their original output path. Neutrafi does not apply Correction, Target or EQ to them. Use exclusions for a DAW or a tool that must hear the unprocessed signal. Exclusions are available on macOS and Linux. Windows gives Neutrafi one mixed signal, so it cannot leave out single apps there. On a computer that cannot apply them, every exclusion control is disabled and names the reason.
+
+On macOS an excluded app also has no per-app level. On Linux its level and mute still work, because the sound server holds them.
+
+On Linux, Neutrafi plays an excluded app straight to the output that Neutrafi plays to, and moves it when you switch the output. An app that you moved to another output yourself stays there. When Neutrafi stops, the app follows the default output again.
 
 <Steps>
 
@@ -111,7 +115,7 @@ Excluded apps keep their original output path. Neutrafi does not apply Correctio
 
 <Step>
 
-**Add the app.** Type its identifier under <Ui>Add by identifier</Ui> and press <Ui>Exclude</Ui>. <Ui>Quick add</Ui> has buttons for Logic Pro, Ableton Live and REAPER. A running app is excluded at once. An app that is not running is excluded when it next starts.
+**Add the app.** Type its identifier under <Ui>Add by identifier</Ui> and press <Ui>Exclude</Ui>. On macOS, <Ui>Quick add</Ui> has buttons for Logic Pro, Ableton Live and REAPER. On Linux, <Ui>Playing now</Ui> has a button for each app that plays. A running app is excluded at once. An app that is not running is excluded when it next starts.
 
 </Step>
 

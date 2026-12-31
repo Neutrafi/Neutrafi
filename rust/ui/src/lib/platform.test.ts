@@ -51,9 +51,9 @@ describe('resolvePlatform', () => {
 })
 
 describe('platform gating', () => {
-  it('only enables tap-dependent features on macOS', () => {
+  it('enables each feature only where the system can do it', () => {
     for (const platform of ['mac', 'win', 'linux'] as const) {
-      expect(supportsExclusions(platform)).toBe(platform === 'mac')
+      expect(supportsExclusions(platform)).toBe(platform !== 'win')
       expect(supportsGroups(platform)).toBe(platform === 'mac')
     }
   })
@@ -70,7 +70,7 @@ describe('platform gating', () => {
   it('explains why exclusions and groups are unavailable', () => {
     expect(exclusionsNote('mac')).toBeNull()
     expect(exclusionsNote('win')).toMatch(/on Windows/)
-    expect(exclusionsNote('linux')).toMatch(/on Linux/)
+    expect(exclusionsNote('linux')).toBeNull()
     expect(groupsNote('mac')).toBeNull()
     expect(groupsNote('win')).toMatch(/macOS only/)
     expect(groupsNote('linux')).toMatch(/macOS only/)
