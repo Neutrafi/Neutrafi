@@ -1,0 +1,41 @@
+//! Every device that is driven has a row in the support matrix.
+
+use super::super::scarlett2;
+use super::*;
+use crate::midi_volume;
+use crate::mixer::support;
+
+#[test]
+fn the_matrix_lists_every_device_that_macos_drives() {
+    let focusrite = scarlett2::MODELS
+        .iter()
+        .map(|model| (FOCUSRITE, model.product_id));
+    let midi = midi_volume::DEVICES
+        .iter()
+        .map(|device| (device.vendor_id, device.product_id));
+    let families = MODELS
+        .iter()
+        .map(|model| (model.vendor_id, model.product_id));
+    for (vendor, product) in families.chain(focusrite).chain(midi) {
+        assert!(
+            support::lists(vendor, product, "macos", "Output volume"),
+            "{vendor:04x}:{product:04x} is not in supported-interfaces.json"
+        );
+    }
+}
+
+#[test]
+fn the_matrix_lists_every_device_that_windows_drives() {
+    for device in midi_volume::DEVICES {
+        assert!(
+            support::lists(
+                device.vendor_id,
+                device.product_id,
+                "windows",
+                "Output volume"
+            ),
+            "{} is not in supported-interfaces.json",
+            device.name
+        );
+    }
+}

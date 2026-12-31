@@ -231,3 +231,7 @@ pub(super) fn feature_unit_control(
 #[cfg(test)]
 #[path = "select/tests/rows.rs"]
 mod rows;
+
+#[cfg(test)]
+#[path = "select/tests/matrix.rs"]
+mod matrix;

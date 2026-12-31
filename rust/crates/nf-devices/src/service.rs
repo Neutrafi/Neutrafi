@@ -1,6 +1,7 @@
 //! The backend trait and the thin service facade the desktop shell uses.
 
 use crate::duck::{DuckMixer, Ducker};
+use crate::mixer::InterfaceMixers;
 use crate::types::{
     AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceMute, DeviceVolume, Heard,
     OutputFormat, Platform, ProcessAudioCapability,
@@ -121,6 +122,12 @@ pub trait DeviceBackend: Send + Sync {
     /// returns one only where it really sets each app's level and mute;
     /// elsewhere per-app control, if any, lives outside the backend.
     fn app_mixer(&self) -> Option<&dyn AppMixer> {
+        None
+    }
+
+    /// The mixers inside audio interfaces, or `None` where Neutrafi has no way
+    /// to drive one.
+    fn mixers(&self) -> Option<&dyn InterfaceMixers> {
         None
     }
 

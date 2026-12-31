@@ -11,6 +11,7 @@
 //! `pactl`.
 
 use crate::duck::Ducker;
+use crate::mixer::InterfaceMixers;
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
 mod apps;
 mod ducking;
@@ -463,6 +464,10 @@ impl DeviceBackend for LinuxBackend {
             ducking: true,
             ..ProcessAudioCapability::system_mixer(APP_MAX_PERCENT, MIXER_DETAIL)
         }
+    }
+
+    fn mixers(&self) -> Option<&dyn InterfaceMixers> {
+        Some(self)
     }
 
     fn app_mixer(&self) -> Option<&dyn AppMixer> {

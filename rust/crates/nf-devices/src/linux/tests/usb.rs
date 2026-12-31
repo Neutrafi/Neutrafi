@@ -36,6 +36,8 @@ struct Bus {
     phones: [[u8; 2]; 2],
     /// The sources of the headphone outputs 4 and 5.
     sources: [u8; 2],
+    /// Everything else of the mixer, by entity and wValue.
+    units: std::collections::BTreeMap<(u8, u16), Vec<u8>>,
     /// Requests of this type for this entity fail.
     stalls: Option<(u8, u8)>,
     open_error: Option<i32>,
@@ -94,7 +96,14 @@ impl UsbHandle for FakeHandle {
             return Err(io::ErrorKind::BrokenPipe.into());
         }
         let channel = usize::from(request.w_value & 0xff);
+        let selector = request.w_value >> 8;
         let held: &mut [u8] = match entity {
+            0x0a | 0x0b | 0x0c | 0x36 | 0x3c
+                if !matches!((entity, selector), (0x0a, 2) | (0x36, 0x12)) =>
+            {
+                let held = bus.units.entry((entity, request.w_value));
+                held.or_insert_with(|| vec![0; data.len()])
+            }
             // A channel above 5 hangs the real unit.
             0x33 => {
                 assert!((4..=5).contains(&channel), "route channel {channel}");
@@ -618,3 +627,5 @@ fn a_busy_or_refused_device_is_not_silenced() {
 
 #[path = "usb_id14.rs"]
 mod id14;
+#[path = "usb_mixer.rs"]
+mod mixer;

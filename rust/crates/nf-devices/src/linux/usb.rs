@@ -4,6 +4,7 @@
 
 pub(super) mod device;
 mod id14;
+mod mixer;
 mod usbfs;
 
 use super::model::{parse_sample_spec, Sink};
@@ -63,6 +64,11 @@ struct Device {
     silences: u32,
     silent_until: Option<Instant>,
     logged: BTreeSet<&'static str>,
+    /// What is known of the mixer. A replugged device starts with none.
+    desk: crate::mixer::id14::Desk,
+    mixer_read: Option<Instant>,
+    /// What the user chose for the headphones in the mixer.
+    chosen_source: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -290,6 +296,9 @@ impl UsbVolumes {
         let path = path.unwrap_or_default().to_string();
         let unit = &found;
         let result = self.change_route(unit, &key, Some(sink), |device, transport| {
+            if device.chosen_source.is_some() {
+                return Ok(());
+            }
             let had = match &device.routed {
                 Some(routed) => routed.had,
                 None => id14::sources(unit, transport)?,
@@ -372,7 +381,12 @@ impl UsbVolumes {
         let Ok((_, key, Level::Headphones)) = self.level_of(sink) else {
             return None;
         };
-        let cause = self.lock().get(&key)?.route_failed?;
+        let devices = self.lock();
+        let device = devices.get(&key)?;
+        if let Some(elsewhere) = mixer::elsewhere(device.chosen_source) {
+            return Some(elsewhere);
+        }
+        let cause = device.route_failed?;
         Some(if cause == id14::NO_ROUTE {
             cause.to_string()
         } else {

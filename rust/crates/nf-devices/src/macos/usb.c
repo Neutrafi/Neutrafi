@@ -41,6 +41,8 @@ typedef struct {
     uint32_t location_id;
     uint16_t vendor_id;
     uint16_t product_id;
+    /* New after each replug, unlike the location. 0 when macOS gives none. */
+    uint64_t entry_id;
 } NFUsbDevice;
 
 static int read_uint(io_service_t service, const char *key, uint32_t *out) {
@@ -103,6 +105,10 @@ int nf_usb_list(NFUsbDevice *out, size_t capacity, size_t *count) {
                 out[*count].location_id = location;
                 out[*count].vendor_id = read_uint(service, "idVendor", &vendor) ? (uint16_t)vendor : 0;
                 out[*count].product_id = read_uint(service, "idProduct", &product) ? (uint16_t)product : 0;
+                out[*count].entry_id = 0;
+                if (IORegistryEntryGetRegistryEntryID(service, &out[*count].entry_id) != KERN_SUCCESS) {
+                    out[*count].entry_id = 0;
+                }
             }
             (*count)++;
         }

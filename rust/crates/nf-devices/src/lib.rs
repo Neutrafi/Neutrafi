@@ -12,6 +12,7 @@ mod fake;
 // macOS and Windows send MIDI, each using its own part; elsewhere the logic is test-only.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod midi_volume;
+mod mixer;
 mod report;
 mod resolve;
 mod service;
@@ -48,6 +49,10 @@ pub use duck::{
 };
 pub use fake::{sample_output, sample_process, sample_process_with_object, FakeBackend};
 pub use linux::app_identifier as linux_app_identifier;
+pub use mixer::{
+    remember, Cell, Change, Control, ControlKind, InterfaceMixers, MixBus, MixSource, MixerState,
+    MixerUnit, MonitorOutput, Support, OFF_DB,
+};
 pub use report::{device_report, DeviceReport, ReportHeader};
 pub use resolve::{
     resolve_exclusion_objects, resolve_exclusions, ExclusionResolution, ExclusionState,

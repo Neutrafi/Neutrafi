@@ -15,7 +15,7 @@ const ID14_MKII: (u16, u16) = (0x2708, 0x0008);
 /// The headphones' two outputs, and the USB channels 3/4 as their source.
 /// A request for a channel above 5 hangs the unit until it is unplugged.
 const HEADPHONE_OUTPUTS: [u8; 2] = [4, 5];
-const OWN_SOURCES: [u8; 2] = [2, 3];
+pub(super) const OWN_SOURCES: [u8; 2] = [2, 3];
 /// Sources 18 to 32 are the unit's mixes. Anything else found on the headphone
 /// outputs is not restored.
 const MIXES: std::ops::RangeInclusive<u8> = 18..=32;

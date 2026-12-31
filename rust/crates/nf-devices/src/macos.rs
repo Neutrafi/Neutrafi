@@ -3,6 +3,7 @@
 // The Objective-C shim owns the Core Foundation objects and property calls;
 // this file only converts its plain-C records into the crate model.
 
+use crate::mixer::{Change, InterfaceMixers, MixerState, MixerUnit};
 use crate::service::{DeviceBackend, DeviceMonitor};
 use crate::types::{
     AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceKind, DeviceMute, DeviceVolume,
@@ -14,6 +15,7 @@ use std::sync::mpsc;
 mod apps;
 mod format;
 mod midi;
+mod mixer;
 mod usb;
 pub use usb::probe_report as usb_probe_report;
 pub(crate) use usb::report::report_facts;
@@ -348,7 +350,25 @@ impl MacOsBackend {
     }
 }
 
+impl InterfaceMixers for MacOsBackend {
+    fn list(&self) -> Result<Vec<MixerUnit>, DeviceError> {
+        mixer::list()
+    }
+
+    fn state(&self, id: &str) -> Result<MixerState, DeviceError> {
+        mixer::state(self, id)
+    }
+
+    fn apply(&self, id: &str, changes: &[Change]) -> Result<MixerState, DeviceError> {
+        mixer::apply(self, id, changes)
+    }
+}
+
 impl DeviceBackend for MacOsBackend {
+    fn mixers(&self) -> Option<&dyn InterfaceMixers> {
+        Some(self)
+    }
+
     fn platform(&self) -> Platform {
         Platform::Mac
     }

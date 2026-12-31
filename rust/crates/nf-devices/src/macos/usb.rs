@@ -6,6 +6,7 @@
 use crate::types::{AudioDevice, DeviceError, DeviceVolume, Transport as AudioTransport};
 use crate::usb_volume::{self as uv, ControlRequest, Sessions, Transport, UsbVolumeControl};
 use std::fmt::Write as _;
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 pub(super) mod report;
@@ -16,9 +17,11 @@ const DESCRIPTOR_START: usize = 4096;
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub(super) struct FfiUsbDevice {
-    location_id: u32,
-    vendor_id: u16,
-    product_id: u16,
+    pub(super) location_id: u32,
+    pub(super) vendor_id: u16,
+    pub(super) product_id: u16,
+    /// The registry entry, new after each replug.
+    pub(super) entry_id: u64,
 }
 
 unsafe extern "C" {
@@ -38,8 +41,8 @@ unsafe extern "C" {
 }
 
 /// Default-pipe transport for one device (non-seize open per transfer).
-struct Live {
-    location_id: u32,
+pub(super) struct Live {
+    pub(super) location_id: u32,
 }
 
 impl Transport for Live {
@@ -54,6 +57,13 @@ impl Transport for Live {
 
 static SESSIONS: Sessions = Sessions::new();
 
+/// One operation at a time on a unit, volume or mixer.
+static BUS: Mutex<()> = Mutex::new(());
+
+pub(super) fn bus() -> MutexGuard<'static, ()> {
+    BUS.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// The transport for the device a UID names, and its identity: the location ID.
 fn live(uid: &str) -> (Live, u64) {
     let location_id = location(uid).unwrap_or(0);
@@ -63,6 +73,7 @@ fn live(uid: &str) -> (Live, u64) {
 /// Reads the current USB level for an output device, see [`Sessions::volume`].
 pub fn volume(device: &AudioDevice) -> Result<Option<DeviceVolume>, DeviceError> {
     let (mut transport, identity) = live(&device.uid);
+    let _bus = bus();
     SESSIONS.volume(&device.uid, identity, &mut transport, |live| {
         resolve(device, live)
     })
@@ -77,6 +88,7 @@ pub fn knows_level(uid: &str) -> bool {
 /// Writes a level over USB, see [`Sessions::set_volume`].
 pub fn set_volume(device: &AudioDevice, level: f32) -> Result<Option<f32>, DeviceError> {
     let (mut transport, identity) = live(&device.uid);
+    let _bus = bus();
     SESSIONS.set_volume(&device.uid, identity, level, &mut transport, |live| {
         resolve(device, live)
     })
@@ -100,7 +112,7 @@ fn resolve(device: &AudioDevice, live: &mut Live) -> Result<Option<UsbVolumeCont
 /// CoreAudio USB UIDs carry the location ID as bare hex in the field before
 /// the last one: `AppleUSBAudioEngine:Audient:Audient iD14:1124000:1,2` is
 /// location 0x01124000.
-fn location(uid: &str) -> Option<u32> {
+pub(super) fn location(uid: &str) -> Option<u32> {
     let fields: Vec<&str> = uid.split(':').collect();
     if fields.len() < 4 {
         return None;
@@ -126,7 +138,7 @@ fn match_device(uid: &str, attached: &[FfiUsbDevice]) -> Option<FfiUsbDevice> {
         .find(|device| device.location_id == location)
 }
 
-fn attached() -> Result<Vec<FfiUsbDevice>, DeviceError> {
+pub(super) fn attached() -> Result<Vec<FfiUsbDevice>, DeviceError> {
     let mut devices = vec![FfiUsbDevice::default(); DEVICE_CAPACITY];
     let mut count = 0_usize;
     // SAFETY: `devices` holds `DEVICE_CAPACITY` records and the shim writes at most that many.
@@ -137,7 +149,7 @@ fn attached() -> Result<Vec<FfiUsbDevice>, DeviceError> {
     Ok(devices)
 }
 
-fn configuration(location_id: u32) -> Result<Vec<u8>, DeviceError> {
+pub(super) fn configuration(location_id: u32) -> Result<Vec<u8>, DeviceError> {
     let mut buffer = vec![0_u8; DESCRIPTOR_START];
     for _ in 0..2 {
         let mut length = 0_usize;
@@ -272,6 +284,7 @@ mod tests {
             location_id,
             vendor_id: 0x2708,
             product_id: 0x0008,
+            entry_id: 0,
         }
     }
 
