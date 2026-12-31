@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { useEffect } from 'react'
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 
@@ -13,7 +14,20 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeProvider'
 
 function Root() {
   const { theme, mode } = useTheme()
-  const { phase, showPair, pairing, tab, setTab } = useApp()
+  const { phase, showPair, pairing, checkQuestion, closePair, tab, setTab } = useApp()
+
+  // Android's Back closes the pairing screen as its Cancel does, then leads to Home, and
+  // leaves the app only from there. Sheets close themselves.
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (phase === 'boot' || phase === 'pair' || checkQuestion) return false
+      if (showPair) closePair()
+      else if (tab !== 'home' && !pairing) setTab('home')
+      else return false
+      return true
+    })
+    return () => back.remove()
+  }, [phase, showPair, pairing, checkQuestion, closePair, tab, setTab])
 
   if (phase === 'boot') {
     return (
