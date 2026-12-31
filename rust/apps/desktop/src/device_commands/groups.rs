@@ -307,7 +307,12 @@ pub(super) fn group_trim(trim_db: f64) -> f64 {
     (trim_db.clamp(-24.0, 0.0) * 10.0).round() / 10.0
 }
 
+/// Only macOS needs one rate, for the private device of a group. PipeWire and
+/// Windows convert the sound for each output.
 fn clock_mismatch(rates: &[f64]) -> Option<CommandError> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
     let first = *rates.first()?;
     rates
         .iter()

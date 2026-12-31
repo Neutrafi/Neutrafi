@@ -95,7 +95,7 @@ export async function createGroup(name: string, routeIds: string[]): Promise<Out
   }
   const routes = unique.map((id) => findRoute(state, id))
   const rates = routes.map((route) => outputDevice(state, route.deviceId).sampleRate)
-  if (new Set(rates).size > 1) {
+  if (state.platform === 'mac' && new Set(rates).size > 1) {
     throw new OutputsApiError(
       'outputs.group_clock_mismatch',
       `Devices disagree on sample rate: ${rates[0] / 1000} kHz and ${rates[1] / 1000} kHz.`,

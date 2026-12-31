@@ -31,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The phone app keeps its pages, sheets and tab bar in a readable column on an iPad and on Android tablets.
 - The website has a privacy policy and a support page.
 - The in-ear headphone reference: a raw measurement can be corrected toward more bass and less upper treble for in-ear headphones. The Import EQ sheet asks Over-ear or In-ear only for a raw measurement.
-- On Linux, groups work (experimental): several outputs play at the same time, and each plays its own Correction, Target, EQ and route. The volume keys set the first output of the group.
+- On Linux, groups work (experimental): several outputs play at the same time, also with different sample rates, and each plays its own Correction, Target, EQ and route. The volume keys set the first output of the group.
 - Groups on Windows (experimental), from Windows 10 version 2004 on: apps play on the first output and Neutrafi copies their sound to the others a moment later. Each output with the Neutrafi effect plays its own Correction, Target, EQ and route. An app that you send to another output is heard on every output of the group.
 - On Linux, Apps › Exclusions works. An excluded app plays straight to the output that Neutrafi plays to, and follows it when you switch outputs. Its level and mute still work.
 - On Linux, the Apps page shows the activity bar for every app that plays.

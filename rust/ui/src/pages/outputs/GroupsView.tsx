@@ -57,7 +57,11 @@ function CreateGroupDialog({
   return (
     <AccessibleDialog
       title="New group"
-      description="Groups play the same mix on several outputs. Devices must already share a sample rate."
+      description={
+        state.platform === 'mac'
+          ? 'Groups play the same mix on several outputs. Devices must already share a sample rate.'
+          : 'Groups play the same mix on several outputs.'
+      }
       eyebrow="Experimental"
       onClose={onClose}
       testId="new-group-dialog"
@@ -182,7 +186,8 @@ export function GroupsView({
                 Experimental
               </span>
               <p className="nf-meta">
-                Each output plays its own sound · devices must share a sample rate
+                Each output plays its own sound
+                {state.platform === 'mac' && ' · devices must share a sample rate'}
               </p>
             </>
           )}
@@ -206,7 +211,11 @@ export function GroupsView({
           <div className="mt-3">
             <EmptyState
               title="No groups"
-              body="Groups play the same mix on several outputs. Pick two or more routes with a shared clock."
+              body={
+                state.platform === 'mac'
+                  ? 'Groups play the same mix on several outputs. Pick two or more routes with a shared clock.'
+                  : 'Groups play the same mix on several outputs. Pick two or more routes.'
+              }
               icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
               action={
                 <Button type="button" size="sm" onClick={() => setCreating(true)}>
@@ -240,8 +249,9 @@ export function GroupsView({
 
       {supported && (
         <PlatformNote className="mt-3" tone="warning" title="Experimental">
-          Playing for hours is not tested yet. All devices of a group must use the same sample rate.
-          Stop the group before you change it.
+          Playing for hours is not tested yet.
+          {state.platform === 'mac' &&
+            ' All devices of a group must use the same sample rate. Stop the group before you change it.'}
           {state.platform === 'win' &&
             ' Apps play to the first output and the others get a copy a moment later, so an app that you send to another output is heard on the others too.'}
         </PlatformNote>

@@ -55,9 +55,14 @@ fn group_targets_refuse_what_the_engine_would() {
 
     let mut slow = both.clone();
     slow[1].nominal_sample_rate = 44_100.0;
-    let error = group_targets(&pair, &slow, "group-a").unwrap_err();
-    assert_eq!(error.code, "outputs.group_clock_mismatch");
-    assert!(error.message.contains("48.0 kHz and 44.1 kHz"));
+    let mixed_rates = group_targets(&pair, &slow, "group-a");
+    if cfg!(target_os = "macos") {
+        let error = mixed_rates.unwrap_err();
+        assert_eq!(error.code, "outputs.group_clock_mismatch");
+        assert!(error.message.contains("48.0 kHz and 44.1 kHz"));
+    } else {
+        assert_eq!(mixed_rates.unwrap().len(), 2);
+    }
 
     let overlap = group_settings(vec![route("main", "box", 1, 2), route("near", "box", 2, 3)]);
     assert_eq!(
@@ -169,10 +174,14 @@ fn a_playing_group_rebuilds_for_rewiring_and_faults_but_not_for_trims() {
     assert_eq!(routes.len(), 2, "both devices moved to 44.1 kHz together");
 
     retimed[1].nominal_sample_rate = 48_000.0;
-    assert!(matches!(
-        group_change(&settings, &retimed, "group-a", &running, Fault::None),
-        GroupChange::Stop(reason) if reason.contains("disagree on sample rate")
-    ));
+    let change = group_change(&settings, &retimed, "group-a", &running, Fault::None);
+    if cfg!(target_os = "macos") {
+        assert!(
+            matches!(change, GroupChange::Stop(reason) if reason.contains("disagree on sample rate"))
+        );
+    } else {
+        assert_eq!(rebuilt(change).0.len(), 2);
+    }
 
     let (routes, _) = rebuilt(group_change(
         &settings,

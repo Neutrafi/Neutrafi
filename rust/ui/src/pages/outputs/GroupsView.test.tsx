@@ -95,6 +95,26 @@ describe('GroupsView sample rate mismatch', () => {
     expect(banner).toHaveTextContent('48.0 kHz')
     expect(banner).not.toHaveTextContent('44.1 kHz')
   })
+
+  it('asks for one sample rate on macOS only', () => {
+    const show = (platform: OutputsState['platform']) =>
+      render(
+        <GroupsView
+          state={{ ...state(), platform, groups: [] }}
+          sound={() => null}
+          onState={vi.fn()}
+          onNotice={vi.fn()}
+        />,
+      )
+    const mac = show('mac')
+    expect(mac.container).toHaveTextContent('must share a sample rate')
+    mac.unmount()
+    for (const platform of ['linux', 'win'] as const) {
+      const other = show(platform)
+      expect(other.container).not.toHaveTextContent(/sample rate|shared clock/)
+      other.unmount()
+    }
+  })
 })
 
 describe('GroupsView where groups do not exist', () => {
