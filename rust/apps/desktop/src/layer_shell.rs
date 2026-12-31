@@ -104,6 +104,14 @@ fn make(
     layer: c_int,
     keyboard: c_int,
 ) -> Option<Window> {
+    // Plasma reads what a surface is from its name. One it does not know counts
+    // as a normal window, which tiling scripts then move and resize.
+    let plasma = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|name| name.contains("KDE"));
+    let namespace = match layer {
+        _ if !plasma => namespace,
+        LAYER_OVERLAY => c"on-screen-display",
+        _ => c"dock",
+    };
     let window = window.gtk_window().ok()?;
     if window.is_realized() {
         tracing::warn!("Neutrafi cannot place a window that was shown before");
