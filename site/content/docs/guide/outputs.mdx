@@ -63,7 +63,7 @@ A USB interface can lack a volume control or a format in Neutrafi because nobody
 
 ## Each output has its own sound
 
-Your speakers and your headphones need different corrections. Neutrafi keeps a Correction, a Target and an EQ for each output, and a group counts as one output. When the sound moves to another output, for any reason, Neutrafi loads the sound of that output with it. The Neutrafi switch stays one switch for all of them.
+Your speakers and your headphones need different corrections. Neutrafi keeps a Correction, a Target and an EQ for each output. On macOS a [group](#routes-and-groups) counts as one output; on Linux each device of a group keeps its own. When the sound moves to another output, for any reason, Neutrafi loads the sound of that output with it. The Neutrafi switch stays one switch for all of them.
 
 Each row on Devices shows the <Ui>Correction</Ui>, <Ui>Target</Ui> and <Ui>EQ</Ui> of its output. An output you use for the first time starts with no correction, a flat Target and a flat EQ.
 
@@ -389,7 +389,12 @@ The Routes & Compare and Groups views sit beside Devices. You can leave them unu
 
 - **Routes** say how one device is used. See [Make a route](#make-a-route) and [What a route changes](#what-a-route-changes).
 - **Compare pair** keeps up to two routes, saved as you tick them. Press <Ui>Switch</Ui> to move between them; it needs two routes and says so otherwise. A [shortcut](/docs/guide/shortcuts), <Ui>Compare: switch to…</Ui> in the tray menu and `neutrafi output switch-pair` do the same. Each keeps its own level. Two routes of the same output share its Correction and EQ, so you hear only what the routes change.
-- **Groups** play one mix on several devices at once, each with its own trim (−24 to 0 dB) and mute. This is experimental and works on macOS only. Make a group from at least two routes, then press <Ui>Play</Ui>. A group uses the device and the channels of each route, not its mode, trim or balance. The devices must share a sample rate; otherwise the group shows <Ui>Blocked</Ui> and cannot start. An output that Audio MIDI Setup combined from several devices cannot join a group; use routes on those devices. Press <Ui>Stop</Ui>, or choose another output or a route, to end the group. Stop it before you measure a room. After you restart Neutrafi, the single output plays again until you press <Ui>Play</Ui>. While a group plays, macOS can also change the volume of its own output with the volume keys; [let Neutrafi take over the keys](/docs/guide/settings#volume-keys) to avoid that. Long-run stability is not qualified yet.
+- **Groups** play one mix on several devices at once, each with its own trim (−24 to 0 dB) and mute. This is experimental and works on macOS and Linux. Make a group from at least two routes, then press <Ui>Play</Ui>. The devices must share a sample rate; otherwise the group shows <Ui>Blocked</Ui> and cannot start. Press <Ui>Stop</Ui>, or choose another output or a route, to end the group. Stop it before you measure a room. After you restart Neutrafi, the single output plays again until you press <Ui>Play</Ui>. Long-run stability is not qualified yet.
+
+  The two systems give a group its sound in different ways:
+
+  - **On macOS** the group has one Correction, Target and EQ for all its devices. It uses the device and the channels of each route, not its mode, trim or balance. An output that Audio MIDI Setup combined from several devices cannot join a group; use routes on those devices. While a group plays, macOS can also change the volume of its own output with the volume keys; [let Neutrafi take over the keys](/docs/guide/settings#volume-keys) to avoid that.
+  - **On Linux** each device plays its own Correction, Target, EQ and route, the same as when it plays alone. Change them with <Ui>Edit sound</Ui> under the device on the group's card; the other devices keep theirs. Bypass and the Neutrafi switch act on all of them. The volume and the volume keys set the first device of the group only; set the others with their trim or their own control. [Excluded apps](/docs/guide/apps) play on the first device only. A device that you unplug drops out, and comes back when you plug it in again. If the sound moves to a device of the group by itself, for example because the first one is gone, it plays there once, not twice. Neutrafi does not keep the devices in exact step, so one can play slightly earlier or later than another.
 
 ### Make a route
 
