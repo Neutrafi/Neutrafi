@@ -273,6 +273,18 @@ impl LinuxBackend {
     }
 }
 
+/// The sound server's volume lowers the sound too, and Neutrafi moves only the
+/// device's own. It is not raised here: headphones could get loud at once.
+fn also_turned_down(server: Option<&DeviceVolume>) -> Option<String> {
+    let percent = (server?.level * 100.0).round();
+    (percent < 100.0).then(|| {
+        format!(
+            "The sound server also turns this output down, to {percent} %. For the full range, \
+             raise it in the system's sound settings."
+        )
+    })
+}
+
 impl DeviceBackend for LinuxBackend {
     fn platform(&self) -> Platform {
         Platform::current()
@@ -296,7 +308,10 @@ impl DeviceBackend for LinuxBackend {
                 device.available_sample_rates = rates;
                 device.sample_rate_reason = format_write::rate_reason(format);
                 match own {
-                    Ok(Answer::Level(volume)) => device.volume = Some(volume),
+                    Ok(Answer::Level(volume)) => {
+                        device.volume_reason = also_turned_down(device.volume.as_ref());
+                        device.volume = Some(volume);
+                    }
                     Ok(Answer::Blocked(reason)) => device.volume_reason = Some(reason.to_string()),
                     Ok(Answer::None) | Err(_) => {}
                 }

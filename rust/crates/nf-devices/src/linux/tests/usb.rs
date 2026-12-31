@@ -334,6 +334,23 @@ fn a_refused_device_node_gives_the_reason_and_the_sound_server_volume() {
 }
 
 #[test]
+fn a_sound_server_volume_below_full_is_named_beside_the_own_level() {
+    let rig = Rig::new();
+    assert_eq!(rig.reason(), None);
+    let low = sink(
+        2,
+        LINE,
+        "iD14",
+        false,
+        stereo(26214, 26214),
+        json!({"device.bus": "usb", "sysfs.path": CARD}),
+    );
+    rig.pactl.replace(SINKS, json!([low]).to_string());
+    assert_eq!(rig.volume(LINE).path, "usb");
+    assert!(rig.reason().unwrap().contains("down, to 40 %."));
+}
+
+#[test]
 fn another_id_model_is_never_touched_and_says_why() {
     for product in ["0001", "0002", "0003", "0005", "0009", "000b", "0012"] {
         let rig = Rig::new();

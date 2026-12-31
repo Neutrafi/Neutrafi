@@ -182,7 +182,7 @@ pub struct AudioDevice {
     /// value with `writable: false` is a read-only observation.
     pub volume: Option<DeviceVolume>,
     /// Why the output's own level cannot be used, so `volume` is the sound
-    /// system's. `None` when nothing is wrong.
+    /// system's, or what else lowers the sound. `None` when nothing is wrong.
     #[serde(default)]
     pub volume_reason: Option<String>,
     pub mute: Option<DeviceMute>,
