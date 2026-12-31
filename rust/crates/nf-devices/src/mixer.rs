@@ -3,6 +3,9 @@
 //! is `None` is unknown: the device does not report it and nothing has set it.
 //!
 //! Mixer state belongs to the device. No Profile, EQ or output sound holds it.
+//!
+//! A system can drive several families at once. A unit's id starts with its
+//! USB vendor and product, which says whose family it is.
 
 use crate::types::DeviceError;
 use serde::{Deserialize, Serialize};
@@ -40,6 +43,13 @@ pub struct MixerState {
     pub mix_level_support: Support,
     /// Why the unit cannot be reached now.
     pub notice: Option<String>,
+    /// The loudest a source and a mix go.
+    pub source_max_db: f32,
+    pub mix_max_db: f32,
+    /// The unit keeps its mix itself and reports it, so Neutrafi saves none.
+    pub keeps_mix: bool,
+    /// What is turned on the unit can show up: see [`InterfaceMixers::wait`].
+    pub live: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -47,6 +57,8 @@ pub struct MixerState {
 pub struct MixBus {
     pub name: String,
     pub level_db: Option<f32>,
+    /// False for a mix that has no level of its own.
+    pub has_level: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -54,6 +66,10 @@ pub struct MixSource {
     pub name: String,
     /// A stereo pair: its pan is a balance.
     pub stereo: bool,
+    /// Whether the unit has these for a source at all.
+    pub pan: bool,
+    pub mute: bool,
+    pub solo: bool,
     /// One per mix.
     pub cells: Vec<Cell>,
 }
@@ -66,6 +82,8 @@ pub struct Cell {
     pub pan: Option<f32>,
     pub muted: Option<bool>,
     pub soloed: Option<bool>,
+    /// The unit has no such crosspoint. It is not the same as unknown.
+    pub absent: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -77,6 +95,12 @@ pub struct Control {
     #[serde(flatten)]
     pub kind: ControlKind,
     pub support: Support,
+    /// Turning it on can harm something, such as 48 V on a microphone: the
+    /// user has to ask twice.
+    pub confirm: bool,
+    /// A set of controls that has a section of its own, outside the strips
+    /// and the monitor.
+    pub group: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -144,10 +168,14 @@ impl Change {
 }
 
 /// Adds `change` to the saved last mix, in place of an older value of the same
-/// thing. Talkback is not kept: a restore must never open a microphone.
+/// thing. Talkback and phantom power are not kept: a restore must never open a
+/// microphone or put 48 V on one.
 pub fn remember(saved: &mut Vec<Change>, change: &Change) {
-    if change.key() == Key::Control(id14::TALKBACK.to_string()) {
-        return;
+    if let Key::Control(control) = change.key() {
+        let control = control.to_ascii_lowercase();
+        if control.contains("talkback") || control.contains("phantom") {
+            return;
+        }
     }
     saved.retain(|old| old.key() != change.key());
     saved.push(change.clone());
@@ -164,4 +192,8 @@ pub trait InterfaceMixers: Send + Sync {
 
     /// Writes `changes`. Blocking.
     fn apply(&self, id: &str, changes: &[Change]) -> Result<MixerState, DeviceError>;
+
+    /// For a unit whose state is `live`: blocks until it may look different,
+    /// at most a few seconds. True says to read it again.
+    fn wait(&self, id: &str) -> Result<bool, DeviceError>;
 }

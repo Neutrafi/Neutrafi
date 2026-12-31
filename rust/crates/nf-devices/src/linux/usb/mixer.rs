@@ -36,6 +36,11 @@ impl InterfaceMixers for LinuxBackend {
     fn apply(&self, id: &str, changes: &[Change]) -> Result<MixerState, DeviceError> {
         self.usb.mixer_apply(&self.sinks()?, id, changes)
     }
+
+    fn wait(&self, _id: &str) -> Result<bool, DeviceError> {
+        // The iD14 does not report what is turned on it.
+        Ok(false)
+    }
 }
 
 impl UsbVolumes {

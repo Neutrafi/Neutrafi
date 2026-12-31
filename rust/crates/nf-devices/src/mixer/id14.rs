@@ -277,6 +277,7 @@ impl Desk {
             pan: level_db.map(|_| self.pan(source, mix)),
             muted: level_db.map(|_| self.muted(source, mix)),
             soloed: level_db.map(|_| self.soloed(source, mix)),
+            absent: false,
         }
     }
 
@@ -289,6 +290,8 @@ impl Desk {
             source,
             kind,
             support: support(function),
+            confirm: false,
+            group: None,
         };
         let switch = |id: &str| ControlKind::Switch {
             on: self.switch(id),
@@ -360,6 +363,7 @@ impl Desk {
                     Some(Change::MixLevel { db, .. }) => Some(*db),
                     _ => None,
                 },
+                has_level: true,
             })
             .collect();
         MixerState {
@@ -372,6 +376,9 @@ impl Desk {
                 .map(|(source, (name, _, stereo))| MixSource {
                     name: name.to_string(),
                     stereo: *stereo,
+                    pan: true,
+                    mute: true,
+                    solo: true,
                     cells: (0..MIXES.len()).map(|mix| self.cell(source, mix)).collect(),
                 })
                 .collect(),
@@ -380,6 +387,10 @@ impl Desk {
             strip_support: support("Mix faders, pan, mute and solo"),
             mix_level_support: support("Mix level"),
             notice: None,
+            source_max_db: LOUDEST_DB,
+            mix_max_db: 0.0,
+            keeps_mix: false,
+            live: false,
         }
     }
 

@@ -364,6 +364,11 @@ impl InterfaceMixers for MacOsBackend {
     fn apply(&self, id: &str, changes: &[Change]) -> Result<MixerState, DeviceError> {
         mixer::apply(self, id, changes)
     }
+
+    fn wait(&self, _id: &str) -> Result<bool, DeviceError> {
+        // No unit here reports what is turned on it.
+        Ok(false)
+    }
 }
 
 impl DeviceBackend for MacOsBackend {

@@ -497,6 +497,7 @@ fn run_gui(hidden: bool) {
             device_commands::mixer::mixer_state,
             device_commands::mixer::mixer_apply,
             device_commands::mixer::mixer_restore,
+            device_commands::mixer::mixer_wait,
             device_commands::apps_state,
             device_commands::apps_set_level,
             device_commands::apps_set_muted,

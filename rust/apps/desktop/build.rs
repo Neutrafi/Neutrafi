@@ -160,6 +160,7 @@ const APP_COMMANDS: &[&str] = &[
     "mixer_state",
     "mixer_apply",
     "mixer_restore",
+    "mixer_wait",
     "apps_state",
     "apps_set_level",
     "apps_set_muted",

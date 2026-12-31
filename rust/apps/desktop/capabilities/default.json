@@ -155,6 +155,7 @@
     "allow-mixer-state",
     "allow-mixer-apply",
     "allow-mixer-restore",
+    "allow-mixer-wait",
     "allow-volume-get",
     "allow-volume-set",
     "allow-volume-toggle-mute",
