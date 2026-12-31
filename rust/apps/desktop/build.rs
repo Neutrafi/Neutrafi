@@ -139,6 +139,7 @@ const APP_COMMANDS: &[&str] = &[
     "outputs_create_group",
     "outputs_delete_group",
     "outputs_set_device_volume",
+    "outputs_use_full_range",
     "outputs_set_device_mute",
     "volume_get",
     "volume_set",

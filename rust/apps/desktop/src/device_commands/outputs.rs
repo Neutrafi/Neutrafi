@@ -77,6 +77,7 @@ pub(super) fn build_outputs_state(
                 sample_rates: device.available_sample_rates.clone(),
                 sample_rate_reason: device.sample_rate_reason.clone(),
                 volume_reason: device.volume_reason.clone(),
+                volume_held_db: device.volume_held_db,
                 default_output: default_output.as_deref() == Some(device.uid.as_str()),
                 capabilities,
             }

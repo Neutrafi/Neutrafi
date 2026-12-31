@@ -155,6 +155,37 @@ pub async fn outputs_set_device_volume(
     .await
 }
 
+/// The outputs after [`outputs_use_full_range`], and what it gained.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FullRangeUsed {
+    state: OutputsState,
+    gained_db: u32,
+}
+
+/// Raise a second volume inside the device that holds the output down. Only
+/// the button calls this: nothing raises it by itself.
+#[tauri::command]
+pub async fn outputs_use_full_range(
+    app: AppHandle,
+    device_id: String,
+) -> Result<FullRangeUsed, CommandError> {
+    let event_app = app.clone();
+    let gained = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let out = std::sync::Arc::clone(&gained);
+    let state = output_command(app, move |service, _| {
+        let used = service.backend().use_full_range(&device_id)?;
+        out.store(used.gained_db, std::sync::atomic::Ordering::Relaxed);
+        crate::volume_control::emit_current(&event_app, None);
+        Ok(())
+    })
+    .await?;
+    Ok(FullRangeUsed {
+        state,
+        gained_db: gained.load(std::sync::atomic::Ordering::Relaxed),
+    })
+}
+
 #[tauri::command]
 pub async fn outputs_set_device_mute(
     app: AppHandle,

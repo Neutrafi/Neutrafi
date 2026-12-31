@@ -474,6 +474,7 @@ fn run_gui(hidden: bool) {
             device_commands::outputs_create_group,
             device_commands::outputs_delete_group,
             device_commands::outputs_set_device_volume,
+            device_commands::outputs_use_full_range,
             device_commands::outputs_set_device_mute,
             volume_control::volume_get,
             volume_control::volume_set,
