@@ -80,6 +80,11 @@ describe('resume notice', () => {
     )
   })
 
+  test('is gone once the survey is at another spot', () => {
+    expect(resumeNotice(resume, 3)).toBe('Continuing at spot 3 of 9')
+    expect(resumeNotice(resume, 5)).toBeNull()
+  })
+
   test('is absent without a saved survey', () => {
     expect(resumeNotice(null)).toBeNull()
   })

@@ -649,7 +649,7 @@ export function AppStateProvider({
     remotePosition: remote.position,
     sendRemoteAction,
     resume,
-    resumeText: resumeNotice(resume),
+    resumeText: resumeNotice(resume, guidance?.pointIndex),
     captureRequest,
     captureResult,
     captureProgress,
