@@ -101,7 +101,8 @@ fn apps_state_reports_per_app_control_when_the_backend_has_taps() {
         .expect("apps state");
     assert!(state.capabilities.per_app_volume);
     assert!(state.capabilities.per_app_mute);
-    assert!(state.capabilities.ducking);
+    // On Linux the meter needs a sound server, which a build machine has not.
+    assert_eq!(state.capabilities.ducking, activity_supported());
     assert!(state.capabilities.exclusions);
     assert_eq!(state.apps[0].status, "active");
     assert_eq!(state.apps[0].level, 55);
