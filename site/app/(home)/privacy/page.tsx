@@ -21,8 +21,9 @@ export default function PrivacyPolicy() {
       </p>
       <p>
         <strong>
-          In short: we collect nothing through the apps. They have no account, no advertising, no
-          analytics and no crash uploader. Your sound and your measurements stay on your own devices.
+          In short: we collect nothing through the apps. They need no account and have no
+          advertising, no analytics and no crash uploader. Your sound and your measurements stay on
+          your own devices, unless you turn on sync to a server that you or somebody you trust runs.
         </strong>
       </p>
 
@@ -30,7 +31,8 @@ export default function PrivacyPolicy() {
       <p>
         The phone app connects directly to your own computer, on your local network or on your
         Tailscale network if you use one. The connection is encrypted, and the app accepts only the
-        certificate of the computer you paired. Nothing goes to us or to anybody else.
+        certificate of the computer you paired. Nothing goes to us or to anybody else. The phone app
+        has no account and no sync.
       </p>
       <ul>
         <li>
@@ -69,6 +71,22 @@ export default function PrivacyPolicy() {
           computer. Unused ones are deleted after 30 days. The raw microphone recording is not kept.
         </li>
         <li>
+          <strong>Sync.</strong> Off until you sign in to a sync server. You or somebody you trust
+          runs that server, and we run none. The app then sends your profiles with their targets and
+          measured curves, your EQs and microphone files, the name, system and app version of each
+          computer, the names of its outputs with the sound each one uses, and, if you want, app
+          settings. It sends no music and no room recordings. Your computer encrypts all of this
+          first, with a key that the server never gets.
+        </li>
+        <li>
+          <strong>What a sync server can see.</strong> The name of your account, with a hash of its
+          password or your identifier at the provider that you sign in with. How many computers are
+          signed in, when each signed in and was last seen, and their network addresses while they
+          are connected. How many documents there are, how large each is and when it was saved. It
+          can also refuse, hold back or delete them. A provider such as Google handles its sign-in
+          under its own privacy policy.
+        </li>
+        <li>
           <strong>Headphone search.</strong> The app downloads the headphone list of OPRA by Roon from{' '}
           <span className="mono">opra.roonlabs.net</span>, at most once every seven days. You can
           switch this off in Settings › Privacy.
@@ -84,7 +102,7 @@ export default function PrivacyPolicy() {
       </ul>
       <p>
         With these two downloads, Roon Labs and GitHub see your IP address and the time, as with every
-        web request. The app sends no name, no identifier and nothing about your sound.{' '}
+        web request. These requests carry no name, no identifier and nothing about your sound.{' '}
         <Link href="/docs/guide/privacy/">The guide</Link> lists every permission and every file.
       </p>
 
@@ -116,7 +134,9 @@ export default function PrivacyPolicy() {
         Forget in Settings before you delete the app, because an iPhone can keep the pairing after the
         app is gone. On the computer, Settings › Privacy clears the measurements, and{' '}
         <Link href="/docs/guide/install/#remove">the install guide</Link> shows how to remove
-        everything. You can take back the camera, microphone and local network permissions in the
+        everything. If you use sync, press Delete… next to Delete account in Settings › Sync, which
+        removes your account and its data from the server. Its owner may still have older copies of
+        the server, so ask them about those. You can take back the camera, microphone and local network permissions in the
         settings of your device at any time.
       </p>
 
