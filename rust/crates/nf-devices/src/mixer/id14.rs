@@ -34,6 +34,10 @@ const ROUTER: u8 = 0x33;
 const HEADPHONE_CHANNELS: [u8; 2] = [5, 6];
 const HEADPHONE_OUTPUTS: [u8; 2] = [4, 5];
 const MIXES: [&str; 3] = ["Speakers mix", "Cue A", "Cue B"];
+/// The mixes with a level, and the first channel of each. The speakers mix has
+/// none: the unit takes a level for its left side and lowers only the right one
+/// (measured, see DEVICE_COMPATIBILITY.md). The cue mixes are not measured.
+const MIX_LEVEL_CHANNELS: [(usize, u8); 2] = [(1, 3), (2, 5)];
 
 /// The loudest a source goes into a mix.
 const LOUDEST_DB: f32 = 6.0;
@@ -216,7 +220,7 @@ impl Desk {
             });
         }
         if layout.mix_levels {
-            for (mix, channel) in [(0, 1), (1, 3), (2, 5)] {
+            for (mix, channel) in MIX_LEVEL_CHANNELS {
                 let db = get_db(transport, MIX_LEVELS, 0x02, channel)?;
                 self.heard(Change::MixLevel { mix, db });
             }
@@ -363,7 +367,9 @@ impl Desk {
                     Some(Change::MixLevel { db, .. }) => Some(*db),
                     _ => None,
                 },
-                has_level: true,
+                has_level: MIX_LEVEL_CHANNELS
+                    .iter()
+                    .any(|(leveled, _)| *leveled == mix),
             })
             .collect();
         MixerState {
@@ -529,7 +535,8 @@ impl Desk {
                 known(*source, *mix)?;
             }
             Change::MixLevel { mix, db: value } => {
-                if *mix >= MIXES.len() || !layout.mix_levels {
+                let leveled = MIX_LEVEL_CHANNELS.iter().any(|(leveled, _)| leveled == mix);
+                if !leveled || !layout.mix_levels {
                     return Err(invalid());
                 }
                 *value = db(*value, 0.0)?;

@@ -240,6 +240,11 @@ fn levels_stay_inside_the_makers_limits() {
     assert!(unit.point(0, 0) <= LOUDEST_DB);
     assert_eq!(unit.db(MIX_LEVELS, 2, 5), 0.0);
     assert_eq!(unit.db(MIX_LEVELS, 2, 6), 0.0);
+    let mixes = desk.state(layout(), "linux").mixes;
+    assert!(mixes
+        .iter()
+        .map(|mix| mix.has_level)
+        .eq([false, true, true]));
     assert_eq!(
         desk.state(layout(), "linux").sources[0].cells[0].level_db,
         Some(6.0)
@@ -248,6 +253,9 @@ fn levels_stay_inside_the_makers_limits() {
         level(0, 0, f32::NAN),
         level(9, 0, 0.0),
         level(0, 3, 0.0),
+        // The unit would lower only the right side of the speakers.
+        Change::MixLevel { mix: 0, db: -20.0 },
+        Change::MixLevel { mix: 3, db: -20.0 },
         switch("phantom", true),
         Change::Choice {
             control: HEADPHONES_SOURCE.to_string(),

@@ -66,7 +66,7 @@ fn a_value_stays_until_the_device_is_unplugged() {
     assert_eq!(rig.state().sources[0].cells[0].level_db, Some(-4.0));
     assert_eq!(
         rig.transfers(),
-        2 + 17,
+        2 + 16,
         "two writes, then one read of all it reports"
     );
 

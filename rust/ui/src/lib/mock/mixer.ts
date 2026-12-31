@@ -23,7 +23,7 @@ function id14(): MixerState {
   return {
     ...UNIT,
     mixes: [
-      { name: 'Speakers mix', levelDb: 0, hasLevel: true },
+      { name: 'Speakers mix', levelDb: null, hasLevel: false },
       { name: 'Cue A', levelDb: -128, hasLevel: true },
       { name: 'Cue B', levelDb: -128, hasLevel: true },
     ],
