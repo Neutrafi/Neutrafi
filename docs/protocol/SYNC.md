@@ -163,8 +163,8 @@ the output has on that computer. `correction` is the id of a profile and
 
 **Never synced:** volume and mute, routes, groups, output priority, sample rate
 and bit depth, impulse responses and recordings, paired phones, permissions,
-open at login, the online EQ search switch, which profile is active, and which
-microphone file belongs to which input.
+open at login, the online EQ search switch, the check for updates, the interface
+mixer, which profile is active, and which microphone file belongs to which input.
 
 ---
 
