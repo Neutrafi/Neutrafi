@@ -292,6 +292,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On Linux, the Apps page no longer waits forever in the rare case that PipeWire does not close a connection.
 - On Linux under Wayland, a click now passes through the volume display to the window below it.
 - On Windows, an output keeps its volume when Windows cannot say whether the device sets it.
 - On Windows, the exported report holds the effect's own logs, `effect.log` and `setup.log`.

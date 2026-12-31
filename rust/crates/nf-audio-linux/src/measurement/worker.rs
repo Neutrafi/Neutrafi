@@ -63,7 +63,7 @@ impl Status {
 }
 
 /// A running PipeWire thread. Dropping it, or calling [`Worker::stop`],
-/// disconnects the streams and joins the thread.
+/// disconnects the streams and waits for the thread.
 pub(super) struct Worker {
     status: Arc<Status>,
     stop: Option<Sender<()>>,
@@ -116,7 +116,8 @@ impl Worker {
         self.status.clone()
     }
 
-    /// Stops the streams and joins the thread. Calling it again does nothing.
+    /// Stops the streams and waits up to 5 s for the thread. Calling it again
+    /// does nothing.
     pub(super) fn stop(&mut self) {
         if let Some(stop) = self.stop.take() {
             // The thread may already have exited after a failure; then the
@@ -124,7 +125,8 @@ impl Worker {
             let _ = stop.send(());
         }
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            // With a limit: see `available` for a connection that never closes.
+            let _ = crate::session::answered((), move |_| thread.join().map_err(drop));
         }
     }
 }

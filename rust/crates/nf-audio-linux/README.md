@@ -195,7 +195,7 @@ Excluded apps (`src/engine/exclude.rs`):
   still load.
 
 `probe()` reports the target and rate without changing anything. `available()`
-says whether a PipeWire server answers.
+says whether a PipeWire server answers within 5 s.
 
 ## Sink volume
 

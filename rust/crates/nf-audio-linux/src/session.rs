@@ -289,9 +289,11 @@ pub fn set_excluded_apps(apps: Vec<String>) {
     }
 }
 
-/// True when a PipeWire server answers.
+/// True when a PipeWire server answers. PipeWire can lose the stop signal of a
+/// connection that closes right after it opened, and then waits for its data
+/// thread forever.
 pub fn available() -> bool {
-    Conn::open().is_ok()
+    answered((), |_| Conn::open().map(drop).map_err(drop)).is_ok()
 }
 
 /// Undoes a takeover that a crash left behind. Does nothing while a Neutrafi
