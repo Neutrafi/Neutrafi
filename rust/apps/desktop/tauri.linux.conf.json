@@ -10,6 +10,7 @@
           "pipewire-pulse | pulseaudio",
           "pulseaudio-utils"
         ],
+        "recommends": ["libgtk-layer-shell0"],
         "section": "sound",
         "postInstallScript": "../../../packaging/linux/postinstall.sh",
         "files": {
@@ -20,6 +21,7 @@
       },
       "rpm": {
         "depends": ["libpipewire-0.3.so.0()(64bit)", "pipewire", "pipewire-utils", "pulseaudio-utils"],
+        "recommends": ["libgtk-layer-shell.so.0()(64bit)"],
         "postInstallScript": "../../../packaging/linux/postinstall.sh",
         "files": {
           "/usr/lib/udev/rules.d/70-neutrafi.rules": "../../../packaging/linux/70-neutrafi.rules",

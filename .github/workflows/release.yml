@@ -57,6 +57,7 @@ jobs:
             libayatana-appindicator3-dev \
             libclang-dev \
             libgl-dev \
+            libgtk-layer-shell0 \
             libpipewire-0.3-dev \
             librsvg2-dev \
             libssl-dev \
@@ -97,6 +98,9 @@ jobs:
           # The AppImage carries system libraries. Their copyright files name
           # these licence texts, so it carries the texts too.
           config+=(--config '{"bundle":{"linux":{"appimage":{"files":{"/usr/share/common-licenses":"/usr/share/common-licenses"}}}}}')
+          # Loaded at run time, so the bundler does not find it by itself. It
+          # places the tray window and the volume display on Wayland.
+          config+=(--config '{"bundle":{"linux":{"appimage":{"files":{"/usr/lib/libgtk-layer-shell.so.0":"/usr/lib/x86_64-linux-gnu/libgtk-layer-shell.so.0","/usr/share/doc/libgtk-layer-shell0/copyright":"/usr/share/doc/libgtk-layer-shell0/copyright"}}}}}')
           ../../ui/node_modules/.bin/tauri bundle --bundles deb,rpm,appimage "${config[@]}"
       - name: Check the AppImage carries its libraries' copyright files
         run: |
@@ -104,6 +108,9 @@ jobs:
           cd "$(mktemp -d)"
           "$image" --appimage-extract 'usr/share/*' > /dev/null
           test -s squashfs-root/usr/share/doc/libwebkit2gtk-4.1-0/copyright
+          "$image" --appimage-extract 'usr/lib/libgtk-layer-shell.so.0' > /dev/null
+          test -s squashfs-root/usr/lib/libgtk-layer-shell.so.0
+          test -s squashfs-root/usr/share/doc/libgtk-layer-shell0/copyright
           test -e squashfs-root/usr/share/common-licenses/LGPL-2.1
       - name: Name the files
         run: python3 -I rust/scripts/release.py collect --os linux --out dist
@@ -219,7 +226,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential \
             libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev \
             librsvg2-dev \
             libxdo-dev \
             libx11-xcb-dev \
