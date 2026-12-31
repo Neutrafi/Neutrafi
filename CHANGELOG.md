@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- On Windows, RME ADI-2 interfaces, the Fireface UCX II and the Behringer Flow 8 get their own volume over MIDI, as on macOS, when Windows has no hardware volume for them. Not tried with a real device on Windows yet.
 - On Windows, Neutrafi changes the sample rate and the bit depth of an output, as on macOS and Linux, where Windows and the driver allow it. It offers only the formats the driver accepts, and puts the old format back if Windows does not take the new one. An output whose driver offers only one format, or that Windows refuses to change, is read-only and says why. The buffer stays read-only.
 - Outputs › Details of a USB device has Save device report…, a text file about what the device declares, without its serial number, to attach to a GitHub issue so that support for the device can be added. Nothing is sent by itself.
 - Neutrafi looks for a new version once a day, and with Check now in Settings › General. The macOS app, the Windows installer version and the AppImage install it after you click Install and restart; other copies open the release page. Switch the automatic check off in Settings › General or with `check` under `[updates]` in `config.toml`.
@@ -130,6 +131,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The volume percentage of an Audient iD interface now follows the same curve as other outputs, so 50 % is about -37.5 dB and no longer -64 dB. The loudness of the device stays as it is; only the number shown for it changes.
+- On Windows, a volume that only lowers the sound in Windows is called Windows software volume. Details on the Outputs page says when a device's own volume makes the sound louder than normal or has fewer than three steps, and why its MIDI control is not used.
 - The Android app scans the pairing code with open-source code. Before, it used a Google library that reports usage data to Google.
 - The phone app no longer asks for the biometric permissions, which it did not use.
 - Calibrate is one page with a Speakers and Headphones switch. The Headphones side searches headphone corrections, takes a file by choosing, dropping or pasting, and saves and turns on a correction with one button.
@@ -268,6 +270,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On Windows, an output keeps its volume when Windows cannot say whether the device sets it.
 - On Windows, the exported report holds the effect's own logs, `effect.log` and `setup.log`.
 - On Linux, the pairing sheet and the guide say which ports a firewall has to allow for the phone.
 - On Windows, the disabled Bit-perfect when Neutrafi is off switch says why.

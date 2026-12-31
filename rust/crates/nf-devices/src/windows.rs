@@ -5,9 +5,12 @@
 //! Every call initialises COM on the calling thread and returns plain data,
 //! so no COM object outlives the call that created it.
 
+use crate::midi_volume::levels;
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
 use crate::shared_format::Want;
+use crate::windows_volume::{caveat, endpoint_path, with_midi};
 mod format;
+mod midi;
 mod names;
 mod notifier;
 mod report;
@@ -284,15 +287,43 @@ fn read_volume(endpoint: &IAudioEndpointVolume) -> windows::core::Result<DeviceV
     // getters write one f32 or one u32 each through out-pointers owned by the wrapper.
     unsafe {
         let level = endpoint.GetMasterVolumeLevelScalar()?;
-        let hardware = endpoint.QueryHardwareSupport()? & ENDPOINT_HARDWARE_SUPPORT_VOLUME != 0;
+        let support = endpoint.QueryHardwareSupport();
         Ok(DeviceVolume {
             level: level.clamp(0.0, 1.0),
             // The endpoint volume is always settable; without a hardware
             // control the Windows audio engine applies it in software.
             writable: true,
-            path: if hardware { "hardware" } else { "system" }.to_string(),
+            path: endpoint_path(support, ENDPOINT_HARDWARE_SUPPORT_VOLUME).to_string(),
         })
     }
+}
+
+/// What the device's own volume does that the slider does not show.
+fn limits(endpoint: &IAudioEndpointVolume) -> Option<String> {
+    let (mut min, mut max, mut step) = (0.0, 0.0, 0.0);
+    // SAFETY: the getter writes three f32 through pointers to locals.
+    let range = unsafe { endpoint.GetVolumeRange(&mut min, &mut max, &mut step) };
+    let (mut at, mut count) = (0, 0);
+    // SAFETY: the getter writes two u32 through pointers to locals.
+    let steps = unsafe { endpoint.GetVolumeStepInfo(&mut at, &mut count) };
+    caveat(range.ok().map(|()| max), steps.ok().map(|()| count))
+}
+
+/// The volume to show for an output and what to say about it: the device's own
+/// where Windows reaches it, else that of a MIDI device, else Windows software
+/// volume. `fresh` is a read of this one output and not a listing.
+fn shown_volume(
+    device: &IMMDevice,
+    uid: &str,
+    endpoint: &IAudioEndpointVolume,
+    fresh: bool,
+) -> windows::core::Result<(DeviceVolume, Option<String>)> {
+    let volume = read_volume(endpoint)?;
+    Ok(if volume.path == "hardware" {
+        (volume, limits(endpoint))
+    } else {
+        with_midi(volume, midi::volume(device, uid, fresh))
+    })
 }
 
 fn read_mute(endpoint: &IAudioEndpointVolume) -> windows::core::Result<DeviceMute> {
@@ -351,6 +382,10 @@ impl DeviceBackend for WindowsBackend {
                 };
                 let endpoint = endpoint_volume(&device).ok();
                 let (available_sample_rates, sample_rate_reason) = format::rates(&device, &uid);
+                let (volume, volume_reason) = endpoint
+                    .as_ref()
+                    .and_then(|e| shown_volume(&device, &uid, e, false).ok())
+                    .unzip();
                 devices.push(AudioDevice {
                     name: property(&device, &PKEY_Device_FriendlyName, text)
                         .unwrap_or_else(|_| uid.clone()),
@@ -361,11 +396,11 @@ impl DeviceBackend for WindowsBackend {
                     nominal_sample_rate: rate,
                     available_sample_rates,
                     sample_rate_reason,
-                    volume_reason: None,
                     is_default_output: default.as_deref() == Some(uid.as_str()),
                     is_default_input: false,
                     alive: true,
-                    volume: endpoint.as_ref().and_then(|e| read_volume(e).ok()),
+                    volume,
+                    volume_reason: volume_reason.flatten(),
                     mute: endpoint.as_ref().and_then(|e| read_mute(e).ok()),
                     uid,
                 });
@@ -411,9 +446,15 @@ impl DeviceBackend for WindowsBackend {
 
     fn get_volume(&self, uid: &str) -> Result<Option<DeviceVolume>, DeviceError> {
         with_enumerator(|enumerator| {
-            let endpoint = endpoint_volume(&render_device(enumerator, uid)?).map_err(os)?;
-            read_volume(&endpoint).map(Some).map_err(os)
+            let device = render_device(enumerator, uid)?;
+            let endpoint = endpoint_volume(&device).map_err(os)?;
+            let (volume, _) = shown_volume(&device, uid, &endpoint, true).map_err(os)?;
+            Ok(Some(volume))
         })
+    }
+
+    fn volume_known(&self, uid: &str, volume: &DeviceVolume) -> bool {
+        volume.path != "midi" || levels::knows_level(uid)
     }
 
     fn set_volume(&self, uid: &str, level: f32) -> Result<DeviceVolume, DeviceError> {
@@ -423,7 +464,13 @@ impl DeviceBackend for WindowsBackend {
             )));
         }
         with_enumerator(|enumerator| {
-            let endpoint = endpoint_volume(&render_device(enumerator, uid)?).map_err(os)?;
+            let device = render_device(enumerator, uid)?;
+            let endpoint = endpoint_volume(&device).map_err(os)?;
+            if read_volume(&endpoint).map_err(os)?.path == "system" {
+                if let Some(volume) = midi::set_volume(&device, uid, level)? {
+                    return Ok(volume);
+                }
+            }
             // SAFETY: `endpoint` is a live IAudioEndpointVolume. `level` is finite (checked above)
             // and clamped to 0..=1. The null event-context GUID is documented as allowed.
             unsafe { endpoint.SetMasterVolumeLevelScalar(level.clamp(0.0, 1.0), std::ptr::null()) }

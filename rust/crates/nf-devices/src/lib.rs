@@ -9,7 +9,7 @@
 mod coalesce;
 mod duck;
 mod fake;
-// Only the macOS backend sends MIDI; elsewhere the pure logic is test-only.
+// macOS and Windows send MIDI, each using its own part; elsewhere the logic is test-only.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod midi_volume;
 mod report;
@@ -22,6 +22,9 @@ mod types;
 // macOS drives every family, Linux only some; the rest is test-only there.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod usb_volume;
+// Only the Windows backend uses it; elsewhere the pure logic is test-only.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_volume;
 
 #[cfg(target_os = "macos")]
 mod macos;

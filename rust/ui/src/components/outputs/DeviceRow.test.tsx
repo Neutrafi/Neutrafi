@@ -199,3 +199,29 @@ describe('DeviceRow device report', () => {
     expect(screen.queryByRole('button', { name: /^Save device report/ })).toBeNull()
   })
 })
+
+describe('DeviceRow volume label', () => {
+  it('calls the software volume of Windows by its name', () => {
+    const row = (platform: 'win' | 'linux') => (
+      <ul>
+        <DeviceRow
+          device={{ ...device(0.5), volume: 'system' }}
+          selected
+          platform={platform}
+          surveyActive={false}
+          onUse={vi.fn()}
+          onSampleRate={vi.fn()}
+          onVolumeInput={vi.fn()}
+          onVolumeSettled={vi.fn()}
+          onMuteChange={vi.fn()}
+          onState={vi.fn()}
+          onNotice={vi.fn()}
+        />
+      </ul>
+    )
+    const view = render(row('win'))
+    expect(screen.getByText(/Windows software volume/)).toBeInTheDocument()
+    view.rerender(row('linux'))
+    expect(screen.getByText(/System volume/)).toBeInTheDocument()
+  })
+})

@@ -243,6 +243,30 @@ describe('signal path steps', () => {
     expect(step(system, 'volume').line).toContain('system mixer')
   })
 
+  it('names Windows software volume and repeats what the backend says', () => {
+    const volume = (path: string) =>
+      ({ level: 0.4, muted: false, path, adjustable: true }) as VolumeChange
+    const line = (path: string, reason: string | null) =>
+      step(
+        signalSteps({
+          device: { ...device, volumeReason: reason },
+          format,
+          correction: null,
+          volume: volume(path),
+          platform: 'win',
+        }),
+        'volume',
+      ).line
+    expect(line('system', null)).toBe('Windows software volume. Changes the samples.')
+    expect(line('system', 'Another program holds the port.')).toBe(
+      'Another program holds the port. Changes the samples.',
+    )
+    expect(line('midi', 'Windows also turns this output down.')).toBe(
+      'Set on the device. Windows also turns this output down.',
+    )
+    expect(line('midi', null)).toBe('Set on the device. Samples are not changed.')
+  })
+
   it('shows the device bit depth and buffer when they are read', () => {
     const steps = signalSteps({ device, format, correction: null, volume: null })
     expect(step(steps, 'output').value).toBe('48.0 kHz · 24-bit')

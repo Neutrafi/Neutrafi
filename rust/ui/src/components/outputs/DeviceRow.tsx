@@ -159,7 +159,7 @@ export function DeviceRow({
             {input ? 'input' : 'output'} ·{' '}
             {device.connected ? `${(device.sampleRate / 1000).toFixed(1)} kHz` : 'not connected'}
             {' · '}
-            {hardwareVolumeLabel(device.volume)}
+            {hardwareVolumeLabel(device.volume, platform)}
           </p>
           {sound}
           {!input && (

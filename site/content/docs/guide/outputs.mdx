@@ -190,6 +190,22 @@ On Windows, Neutrafi runs as an effect on the output. Each output that has the e
 
 Windows knows an output by an id. A USB device on another port, or a new driver, can give the same device a new id. Neutrafi cannot tell that it is the same device, so it is a new output: it starts flat and needs <Ui>Set up</Ui>. The old sound stays under <Ui>Outputs used before</Ui>. Press <Ui>Copy from…</Ui> on the new row to take over the Target and the EQ, and choose the Profile again in the menu in the top bar.
 
+### The volume of an output on Windows
+
+Each output says in Outputs how its volume is set:
+
+- <Ui>Hardware volume</Ui>: the device itself sets the level.
+- <Ui>Windows software volume</Ui>: the device offers Windows no control, so Windows lowers the sound before it reaches the device. A program that plays in exclusive mode or through ASIO is not lowered.
+
+If a device's own volume goes above its normal level, or has fewer than three steps, <Ui>Details</Ui> on the output's row says so.
+
+Some interfaces set their main output level over MIDI: the RME ADI-2 Pro, ADI-2 DAC, ADI-2/4 Pro SE and Fireface UCX II, and the Behringer Flow 8. When Windows has no hardware volume for such an output, Neutrafi sets the level in the interface. These have not been tried on Windows with a real device yet.
+
+- On the ADI-2 and the Flow 8, turn on MIDI control if the device asks for it. They do not report their level, so it shows as 0 % until you set it once.
+- The Fireface UCX II must be in class-compliant mode. With RME's driver it usually is not, and Windows software volume works.
+- Neutrafi opens the MIDI port for each change and closes it again. While another program holds the port, the change is refused, and the message says so.
+- When Neutrafi cannot use the MIDI control, Windows software volume works in its place, and <Ui>Details</Ui> says why.
+
 ## Format controls
 
 The Format section sits under the signal path card for the output in use. Each other output has a <Ui>Format</Ui> disclosure on its row. The disclosure reads the format only when you open it.

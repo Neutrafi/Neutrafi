@@ -49,6 +49,7 @@ export function SignalPathCard({
     faulted,
     volume,
     route,
+    platform,
   })
   const bitPerfect = useBitPerfectSetting()
   // The same rule as the desktop's step-aside: macOS and Linux, setting on, Neutrafi off,

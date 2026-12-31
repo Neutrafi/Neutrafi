@@ -7,6 +7,7 @@ import {
   type OutputFormat,
   type OutputRoute,
 } from '@/lib/outputsApi'
+import type { Platform } from '@/lib/platform'
 import type { VolumeChange } from '@/lib/volumeApi'
 import type { CorrectionSnapshot } from '@/types'
 import { formatDb, kHz } from './formatModel'
@@ -32,6 +33,7 @@ export interface SignalInputs {
   volume: VolumeChange | null
   /** The route of the output in use, if it has one. */
   route: OutputRoute | null
+  platform?: Platform
 }
 
 /** What the correction, the target and the EQ do to the samples, from the backend's own numbers. */
@@ -102,6 +104,7 @@ export function signalSteps({
   faulted,
   volume,
   route,
+  platform,
 }: SignalInputs): SignalStep[] {
   const rate = kHz(device.sampleRate)
   const bits = format?.bitDepth ?? null
@@ -128,6 +131,12 @@ export function signalSteps({
     const software = volume.path === 'software'
     const system = volume.path === 'system'
     const lowers = volume.level < 1 || volume.muted
+    // What the backend has to say about this output's volume.
+    const reason = device.volumeReason
+    const mixer =
+      platform === 'win'
+        ? 'Windows software volume.'
+        : 'Set by the system mixer, which has no device control here.'
     volumeStep = {
       id: 'volume',
       label: 'Volume',
@@ -135,8 +144,8 @@ export function signalSteps({
       line: software
         ? `Neutrafi's own gain. ${lowers ? 'Changes the samples.' : 'Samples are not changed.'}`
         : system
-          ? 'Set by the system mixer, which has no device control here. Changes the samples.'
-          : 'Set on the device. Samples are not changed.',
+          ? `${reason ?? mixer} Changes the samples.`
+          : `Set on the device. ${reason ?? 'Samples are not changed.'}`,
       changesSamples: (software && lowers) || system,
     }
   }
