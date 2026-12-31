@@ -6,24 +6,30 @@
 //! text output and older versions format JSON numbers with the locale.
 //! Parsing is pure so the host tests cover it with fixture JSON.
 //!
-//! An output with its own USB control that Neutrafi drives (`usb.rs`) takes
-//! its level from that control, not from the sound server. Mute stays with
-//! `pactl`.
+//! An output with its own control that Neutrafi drives, over usbfs
+//! (`usb.rs`), an ALSA control (`alsa.rs`) or MIDI (`midi.rs`), takes its
+//! level from that control, not from the sound server. Mute stays with `pactl`.
 
 use crate::duck::Ducker;
 use crate::mixer::InterfaceMixers;
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
+mod alsa;
+mod alsa_proc;
+mod alsa_scale;
+mod alsa_sys;
 mod apps;
 mod ducking;
 mod format_config;
 mod format_env;
 mod format_write;
+mod midi;
 mod model;
 mod owner;
 mod pw_format;
 mod report;
 mod usb;
 
+use alsa::AlsaVolumes;
 use usb::{Answer, UsbVolumes};
 
 pub use model::app_identifier;
@@ -224,6 +230,7 @@ pub struct LinuxBackend {
     pactl: Arc<dyn PactlRunner>,
     ducker: Arc<Mutex<Ducker>>,
     usb: Arc<UsbVolumes>,
+    alsa: Arc<AlsaVolumes>,
 }
 
 impl Default for LinuxBackend {
@@ -234,6 +241,7 @@ impl Default for LinuxBackend {
             pactl: Arc::new(SystemPactl),
             ducker: Arc::default(),
             usb: UsbVolumes::system(),
+            alsa: AlsaVolumes::system(),
         }
     }
 }
@@ -249,15 +257,21 @@ impl LinuxBackend {
     /// The sink with this uid (its base name) or its full `node.name`, as
     /// `pactl` names it now. A suffix such as `.99` can change across restarts.
     fn sink(&self, uid: &str) -> Result<Sink, DeviceError> {
-        self.sinks()?
-            .into_iter()
-            .find(|sink| sink.name == uid || pw_format::base_name(&sink.name) == uid)
-            .ok_or_else(|| DeviceError::NotFound(uid.to_string()))
+        let mut sinks = self.sinks()?;
+        let at = position(&sinks, uid)?;
+        Ok(sinks.swap_remove(at))
     }
 
     fn sink_inputs(&self) -> Result<Vec<SinkInput>, DeviceError> {
         parse_sink_inputs(&self.pactl.run(&["-f", "json", "list", "sink-inputs"])?)
     }
+}
+
+fn position(sinks: &[Sink], uid: &str) -> Result<usize, DeviceError> {
+    sinks
+        .iter()
+        .position(|sink| sink.name == uid || pw_format::base_name(&sink.name) == uid)
+        .ok_or_else(|| DeviceError::NotFound(uid.to_string()))
 }
 
 /// The sound server's volume lowers the sound too, and Neutrafi moves only the
@@ -282,11 +296,15 @@ impl DeviceBackend for LinuxBackend {
         let default = self.default_output_uid()?;
         // The rates an output offers come from `pw-dump`; the list still loads without it.
         let formats = self.pw_sinks().unwrap_or_default();
+        // A device that does not answer keeps the sound server's view.
+        let owns: Vec<_> = sinks
+            .iter()
+            .map(|sink| self.own_level(&sinks, sink))
+            .collect();
         Ok(sinks
             .into_iter()
-            .map(|sink| {
-                // A device that does not answer keeps the sound server's view.
-                let own = self.usb.read(&sink);
+            .zip(owns)
+            .map(|(sink, (own, note))| {
                 let name = self.usb.shown_name(&sink);
                 let route_problem = self.usb.route_problem(&sink);
                 let format = formats.get(pw_format::base_name(&sink.name));
@@ -298,7 +316,9 @@ impl DeviceBackend for LinuxBackend {
                 device.sample_rate_reason = format_write::rate_reason(format);
                 match own {
                     Ok(Answer::Level(volume)) => {
-                        device.volume_reason = also_turned_down(device.volume.as_ref());
+                        let turned_down = also_turned_down(device.volume.as_ref());
+                        let said: Vec<String> = note.into_iter().chain(turned_down).collect();
+                        device.volume_reason = (!said.is_empty()).then(|| said.join(" "));
                         device.volume = Some(volume);
                     }
                     Ok(Answer::Blocked(reason)) => device.volume_reason = Some(reason.to_string()),
@@ -351,8 +371,9 @@ impl DeviceBackend for LinuxBackend {
     }
 
     fn get_volume(&self, uid: &str) -> Result<Option<DeviceVolume>, DeviceError> {
-        let sink = self.sink(uid)?;
-        Ok(match self.usb.read(&sink)? {
+        let sinks = self.sinks()?;
+        let sink = &sinks[position(&sinks, uid)?];
+        Ok(match self.own_level(&sinks, sink).0? {
             Answer::Level(volume) => Some(volume),
             Answer::None | Answer::Blocked(_) => sink.device_volume(),
         })
@@ -380,7 +401,8 @@ impl DeviceBackend for LinuxBackend {
     }
 
     fn volume_known(&self, uid: &str, volume: &DeviceVolume) -> bool {
-        volume.path != "usb" || self.usb.knows_level(uid)
+        !matches!(volume.path.as_str(), "usb" | "midi")
+            || self.usb.knows_level(uid) && self.alsa.knows_level(uid)
     }
 
     fn set_volume(&self, uid: &str, level: f32) -> Result<DeviceVolume, DeviceError> {
@@ -389,9 +411,10 @@ impl DeviceBackend for LinuxBackend {
                 "volume {level} is not a number"
             )));
         }
-        let sink = self.sink(uid)?;
+        let sinks = self.sinks()?;
+        let sink = &sinks[position(&sinks, uid)?];
         // The sink's own volume stays as it is: the device would scale twice.
-        if let Answer::Level(volume) = self.usb.write(&sink, level)? {
+        if let Answer::Level(volume) = self.set_own_level(&sinks, sink, level)? {
             return Ok(volume);
         }
         let values: Vec<String> = scaled_volumes(&sink.channel_volumes(), level)
@@ -620,6 +643,11 @@ mod tests;
 #[cfg(unix)]
 #[path = "linux/tests/usb.rs"]
 mod usb_tests;
+
+#[cfg(test)]
+#[cfg(unix)]
+#[path = "linux/tests/alsa.rs"]
+mod alsa_tests;
 
 #[cfg(test)]
 #[path = "linux/tests/neutrafi.rs"]

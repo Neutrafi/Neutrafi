@@ -1,6 +1,8 @@
 //! The `pactl` backend against a scripted fake runner: every command line is
 //! checked and no `pactl`, sound server or audio device is touched.
 
+use super::alsa::AlsaVolumes;
+use super::alsa_sys::{Card, Sound};
 use super::format_env::{CommandRunner, FormatEnv};
 use super::{end_with_this_thread, LinuxBackend, PactlRunner};
 use crate::service::DeviceBackend;
@@ -184,7 +186,26 @@ pub(super) fn make_backend(pactl: &FakePactl) -> LinuxBackend {
             settle: Duration::ZERO,
             attempts: 1,
         },
+        // No test may open a sound device of the machine it runs on.
+        alsa: Arc::new(AlsaVolumes::new(
+            PathBuf::from("/nonexistent"),
+            PathBuf::from("/nonexistent"),
+            Box::new(NoSound),
+        )),
         ..LinuxBackend::default()
+    }
+}
+
+#[derive(Debug)]
+struct NoSound;
+
+impl Sound for NoSound {
+    fn card(&self, card: u32) -> io::Result<Box<dyn Card>> {
+        panic!("card {card} was opened")
+    }
+
+    fn midi(&self, card: u32, _port: u32, _messages: &[Vec<u8>]) -> io::Result<()> {
+        panic!("MIDI was sent to card {card}")
     }
 }
 
