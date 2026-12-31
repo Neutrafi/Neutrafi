@@ -136,8 +136,8 @@ export default function PrivacyPolicy() {
         <Link href="/docs/guide/install/#remove">the install guide</Link> shows how to remove
         everything. If you use sync, press Delete… next to Delete account in Settings › Sync, which
         removes your account and its data from the server. Its owner may still have older copies of
-        the server, so ask them about those. You can take back the camera, microphone and local network permissions in the
-        settings of your device at any time.
+        the server, so ask them about those. You can take back the camera, microphone and local
+        network permissions in the settings of your device at any time.
       </p>
 
       <h2>Children</h2>
