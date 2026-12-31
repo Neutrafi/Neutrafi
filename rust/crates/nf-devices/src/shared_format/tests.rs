@@ -20,6 +20,8 @@ struct Fake {
     write: Write,
     restore_works: bool,
     busy: bool,
+    shared: Option<Vec<Pair>>,
+    refused: Cell<bool>,
     log: RefCell<Vec<String>>,
 }
 
@@ -31,6 +33,8 @@ impl Fake {
             write: Write::Takes,
             restore_works: true,
             busy: false,
+            shared: None,
+            refused: Cell::new(false),
             log: RefCell::new(Vec::new()),
         }
     }
@@ -67,6 +71,52 @@ impl Endpoint for Fake {
         }
         self.current.set(*old);
         Ok(())
+    }
+
+    fn shared(&self) -> Option<Vec<Pair>> {
+        self.shared.clone()
+    }
+
+    fn refused(&self) -> bool {
+        self.refused.get()
+    }
+
+    fn refuse(&self) {
+        self.refused.set(true);
+    }
+}
+
+fn offered(fake: &Fake) -> Result<Vec<Pair>, String> {
+    offer(fake, || probe(fake)).map_err(|error| error.to_string())
+}
+
+#[test]
+fn what_shared_sound_does_not_take_is_not_offered() {
+    let driver = [
+        pair(48_000, INT16),
+        pair(96_000, INT16),
+        pair(192_000, INT16),
+    ];
+    let mut fake = Fake::new(pair(48_000, INT16), &driver);
+    fake.shared = Some(vec![pair(48_000, INT16), pair(96_000, INT16)]);
+    assert_eq!(offered(&fake), Ok(driver[..2].to_vec()));
+    fake.shared = Some(vec![pair(48_000, INT16)]);
+    assert_eq!(offered(&fake), Err(ONE_FORMAT.to_string()));
+}
+
+#[test]
+fn an_output_that_refused_a_change_says_so() {
+    let driver = [pair(48_000, INT16), pair(96_000, INT16)];
+    for (restore_works, expected) in [
+        (true, Err(REFUSED.to_string())),
+        (false, Ok(driver.to_vec())),
+    ] {
+        let mut fake = Fake::new(pair(48_000, INT16), &driver);
+        fake.write = Write::Lands(pair(44_100, INT16));
+        fake.restore_works = restore_works;
+        assert_eq!(offered(&fake), Ok(driver.to_vec()));
+        change(&fake, &driver, Want::Rate(96_000)).unwrap_err();
+        assert_eq!(offered(&fake), expected);
     }
 }
 

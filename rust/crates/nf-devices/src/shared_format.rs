@@ -66,14 +66,46 @@ pub(crate) trait Endpoint {
     fn write(&self, old: &Self::Saved, pair: Pair) -> Result<(), DeviceError>;
 
     fn restore(&self, old: &Self::Saved) -> Result<(), DeviceError>;
+
+    /// What the driver itself says shared sound takes, when it says.
+    fn shared(&self) -> Option<Vec<Pair>>;
+
+    /// Whether Windows refused a change on this output.
+    fn refused(&self) -> bool;
+
+    /// Remembers a refusal until a device or driver changes.
+    fn refuse(&self);
+}
+
+const REFUSED: &str = "Windows does not let apps change the format of this output.";
+const ONE_FORMAT: &str =
+    "The driver of this output offers Windows only one format, so it cannot be changed.";
+
+/// The pairs `probe` found, unless there is nothing to change between them.
+pub(crate) fn offer(
+    endpoint: &impl Endpoint,
+    probe: impl FnOnce() -> Result<Vec<Pair>, DeviceError>,
+) -> Result<Vec<Pair>, DeviceError> {
+    if endpoint.refused() {
+        return Err(DeviceError::Unsupported(REFUSED.to_string()));
+    }
+    let offered = probe()?;
+    if offered.len() == 1 {
+        return Err(DeviceError::Unsupported(ONE_FORMAT.to_string()));
+    }
+    Ok(offered)
 }
 
 /// Every pair the driver takes. An empty list is an error: nothing is made up.
 pub(crate) fn probe(endpoint: &impl Endpoint) -> Result<Vec<Pair>, DeviceError> {
+    let shared = endpoint.shared();
     let mut offered = Vec::new();
     for rate in SHARED_FORMAT_RATES {
         for sample in SAMPLES {
             let pair = Pair { rate, sample };
+            if shared.as_ref().is_some_and(|shared| !shared.contains(&pair)) {
+                continue;
+            }
             if endpoint.accepts(pair)? {
                 offered.push(pair);
             }
@@ -137,7 +169,7 @@ fn choose(offered: &[Pair], current: Pair, want: Want) -> Option<Pair> {
 }
 
 /// Changes the rate or the bit depth. A write that fails, or that reads back as
-/// something else, is undone.
+/// something else, is undone, and the output counts as refusing changes.
 pub(crate) fn change(
     endpoint: &impl Endpoint,
     offered: &[Pair],
@@ -166,6 +198,7 @@ pub(crate) fn change(
     }
     let back = endpoint.restore(&saved).and_then(|()| reads(current));
     let then = if matches!(back, Ok(true)) {
+        endpoint.refuse();
         "The old format is back."
     } else {
         "Neutrafi could not put the old format back. Check it in the device's Sound settings (Advanced)."

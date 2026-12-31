@@ -1,14 +1,15 @@
 //! The shared-mode format of an endpoint. It is read from the documented
 //! `PKEY_AudioEngine_DeviceFormat`, the driver is asked with
-//! `IsFormatSupported` in exclusive mode, and it is written with the
+//! `IsFormatSupported` in exclusive mode and, where it has one, for the list of
+//! its audio engine, and the format is written with the undocumented
 //! `IPolicyConfig` call that Sound settings uses.
 
 use super::{os, property, wide, IPolicyConfig, POLICY_CONFIG_CLIENT};
 use crate::shared_format::{self, Endpoint, Pair, Sample, Want, FLOAT32};
 use crate::types::{DeviceError, OutputFormat};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ptr;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use windows::core::{Error, GUID, PCWSTR};
 use windows::Win32::Foundation::{E_UNEXPECTED, S_OK};
 use windows::Win32::Media::Audio::{
@@ -18,6 +19,8 @@ use windows::Win32::Media::Audio::{
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
 use windows::Win32::System::Variant::VT_BLOB;
+
+mod engine;
 
 /// `WAVE_FORMAT_EXTENSIBLE` and `WAVE_FORMAT_IEEE_FLOAT`.
 const EXTENSIBLE: u16 = 0xFFFE;
@@ -31,12 +34,20 @@ const EXTENSION: u16 = 22;
 /// depend on the rate in use, and the device list is read often.
 static OFFERED: Mutex<BTreeMap<(String, u16, u32), Vec<Pair>>> = Mutex::new(BTreeMap::new());
 
+/// The endpoints Windows refused a change on.
+static REFUSED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+fn refusals() -> MutexGuard<'static, BTreeSet<String>> {
+    REFUSED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// A device came or went, or got another driver: ask again.
 pub(super) fn forget() {
     OFFERED
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clear();
+    refusals().clear();
 }
 
 /// A copy of the format at `data`, at most `len` bytes of it.
@@ -178,8 +189,13 @@ impl<'a> DeviceEndpoint<'a> {
         })
     }
 
-    /// Every pair the driver takes, asked once per endpoint and layout.
+    /// The pairs this output can be changed between, or why it cannot be.
     fn offered(&self) -> Result<Vec<Pair>, DeviceError> {
+        shared_format::offer(self, || self.asked())
+    }
+
+    /// Every pair the driver takes, asked once per endpoint and layout.
+    fn asked(&self) -> Result<Vec<Pair>, DeviceError> {
         let key = (self.uid.to_string(), self.channels, self.mask);
         let cache = || OFFERED.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(offered) = cache().get(&key) {
@@ -196,8 +212,8 @@ impl<'a> DeviceEndpoint<'a> {
         mut mix: WAVEFORMATEXTENSIBLE,
     ) -> Result<(), DeviceError> {
         let id = wide(self.uid)?;
-        // SAFETY: the documented PolicyConfigClient CLSID with the IPolicyConfig IID named in
-        // the `let` type. The returned object is owned and released on drop.
+        // SAFETY: the PolicyConfigClient CLSID with the IPolicyConfig IID named in the `let`
+        // type, neither of them documented. The returned object is owned and released on drop.
         let policy: IPolicyConfig =
             unsafe { CoCreateInstance(&POLICY_CONFIG_CLIENT, None, CLSCTX_ALL) }.map_err(os)?;
         // SAFETY: `id` is NUL-terminated and both formats are locals with `cbSize` bytes after
@@ -262,6 +278,21 @@ impl Endpoint for DeviceEndpoint<'_> {
 
     fn restore(&self, old: &Saved) -> Result<(), DeviceError> {
         self.set_formats(old.device, old.mix)
+    }
+
+    fn shared(&self) -> Option<Vec<Pair>> {
+        engine::formats(self.device, self.channels).unwrap_or_else(|error| {
+            tracing::debug!("the audio engine of an output names no formats: {error}");
+            None
+        })
+    }
+
+    fn refused(&self) -> bool {
+        refusals().contains(self.uid)
+    }
+
+    fn refuse(&self) {
+        refusals().insert(self.uid.to_string());
     }
 }
 

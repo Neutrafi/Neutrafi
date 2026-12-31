@@ -1,5 +1,6 @@
 use super::*;
 use crate::service::DeviceBackend;
+use crate::shared_format::{INT16, INT24_IN_32};
 use crate::types::DeviceEvent;
 use crate::windows::{render_device, with_enumerator, WindowsBackend};
 use std::time::{Duration, Instant};
@@ -33,6 +34,10 @@ fn a_real_output_changes_and_comes_back() {
     let Ok(uid) = std::env::var("NF_FORMAT_OUTPUT") else {
         return;
     };
+    assert!(
+        !crate::windows::output_playing(&uid).expect("sessions"),
+        "{uid} is playing"
+    );
     with_enumerator(|enumerator| {
         let device = render_device(enumerator, &uid)?;
         let endpoint = DeviceEndpoint::open(&device, &uid)?;
@@ -77,4 +82,47 @@ fn a_real_output_changes_and_comes_back() {
         Ok(())
     })
     .expect("format");
+}
+
+/// A `KSMULTIPLE_ITEM` list as the audio engine sends it.
+fn engine_list(formats: &[WAVEFORMATEXTENSIBLE]) -> Vec<u8> {
+    let mut list = vec![0_u8; 8];
+    list[4..].copy_from_slice(&u32::try_from(formats.len()).unwrap().to_le_bytes());
+    for format in formats {
+        // KSDATAFORMAT: its size, then SubFormat at 32 of its 64 bytes.
+        let mut entry = vec![0_u8; 64 + size_of::<WAVEFORMATEXTENSIBLE>()];
+        let size = u32::try_from(entry.len()).unwrap();
+        entry[..4].copy_from_slice(&size.to_le_bytes());
+        // SAFETY: the entry has room for both, and the sources are whole values.
+        unsafe {
+            let subtype = format.SubFormat;
+            ptr::copy_nonoverlapping(ptr::from_ref(&subtype).cast(), entry[32..].as_mut_ptr(), 16);
+            ptr::copy_nonoverlapping(
+                ptr::from_ref(format).cast(),
+                entry[64..].as_mut_ptr(),
+                size_of::<WAVEFORMATEXTENSIBLE>(),
+            );
+        }
+        list.extend(entry);
+        list.resize(list.len().next_multiple_of(8), 0);
+    }
+    list
+}
+
+#[test]
+fn the_engine_list_is_read_for_this_channel_count() {
+    let mut compressed = wave(48_000, 2, 3, INT16);
+    compressed.SubFormat = GUID::from_u128(0x00000092_0000_0010_8000_00aa00389b71);
+    let list = engine_list(&[
+        wave(48_000, 2, 3, INT16),
+        wave(96_000, 8, 0x63f, INT16),
+        compressed,
+        wave(96_000, 2, 3, INT24_IN_32),
+    ]);
+    let pair = |rate, sample| Pair { rate, sample };
+    let stereo = [pair(48_000, INT16), pair(96_000, INT24_IN_32)];
+    assert_eq!(engine::parse(&list, 2), stereo);
+    // Cut short in the last entry: what is whole still counts.
+    assert_eq!(engine::parse(&list[..list.len() - 16], 2), stereo[..1]);
+    assert_eq!(engine::parse(&[], 2), []);
 }

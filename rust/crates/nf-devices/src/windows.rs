@@ -378,7 +378,7 @@ impl DeviceBackend for WindowsBackend {
         with_enumerator(|enumerator| {
             render_device(enumerator, uid)?;
             let id = wide(uid)?;
-            // SAFETY: CoCreateInstance uses the documented PolicyConfigClient CLSID with the
+            // SAFETY: CoCreateInstance uses the PolicyConfigClient CLSID with the
             // IPolicyConfig IID named in the `let` type. Undocumented interface: the slot used
             // below (13, SetDefaultEndpoint) matches the declared method order in the `policy`
             // module, but nothing in the compiler checks that layout. The returned object is owned
