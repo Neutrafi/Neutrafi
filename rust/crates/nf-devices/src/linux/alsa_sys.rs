@@ -9,6 +9,7 @@
 
 use std::fmt;
 use std::io;
+use std::time::Duration;
 
 /// One control of a card.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,6 +46,16 @@ pub(crate) trait Sound: fmt::Debug + Send + Sync {
     fn card(&self, card: u32) -> io::Result<Box<dyn Card>>;
     /// Sends `messages` to the MIDI port `port` of the card and closes it.
     fn midi(&self, card: u32, port: u32, messages: &[Vec<u8>]) -> io::Result<()>;
+    /// Sends `question` to that port and gives `heard` what comes back, until
+    /// it returns true or `limit` is over.
+    fn ask(
+        &self,
+        card: u32,
+        port: u32,
+        question: &[u8],
+        limit: Duration,
+        heard: &mut dyn FnMut(&[u8]) -> bool,
+    ) -> io::Result<()>;
 }
 
 /// The real `/dev/snd`.
@@ -60,16 +71,28 @@ impl Sound for SystemSound {
     fn midi(&self, _card: u32, _port: u32, _messages: &[Vec<u8>]) -> io::Result<()> {
         Err(io::Error::from(io::ErrorKind::Unsupported))
     }
+
+    fn ask(
+        &self,
+        _card: u32,
+        _port: u32,
+        _question: &[u8],
+        _limit: Duration,
+        _heard: &mut dyn FnMut(&[u8]) -> bool,
+    ) -> io::Result<()> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
 }
 
 #[cfg(target_os = "linux")]
 mod real {
     use super::{Card, ElemId, ElemInfo, Sound, SystemSound};
     use std::fs::{File, OpenOptions};
-    use std::io::{self, Write};
+    use std::io::{self, Read, Write};
     use std::mem::size_of;
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::OpenOptionsExt;
+    use std::time::{Duration, Instant};
 
     /// `SNDRV_CTL_ELEM_IFACE_MIXER`.
     const MIXER: i32 = 2;
@@ -277,24 +300,31 @@ mod real {
         }
     }
 
+    /// The raw MIDI device of the card with the subdevice `port`, for writing
+    /// and, when `read`, for reading.
+    fn midi_node(card: u32, port: u32, read: bool) -> io::Result<File> {
+        // The preference holds for this thread while the node is open.
+        let control = control_node(card)?;
+        let mut port = port as i32;
+        // SAFETY: the call reads one `int`.
+        unsafe { ioctl(&control, PREFER_SUBDEVICE, &mut port)? };
+        // Non-blocking: a port that another program holds answers EBUSY.
+        // shortcut: the first MIDI device of the card, which is the only
+        // one of every device in the table.
+        OpenOptions::new()
+            .read(read)
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(format!("/dev/snd/midiC{card}D0"))
+    }
+
     impl Sound for SystemSound {
         fn card(&self, card: u32) -> io::Result<Box<dyn Card>> {
             Ok(Box::new(Node(control_node(card)?)))
         }
 
         fn midi(&self, card: u32, port: u32, messages: &[Vec<u8>]) -> io::Result<()> {
-            // The preference holds for this thread while the node is open.
-            let control = control_node(card)?;
-            let mut port = port as i32;
-            // SAFETY: the call reads one `int`.
-            unsafe { ioctl(&control, PREFER_SUBDEVICE, &mut port)? };
-            // Non-blocking: a port that another program holds answers EBUSY.
-            // shortcut: the first MIDI device of the card, which is the only
-            // one of every device in the table.
-            let mut device = OpenOptions::new()
-                .write(true)
-                .custom_flags(libc::O_NONBLOCK)
-                .open(format!("/dev/snd/midiC{card}D0"))?;
+            let mut device = midi_node(card, port, false)?;
             for message in messages {
                 device.write_all(message)?;
             }
@@ -302,6 +332,53 @@ mod real {
             let mut output = 0_i32;
             // SAFETY: the call reads one `int`.
             unsafe { ioctl(&device, RAWMIDI_DRAIN, &mut output) }
+        }
+
+        fn ask(
+            &self,
+            card: u32,
+            port: u32,
+            question: &[u8],
+            limit: Duration,
+            heard: &mut dyn FnMut(&[u8]) -> bool,
+        ) -> io::Result<()> {
+            let mut device = midi_node(card, port, true)?;
+            device.write_all(question)?;
+            let deadline = Instant::now() + limit;
+            let mut bytes = [0_u8; 512];
+            loop {
+                let left = deadline.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    return Ok(());
+                }
+                let mut wait = libc::pollfd {
+                    fd: device.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                // Rounded up, so that the last millisecond does not spin.
+                let millis = left.as_millis() as i32 + 1;
+                // SAFETY: one record, which outlives the call, and the count
+                // says so.
+                if unsafe { libc::poll(&mut wait, 1, millis) } < 0 {
+                    let error = io::Error::last_os_error();
+                    if error.kind() != io::ErrorKind::Interrupted {
+                        return Err(error);
+                    }
+                    continue;
+                }
+                if wait.revents == 0 {
+                    continue;
+                }
+                match device.read(&mut bytes) {
+                    // The device is gone.
+                    Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
+                    Ok(length) if heard(&bytes[..length]) => return Ok(()),
+                    Ok(_) => {}
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
+                    Err(error) => return Err(error),
+                }
+            }
         }
     }
 

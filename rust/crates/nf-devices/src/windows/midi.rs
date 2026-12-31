@@ -6,10 +6,10 @@
 //! Nothing is sent unless the output's own USB device is in the table.
 
 use super::{property, wide};
-use crate::midi_volume::levels::{reported, store, ucx2_line_out};
-use crate::midi_volume::{self as mv, MidiDevice, Protocol, SysexAssembler};
+use crate::midi_volume::levels::{self, ask_again, line_out, reported, store};
+use crate::midi_volume::{self as mv, MidiDevice, Protocol, SysexAssembler, ANSWER_LIMIT};
 use crate::types::{DeviceError, DeviceVolume};
-use crate::windows_volume::{ask_again, pick_ports, table_device, usb_ids, Midi, Port};
+use crate::windows_volume::{pick_ports, table_device, usb_ids, Midi, Port};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::{mpsc, LazyLock, Mutex, MutexGuard, PoisonError};
@@ -37,8 +37,6 @@ use windows::Win32::Media::Multimedia::{DRV_QUERYDEVICEINTERFACE, DRV_QUERYDEVIC
 use windows::Win32::Media::{MMSYSERR_ALLOCATED, MMSYSERR_NOERROR, MM_MIM_LONGDATA};
 use windows::Win32::System::Com::StructuredStorage::PropVariantToGUID;
 
-/// How long a UCX II has to report its main output.
-const ANSWER_LIMIT: Duration = Duration::from_secs(1);
 /// How long a driver has to take one message.
 const SEND_LIMIT: Duration = Duration::from_millis(500);
 const BUFFER: usize = 4096;
@@ -47,7 +45,7 @@ const BUFFER: usize = 4096;
 /// a second opener, also from the same program.
 static PORTS: Mutex<()> = Mutex::new(());
 
-/// When each UCX II was last asked, by audio UID, and what went wrong.
+/// When each device was last asked, by audio UID, and what went wrong.
 static ASKED: LazyLock<Mutex<Asked>> = LazyLock::new(Default::default);
 
 type Asked = HashMap<String, (Instant, Option<String>)>;
@@ -59,7 +57,7 @@ struct Route {
 }
 
 /// What the MIDI control of an output says. `fresh` is a read of this one
-/// output, which may ask a UCX II again; a listing passes `false`.
+/// output, which may ask the device again; a listing passes `false`.
 pub(super) fn volume(device: &IMMDevice, uid: &str, fresh: bool) -> Midi {
     match route(device) {
         None => Midi::Absent,
@@ -92,13 +90,12 @@ pub(super) fn set_volume(
     Ok(Some(reported(uid)))
 }
 
-/// Why this route cannot be used now. Only a UCX II can tell: outside
-/// class-compliant mode it takes the register writes of no one, so it has to
-/// report its level first. The others are write-only.
+/// Asks the device for its level when it is time, and says why this route
+/// cannot be used. Only a UCX II blocks: outside class-compliant mode it takes
+/// the register writes of no one, so it has to report its level first. An
+/// ADI-2 that does not answer is set as before, with its level unknown.
 fn unusable(uid: &str, route: &Route, fresh: bool) -> Option<String> {
-    if route.model.protocol != Protocol::RmeUcxII {
-        return None;
-    }
+    let question = mv::question(route.model.protocol)?;
     let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
     let last = asked
         .get(uid)
@@ -112,18 +109,24 @@ fn unusable(uid: &str, route: &Route, fresh: bool) -> Option<String> {
         };
         let problem = match route.input {
             None => Some(silent()),
-            Some(input) => match dump(route.output, input) {
+            Some(input) => match dump(route, &question, input) {
                 Ok(Some(level)) => {
                     store(uid, level);
                     None
                 }
-                Ok(None) => Some(silent()),
+                Ok(None) => {
+                    levels::forget(uid);
+                    Some(silent())
+                }
                 Err(code) => Some(refused(route.model, code)),
             },
         };
         asked.insert(uid.to_string(), (Instant::now(), problem));
     }
-    asked.get(uid).and_then(|(_, problem)| problem.clone())
+    asked
+        .get(uid)
+        .and_then(|(_, problem)| problem.clone())
+        .filter(|_| route.model.protocol == Protocol::RmeUcxII)
 }
 
 fn refused(model: &MidiDevice, code: u32) -> String {
@@ -429,9 +432,9 @@ extern "system" fn on_input(_: HMIDIIN, message: u32, instance: usize, header: u
     let _ = sender.send((header.dwUser, header.dwBytesRecorded as usize));
 }
 
-/// Asks a UCX II for its registers and returns the level of line out 1, or
-/// `None` when it does not answer. Nothing is changed on the device.
-fn dump(output: u32, input: u32) -> Result<Option<f32>, u32> {
+/// Sends `question` and returns the level of the main output in the answer, or
+/// `None` when none comes. Nothing is changed on the device.
+fn dump(route: &Route, question: &[u8], input: u32) -> Result<Option<f32>, u32> {
     let _one = ports_lock();
     let (sender, filled) = mpsc::channel::<(usize, usize)>();
     let mut port = HMIDIIN::default();
@@ -467,15 +470,14 @@ fn dump(output: u32, input: u32) -> Result<Option<f32>, u32> {
         }
         // SAFETY: `port` is open.
         check(unsafe { midiInStart(port) })?;
-        let (register, value) = mv::UCX2_REFRESH;
-        send(output, &[mv::ucx2_sysex(register, value)])?;
+        send(route.output, &[question])?;
         let mut assembler = SysexAssembler::default();
         let deadline = Instant::now() + ANSWER_LIMIT;
         while let Ok((index, length)) =
             filled.recv_timeout(deadline.saturating_duration_since(Instant::now()))
         {
             let bytes = &data[index][..length.min(BUFFER)];
-            if let Some(level) = ucx2_line_out(&mut assembler, bytes) {
+            if let Some(level) = line_out(route.model.protocol, &mut assembler, bytes) {
                 return Ok(Some(level));
             }
             // SAFETY: the driver handed this prepared buffer back, and it was read.

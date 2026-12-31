@@ -116,16 +116,3 @@ fn the_ports_of_the_container_are_counted_in_their_own_order() {
         Some((4, None))
     );
 }
-
-#[test]
-fn a_silent_ucx2_is_left_alone_for_a_while() {
-    let second = Duration::from_secs(1);
-    assert!(ask_again(None, false));
-    assert!(ask_again(None, true));
-    // A listing never asks twice.
-    assert!(!ask_again(Some((second * 60, true)), false));
-    assert!(!ask_again(Some((second * 60, false)), false));
-    assert!(ask_again(Some((second, true)), true));
-    assert!(!ask_again(Some((second, false)), true));
-    assert!(ask_again(Some((RETRY_AFTER, false)), true));
-}

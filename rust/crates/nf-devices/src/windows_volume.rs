@@ -4,7 +4,6 @@
 
 use crate::midi_volume::{self as mv, MidiDevice, MidiEndpoint};
 use crate::types::DeviceVolume;
-use std::time::Duration;
 
 /// `hardware` only when Windows says the device sets the volume. A query that
 /// fails leaves the volume usable, so it counts as Windows software volume.
@@ -145,19 +144,6 @@ pub fn pick_ports(
         .collect();
     let (output, input) = mv::select_endpoints(0, model, &endpoints)?;
     Some((output.index, input.map(|input| input.index)))
-}
-
-/// How long a UCX II that did not answer is left alone.
-const RETRY_AFTER: Duration = Duration::from_secs(10);
-
-/// Whether to ask a UCX II for its registers again. `last` is how long ago it
-/// was asked and whether it answered. `fresh` is a read of this one output: the
-/// knob on the device may have moved. A listing asks only once.
-pub fn ask_again(last: Option<(Duration, bool)>, fresh: bool) -> bool {
-    match last {
-        None => true,
-        Some((ago, answered)) => fresh && (answered || ago >= RETRY_AFTER),
-    }
 }
 
 #[cfg(test)]

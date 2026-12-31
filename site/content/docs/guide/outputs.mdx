@@ -163,7 +163,7 @@ Some USB devices have a volume of their own that the sound server does not drive
 - the main outputs of an RME Babyface Pro FS in class-compliant mode,
 - over MIDI, the RME ADI-2 Pro, ADI-2 DAC, ADI-2/4 Pro SE and Fireface UCX II, and the Behringer Flow 8.
 
-The Babyface and the MIDI devices do not report their level. It shows as 0 % until you set it once, and the volume keys do not step from it. Neutrafi never sets a device above 0 dB. Nobody has tried these on a real device with Neutrafi yet; see [supported interfaces](/docs/guide/supported-interfaces).
+An ADI-2 reports its level over MIDI, so it shows from the start and the next volume step starts where the knob on the device left it. While it does not answer, for example with MIDI control switched off, the level is unknown. The Babyface, the Fireface UCX II and the Flow 8 do not report theirs: it shows as 0 % until you set it once. The volume keys do not step from an unknown level. Neutrafi never sets a device above 0 dB. Nobody has tried these on a real device with Neutrafi yet; see [supported interfaces](/docs/guide/supported-interfaces).
 
 When Neutrafi cannot tell which output a control belongs to, or what its numbers mean, the system volume works and <Ui>Details</Ui> says why. If another volume on the same card also turns the output down, <Ui>Details</Ui> names it.
 
@@ -230,7 +230,8 @@ If a device's own volume goes above its normal level, or has fewer than three st
 
 Some interfaces set their main output level over MIDI: the RME ADI-2 Pro, ADI-2 DAC, ADI-2/4 Pro SE and Fireface UCX II, and the Behringer Flow 8. When Windows has no hardware volume for such an output, Neutrafi sets the level in the interface. These have not been tried on Windows with a real device yet.
 
-- On the ADI-2 and the Flow 8, turn on MIDI control if the device asks for it. They do not report their level, so it shows as 0 % until you set it once.
+- On the ADI-2 and the Flow 8, turn on MIDI control if the device asks for it.
+- An ADI-2 reports its level, so it shows from the start. The Flow 8 does not, so it shows as 0 % until you set it once.
 - The Fireface UCX II must be in class-compliant mode. With RME's driver it usually is not, and Windows software volume works.
 - Neutrafi opens the MIDI port for each change and closes it again. While another program holds the port, the change is refused, and the message says so.
 - When Neutrafi cannot use the MIDI control, Windows software volume works in its place, and <Ui>Details</Ui> says why.

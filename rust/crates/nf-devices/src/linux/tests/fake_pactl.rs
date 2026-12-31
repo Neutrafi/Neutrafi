@@ -207,6 +207,17 @@ impl Sound for NoSound {
     fn midi(&self, card: u32, _port: u32, _messages: &[Vec<u8>]) -> io::Result<()> {
         panic!("MIDI was sent to card {card}")
     }
+
+    fn ask(
+        &self,
+        card: u32,
+        _port: u32,
+        _question: &[u8],
+        _limit: Duration,
+        _heard: &mut dyn FnMut(&[u8]) -> bool,
+    ) -> io::Result<()> {
+        panic!("MIDI was sent to card {card}")
+    }
 }
 
 fn backend_with_dump(pactl: &FakePactl, dump: &str) -> LinuxBackend {

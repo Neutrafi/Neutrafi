@@ -455,6 +455,10 @@ impl AlsaVolumes {
     pub(super) fn read(&self, sinks: &[Sink], sink: &Sink) -> Own {
         let mut memory = self.lock();
         let (identity, target) = self.target(sinks, sink);
+        let midi = match &target {
+            Target::Midi(card, model) => Some((*card, *model)),
+            _ => None,
+        };
         let mut chosen = match target {
             Target::Nothing => return Answer::None.into(),
             Target::Blocked(reason) => return Answer::Blocked(reason).into(),
@@ -467,6 +471,9 @@ impl AlsaVolumes {
         }
         let Some(chosen) = chosen.as_mut() else {
             let key = midi_key(sink, identity);
+            if let Some((card, model)) = midi {
+                midi::ask(&*self.sound, card, model, &key, true);
+            }
             memory.unknown = !levels::knows_level(&key);
             return Answer::Level(levels::reported(&key)).into();
         };
@@ -493,11 +500,15 @@ impl AlsaVolumes {
         let result = match target {
             Target::Nothing => return Answer::None,
             Target::Blocked(reason) => return Answer::Blocked(reason),
-            Target::Midi(card, model) => midi::write(&*self.sound, card, model, level).map(|()| {
+            Target::Midi(card, model) => {
                 let key = midi_key(sink, identity);
-                levels::store(&key, level.clamp(0.0, 1.0));
-                levels::reported(&key)
-            }),
+                // Read before the first write.
+                midi::ask(&*self.sound, card, model, &key, false);
+                midi::write(&*self.sound, card, model, level).map(|()| {
+                    levels::store(&key, level.clamp(0.0, 1.0));
+                    levels::reported(&key)
+                })
+            }
             Target::Controls(mut chosen) => {
                 let memory = Self::entry(&mut memory, sink, identity);
                 write_controls(&mut chosen, level, memory)

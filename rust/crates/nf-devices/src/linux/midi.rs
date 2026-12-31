@@ -1,11 +1,12 @@
 //! The output level over MIDI, for the devices of `midi_volume::DEVICES`. The
-//! port is opened for one change and closed again. Nothing reads it, so a
-//! level is known only once Neutrafi has set it.
+//! port is opened for one change or one question and closed again. Only an
+//! ADI-2 is asked; the others have a level once Neutrafi has set it.
 // shortcut: the Fireface UCX II can report its level over MIDI; read it when
 // an owner can test that on Linux.
 
 use super::alsa_sys::Sound;
-use crate::midi_volume::{self as mv, MidiDevice, Protocol};
+use crate::midi_volume::levels::{asked, line_out, may_ask};
+use crate::midi_volume::{self as mv, MidiDevice, Protocol, SysexAssembler, ANSWER_LIMIT};
 use std::io;
 
 const BUSY: &str = "Another program holds this device's MIDI port, so the system volume works in its place. Close that program and try again.";
@@ -37,4 +38,33 @@ pub(super) fn write(
             io::ErrorKind::PermissionDenied => PERMISSION,
             _ => not_reached(model),
         })
+}
+
+/// Asks an ADI-2 for its level, when it is time, and keeps the answer for
+/// `key`. A port that another program holds is not asked, and what is known
+/// stays.
+pub(super) fn ask(
+    sound: &dyn Sound,
+    card: u32,
+    model: &'static MidiDevice,
+    key: &str,
+    fresh: bool,
+) {
+    let protocol @ Protocol::RmeAdi2 { .. } = model.protocol else {
+        return;
+    };
+    let Some(question) = mv::question(protocol).filter(|_| may_ask(key, fresh)) else {
+        return;
+    };
+    let port = u32::try_from(model.port).unwrap_or(0);
+    let mut assembler = SysexAssembler::default();
+    let mut answer = None;
+    let mut heard = |bytes: &[u8]| {
+        answer = line_out(protocol, &mut assembler, bytes);
+        answer.is_some()
+    };
+    match sound.ask(card, port, &question, ANSWER_LIMIT, &mut heard) {
+        Ok(()) => asked(key, answer),
+        Err(error) => tracing::debug!("Cannot ask {} for its level: {error}", model.name),
+    }
 }

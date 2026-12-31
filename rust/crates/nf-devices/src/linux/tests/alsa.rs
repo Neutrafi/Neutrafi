@@ -16,6 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 const NAME: &str = "alsa_output.usb-Some_Interface-00.analog-stereo";
 const CARD: &str = "/devices/pci0/usb1/1-2/1-2:1.0/sound/card1";
@@ -50,6 +51,9 @@ struct Bus {
     writes: Vec<(String, Vec<i64>)>,
     midi: Vec<(u32, u32, Vec<Vec<u8>>)>,
     midi_error: Option<i32>,
+    /// What was asked, and what the device says to it.
+    asked: Vec<(u32, u32, Vec<u8>)>,
+    says: Vec<u8>,
     write_error: Option<i32>,
 }
 
@@ -69,6 +73,28 @@ impl Sound for Fake {
             return Err(io::Error::from_raw_os_error(code));
         }
         bus.midi.push((card, port, messages.to_vec()));
+        Ok(())
+    }
+
+    fn ask(
+        &self,
+        card: u32,
+        port: u32,
+        question: &[u8],
+        _limit: Duration,
+        heard: &mut dyn FnMut(&[u8]) -> bool,
+    ) -> io::Result<()> {
+        let mut bus = self.0.lock().unwrap();
+        if let Some(code) = bus.midi_error {
+            return Err(io::Error::from_raw_os_error(code));
+        }
+        bus.asked.push((card, port, question.to_vec()));
+        // In pieces, as a port gives it.
+        for bytes in bus.says.chunks(5) {
+            if heard(bytes) {
+                break;
+            }
+        }
         Ok(())
     }
 }
@@ -195,17 +221,15 @@ impl Rig {
     /// A device with these ids whose card has `controls`.
     fn new(vendor: u16, product: u16, controls: Vec<Control>) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "nf-alsa-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!("nf-alsa-{}-{number}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let device = root.join(DEVICE);
         write(&device, "idVendor", format!("{vendor:04x}\n"));
         write(&device, "idProduct", format!("{product:04x}\n"));
         write(&device, "busnum", "1\n");
-        write(&device, "devnum", "7\n");
+        // The MIDI levels are kept for the whole process, by this number.
+        write(&device, "devnum", format!("{}\n", number + 1));
         write(&device, "bConfigurationValue", "1\n");
         write(&device, "descriptors", descriptors(false));
         std::fs::create_dir_all(device.join("1-2:1.0/sound/card1")).unwrap();
@@ -465,6 +489,55 @@ fn a_babyface_level_is_unknown_until_it_is_written() {
     assert_eq!(rig.volume().level, 1.0);
 }
 
+/// What an ADI-2 Pro answers when its line out is at `tenths` of a dB.
+fn adi2_answer(tenths: i16) -> Vec<u8> {
+    let mut frame = mv::adi2_sysex(0x72, 3, 12, tenths);
+    frame[5] = 0x01;
+    frame.to_vec()
+}
+
+#[test]
+fn an_adi2_tells_its_level_before_the_first_write_and_follows_its_knob() {
+    let rig = Rig::new(0x2a39, 0x3fd2, Vec::new());
+    rig.fake.0.lock().unwrap().says = adi2_answer(-300);
+    let volume = rig.volume();
+    let at = |db| mv::db_to_level(db, mv::ADI2_MIN_DB);
+    assert_eq!((volume.path.as_str(), volume.level), ("midi", at(-30.0)));
+    assert!(rig.backend.volume_known(NAME, &volume));
+    let question = mv::adi2_request(0x72).to_vec();
+    assert_eq!(rig.fake.0.lock().unwrap().asked, [(1, 0, question)]);
+    assert!(rig.fake.0.lock().unwrap().midi.is_empty(), "only asked");
+
+    rig.fake.0.lock().unwrap().says = adi2_answer(-60);
+    std::thread::sleep(Duration::from_millis(250));
+    assert_eq!(rig.volume().level, at(-6.0));
+}
+
+#[test]
+fn a_silent_adi2_is_unknown_and_not_asked_again_at_once() {
+    let rig = Rig::new(0x2a39, 0x3fd3, Vec::new());
+    let volume = rig.volume();
+    assert_eq!(volume.level, 0.0);
+    assert!(!rig.backend.volume_known(NAME, &volume));
+    let asked = rig.fake.0.lock().unwrap().asked.len();
+    assert_eq!(asked, 1);
+    rig.volume();
+    assert_eq!(rig.fake.0.lock().unwrap().asked.len(), asked);
+    // It is still set, as before there was a way to ask.
+    let taken = rig.set(0.5);
+    assert!(rig.backend.volume_known(NAME, &taken));
+    assert_eq!(rig.fake.0.lock().unwrap().midi.len(), 1);
+}
+
+#[test]
+fn a_first_write_to_an_adi2_reads_it_first() {
+    let rig = Rig::new(0x2a39, 0x3fd2, Vec::new());
+    rig.fake.0.lock().unwrap().says = adi2_answer(-300);
+    rig.set(0.5);
+    let bus = rig.fake.0.lock().unwrap();
+    assert_eq!((bus.asked.len(), bus.midi.len()), (1, 1));
+}
+
 #[test]
 fn a_midi_device_is_unknown_until_it_is_written_and_says_why_it_fails() {
     // The UCX II, on its second port.
@@ -473,7 +546,7 @@ fn a_midi_device_is_unknown_until_it_is_written_and_says_why_it_fails() {
     assert_eq!((volume.path.as_str(), volume.level), ("midi", 0.0));
     assert!(!rig.backend.volume_known(NAME, &volume));
     assert!(
-        rig.fake.0.lock().unwrap().midi.is_empty(),
+        rig.fake.0.lock().unwrap().midi.is_empty() && rig.fake.0.lock().unwrap().asked.is_empty(),
         "a read sends nothing"
     );
 

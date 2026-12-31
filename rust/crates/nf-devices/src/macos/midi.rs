@@ -3,13 +3,15 @@
 // table and endpoint matching live in crate::midi_volume. Nothing is sent to
 // a MIDI device unless its USB vendor/product ID is in that table.
 
-use crate::midi_volume::levels::{reported, store, ucx2_line_out};
-use crate::midi_volume::{self as mv, MidiDevice, MidiEndpoint, Protocol};
+use crate::midi_volume::levels::{asked, line_out, may_ask, reported, store};
+use crate::midi_volume::{self as mv, MidiDevice, MidiEndpoint, Protocol, ANSWER_LIMIT};
 use crate::types::{AudioDevice, DeviceError, DeviceVolume};
 pub use mv::levels::knows_level;
 use std::collections::HashMap;
 use std::ffi::{c_char, CStr};
 use std::sync::{LazyLock, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 const NAME_MAX: usize = 128;
 const OBJECT_NOT_FOUND: i32 = -10842; // kMIDIObjectNotFound
@@ -55,9 +57,17 @@ unsafe extern "C" {
     fn nf_midi_usb_ids(location: u32, vendor: *mut u16, product: *mut u16) -> i32;
 }
 
-/// Connected UCX II sources: source unique ID -> (audio UID, reassembler).
-static LISTENERS: LazyLock<Mutex<HashMap<i32, (String, mv::SysexAssembler)>>> =
-    LazyLock::new(Default::default);
+/// Connected sources, by source unique ID. They stay connected, so that what
+/// a device says about a turned knob is heard.
+static LISTENERS: LazyLock<Mutex<HashMap<i32, Listener>>> = LazyLock::new(Default::default);
+
+struct Listener {
+    uid: String,
+    protocol: Protocol,
+    assembler: mv::SysexAssembler,
+    /// When the device last said its level.
+    heard: Option<Instant>,
+}
 
 struct Route {
     model: &'static MidiDevice,
@@ -66,22 +76,29 @@ struct Route {
 }
 
 /// Level of a table device. `Ok(None)` for any device not in the table.
-/// For a UCX II, the first call connects its source and asks for a register
-/// dump; the read-back level arrives asynchronously.
+/// An ADI-2 is asked and waited for. A UCX II is asked once, when its source
+/// is connected, and its level arrives later.
 pub fn volume(device: &AudioDevice) -> Result<Option<DeviceVolume>, DeviceError> {
     let Some(route) = route(device)? else {
         return Ok(None);
     };
-    if route.model.protocol == Protocol::RmeUcxII {
-        listen(&device.uid, &route)?;
-    }
+    ask(&device.uid, &route, true)?;
     Ok(Some(reported(&device.uid)))
 }
 
-/// Like [`volume`] but sends nothing: the last known level only. For device
-/// listings, which must stay free of MIDI traffic.
+/// Like [`volume`], for device listings, which send as little MIDI as they
+/// can: an ADI-2 is asked only when it never was, a UCX II not at all.
 pub fn known_volume(device: &AudioDevice) -> Result<Option<DeviceVolume>, DeviceError> {
-    Ok(route(device)?.map(|_| reported(&device.uid)))
+    let Some(route) = route(device)? else {
+        return Ok(None);
+    };
+    if let Protocol::RmeAdi2 { .. } = route.model.protocol {
+        // A device that cannot be asked is still listed, with what is known.
+        if let Err(error) = ask(&device.uid, &route, false) {
+            tracing::debug!("{error}");
+        }
+    }
+    Ok(Some(reported(&device.uid)))
 }
 
 /// Writes a level to a table device. `Ok(None)` for any device not in the
@@ -92,6 +109,11 @@ pub fn set_volume(device: &AudioDevice, level: f32) -> Result<Option<DeviceVolum
     };
     let messages = mv::messages(route.model.protocol, level)
         .ok_or_else(|| DeviceError::Invalid("volume level must be a finite number".to_string()))?;
+    // Read before the first write. No answer, or no way to ask, changes
+    // nothing about the write.
+    if let Err(error) = ask(&device.uid, &route, false) {
+        tracing::debug!("{error}");
+    }
     for message in &messages {
         send(&route, message)?;
     }
@@ -127,18 +149,62 @@ fn route(device: &AudioDevice) -> Result<Option<Route>, DeviceError> {
     }))
 }
 
-fn listen(uid: &str, route: &Route) -> Result<(), DeviceError> {
+/// Asks the device for its level when it has a request for it.
+fn ask(uid: &str, route: &Route, fresh: bool) -> Result<(), DeviceError> {
+    let Some(question) = mv::question(route.model.protocol) else {
+        return Ok(());
+    };
     let Some(source) = route.source else {
         return Ok(()); // no input port: write-only
     };
+    let connected = listen(uid, route, source)?;
+    if route.model.protocol == Protocol::RmeUcxII {
+        // Its registers come in later; asking once per connection is enough.
+        return if connected {
+            send(route, &question)
+        } else {
+            Ok(())
+        };
+    }
+    if !may_ask(uid, fresh) {
+        return Ok(());
+    }
+    let sent = Instant::now();
+    send(route, &question)?;
+    while sent.elapsed() < ANSWER_LIMIT {
+        let answered = LISTENERS.lock().is_ok_and(|listeners| {
+            let heard = listeners.get(&source).and_then(|listener| listener.heard);
+            heard.is_some_and(|heard| heard >= sent)
+        });
+        if answered {
+            asked(uid, Some(reported(uid).level));
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    asked(uid, None);
+    Ok(())
+}
+
+/// Connects the source, unless it already is. True when it was connected now.
+fn listen(uid: &str, route: &Route, source: i32) -> Result<bool, DeviceError> {
     {
         let mut listeners = LISTENERS
             .lock()
             .map_err(|_| DeviceError::Io("MIDI listener state is poisoned".to_string()))?;
-        if listeners.contains_key(&source) {
-            return Ok(());
+        if listeners
+            .get(&source)
+            .is_some_and(|listener| listener.uid == uid)
+        {
+            return Ok(false);
         }
-        listeners.insert(source, (uid.to_string(), mv::SysexAssembler::default()));
+        let listener = Listener {
+            uid: uid.to_string(),
+            protocol: route.model.protocol,
+            assembler: Default::default(),
+            heard: None,
+        };
+        listeners.insert(source, listener);
     }
     // SAFETY: `on_midi` is a plain extern "C" fn with a 'static lifetime, so the shim can
     // keep the pointer. Its LISTENERS entry was inserted above, so the first callback finds it.
@@ -147,8 +213,7 @@ fn listen(uid: &str, route: &Route) -> Result<(), DeviceError> {
         forget(source);
         return Err(error(route.model, "listen to", status));
     }
-    let (reg, val) = mv::UCX2_REFRESH;
-    send(route, &mv::ucx2_sysex(reg, val))
+    Ok(true)
 }
 
 fn forget(source: i32) {
@@ -157,7 +222,7 @@ fn forget(source: i32) {
     }
 }
 
-/// Runs on a CoreMIDI thread. Keeps the latest line-out-1 register value.
+/// Runs on a CoreMIDI thread. Keeps the latest level of the main output.
 extern "C" fn on_midi(source: i32, bytes: *const u8, length: usize) {
     if bytes.is_null() {
         return;
@@ -168,11 +233,12 @@ extern "C" fn on_midi(source: i32, bytes: *const u8, length: usize) {
     let Ok(mut listeners) = LISTENERS.lock() else {
         return;
     };
-    let Some((uid, assembler)) = listeners.get_mut(&source) else {
+    let Some(listener) = listeners.get_mut(&source) else {
         return;
     };
-    if let Some(level) = ucx2_line_out(assembler, bytes) {
-        store(uid, level);
+    if let Some(level) = line_out(listener.protocol, &mut listener.assembler, bytes) {
+        store(&listener.uid, level);
+        listener.heard = Some(Instant::now());
     }
 }
 
