@@ -150,9 +150,17 @@ pub(super) fn toggle_popover(app: &AppHandle, icon_rect: tauri::Rect) {
         unsafe { nf_panel_show_key(ns_window) };
     }
     #[cfg(not(target_os = "macos"))]
+    let _ = window.show();
+    #[cfg(target_os = "windows")]
+    let _ = window.set_focus();
+    // tao drops set_focus until GTK shows the window, and show() is only queued, so ask
+    // once it ran. Without the keys, focus loss never closes the window (openbox).
+    #[cfg(target_os = "linux")]
     {
-        let _ = window.show();
-        let _ = window.set_focus();
+        let window = window.clone();
+        gtk::glib::idle_add_once(move || {
+            let _ = window.set_focus();
+        });
     }
     let _ = app.emit_to(POPOVER_WINDOW, POPOVER_SHOWN_EVENT, ());
 }
