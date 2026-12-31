@@ -7,7 +7,7 @@ use super::*;
 const FORMATS: &str = if cfg!(target_os = "macos") {
     "CLAP · VST3 · AU"
 } else {
-    "CLAP"
+    "CLAP · VST3"
 };
 
 pub(super) fn draw_footer(

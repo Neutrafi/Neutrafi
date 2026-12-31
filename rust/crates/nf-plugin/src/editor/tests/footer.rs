@@ -200,7 +200,7 @@ fn footer_draws_the_format_line_the_status_and_the_latency() {
     let formats = if cfg!(target_os = "macos") {
         "CLAP \u{00B7} VST3 \u{00B7} AU"
     } else {
-        "CLAP"
+        "CLAP \u{00B7} VST3"
     };
     assert!(texts.iter().any(|text| text == formats));
     assert!(texts
