@@ -266,6 +266,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - VoiceOver on the iPhone reaches the lists of profiles and outputs in the phone app.
 - On the phone's room map, the arrow points to the spot to measure and the word "seat" covers no spot. Before, the sign beside the instruction always showed a left turn.
 - The phone app stays readable and reachable at the largest text sizes of the phone.
+- On Android, Back closes the pairing screen and leads from Calibrate and Settings to Home. Before, it left the app, also during a measurement.
+- On Android, the keyboard no longer covers the pairing code.
+- When the phone app shows a notice, it scrolls to it, for example when the microphone is not allowed. Each step of a measurement opens at its top.
+- "Continuing at spot 3 of 9" goes away once that spot is measured.
 - Apps shows the app that plays and not its helper process: Safari has its own row on macOS, and so has each app that plays through WebKit, Chromium, Electron or WebView2. Before, Safari and every other WebKit app shared one row with the name of one of them, so a level, mute or exclusion for one was for all. Saved entries for the helper of a browser move to the browser. The shared WebKit row goes away; set the level or exclusion again for the app you want.
 - A call keeps its level on macOS while Neutrafi is on. When an app such as FaceTime uses Apple's voice processing, macOS lowers every other app by about 15 dB, and that lowered Neutrafi too, which plays the call.
 - FaceTime calls and Zoom meetings count as FaceTime and Zoom in Apps on macOS, so their level, mute, exclusion and Duck other apps work. Both play through a helper that Neutrafi did not know.
