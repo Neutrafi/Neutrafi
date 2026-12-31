@@ -273,6 +273,11 @@ impl Default for MacMeasurementBackend {
 }
 
 impl MeasurementBackend for MacMeasurementBackend {
+    fn input_is_processed(&self) -> bool {
+        // Core Audio does not say whether the system processes a microphone.
+        false
+    }
+
     fn start(&mut self, plan: &CapturePlan, sink: Arc<CaptureSink>) -> Result<(), MeasureError> {
         self.stop();
         self.output_uid = CString::new(plan.output_uid.as_str())

@@ -1,0 +1,20 @@
+[
+  {"id": "liveCorrection", "feature": "Live correction and EQ", "mac": true, "win": true, "linux": true},
+  {"id": "roomMeasurement", "feature": "Room measurement", "mac": true, "win": true, "linux": true},
+  {"id": "bitPerfect", "feature": "Bit-perfect when Neutrafi is off", "mac": true, "win": "Neutrafi's effect stays in the Windows audio path.", "linux": true},
+  {"id": "appLevels", "feature": "Level and mute for each app", "mac": true, "win": true, "linux": true},
+  {"id": "appBoost", "feature": "An app louder than 100 %", "mac": true, "win": "The Windows volume mixer ends at 100 %.", "linux": true},
+  {"id": "exclusions", "feature": "Leave single apps out", "mac": true, "win": "The Windows effect hears one mix, so it cannot tell apps apart.", "linux": true},
+  {"id": "ducking", "feature": "Lower other apps during a call", "mac": true, "win": true, "linux": true},
+  {"id": "outputGroups", "feature": "Output groups", "mac": true, "win": "Neutrafi cannot play on several outputs at once on Windows yet.", "linux": true},
+  {"id": "groupSound", "feature": "One sound for a whole output group", "mac": true, "win": "Windows has no output groups.", "linux": "Each output of a group plays its own sound."},
+  {"id": "bufferSize", "feature": "Set the buffer size", "mac": true, "win": "Windows sets the buffer size. Neutrafi cannot change it.", "linux": true},
+  {"id": "interfaceMixer", "feature": "An audio interface's own mixer", "mac": true, "win": "Neutrafi cannot drive an interface's own mixer on Windows yet.", "linux": true},
+  {"id": "volumeKeys", "feature": "Neutrafi’s own display for the keyboard volume keys", "mac": true, "win": true, "linux": "The keys change the system volume, and the desktop shows its own display."},
+  {"id": "trayWindow", "feature": "Window under the tray icon", "mac": true, "win": true, "linux": "A Linux tray icon opens a menu only."},
+  {"id": "audioUnit", "feature": "Audio Unit plug-in", "mac": true, "win": "Audio Units exist on macOS only.", "linux": "Audio Units exist on macOS only."},
+  {"id": "overloads", "feature": "Dropout count: overloads", "mac": true, "win": "Only Core Audio reports overloads.", "linux": "Only Core Audio reports overloads."},
+  {"id": "underruns", "feature": "Dropout count: underruns", "mac": true, "win": "Windows does not tell the effect about underruns.", "linux": true},
+  {"id": "lateBlocks", "feature": "Dropout count: late blocks", "mac": "Counted by the Windows effect only.", "win": true, "linux": "Counted by the Windows effect only."},
+  {"id": "refusedBlocks", "feature": "Dropout count: refused blocks", "mac": "Counted by the Windows effect only.", "win": true, "linux": "Counted by the Windows effect only."}
+]

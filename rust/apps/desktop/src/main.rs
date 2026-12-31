@@ -34,6 +34,8 @@ mod media_keys;
 mod name_match;
 mod osd;
 mod output_fallback;
+#[cfg(test)]
+mod platform_support_tests;
 mod plugin_ipc;
 mod plugin_scan;
 mod profile_store;

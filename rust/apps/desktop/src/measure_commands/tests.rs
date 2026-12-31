@@ -83,6 +83,10 @@ struct Interface {
 }
 
 impl nf_measure::MeasurementBackend for Interface {
+    fn input_is_processed(&self) -> bool {
+        false
+    }
+
     fn start(
         &mut self,
         plan: &nf_measure::CapturePlan,

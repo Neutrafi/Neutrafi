@@ -14,6 +14,34 @@ struct AwkwardVolume {
 }
 
 impl DeviceBackend for AwkwardVolume {
+    fn volume_known(&self, _uid: &str, _volume: &DeviceVolume) -> bool {
+        true
+    }
+    fn output_starts(&self, _uid: &str) -> Result<(), DeviceError> {
+        Ok(())
+    }
+    fn release_outputs(&self) -> Result<(), DeviceError> {
+        Ok(())
+    }
+    fn output_format(&self, uid: &str) -> Result<nf_devices::OutputFormat, DeviceError> {
+        Err(DeviceError::NotFound(uid.to_string()))
+    }
+    fn set_buffer_frames(
+        &self,
+        uid: &str,
+        _: u32,
+    ) -> Result<nf_devices::OutputFormat, DeviceError> {
+        Err(DeviceError::NotFound(uid.to_string()))
+    }
+    fn set_bit_depth(&self, uid: &str, _: u32) -> Result<nf_devices::OutputFormat, DeviceError> {
+        Err(DeviceError::NotFound(uid.to_string()))
+    }
+    fn app_mixer(&self) -> Option<&dyn nf_devices::AppMixer> {
+        None
+    }
+    fn mixers(&self) -> Option<&dyn nf_devices::InterfaceMixers> {
+        None
+    }
     fn platform(&self) -> Platform {
         self.inner.platform()
     }

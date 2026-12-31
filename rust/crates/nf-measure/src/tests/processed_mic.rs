@@ -29,6 +29,10 @@ impl RoomMic {
 }
 
 impl MeasurementBackend for RoomMic {
+    fn input_is_processed(&self) -> bool {
+        false
+    }
+
     fn start(&mut self, plan: &CapturePlan, sink: Arc<CaptureSink>) -> Result<(), MeasureError> {
         let played: Vec<f64> = plan.playback.iter().map(|s| f64::from(*s)).collect();
         let noise = NoiseSpec {

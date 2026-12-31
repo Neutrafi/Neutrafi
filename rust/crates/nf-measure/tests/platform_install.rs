@@ -18,6 +18,10 @@ static PLAYS: AtomicUsize = AtomicUsize::new(0);
 struct NoCapture;
 
 impl MeasurementBackend for NoCapture {
+    fn input_is_processed(&self) -> bool {
+        false
+    }
+
     fn start(&mut self, _: &CapturePlan, _: Arc<CaptureSink>) -> Result<(), MeasureError> {
         Err(MeasureError::Backend(
             "test backend does not capture".to_string(),

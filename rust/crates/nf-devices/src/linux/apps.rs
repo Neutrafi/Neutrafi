@@ -4,7 +4,7 @@ use super::model::{scaled_volumes_to, SinkInput};
 use super::{LinuxBackend, APP_MAX_PERCENT, VOLUME_NORM};
 use crate::duck::{DuckMixer, Ducker};
 use crate::service::AppMixer;
-use crate::types::DeviceError;
+use crate::types::{DeviceError, Heard};
 use std::sync::Mutex;
 
 impl LinuxBackend {
@@ -28,6 +28,16 @@ impl LinuxBackend {
 }
 
 impl AppMixer for LinuxBackend {
+    fn app_activity(&self) -> Result<Vec<(String, u32)>, DeviceError> {
+        // pactl has no peaks; the live engine meters the apps on Linux.
+        Ok(Vec::new())
+    }
+
+    fn duck_heard(&self) -> Result<Vec<Heard>, DeviceError> {
+        // The live engine meters the call apps too.
+        Ok(Vec::new())
+    }
+
     fn set_app_level(&self, app: &str, percent: u32) -> Result<(), DeviceError> {
         // A lowered app keeps playing lowered; the level comes back after.
         if self.set_lowered_level(app, percent.min(APP_MAX_PERCENT))? {

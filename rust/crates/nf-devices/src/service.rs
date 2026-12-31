@@ -67,21 +67,15 @@ pub trait DeviceBackend: Send + Sync {
     /// Whether the device holds the level that `volume`, read from `uid`, says.
     /// One that takes a level but never tells it reads as 0.0 until the first
     /// write.
-    fn volume_known(&self, _uid: &str, _volume: &DeviceVolume) -> bool {
-        true
-    }
+    fn volume_known(&self, uid: &str, volume: &DeviceVolume) -> bool;
 
     /// Neutrafi starts to play on `uid`: give the output what it needs to be
     /// heard on its own. Blocking.
-    fn output_starts(&self, _uid: &str) -> Result<(), DeviceError> {
-        Ok(())
-    }
+    fn output_starts(&self, uid: &str) -> Result<(), DeviceError>;
 
     /// Neutrafi gives the outputs back: undo what
     /// [`output_starts`](Self::output_starts) changed. Blocking.
-    fn release_outputs(&self) -> Result<(), DeviceError> {
-        Ok(())
-    }
+    fn release_outputs(&self) -> Result<(), DeviceError>;
 
     fn get_mute(&self, uid: &str) -> Result<Option<DeviceMute>, DeviceError>;
 
@@ -89,30 +83,14 @@ pub trait DeviceBackend: Send + Sync {
 
     fn set_sample_rate(&self, uid: &str, rate: f64) -> Result<AudioDevice, DeviceError>;
 
-    /// The output format as far as this backend can read it. The default
-    /// reports only the channel count, which every backend can list.
-    fn output_format(&self, uid: &str) -> Result<OutputFormat, DeviceError> {
-        let device = self
-            .list_devices()?
-            .into_iter()
-            .find(|device| device.uid == uid && device.is_output())
-            .ok_or_else(|| DeviceError::NotFound(uid.to_string()))?;
-        Ok(OutputFormat::unreported(device.output_channels))
-    }
+    /// The output format as far as this backend can read it.
+    fn output_format(&self, uid: &str) -> Result<OutputFormat, DeviceError>;
 
     /// Set the buffer size in frames and return the format that results.
-    fn set_buffer_frames(&self, _uid: &str, _frames: u32) -> Result<OutputFormat, DeviceError> {
-        Err(DeviceError::Unsupported(
-            "this backend cannot set the buffer size".to_string(),
-        ))
-    }
+    fn set_buffer_frames(&self, uid: &str, frames: u32) -> Result<OutputFormat, DeviceError>;
 
     /// Set the bits per channel the device receives and return the format that results.
-    fn set_bit_depth(&self, _uid: &str, _bits: u32) -> Result<OutputFormat, DeviceError> {
-        Err(DeviceError::Unsupported(
-            "this backend cannot set the bit depth".to_string(),
-        ))
-    }
+    fn set_bit_depth(&self, uid: &str, bits: u32) -> Result<OutputFormat, DeviceError>;
 
     fn list_audio_processes(&self) -> Result<Vec<AudioProcess>, DeviceError>;
 
@@ -121,15 +99,11 @@ pub trait DeviceBackend: Send + Sync {
     /// The system's own per-app mixer, or `None` when it has none. A backend
     /// returns one only where it really sets each app's level and mute;
     /// elsewhere per-app control, if any, lives outside the backend.
-    fn app_mixer(&self) -> Option<&dyn AppMixer> {
-        None
-    }
+    fn app_mixer(&self) -> Option<&dyn AppMixer>;
 
     /// The mixers inside audio interfaces, or `None` where Neutrafi has no way
     /// to drive one.
-    fn mixers(&self) -> Option<&dyn InterfaceMixers> {
-        None
-    }
+    fn mixers(&self) -> Option<&dyn InterfaceMixers>;
 
     fn monitor(&self) -> Result<DeviceMonitor, DeviceError>;
 }
@@ -140,9 +114,7 @@ pub trait DeviceBackend: Send + Sync {
 pub trait AppMixer: Send + Sync {
     /// Per-app activity peaks in percent for the live app meter. Empty when
     /// the mixer has no cheap source.
-    fn app_activity(&self) -> Result<Vec<(String, u32)>, DeviceError> {
-        Ok(Vec::new())
-    }
+    fn app_activity(&self) -> Result<Vec<(String, u32)>, DeviceError>;
 
     /// Set one app's level in the system's own mixer, in percent. `app` is an
     /// [`AudioProcess::bundle_id`]; every stream of that app changes.
@@ -153,14 +125,10 @@ pub trait AppMixer: Send + Sync {
 
     /// Auto-ducking through this mixer, and what it needs of the mixer. `None`
     /// where the live engine ducks in its own mix, or nothing does.
-    fn ducking(&self) -> Option<(&Mutex<Ducker>, &dyn DuckMixer)> {
-        None
-    }
+    fn ducking(&self) -> Option<(&Mutex<Ducker>, &dyn DuckMixer)>;
 
     /// The app streams and their peaks for ducking, where the mixer has them.
-    fn duck_heard(&self) -> Result<Vec<Heard>, DeviceError> {
-        Ok(Vec::new())
-    }
+    fn duck_heard(&self) -> Result<Vec<Heard>, DeviceError>;
 }
 
 /// Concrete service used by the Tauri command layer. Boxed so the platform

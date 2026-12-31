@@ -6,6 +6,7 @@
 //! so no COM object outlives the call that created it.
 
 use crate::midi_volume::levels;
+use crate::mixer::InterfaceMixers;
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
 use crate::shared_format::Want;
 use crate::windows_volume::{also_turned_down, caveat, endpoint_path, with_midi};
@@ -363,6 +364,20 @@ impl WindowsBackend {
 }
 
 impl DeviceBackend for WindowsBackend {
+    fn output_starts(&self, _uid: &str) -> Result<(), DeviceError> {
+        // Nothing to change on an output before Neutrafi plays on it here.
+        Ok(())
+    }
+
+    fn release_outputs(&self) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    fn mixers(&self) -> Option<&dyn InterfaceMixers> {
+        // Neutrafi cannot drive an interface's own mixer on Windows yet.
+        None
+    }
+
     fn platform(&self) -> Platform {
         Platform::Win
     }

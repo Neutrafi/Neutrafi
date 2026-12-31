@@ -1,10 +1,12 @@
 //! In-memory backend used by unit tests and UI-less command tests.
 
 use crate::coalesce::CoalesceSink;
+use crate::duck::{DuckMixer, Ducker};
+use crate::mixer::InterfaceMixers;
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
 use crate::types::{
     AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceKind, DeviceMute, DeviceVolume,
-    FrameRange, OutputFormat, Platform, ProcessAudioCapability, Transport,
+    FrameRange, Heard, OutputFormat, Platform, ProcessAudioCapability, Transport,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{self, Sender};
@@ -218,6 +220,19 @@ impl FakeBackend {
 }
 
 impl DeviceBackend for FakeBackend {
+    fn output_starts(&self, _uid: &str) -> Result<(), DeviceError> {
+        // Nothing to change on an output before Neutrafi plays on it here.
+        Ok(())
+    }
+
+    fn release_outputs(&self) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    fn mixers(&self) -> Option<&dyn InterfaceMixers> {
+        None
+    }
+
     fn platform(&self) -> Platform {
         Platform::current()
     }
@@ -399,6 +414,18 @@ impl DeviceBackend for FakeBackend {
 }
 
 impl AppMixer for FakeBackend {
+    fn app_activity(&self) -> Result<Vec<(String, u32)>, DeviceError> {
+        Ok(Vec::new())
+    }
+
+    fn ducking(&self) -> Option<(&Mutex<Ducker>, &dyn DuckMixer)> {
+        None
+    }
+
+    fn duck_heard(&self) -> Result<Vec<Heard>, DeviceError> {
+        Ok(Vec::new())
+    }
+
     fn set_app_level(&self, app: &str, percent: u32) -> Result<(), DeviceError> {
         self.update_app(app, |process| process.level = Some(percent))
     }

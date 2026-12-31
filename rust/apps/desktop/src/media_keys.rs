@@ -190,6 +190,10 @@ impl Access {
 }
 
 /// Gates the tap callback; the tap itself may outlive a toggle by a moment.
+/// Whether this system has a way to listen to the volume keys.
+#[cfg(test)]
+pub(crate) const SUPPORTED: bool = platform::SUPPORTED;
+
 static ENABLED: AtomicBool = AtomicBool::new(false);
 /// The setting. Always on where the keys can only be taken over.
 static TAKE_OVER: AtomicBool = AtomicBool::new(false);

@@ -166,6 +166,10 @@ mod tests {
     }
 
     impl MeasurementBackend for PushBackend {
+        fn input_is_processed(&self) -> bool {
+            false
+        }
+
         fn start(&mut self, _: &CapturePlan, sink: Arc<CaptureSink>) -> Result<(), MeasureError> {
             sink.push_interleaved(&self.samples);
             Ok(())
@@ -185,6 +189,10 @@ mod tests {
     struct FailingBackend;
 
     impl MeasurementBackend for FailingBackend {
+        fn input_is_processed(&self) -> bool {
+            false
+        }
+
         fn start(&mut self, _: &CapturePlan, _: Arc<CaptureSink>) -> Result<(), MeasureError> {
             Err(MeasureError::Backend("x".into()))
         }

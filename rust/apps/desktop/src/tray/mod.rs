@@ -61,6 +61,8 @@ const POPOVER_SIZE: (f64, f64) = (360.0, 520.0);
 
 /// A popover hidden by focus loss this recently was hidden by the click on
 /// the tray icon itself; that click must not reopen it (HOM-18 second click).
+/// The window under the tray icon. A Linux tray icon opens a menu only.
+pub(crate) const HAS_POPOVER: bool = cfg!(any(target_os = "macos", target_os = "windows"));
 const REOPEN_GUARD: Duration = Duration::from_millis(350);
 
 /// The menu bar behind the tray icon is dark (macOS; always false elsewhere).
@@ -131,7 +133,7 @@ pub fn install(app: &App) -> tauri::Result<()> {
         clip::watch(handle.clone(), control.clip_counter());
     }
 
-    if cfg!(any(target_os = "macos", target_os = "windows")) {
+    if HAS_POPOVER {
         if let Err(error) = create_popover(handle) {
             tracing::warn!("Neutrafi tray popover is unavailable: {error}");
         }

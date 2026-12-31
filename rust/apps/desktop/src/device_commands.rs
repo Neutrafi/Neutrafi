@@ -23,6 +23,12 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
+/// Playing on several outputs at once. Windows cannot do it yet.
+pub(crate) const GROUPS_SUPPORTED: bool = cfg!(any(target_os = "macos", target_os = "linux"));
+/// One private aggregate drives every destination on macOS, so a group has a
+/// sound of its own. On Linux each one plays the sound of its output.
+pub(crate) const GROUP_SOUND: bool = cfg!(target_os = "macos");
+
 mod app_commands;
 mod app_levels;
 mod apps_state;

@@ -9,6 +9,7 @@ type CalloutProps = ComponentProps<typeof DefaultCallout>;
 type CardsProps = ComponentProps<typeof DefaultCards>;
 import { Clip } from '@/components/clip';
 import { SignalFlow } from '@/components/signal-flow';
+import { PlatformSupport } from '@/components/platform-support';
 import { SupportMatrix } from '@/components/support-matrix';
 import { Ui } from '@/components/ui';
 
@@ -41,6 +42,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Step,
     Clip,
     SignalFlow,
+    PlatformSupport,
     SupportMatrix,
     Ui,
     ...components,

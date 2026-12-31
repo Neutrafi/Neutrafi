@@ -45,9 +45,7 @@ pub trait MeasurementBackend: Send {
     fn stop(&mut self);
     /// Whether the system may change the input's sound before it is recorded, by removing
     /// noise for instance. Known once `start` has succeeded.
-    fn input_is_processed(&self) -> bool {
-        false
-    }
+    fn input_is_processed(&self) -> bool;
 }
 
 /// Cancellation token shared by the command, session and worker.
@@ -189,6 +187,10 @@ pub(crate) fn default_backend() -> Box<dyn MeasurementBackend> {
 pub(super) struct UnsupportedBackend;
 
 impl MeasurementBackend for UnsupportedBackend {
+    fn input_is_processed(&self) -> bool {
+        false
+    }
+
     fn start(&mut self, _: &CapturePlan, _: Arc<CaptureSink>) -> Result<(), MeasureError> {
         Err(MeasureError::Unsupported(
             "Room measurement is not available on this system.".to_string(),

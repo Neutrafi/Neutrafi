@@ -95,6 +95,19 @@ pub fn platform_backend() -> Box<dyn DeviceBackend> {
     }
 }
 
+/// What per-app control offers on this system when it has everything it needs.
+/// Linux answers without a sound server, so a build machine answers like a desktop.
+pub fn offered_process_capability() -> ProcessAudioCapability {
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        linux::full_process_capability()
+    }
+    #[cfg(any(target_os = "macos", windows))]
+    {
+        platform_backend().process_capability()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

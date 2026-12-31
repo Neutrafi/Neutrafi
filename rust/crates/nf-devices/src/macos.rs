@@ -4,7 +4,7 @@
 // this file only converts its plain-C records into the crate model.
 
 use crate::mixer::{Change, InterfaceMixers, MixerState, MixerUnit};
-use crate::service::{DeviceBackend, DeviceMonitor};
+use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
 use crate::types::{
     AudioDevice, AudioProcess, DeviceError, DeviceKind, DeviceMute, DeviceVolume, OutputFormat,
     Platform, ProcessAudioCapability, Transport,
@@ -366,6 +366,20 @@ impl InterfaceMixers for MacOsBackend {
 }
 
 impl DeviceBackend for MacOsBackend {
+    fn output_starts(&self, _uid: &str) -> Result<(), DeviceError> {
+        // Nothing to change on an output before Neutrafi plays on it here.
+        Ok(())
+    }
+
+    fn release_outputs(&self) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    fn app_mixer(&self) -> Option<&dyn AppMixer> {
+        // Core Audio has no per-app mixer; the live engine sets app levels.
+        None
+    }
+
     fn mixers(&self) -> Option<&dyn InterfaceMixers> {
         Some(self)
     }

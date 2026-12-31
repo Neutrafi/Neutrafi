@@ -286,6 +286,16 @@ fn also_turned_down(server: Option<&DeviceVolume>) -> Option<String> {
     })
 }
 
+/// Per-app control with a running sound server.
+pub(crate) fn full_process_capability() -> ProcessAudioCapability {
+    ProcessAudioCapability {
+        // The live engine pins an excluded app past Neutrafi.
+        exclusions: true,
+        ducking: true,
+        ..ProcessAudioCapability::system_mixer(APP_MAX_PERCENT, MIXER_DETAIL)
+    }
+}
+
 impl DeviceBackend for LinuxBackend {
     fn platform(&self) -> Platform {
         Platform::current()
@@ -481,12 +491,7 @@ impl DeviceBackend for LinuxBackend {
                 }
             }
         }
-        ProcessAudioCapability {
-            // The live engine pins an excluded app past Neutrafi.
-            exclusions: true,
-            ducking: true,
-            ..ProcessAudioCapability::system_mixer(APP_MAX_PERCENT, MIXER_DETAIL)
-        }
+        full_process_capability()
     }
 
     fn mixers(&self) -> Option<&dyn InterfaceMixers> {
