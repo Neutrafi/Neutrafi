@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use axum::extract::rejection::FormRejection;
 use axum::extract::{Form, State};
-use axum::http::{header, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::http::StatusCode;
+use axum::response::Response;
 use nf_sync::wire::{TokenAnswer, CLIENT_ID};
 use rusqlite::{params, Transaction};
 use serde::Deserialize;
@@ -169,11 +169,7 @@ pub(crate) async fn device_authorization(
     if form.ok().and_then(|Form(form)| form.client_id).as_deref() != Some(CLIENT_ID) {
         return Ok(refuse("invalid_client", "This client is not known."));
     }
-    let Some((device_code, user_code)) = app.terminals.add(now_ms())? else {
-        let body = json!({ "error": "temporarily_unavailable" });
-        let answer = json(StatusCode::SERVICE_UNAVAILABLE, &body);
-        return Ok(([(header::RETRY_AFTER, "60")], answer).into_response());
-    };
+    let (device_code, user_code) = app.terminals.add(now_ms())?;
     let body = json!({
         "device_code": device_code,
         "user_code": show_user_code(&user_code),

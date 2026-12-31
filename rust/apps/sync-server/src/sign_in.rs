@@ -220,10 +220,8 @@ async fn send_code(app: &App, request: &AppRequest, account: i64) -> PageResult 
         redirect_uri: request.redirect_uri.clone(),
         challenge: request.code_challenge.clone(),
     };
-    Ok(match app.codes.add(code, now_ms())? {
-        Some(code) => request.answer(app, "code", &code),
-        None => pages::busy().into_response(),
-    })
+    let code = app.codes.add(code, now_ms())?;
+    Ok(request.answer(app, "code", &code))
 }
 
 /// Why somebody went to the provider.
@@ -249,9 +247,7 @@ async fn to_provider(app: &App, purpose: Purpose) -> PageResult {
         nonce: nonce.clone(),
         verifier: verifier.clone(),
     };
-    let Some(state) = app.at_provider.add(waiting, now_ms())? else {
-        return Ok(pages::busy().into_response());
-    };
+    let state = app.at_provider.add(waiting, now_ms())?;
     Ok(match provider.address(&state, &nonce, &verifier).await {
         Ok(address) => pages::to_provider(&app.settings, address).into_response(),
         Err(error) => {
@@ -339,10 +335,7 @@ async fn confirm_terminal(app: &App, account: i64, code: String, name: &str) -> 
     let ticket = app
         .confirms
         .add(Confirm::Terminal { account, code }, now_ms())?;
-    Ok(match ticket {
-        Some(ticket) => pages::confirm_terminal(&ticket, &name, &shown).into_response(),
-        None => pages::busy().into_response(),
-    })
+    Ok(pages::confirm_terminal(&ticket, &name, &shown).into_response())
 }
 
 async fn confirm_invite(app: &App, token: Hash, identity: Identity) -> PageResult {
@@ -353,12 +346,7 @@ async fn confirm_invite(app: &App, token: Hash, identity: Identity) -> PageResul
     let ticket = app
         .confirms
         .add(Confirm::Invite { token, identity }, now_ms())?;
-    Ok(match ticket {
-        Some(ticket) => {
-            pages::confirm_invite(&app.settings, &ticket, &name, exists).into_response()
-        }
-        None => pages::busy().into_response(),
-    })
+    Ok(pages::confirm_invite(&app.settings, &ticket, &name, exists).into_response())
 }
 
 pub(crate) async fn confirm(

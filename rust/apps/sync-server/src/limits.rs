@@ -1,6 +1,8 @@
 //! What the server keeps in memory for a short time: codes and sign-ins that
 //! wait for their next step, and counters. Requests without an account fill
-//! these, so every map has an upper bound. A restart forgets all of it.
+//! these, so every map has an upper bound. A full one forgets the entry that
+//! ends first: a flood shortens the time that a person has, and does not lock
+//! everybody out. A restart forgets all of it.
 
 use std::collections::HashMap;
 use std::hash::Hash as Key;
@@ -22,6 +24,25 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Leaves room for one more of at most `max` entries.
+fn make_room<K: Key + Eq + Clone, V>(
+    entries: &mut HashMap<K, V>,
+    max: usize,
+    now: i64,
+    ends_at: impl Fn(&V) -> i64,
+) {
+    if entries.len() < max {
+        return;
+    }
+    entries.retain(|_, entry| ends_at(entry) > now);
+    if entries.len() >= max {
+        let first = entries.iter().min_by_key(|(_, entry)| ends_at(entry));
+        if let Some(key) = first.map(|(key, _)| key.clone()) {
+            entries.remove(&key);
+        }
+    }
+}
+
 /// Values that wait for the person who holds their secret. Each can be taken
 /// once.
 pub(crate) struct Waiting<T> {
@@ -37,16 +58,13 @@ impl<T> Waiting<T> {
         }
     }
 
-    /// The secret for `value`, or `None` when too many wait already.
-    pub(crate) fn add(&self, value: T, now: i64) -> Result<Option<String>> {
+    /// The secret for `value`.
+    pub(crate) fn add(&self, value: T, now: i64) -> Result<String> {
         let secret = new_secret()?;
         let mut entries = locked(&self.entries);
-        entries.retain(|_, (ends_at, _)| *ends_at > now);
-        if entries.len() >= MAX_WAITING {
-            return Ok(None);
-        }
+        make_room(&mut entries, MAX_WAITING, now, |(ends_at, _)| *ends_at);
         entries.insert(sha256(secret.as_bytes()), (now + self.lifetime_ms, value));
-        Ok(Some(secret))
+        Ok(secret)
     }
 
     pub(crate) fn forget_old(&self, now: i64) {
@@ -90,14 +108,13 @@ pub(crate) struct Terminals(Mutex<HashMap<Hash, Terminal>>);
 const MAX_TERMINALS: usize = 1_000;
 
 impl Terminals {
-    /// The device code and the user code, or `None` when too many wait already.
-    pub(crate) fn add(&self, now: i64) -> Result<Option<(String, String)>> {
+    /// The device code and the user code.
+    pub(crate) fn add(&self, now: i64) -> Result<(String, String)> {
         let (device_code, user_code) = (new_secret()?, new_user_code()?);
         let mut terminals = locked(&self.0);
-        terminals.retain(|_, terminal| terminal.ends_at > now);
-        if terminals.len() >= MAX_TERMINALS {
-            return Ok(None);
-        }
+        make_room(&mut terminals, MAX_TERMINALS, now, |terminal| {
+            terminal.ends_at
+        });
         terminals.insert(
             sha256(device_code.as_bytes()),
             Terminal {
@@ -108,7 +125,7 @@ impl Terminals {
                 interval_ms: POLL_SECONDS * 1000,
             },
         );
-        Ok(Some((device_code, user_code)))
+        Ok((device_code, user_code))
     }
 
     pub(crate) fn forget_old(&self, now: i64) {
@@ -170,7 +187,7 @@ pub(crate) struct PerMinute<K> {
     counts: Mutex<HashMap<K, (i64, u32)>>,
 }
 
-impl<K: Key + Eq> PerMinute<K> {
+impl<K: Key + Eq + Clone> PerMinute<K> {
     pub(crate) fn new(max: u32) -> Self {
         Self {
             max,
@@ -181,11 +198,8 @@ impl<K: Key + Eq> PerMinute<K> {
     /// Takes one, or gives the seconds to wait.
     pub(crate) fn take(&self, key: K, now: i64) -> Result<(), i64> {
         let mut counts = locked(&self.counts);
-        if counts.len() >= MAX_WAITING && !counts.contains_key(&key) {
-            counts.retain(|_, (ends_at, _)| *ends_at > now);
-            if counts.len() >= MAX_WAITING {
-                return Err(MINUTE_MS / 1000);
-            }
+        if !counts.contains_key(&key) {
+            make_room(&mut counts, MAX_WAITING, now, |(ends_at, _)| *ends_at);
         }
         let (ends_at, count) = counts.entry(key).or_insert((now + MINUTE_MS, 0));
         if *ends_at <= now {
@@ -217,35 +231,42 @@ mod tests {
     #[test]
     fn a_waiting_value_can_be_taken_once_and_not_too_late() {
         let waiting = Waiting::new(60_000);
-        let secret = waiting.add("a", 0).expect("random").expect("room");
+        let secret = waiting.add("a", 0).expect("random");
         assert_eq!(waiting.take("something else", 1), None);
         assert_eq!(waiting.take(&secret, 59_999), Some("a"));
         assert_eq!(waiting.take(&secret, 59_999), None);
-        let late = waiting.add("b", 0).expect("random").expect("room");
+        let late = waiting.add("b", 0).expect("random");
         assert_eq!(waiting.take(&late, 60_000), None);
     }
 
     #[test]
-    fn strangers_cannot_fill_the_memory() {
-        let waiting = Waiting::new(1);
-        for _ in 0..MAX_WAITING {
-            assert!(waiting.add((), 0).expect("random").is_some());
+    fn strangers_can_neither_fill_the_memory_nor_lock_anybody_out() {
+        let waiting = Waiting::new(MINUTE_MS);
+        let first = waiting.add((), 0).expect("random");
+        let second = waiting.add((), 1).expect("random");
+        for _ in 0..MAX_WAITING - 1 {
+            waiting.add((), 2).expect("random");
         }
-        assert!(waiting.add((), 0).expect("random").is_none());
-        assert!(waiting.add((), 1).expect("random").is_some());
+        assert_eq!(locked(&waiting.entries).len(), MAX_WAITING);
+        assert_eq!(waiting.take(&first, 3), None, "the oldest made room");
+        assert_eq!(waiting.take(&second, 3), Some(()));
 
         let limit = PerMinute::new(1);
-        for key in 0..MAX_WAITING {
-            assert_eq!(limit.take(key, 0), Ok(()));
+        for key in 0..=MAX_WAITING {
+            assert_eq!(limit.take(key, key as i64), Ok(()));
         }
-        assert_eq!(limit.take(MAX_WAITING, 0), Err(60));
-        assert_eq!(limit.take(MAX_WAITING, MINUTE_MS), Ok(()));
+        assert_eq!(locked(&limit.counts).len(), MAX_WAITING);
+        assert!(limit.take(MAX_WAITING, 0).is_err(), "it still counts");
 
         let terminals = Terminals::default();
-        for _ in 0..MAX_TERMINALS {
-            assert!(terminals.add(0).expect("random").is_some());
+        let (first, _) = terminals.add(0).expect("random");
+        let (second, _) = terminals.add(1).expect("random");
+        for _ in 0..MAX_TERMINALS - 1 {
+            terminals.add(2).expect("random");
         }
-        assert!(terminals.add(0).expect("random").is_none());
+        assert_eq!(locked(&terminals.0).len(), MAX_TERMINALS);
+        assert_eq!(terminals.poll(&first, 3), Poll::Expired);
+        assert_eq!(terminals.poll(&second, 3), Poll::Pending);
     }
 
     #[test]
@@ -263,7 +284,7 @@ mod tests {
     #[test]
     fn a_terminal_gets_its_answer_once_and_slows_down_when_told() {
         let terminals = Terminals::default();
-        let (device_code, user_code) = terminals.add(0).expect("random").expect("room");
+        let (device_code, user_code) = terminals.add(0).expect("random");
         assert_eq!(terminals.poll(&device_code, 0), Poll::Pending);
         assert_eq!(terminals.poll(&device_code, 4_999), Poll::TooFast);
         // Now ten seconds apart.
@@ -281,7 +302,7 @@ mod tests {
     #[test]
     fn a_terminal_code_ends_after_ten_minutes() {
         let terminals = Terminals::default();
-        let (device_code, user_code) = terminals.add(0).expect("random").expect("room");
+        let (device_code, user_code) = terminals.add(0).expect("random");
         assert!(!terminals.is_waiting(&user_code, SIGN_IN_MS));
         assert!(!terminals.decide(&user_code, Decision::Refuse, SIGN_IN_MS));
         assert_eq!(terminals.poll(&device_code, SIGN_IN_MS), Poll::Expired);

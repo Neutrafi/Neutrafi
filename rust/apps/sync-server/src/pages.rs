@@ -427,16 +427,6 @@ pub(crate) fn too_late() -> Page {
     Page::message(StatusCode::BAD_REQUEST, "This took too long", TRY_AGAIN)
 }
 
-pub(crate) fn busy() -> Page {
-    let mut page = Page::message(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "The server is busy",
-        "Wait one minute, then try again.",
-    );
-    page.wait_seconds = Some(60);
-    page
-}
-
 pub(crate) fn wrong_request() -> Page {
     Page::message(
         StatusCode::BAD_REQUEST,
