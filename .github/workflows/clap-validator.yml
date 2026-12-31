@@ -111,15 +111,18 @@ jobs:
             "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/$PLUGINVAL_ASSET"
           printf '%s  %s\n' "$CLAP_VALIDATOR_SHA256" "$CLAP_VALIDATOR_ASSET" \
             "$PLUGINVAL_SHA256" "$PLUGINVAL_ASSET" | sha256sum --check --strict
-          unzip -q "$CLAP_VALIDATOR_ASSET"
-          unzip -q "$PLUGINVAL_ASSET"
+          for zip in "$CLAP_VALIDATOR_ASSET" "$PLUGINVAL_ASSET"; do
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              # This bash has no unzip. The tar of Windows reads zip files.
+              /c/Windows/System32/tar.exe -xf "$zip"
+            else
+              unzip -q "$zip"
+            fi
+          done
           # The Linux download holds a tar archive.
           for packed in *.tar.gz; do
             if [[ -e "$packed" ]]; then tar -xzf "$packed"; fi
           done
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            tools="$(cygpath -u "$tools")"
-          fi
           echo "$tools" >> "$GITHUB_PATH"
       - name: Validate the CLAP
         working-directory: rust
