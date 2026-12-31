@@ -4,6 +4,7 @@ use super::model::{LiveState, OutputInfo, SetupState};
 use super::platform::{HeldLock, LockAttempt, Platform};
 use super::session::WindowsLiveSession;
 use super::store::{read_state_file, OutputPaths};
+use super::tally;
 use super::writer::Sound;
 use nf_audio_windows::state::{EffectState, SettingsStatus, STATE_VERSION};
 use nf_live::LiveParams;
@@ -60,6 +61,8 @@ fn state(locked: bool, processing: bool, settings: SettingsStatus) -> EffectStat
         },
         fault: None,
         clips: 0,
+        late_blocks: 0,
+        refused_blocks: 0,
     }
 }
 

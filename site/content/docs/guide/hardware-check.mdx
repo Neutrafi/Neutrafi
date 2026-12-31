@@ -16,10 +16,12 @@ Set your amplifier or speaker level first. The check's own level is quiet, but t
 The card at the top of the page counts audio dropouts since Neutrafi launched. It updates while the page is open.
 
 - <Ui>Overloads</Ui> (macOS only): Core Audio missed a processing deadline.
-- <Ui>Underruns</Ui>: the audio callback ran short of input and played silence.
+- <Ui>Underruns</Ui> (macOS and Linux): the audio callback ran short of input and played silence.
+- <Ui>Late blocks</Ui> (Windows only): the Windows effect took longer over a block of audio than the block lasts.
+- <Ui>Refused blocks</Ui> (Windows only): the effect got a block it could not process, and played silence.
 - <Ui>Failures</Ui>: an audio callback failed, and you heard the original sound.
 
-Neutrafi writes one log line a minute when a count changes. The card shows <Ui>No dropouts so far.</Ui> when all counts are zero. On Linux the card shows <Ui>Underruns</Ui> and <Ui>Failures</Ui> and leaves out <Ui>Overloads</Ui>, because PipeWire reports no overloads. On Windows the card says it is not available on this platform yet. Counts are also in the report.
+Neutrafi writes one log line a minute when a count changes. When all counts are zero, the card shows <Ui>No dropouts so far.</Ui>, or <Ui>Nothing counted so far.</Ui> on Windows. On Linux the card shows <Ui>Underruns</Ui> and <Ui>Failures</Ui> and leaves out <Ui>Overloads</Ui>, because PipeWire reports no overloads. On Windows the effect counts inside the Windows audio engine, and only while Neutrafi runs. Windows does not tell it about underruns, so a click or a gap can happen with every count at zero. Counts are also in the report.
 
 ## Run the checks
 

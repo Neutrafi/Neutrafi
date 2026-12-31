@@ -14,7 +14,13 @@ const read = vi.mocked(diag.diagnosticsDropouts)
 const counted: DropoutStatus = {
   available: true,
   launchedAt: '2026-12-19T10:00:00Z',
-  counts: { overloads: 2, underruns: 5, panics: 0 },
+  counts: {
+    overloads: 2,
+    underruns: 5,
+    lateBlocks: null,
+    refusedBlocks: null,
+    panics: 0,
+  },
 }
 
 describe('DropoutsCard', () => {

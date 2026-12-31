@@ -8,8 +8,10 @@
 //!
 //! The same passes report what the effect is really doing to `state\<key>.json`
 //! for the app: lock and format, settings accepted or refused, processing
-//! start and stop, a fault, clip count at most once a second, and unlock.
+//! start and stop, a fault, the clip, late and refused counts at most once a
+//! second, and unlock.
 
+use crate::counters::Counters;
 use crate::format::{route, Route};
 use crate::liveness::{app_running, LockProbe, LockState};
 use crate::log::EventLog;
@@ -25,8 +27,8 @@ use std::time::{Duration, Instant};
 pub const TICK: Duration = Duration::from_millis(100);
 /// How often the app's lock is checked.
 pub const LIVENESS_EVERY: Duration = Duration::from_millis(250);
-/// Shortest interval between state writes that carry a changed clip count.
-pub const CLIP_REPORT_EVERY: Duration = Duration::from_secs(1);
+/// Shortest interval between state writes that carry a changed count.
+pub const COUNT_REPORT_EVERY: Duration = Duration::from_secs(1);
 /// Fault text the state file carries after an audio-path panic.
 pub const FAULT_TEXT: &str = "processing fault";
 
@@ -96,8 +98,10 @@ pub struct Supervisor<S, P, K, L> {
     local_fault: bool,
     /// Clip count the chain has reached.
     clips: Arc<AtomicU32>,
-    reported_clips: u32,
-    last_clip_report: Option<Instant>,
+    counters: Arc<Counters>,
+    /// The clip, late and refused counts last reported.
+    reported_counts: [u32; 3],
+    last_count_report: Option<Instant>,
     /// `state\<key>.json` writer.
     state: Box<dyn StateSink>,
     reported: Option<EffectState>,
@@ -128,6 +132,7 @@ where
         refusal: Option<String>,
         fault: Arc<AtomicBool>,
         clips: Arc<AtomicU32>,
+        counters: Arc<Counters>,
         state: Box<dyn StateSink>,
     ) -> Self {
         let generation = u64::from(accepted.is_some());
@@ -154,8 +159,9 @@ where
             fault,
             local_fault: false,
             clips,
-            reported_clips: 0,
-            last_clip_report: None,
+            counters,
+            reported_counts: [0; 3],
+            last_count_report: None,
             state,
             reported: None,
             state_error: None,
@@ -178,6 +184,8 @@ where
 
     /// The worker stopped: the stream unlocked. Writes the unlocked state.
     pub fn unlock(&mut self) {
+        // The last report of the stream carries its whole counts.
+        self.reported_counts = self.counts();
         let state = self.desired_state(false, false);
         self.write_state(&state);
     }
@@ -261,17 +269,22 @@ where
     }
 
     fn report_state(&mut self, now: Instant) {
-        let clips_now = self.clips.load(Ordering::Relaxed);
-        if clips_now != self.reported_clips
+        let counts = self.counts();
+        if counts != self.reported_counts
             && self
-                .last_clip_report
-                .is_none_or(|at| now.duration_since(at) >= CLIP_REPORT_EVERY)
+                .last_count_report
+                .is_none_or(|at| now.duration_since(at) >= COUNT_REPORT_EVERY)
         {
-            self.reported_clips = clips_now;
-            self.last_clip_report = Some(now);
+            self.reported_counts = counts;
+            self.last_count_report = Some(now);
         }
         let state = self.desired_state(true, true);
         self.write_state(&state);
+    }
+
+    fn counts(&self) -> [u32; 3] {
+        [&self.clips, &self.counters.late, &self.counters.refused]
+            .map(|count| count.load(Ordering::Relaxed))
     }
 
     fn desired_state(&self, locked: bool, processing_allowed: bool) -> EffectState {
@@ -284,6 +297,7 @@ where
         } else {
             SettingsStatus::None
         };
+        let [clips, late_blocks, refused_blocks] = self.reported_counts;
         EffectState {
             version: STATE_VERSION,
             locked,
@@ -295,7 +309,9 @@ where
             settings_stamp: self.reported_stamp.map(Stamp::tag),
             settings_error: self.refusal.clone(),
             fault: faulted.then(|| FAULT_TEXT.to_string()),
-            clips: self.reported_clips,
+            clips,
+            late_blocks,
+            refused_blocks,
         }
     }
 

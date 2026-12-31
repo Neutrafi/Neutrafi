@@ -81,6 +81,7 @@ pub(super) fn lock(
                 channels,
                 max,
                 std::sync::Arc::clone(&owner.faulted),
+                std::sync::Arc::clone(&owner.counters),
             ) {
                 Ok((render, worker)) => {
                     control.worker = Some(worker);
@@ -110,6 +111,7 @@ pub(super) fn lock(
     owner.render.store(render_ptr, Ordering::Release);
     owner.channels.store(channels as u32, Ordering::Relaxed);
     owner.max_frames.store(max_frames, Ordering::Relaxed);
+    owner.rate.store(input.rate, Ordering::Relaxed);
     owner.locked.store(true, Ordering::Release);
     S_OK
 }

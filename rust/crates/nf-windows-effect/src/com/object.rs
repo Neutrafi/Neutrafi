@@ -4,6 +4,7 @@ use super::apo::{APO_VTBL, CFG_VTBL, RT_VTBL};
 use super::fx::FX_VTBL;
 use super::unknown::{inner_addref_entry, inner_qi, inner_release_entry};
 use super::{CLSID_ENDPOINT, CLSID_MODE, CLSID_STREAM};
+use crate::counters::Counters;
 use crate::render::Render;
 use crate::worker::Worker;
 use std::ffi::c_void;
@@ -88,12 +89,15 @@ pub struct Apo {
     pub(super) locked: AtomicBool,
     pub(super) channels: AtomicU32,
     pub(super) max_frames: AtomicU32,
+    pub(super) rate: AtomicU32,
     /// The chain the real-time callback runs, or null: the block then passes through.
     /// Written and freed only by the lock and unlock calls, never by the callback.
     pub(super) render: AtomicPtr<Render>,
     pub(super) control: Mutex<Control>,
     /// Set by a panicking `APOProcess`; the worker reports it and stops processing.
     pub(super) faulted: Arc<AtomicBool>,
+    /// Late and refused blocks; the worker reports them.
+    pub(super) counters: Arc<Counters>,
 }
 
 static INNER_VTBL: IUnknown_Vtbl = IUnknown_Vtbl {
@@ -139,9 +143,11 @@ pub(super) fn new_apo(kind: Kind, outer: *mut c_void) -> *mut Apo {
         locked: AtomicBool::new(false),
         channels: AtomicU32::new(0),
         max_frames: AtomicU32::new(0),
+        rate: AtomicU32::new(0),
         render: AtomicPtr::new(ptr::null_mut()),
         control: Mutex::new(Control::default()),
         faulted: Arc::new(AtomicBool::new(false)),
+        counters: Arc::default(),
     }));
     // SAFETY: `owner` came from Box::into_raw just above and no other pointer to it exists yet.
     unsafe {

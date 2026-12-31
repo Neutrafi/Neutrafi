@@ -8,26 +8,43 @@ vi.mock('@/lib/diagnosticsApi', async (importOriginal) => ({
   diagnosticsDropouts: vi.fn(),
 }))
 
-function counting(overloads: number | null) {
+function counting(counted: Partial<diag.DropoutCount>) {
   vi.mocked(diag.diagnosticsDropouts).mockResolvedValue({
     available: true,
     launchedAt: '2026-12-19T10:00:00Z',
-    counts: { overloads, underruns: 0, panics: 0 },
+    counts: {
+      overloads: null,
+      underruns: null,
+      lateBlocks: null,
+      refusedBlocks: null,
+      panics: 0,
+      ...counted,
+    },
   })
 }
 
 it('explains and shows overloads where Core Audio counts them', async () => {
-  counting(0)
+  counting({ overloads: 0, underruns: 0 })
   render(<DropoutsCard />)
   expect(await screen.findByTestId('dropouts-overloads')).toHaveTextContent('0')
   expect(screen.getByText(/Core Audio missed a processing deadline/)).toBeInTheDocument()
 })
 
 it('shows no overload count where nothing counts them', async () => {
-  counting(null)
+  counting({ underruns: 0 })
   render(<DropoutsCard />)
   expect(await screen.findByTestId('dropouts-underruns')).toHaveTextContent('0')
   expect(screen.queryByTestId('dropouts-overloads')).not.toBeInTheDocument()
   expect(screen.queryByText(/Core Audio/)).not.toBeInTheDocument()
   expect(screen.getByText('No dropouts so far.')).toBeInTheDocument()
+})
+
+it('shows what the Windows effect counts, and claims nothing about underruns', async () => {
+  counting({ lateBlocks: 0, refusedBlocks: 0 })
+  render(<DropoutsCard />)
+  expect(await screen.findByTestId('dropouts-lateBlocks')).toHaveTextContent('0')
+  expect(screen.getByTestId('dropouts-refusedBlocks')).toHaveTextContent('0')
+  expect(screen.queryByTestId('dropouts-underruns')).not.toBeInTheDocument()
+  expect(screen.getByText(/does not tell the effect about underruns/)).toBeInTheDocument()
+  expect(screen.getByText('Nothing counted so far.')).toBeInTheDocument()
 })

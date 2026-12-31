@@ -6,6 +6,7 @@ use super::model::{classify, Inputs, LiveState, OutputInfo, SetupState};
 use super::outputs::{Armed, Outputs};
 use super::platform::{self, Platform};
 use super::store::{read_state_file, settings_stamp, state_dir, written_process, OutputPaths};
+use super::tally;
 use super::writer::{Notify, Sound, WriterStatus};
 use nf_audio_windows::state::{EffectState, CORRECTED_RATES};
 use notify::{Event, RecursiveMode, Watcher};
@@ -527,6 +528,7 @@ impl StateWatcher {
                     }
                     let previous = changed_snapshot(&shared);
                     reload_state(&shared, true);
+                    tally::look(shared.platform.as_ref(), &state_dir);
                     let mut changed = previous != changed_snapshot(&shared);
                     if waited.is_err() {
                         changed |= tick_activity(&shared, Instant::now());

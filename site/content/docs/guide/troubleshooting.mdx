@@ -679,7 +679,7 @@ Open <Ui>Settings</Ui>, then choose <Ui>Diagnostics</Ui>. The card <Ui>Dropouts 
 
 <Step>
 
-Read the counts. <Ui>Overloads</Ui> means Core Audio missed a deadline and is shown on macOS only. <Ui>Underruns</Ui> means the input ran short and silence played, and <Ui>Failures</Ui> means an audio callback failed and you heard the original sound. On Linux the card shows <Ui>Underruns</Ui> and <Ui>Failures</Ui> only, because PipeWire reports no overloads.
+Read the counts. <Ui>Overloads</Ui> means Core Audio missed a deadline and is shown on macOS only. <Ui>Underruns</Ui> means the input ran short and silence played, and <Ui>Failures</Ui> means an audio callback failed and you heard the original sound. On Linux the card shows <Ui>Underruns</Ui> and <Ui>Failures</Ui> only, because PipeWire reports no overloads. On Windows it shows <Ui>Late blocks</Ui>, <Ui>Refused blocks</Ui> and <Ui>Failures</Ui>: the effect took longer over a block than the block lasts, it got a block it could not process, or it failed. Windows does not tell the effect about underruns, so a gap can happen with every count at zero.
 
 </Step>
 

@@ -38,8 +38,9 @@ fn markdown_states_the_dropout_counts_or_why_they_are_missing() {
         launched_at: "2026-12-19T09:00:00Z".to_string(),
         counts: Some(DropoutCount {
             overloads: Some(3),
-            underruns: 1,
+            underruns: Some(1),
             panics: 0,
+            ..DropoutCount::default()
         }),
     };
     let markdown = render_markdown(&report_with(&[], counted));

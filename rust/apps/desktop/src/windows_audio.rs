@@ -13,6 +13,7 @@ mod platform;
 pub(crate) mod platform_windows;
 mod session;
 mod store;
+pub(crate) mod tally;
 mod writer;
 
 #[cfg(test)]

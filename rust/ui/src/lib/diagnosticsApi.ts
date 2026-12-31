@@ -135,11 +135,15 @@ export interface ExportResult {
   leftOut: string[]
 }
 
-/** Audio dropout counts since launch. `counts` is null where the platform has no audio callbacks. */
+/** Audio dropout counts since launch. A count the system cannot know is null. */
 export interface DropoutCount {
-  /** Null on Linux, where the sound server does not report overloads. */
+  /** macOS only. */
   overloads: number | null
-  underruns: number
+  /** Null on Windows, where the effect cannot see them. */
+  underruns: number | null
+  /** The two block counts of the Windows effect; null elsewhere. */
+  lateBlocks: number | null
+  refusedBlocks: number | null
   panics: number
 }
 

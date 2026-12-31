@@ -337,3 +337,32 @@ fn clips_that_the_effect_reports_are_counted_for_the_tray() {
     session.stop();
     let _ = fs::remove_dir_all(dir);
 }
+
+/// The dropout card counts what any output's effect reports, not only the
+/// default one.
+#[test]
+fn late_blocks_of_any_output_are_counted() {
+    let _guard = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+    let dir = temp("late");
+    let platform = Arc::new(FakePlatform::new(&dir));
+    let path = paths_for(&dir, OUT_B).state;
+    let session = WindowsLiveSession::start_on(
+        platform.clone(),
+        platform.plays(-3.0),
+        platform.notify(),
+        Duration::from_secs(2),
+    )
+    .expect("start");
+    let before = tally::counts().late;
+    // The first look may still be coming, so the count keeps rising.
+    let mut late = 0;
+    assert!(wait_for(|| {
+        late += 1;
+        let mut state = state(true, true, SettingsStatus::Accepted);
+        state.late_blocks = late;
+        fs::write(&path, state.to_bytes().unwrap()).expect("state");
+        tally::counts().late > before
+    }));
+    session.stop();
+    let _ = fs::remove_dir_all(dir);
+}

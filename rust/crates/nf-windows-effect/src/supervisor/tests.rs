@@ -1,6 +1,7 @@
 //! Supervisor decisions with fake settings, lock, sink and log.
 
 use super::*;
+use crate::counters::Counters;
 use crate::fixtures::params;
 use crate::state::StateSink;
 use nf_audio_windows::state::{EffectState, SettingsStatus};
@@ -18,6 +19,7 @@ struct Shared {
     states: Vec<EffectState>,
     state_error: Option<String>,
     clips: Arc<AtomicU32>,
+    counters: Arc<Counters>,
     fault: Arc<AtomicBool>,
 }
 
@@ -29,6 +31,7 @@ impl Fakes {
         Self(Arc::new(Mutex::new(Shared {
             lock: Some(LockState::Held),
             clips: Arc::new(AtomicU32::new(0)),
+            counters: Arc::default(),
             fault: Arc::new(AtomicBool::new(false)),
             ..Shared::default()
         })))
@@ -63,6 +66,10 @@ impl Fakes {
     fn last_state(&self) -> Option<EffectState> {
         self.with(|s| s.states.last().cloned())
     }
+    fn counters(&self) -> Arc<Counters> {
+        self.with(|s| Arc::clone(&s.counters))
+    }
+
     fn clips(&self) -> Arc<AtomicU32> {
         self.with(|s| Arc::clone(&s.clips))
     }
@@ -137,6 +144,7 @@ fn supervisor(fakes: &Fakes) -> Test {
         None,
         fakes.fault(),
         fakes.clips(),
+        fakes.counters(),
         Box::new(fakes.clone()),
     )
 }
@@ -373,6 +381,7 @@ fn an_accepted_start_publishes_nothing_until_the_app_is_seen() {
         None,
         fakes.fault(),
         fakes.clips(),
+        fakes.counters(),
         Box::new(fakes.clone()),
     );
     let base = Instant::now();
@@ -475,6 +484,25 @@ fn clip_count_is_reported_at_most_once_a_second() {
     );
     tick_at(&mut test, base, 1100);
     assert_eq!(fakes.last_state().expect("state").clips, 5);
+}
+
+#[test]
+fn late_and_refused_blocks_are_reported_and_the_unlock_carries_the_rest() {
+    let fakes = Fakes::new();
+    fakes.set_file(Ok(good()), 10);
+    let mut test = supervisor(&fakes);
+    let base = Instant::now();
+    tick_at(&mut test, base, 0);
+    fakes.counters().late.store(3, Ordering::Relaxed);
+    tick_at(&mut test, base, 100);
+    assert_eq!(fakes.last_state().expect("state").late_blocks, 3);
+    fakes.counters().refused.store(1, Ordering::Relaxed);
+    tick_at(&mut test, base, 500);
+    let state = fakes.last_state().expect("state");
+    assert_eq!(state.refused_blocks, 0, "not twice within one second");
+    test.unlock();
+    let state = fakes.last_state().expect("state");
+    assert_eq!((state.late_blocks, state.refused_blocks), (3, 1));
 }
 
 #[test]

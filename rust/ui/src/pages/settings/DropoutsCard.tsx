@@ -9,6 +9,8 @@ export const DROPOUT_POLL_MS = 3000
 const KINDS: ReadonlyArray<{ key: keyof DropoutCount; label: string }> = [
   { key: 'overloads', label: 'Overloads' },
   { key: 'underruns', label: 'Underruns' },
+  { key: 'lateBlocks', label: 'Late blocks' },
+  { key: 'refusedBlocks', label: 'Refused blocks' },
   { key: 'panics', label: 'Failures' },
 ]
 
@@ -67,9 +69,11 @@ export function DropoutsCard() {
 
   const counts = status?.counts ?? null
   const available = status?.available ?? false
-  // Linux has no overload count, so the card shows no zero for it.
-  const countsOverloads = counts !== null && counts.overloads !== null
-  const kinds = KINDS.filter(({ key }) => key !== 'overloads' || countsOverloads)
+  // No zero for a count the system cannot know.
+  const kinds = KINDS.filter(({ key }) => counts !== null && counts[key] !== null)
+  const countsOverloads = kinds.some(({ key }) => key === 'overloads')
+  const countsUnderruns = kinds.some(({ key }) => key === 'underruns')
+  const countsBlocks = kinds.some(({ key }) => key === 'lateBlocks')
   const total = counts ? kinds.reduce((sum, { key }) => sum + (counts[key] ?? 0), 0) : 0
 
   return (
@@ -84,10 +88,13 @@ export function DropoutsCard() {
           Dropouts since launch
         </h3>
         <p className="mt-0.5 text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
-          {countsOverloads && 'Overloads: Core Audio missed a processing deadline. '}Underruns: the
-          audio callback ran short of input and played silence. Failures: an audio callback failed
-          and you heard the original sound. A line is written to the log once a minute when a count
-          changes.
+          {countsOverloads && 'Overloads: Core Audio missed a processing deadline. '}
+          {countsUnderruns &&
+            'Underruns: the audio callback ran short of input and played silence. '}
+          {countsBlocks &&
+            'Late blocks: the Windows effect took longer over a block than the block lasts. Refused blocks: it got a block it could not process and played silence. Windows does not tell the effect about underruns. '}
+          Failures: an audio callback failed and you heard the original sound. A line is written to
+          the log once a minute when a count changes.
           {status ? launchedText(status.launchedAt) : ''}
         </p>
       </div>
@@ -116,7 +123,9 @@ export function DropoutsCard() {
             ))}
           </dl>
           {total === 0 && (
-            <p className="text-[11px] text-[var(--nf-color-text-secondary)]">No dropouts so far.</p>
+            <p className="text-[11px] text-[var(--nf-color-text-secondary)]">
+              {countsUnderruns ? 'No dropouts so far.' : 'Nothing counted so far.'}
+            </p>
           )}
         </>
       )}

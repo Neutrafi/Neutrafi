@@ -14,6 +14,7 @@
 #![allow(non_snake_case)]
 #![cfg_attr(not(windows), allow(dead_code))]
 
+mod counters;
 mod format;
 mod frames;
 mod fsx;

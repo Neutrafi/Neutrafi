@@ -304,6 +304,8 @@ mod tests {
             settings_error: None,
             fault: None,
             clips: 0,
+            late_blocks: 0,
+            refused_blocks: 0,
         }
     }
 

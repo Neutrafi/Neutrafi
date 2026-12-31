@@ -56,6 +56,8 @@ mod tests {
             settings_error: None,
             fault: None,
             clips: 2,
+            late_blocks: 3,
+            refused_blocks: 1,
         };
         sink.write_state(&state).expect("write");
         let bytes = std::fs::read(state_dir.join("b0a636dc-770c-42ba-b8e9-e86babf5c3f1.json"))

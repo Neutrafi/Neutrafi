@@ -2,6 +2,7 @@
 //! chain at the stream's rate, and the worker that keeps them in step with the app.
 //! Not real-time: files are read here and the chain is allocated.
 
+use crate::counters::Counters;
 use crate::liveness::FileLock;
 use crate::log::{EffectLog, EventLog};
 use crate::paths::data_dir;
@@ -22,8 +23,10 @@ pub(super) fn start(
     channels: usize,
     max_frames: usize,
     fault: Arc<AtomicBool>,
+    counters: Arc<Counters>,
 ) -> Result<(Render, Worker), String> {
     fault.store(false, std::sync::atomic::Ordering::Release);
+    counters.reset();
     let data = data_dir();
     let settings = FileSettings::new(live_settings_path(&data, key));
     let mut stamp = settings.stamp();
@@ -67,6 +70,7 @@ pub(super) fn start(
         refusal,
         fault,
         clips,
+        counters,
         state,
     );
     let worker = Worker::start(supervisor).map_err(|error| error.to_string())?;

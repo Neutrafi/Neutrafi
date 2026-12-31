@@ -16,6 +16,7 @@ use std::ffi::c_void;
 use std::panic::{self, AssertUnwindSafe};
 use std::ptr;
 use std::sync::atomic::Ordering;
+use std::time::Instant;
 use windows::core::Interface;
 use windows::core::{IUnknown_Vtbl, HRESULT};
 use windows::Win32::Media::Audio::Apo::{
@@ -302,7 +303,8 @@ unsafe fn set_flags(pp_out: *mut *mut APO_CONNECTION_PROPERTY, num_out: u32, fla
     }
 }
 
-/// One block, with no allocation, locking, logging or OS call.
+/// One block, with no allocation, locking or logging, and no OS call but the two
+/// reads of the monotonic clock that find a late block.
 ///
 /// # Safety
 /// The engine's arguments must be valid for the call, as APOProcess requires.
@@ -332,7 +334,11 @@ unsafe fn process_block(
     // SAFETY: `this` is an interface pointer of a live object.
     let owner = unsafe { &*owner_of(this) };
     let frames = input.u32ValidFrameCount;
-    if !owner.locked.load(Ordering::Acquire) || frames > owner.max_frames.load(Ordering::Relaxed) {
+    let locked = owner.locked.load(Ordering::Acquire);
+    if !locked || frames > owner.max_frames.load(Ordering::Relaxed) {
+        if locked {
+            owner.counters.note_refused(frames);
+        }
         output.u32BufferFlags = APO_BUFFER_FLAGS(BUFFER_SILENT);
         return;
     }
@@ -342,12 +348,15 @@ unsafe fn process_block(
     let silent_in = match input.u32BufferFlags.0 {
         BUFFER_VALID => false,
         BUFFER_SILENT => true,
+        // Includes `BUFFER_INVALID`, which comes with no frames.
         _ => {
+            owner.counters.note_refused(frames);
             output.u32BufferFlags = APO_BUFFER_FLAGS(BUFFER_SILENT);
             return;
         }
     };
     if input.pBuffer == 0 || output.pBuffer == 0 {
+        owner.counters.note_refused(frames);
         output.u32BufferFlags = APO_BUFFER_FLAGS(BUFFER_SILENT);
         return;
     }
@@ -378,6 +387,7 @@ unsafe fn process_block(
         output.u32BufferFlags = APO_BUFFER_FLAGS(BUFFER_SILENT);
         return;
     }
+    let started = Instant::now();
     if !silent_in {
         // SAFETY: the input holds `count` samples; the copy ends before the output is borrowed,
         // so in-place buffers never alias a live reference.
@@ -387,5 +397,7 @@ unsafe fn process_block(
     // SAFETY: the output holds `count` samples for this block and nothing else borrows it.
     let out = unsafe { std::slice::from_raw_parts_mut(output.pBuffer as *mut f32, count) };
     render.render(silent_in, out, frames as usize);
+    let rate = owner.rate.load(Ordering::Relaxed);
+    owner.counters.note_time(started.elapsed(), frames, rate);
     output.u32BufferFlags = APO_BUFFER_FLAGS(BUFFER_VALID);
 }

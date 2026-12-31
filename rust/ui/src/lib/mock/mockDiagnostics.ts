@@ -1,5 +1,6 @@
 import { mockState } from './mockState'
 import { liveDeviceIds } from './mockRemote'
+import { resolvePlatform } from '../platform'
 
 const MOCK_DEVICES = [
   {
@@ -210,7 +211,16 @@ export function mockDiagnostics<T>(command: string, args?: Record<string, unknow
       return {
         available: true,
         launchedAt: '2026-11-20T10:00:00Z',
-        counts: { overloads: 0, underruns: 0, panics: 0 },
+        counts:
+          resolvePlatform() === 'win'
+            ? { overloads: null, underruns: null, lateBlocks: 0, refusedBlocks: 0, panics: 0 }
+            : {
+                overloads: resolvePlatform() === 'mac' ? 0 : null,
+                underruns: 0,
+                lateBlocks: null,
+                refusedBlocks: null,
+                panics: 0,
+              },
       } as T
     case 'diagnostics_export_report': {
       const path = String(args?.path ?? '')

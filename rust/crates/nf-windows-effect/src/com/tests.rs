@@ -501,6 +501,33 @@ fn a_mono_output_is_corrected_in_place_and_keeps_the_silence_flags() {
 }
 
 #[test]
+fn late_and_refused_blocks_reach_the_state_file() {
+    let data = data();
+    write_settings(&data.settings, true, -6.0);
+    let _lock = hold_lock(&data.lock);
+    let mut session = Session::open_with(&CLSID_ENDPOINT, &data.device, 1);
+    wait_state(&data.state, |state| state.processing);
+
+    // More frames than the stream locked for: silence, and counted.
+    let mut long = vec![0.1_f32; MAX_FRAMES as usize + 1];
+    assert_eq!(
+        session.mono_in_place(&mut long, BUFFER_VALID),
+        BUFFER_SILENT
+    );
+    wait_state(&data.state, |state| state.refused_blocks == 1);
+
+    // At a rate that leaves a block almost no time, rendering it is late. No
+    // test can make a real block slow on every machine.
+    // SAFETY: the session keeps the object alive.
+    unsafe { &*owner_of(session.rt.as_raw()) }
+        .rate
+        .store(u32::MAX, Ordering::Release);
+    let mut buffer = vec![0.1_f32; BLOCK];
+    session.mono_in_place(&mut buffer, BUFFER_VALID);
+    wait_state(&data.state, |state| state.late_blocks == 1);
+}
+
+#[test]
 fn effect_runs_in_process() {
     let Data {
         device,

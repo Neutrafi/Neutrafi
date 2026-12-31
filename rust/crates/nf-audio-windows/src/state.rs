@@ -76,6 +76,12 @@ pub struct EffectState {
     /// Blocks the limiter/clip counter has seen since the stream locked.
     #[serde(default)]
     pub clips: u32,
+    /// Blocks whose processing took longer than the block lasts, since the stream locked.
+    #[serde(default)]
+    pub late_blocks: u32,
+    /// Blocks the effect could not process and played silence for, since the stream locked.
+    #[serde(default)]
+    pub refused_blocks: u32,
 }
 
 impl EffectState {
@@ -93,6 +99,8 @@ impl EffectState {
             settings_error: None,
             fault: None,
             clips: 0,
+            late_blocks: 0,
+            refused_blocks: 0,
         }
     }
 
@@ -215,6 +223,8 @@ mod tests {
             settings_error: None,
             fault: None,
             clips: 7,
+            late_blocks: 1,
+            refused_blocks: 2,
         }
     }
 

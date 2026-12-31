@@ -162,6 +162,8 @@ mod tests {
             settings_error: None,
             fault: None,
             clips: 0,
+            late_blocks: 0,
+            refused_blocks: 0,
         };
         fs::write(&path, good.to_bytes().expect("bytes")).expect("write");
         assert_eq!(read_state_file(&path), Ok(Some(good)));
