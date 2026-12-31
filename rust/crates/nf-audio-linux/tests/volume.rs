@@ -141,6 +141,37 @@ fn start_mirrors_the_device_volume_and_leaves_the_device_alone() {
 }
 
 #[test]
+fn a_level_that_only_the_caller_knows_is_shown_from_the_start() {
+    let Some(pipe) = pipe::start() else { return };
+    wait_for_sinks();
+    // As an interface whose level is set over USB: the sound server says 100 %.
+    Client::connect().set_node_volume("fake-speakers", &[1.0, 1.0], false);
+    let (tx, rx) = mpsc::channel();
+    let mut options = options(&pipe);
+    options.initial_volume = Some(SinkVolume {
+        volumes: vec![0.125, 0.125],
+        mute: false,
+    });
+    options.on_sink_volume = Some(Box::new(move |volume| {
+        let _ = tx.send(volume);
+    }));
+    let session = LinuxAudioSession::start(Box::new(common::session::Gain(1.0)), options)
+        .expect("start the session");
+    let sink = VolumeWatch::new("neutrafi").expect("the sink exists");
+    pipe::wait_for(Duration::from_secs(5), || {
+        sink.current()
+            .is_some_and(|(volumes, _)| volumes.iter().all(|v| (v - 0.125).abs() < 1e-3))
+    })
+    .expect("the sink shows the caller's level");
+    std::thread::sleep(Duration::from_secs(1));
+    let (shown, _) = sink.current().expect("sink volume");
+    assert!(shown.iter().all(|v| (v - 0.125).abs() < 1e-3), "{shown:?}");
+    let asked: Vec<SinkVolume> = rx.try_iter().collect();
+    assert!(asked.is_empty(), "the device was asked for {asked:?}");
+    session.stop();
+}
+
+#[test]
 fn a_saved_neutrafi_volume_does_not_reset_the_sink_or_the_device() {
     let Some(pipe) = pipe::start() else { return };
     wait_for_sinks();

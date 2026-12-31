@@ -3,7 +3,7 @@
 
 use super::fake_pactl::{make_backend, FakePactl};
 use crate::service::DeviceBackend;
-use crate::types::DeviceError;
+use crate::types::{DeviceError, DeviceEvent};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -116,9 +116,12 @@ fn a_monitor_outlives_the_thread_that_asked_for_it() {
     let pactl = FakePactl::new();
     pactl.monitor_script(&script, true);
     let backend = make_backend(&pactl);
+    let own = backend.own_changes.clone();
     let monitor = std::thread::spawn(move || backend.monitor().expect("monitor starts"))
         .join()
         .unwrap();
+    own.volume();
+    assert_eq!(next_event(&monitor.receiver), DeviceEvent::Volume);
     next_event(&monitor.receiver);
     assert_eq!(pactl.subscribe_calls(), 1, "the first subscriber was lost");
 }

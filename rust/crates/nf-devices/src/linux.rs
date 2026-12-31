@@ -131,6 +131,7 @@ pub struct LinuxBackend {
     ducker: Arc<Mutex<Ducker>>,
     usb: Arc<UsbVolumes>,
     alsa: Arc<AlsaVolumes>,
+    own_changes: watch::OwnChanges,
 }
 
 impl Default for LinuxBackend {
@@ -143,6 +144,7 @@ impl Default for LinuxBackend {
             ducker: Arc::default(),
             usb: UsbVolumes::system(),
             alsa: AlsaVolumes::system(),
+            own_changes: watch::OwnChanges::default(),
         }
     }
 }
@@ -345,6 +347,7 @@ impl DeviceBackend for LinuxBackend {
         let sink = &sinks[position(&sinks, uid)?];
         // The sink's own volume stays as it is: the device would scale twice.
         if let Answer::Level(volume) = self.set_own_level(&sinks, sink, level)? {
+            self.own_changes.volume();
             return Ok(volume);
         }
         let values: Vec<String> = scaled_volumes(&sink.channel_volumes(), level)
@@ -360,7 +363,9 @@ impl DeviceBackend for LinuxBackend {
     }
 
     fn use_full_range(&self, uid: &str) -> Result<FullRange, DeviceError> {
-        self.raise_held(uid)
+        let used = self.raise_held(uid)?;
+        self.own_changes.volume();
+        Ok(used)
     }
 
     fn get_mute(&self, uid: &str) -> Result<Option<DeviceMute>, DeviceError> {
@@ -429,7 +434,7 @@ impl DeviceBackend for LinuxBackend {
     }
 
     fn monitor(&self) -> Result<DeviceMonitor, DeviceError> {
-        watch::start(Arc::clone(&self.pactl))
+        watch::start(Arc::clone(&self.pactl), &self.own_changes)
     }
 }
 

@@ -55,8 +55,9 @@ pub(crate) fn answered<T: Send + 'static, E: Send + 'static>(
 }
 
 /// How a session starts. `restore_file` is where the previous default is kept.
-/// `initial_volume` is the device's volume to mirror when the engine cannot read
-/// it from the device itself. `on_sink_volume` gets every volume the user sets on
+/// `initial_volume` is the device's volume to mirror. Without it the engine takes
+/// the sound server's, which stays at 100 % where a USB or MIDI control holds the
+/// real level: a step down from there would make the device loud. `on_sink_volume` gets every volume the user sets on
 /// the Neutrafi sink, on the engine's thread, so it must not block for long.
 /// `on_output` gets the node name of each output, without a duplicate suffix,
 /// before the first block goes to it, on the same thread and while nothing plays,

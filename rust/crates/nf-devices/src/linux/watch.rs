@@ -112,10 +112,36 @@ pub(super) fn wait_for_stop(stop: &Arc<(Mutex<bool>, Condvar)>, delay: Duration)
     *stopped
 }
 
+/// Tells the monitors of a level that Neutrafi set in the device itself. The
+/// sound server does not see it, so it sends no event for it.
+#[derive(Clone, Debug, Default)]
+pub(super) struct OwnChanges(Arc<Mutex<Vec<mpsc::Sender<DeviceEvent>>>>);
+
+impl OwnChanges {
+    fn senders(&self) -> std::sync::MutexGuard<'_, Vec<mpsc::Sender<DeviceEvent>>> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(super) fn listen(&self, sender: mpsc::Sender<DeviceEvent>) {
+        self.senders().push(sender);
+    }
+
+    pub(super) fn volume(&self) {
+        self.senders()
+            .retain(|sender| sender.send(DeviceEvent::Volume).is_ok());
+    }
+}
+
 /// Watches until the monitor is dropped.
-pub(super) fn start(pactl: Arc<dyn PactlRunner>) -> Result<DeviceMonitor, DeviceError> {
+pub(super) fn start(
+    pactl: Arc<dyn PactlRunner>,
+    own: &OwnChanges,
+) -> Result<DeviceMonitor, DeviceError> {
     let (started, first) = mpsc::channel();
     let (sender, receiver) = mpsc::channel();
+    own.listen(sender.clone());
     let (apps, apps_changed) = mpsc::channel();
     let stop = Arc::new((Mutex::new(false), Condvar::new()));
     let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));

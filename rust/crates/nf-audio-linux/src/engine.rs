@@ -450,9 +450,9 @@ impl State {
                 .and_then(|sink| sink.rate)
                 .or(graph.clock_rate())
                 .unwrap_or(FALLBACK_RATE);
-            // The device's own volume wins over the caller's guess.
-            if let Some(volume) = graph.sink(&target).and_then(|sink| sink.volume.clone()) {
-                self.initial_volume = Some(volume);
+            // The caller also knows a level that only the device itself holds.
+            if self.initial_volume.is_none() {
+                self.initial_volume = graph.sink(&target).and_then(|sink| sink.volume.clone());
             }
             (previous, target, rate)
         };

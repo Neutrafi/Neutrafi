@@ -367,6 +367,20 @@ fn a_write_goes_to_the_device_and_never_to_the_sink_volume() {
 }
 
 #[test]
+fn a_write_tells_the_monitor_which_the_sound_server_would_not() {
+    let rig = Rig::new();
+    let (sender, events) = std::sync::mpsc::channel();
+    rig.backend.own_changes.listen(sender);
+    rig.volume(SPEAKERS);
+    assert_eq!(events.try_iter().count(), 0, "a read changes nothing");
+    rig.backend.set_volume(SPEAKERS, 0.25).unwrap();
+    assert_eq!(
+        events.try_iter().collect::<Vec<_>>(),
+        [crate::types::DeviceEvent::Volume]
+    );
+}
+
+#[test]
 fn a_busy_interface_is_tried_again_and_then_reported() {
     let rig = Rig::new();
     rig.usb.0.lock().unwrap().busy_claims = 3;

@@ -202,8 +202,9 @@ says whether a PipeWire server answers.
 The `neutrafi` sink shows the system volume, the way macOS does. The engine
 never applies it to the audio, so the level moves only on the device.
 
-- At start the device's channel volumes and mute are copied onto the sink
-  (`initial_volume` is the fallback when the device's Props cannot be read).
+- At start `initial_volume` is copied onto the sink, or the device's own Props
+  when the caller gives none. The Props of a device with a USB or MIDI control
+  of its own say 100 % whatever its real level is, so only the caller knows it.
   The copy waits until the capture stream streams: PipeWire ignores a Props
   write made before that, and the device value would be lost.
 - The sink's software volume (`softVolumes`, `softMute`) stays at unity, the
