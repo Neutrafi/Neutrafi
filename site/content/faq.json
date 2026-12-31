@@ -6,7 +6,7 @@
   },
   {
     "q": "Which platforms does it run on today?",
-    "a": "The desktop app runs on macOS 14.2 or later, Windows 11 and Linux with PipeWire. The phone companion runs on iOS and Android. The plugin is a CLAP on all three systems, and its VST3 and AUv2 wrappers are for macOS only.",
+    "a": "The desktop app runs on macOS 14.2 or later, Windows 11 and Linux with PipeWire. The phone companion runs on iOS and Android. The plugin is a CLAP and a VST3 on all three systems, and an AUv2 on macOS only.",
     "source": "README.md, BUILDING.md, ARCHITECTURE.md, rust/README.md, rust/crates/nf-plugin/README.md, mobile/README.md, site/content/docs/guide/phone.mdx"
   },
   {

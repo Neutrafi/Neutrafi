@@ -339,7 +339,7 @@ export default function HomePage() {
               The plugin loads your desktop Profile, so mixes go through the room you measured.
             </p>
             <ul className="ticks">
-              <li>CLAP, with VST3 and AU wrappers on macOS</li>
+              <li>CLAP and VST3, and AU on macOS</li>
               <li>Strength, output trim, mono and L/R solo</li>
               <li>Warns when the desktop app corrects the sound too</li>
             </ul>
@@ -513,7 +513,7 @@ export default function HomePage() {
               Desktop app<span>macOS 14.2+, Windows 11, Linux</span>
             </div>
             <div className="it glass">
-              Monitor Correction plugin<span>CLAP; VST3 and AU on macOS</span>
+              Monitor Correction plugin<span>CLAP, VST3; AU on macOS</span>
             </div>
             <div className="it glass">
               Phone companion<span>iOS and Android</span>

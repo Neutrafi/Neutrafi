@@ -23,7 +23,7 @@ configuration surface, the **Profile document**, Neutrafi's authored
 | `crates/nf-cli` | Offline EQ tools library used by `neutrafi tools`: response curve, WAV processing, APO↔JSON, `profile validate`, `target sample`, `headphone import` |
 | `crates/nf-plugin` | Neutrafi Monitor Correction CLAP (built on nice-plug 0.4 from crates.io): desktop-profile loading, correction, trim, preamp, dry/wet, mono and L/R solo |
 | `xtask` | `cargo xtask` alias using `nice-plug-xtask` to bundle the CLAP |
-| `plugin-wrapper` | CMake project wrapping the built CLAP as VST3 + AUv2 via clap-wrapper |
+| `plugin-wrapper` | CMake project wrapping the built CLAP as VST3 (and AUv2 on macOS) via clap-wrapper |
 | `apps/desktop` | `neutrafi` desktop GUI and CLI (Tauri 2 shell; React 19 + TypeScript + Vite + Tailwind/shadcn UI in `ui/`) |
 | `crates/nf-audio-macos` | Live macOS tap/aggregate backend + Rust EQ processor + Core Audio measurement backend |
 | `crates/nf-audio-windows` | Windows effect setup: installs, backs up, restores and removes `NeutrafiEffect.dll` on each render output (planner and tests on any OS; registry, ACL and service calls on Windows only) |
@@ -90,14 +90,15 @@ rationale and realtime contract).
 ```sh
 cd rust
 cargo xtask bundle nf-plugin --release
-# optional VST3 + AUv2 (macOS, Xcode, CMake >= 3.21, network)
+# optional VST3, on macOS also AUv2 (C++ compiler, CMake >= 3.21, network)
 scripts/build-plugin.sh
 ```
 
 Outputs: `target/bundled/Neutrafi Monitor Correction.clap`,
 `target/plugin-wrapper/bundled/Neutrafi Monitor Correction.vst3` and
-`...component`. The wrappers embed the CLAP; `scripts/build-plugin.sh
---install` copies all three into `~/Library/Audio/Plug-Ins`.
+`...component` (macOS). The macOS wrappers embed the CLAP; on Windows and
+Linux the VST3 loads the installed one. `scripts/build-plugin.sh --install`
+copies the formats into your plug-in folders.
 
 ## Filter model
 

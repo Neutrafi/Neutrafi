@@ -53,11 +53,11 @@ The installer lands in `rust\target\release\bundle\nsis`. It asks for administra
 ```sh
 cd rust
 cargo xtask bundle nf-plugin --release     # CLAP
-scripts/build-plugin.sh                    # also VST3 and AUv2 (needs CMake 3.21+ and network)
-scripts/build-plugin.sh --install          # copy into ~/Library/Audio/Plug-Ins
+scripts/build-plugin.sh                    # also VST3, on macOS AUv2 (CMake 3.21+, network)
+scripts/build-plugin.sh --install          # copy into your plug-in folders
 ```
 
-Outputs land in `rust/target/bundled` and `rust/target/plugin-wrapper/bundled`. See `rust/crates/nf-plugin/README.md`.
+Outputs land in `rust/target/bundled` and `rust/target/plugin-wrapper/bundled`. On Windows, run the script in Git Bash. See `rust/crates/nf-plugin/README.md`.
 
 ## Mobile companion
 

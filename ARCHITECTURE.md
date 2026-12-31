@@ -46,7 +46,7 @@ Updates (`rust/apps/desktop/src/updates.rs`) start in Rust, so no window may ins
 
 ## Plugin
 
-`nf-plugin` is a CLAP built on nice-plug 0.4 from crates.io, with the VST3 feature off; VST3 and AUv2 come from wrapping the CLAP with clap-wrapper by choice. Heavy work, such as the filter bank and the response graph, runs on a worker thread, never in `process()`. The plugin reads the desktop profile store files itself (`profiles/<id>.json` and `active.json`). The local endpoint in `docs/protocol/PLUGIN_IPC.md` carries only desktop status and the disable-systemwide action, not profiles.
+`nf-plugin` is a CLAP built on nice-plug 0.4 from crates.io, with the VST3 feature off; VST3 (macOS, Windows, Linux) and AUv2 (macOS only) come from wrapping the CLAP with clap-wrapper by choice. The macOS bundles hold the CLAP; the VST3 on Windows and Linux loads the installed one, so both ship and install together. Heavy work, such as the filter bank and the response graph, runs on a worker thread, never in `process()`. The plugin reads the desktop profile store files itself (`profiles/<id>.json` and `active.json`). The local endpoint in `docs/protocol/PLUGIN_IPC.md` carries only desktop status and the disable-systemwide action, not profiles.
 
 ## Live Windows audio path
 

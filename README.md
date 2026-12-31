@@ -57,7 +57,7 @@ These clips show the app's own interface with demo data. The [guide](https://neu
 - **Headphones with their own Correction.** Import an AutoEQ-style or CSV file for your model. Neutrafi bundles none.
 - **The right sound on every output.** Speakers and headphones each keep their own Correction, Target and EQ. Switch the output and the sound switches with it.
 - **A mixer for your apps.** Set a level or a mute for each app. On macOS, also lower the others during a call or leave an app out.
-- **The same Correction in your DAW.** The Monitor Correction plugin loads your Profile: CLAP on all systems, VST3 and AUv2 on macOS.
+- **The same Correction in your DAW.** The Monitor Correction plugin loads your Profile: CLAP and VST3 on all systems, AUv2 on macOS.
 - **The original sound, one key away.** Hold `B` to compare at any time.
 - **Control from anywhere.** The tray, system-wide shortcuts, your phone, or the [`neutrafi` command](https://neutrafi.com/docs/guide/cli/).
 

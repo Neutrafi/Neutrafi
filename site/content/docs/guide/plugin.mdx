@@ -1,9 +1,9 @@
 ---
 title: Monitor Correction plugin
-description: Load your desktop Profile inside a DAW with the Neutrafi Monitor Correction CLAP plugin, plus VST3 and AUv2 wrappers on macOS and double-correction warnings.
+description: Load your desktop Profile inside a DAW with the Neutrafi Monitor Correction plugin, as CLAP and VST3 on macOS, Windows and Linux and as AUv2 on macOS.
 ---
 
-Neutrafi Monitor Correction is a stereo CLAP plugin. VST3 and AUv2 wrappers embed the CLAP on macOS. The plugin can load the desktop Profile to apply the same Correction inside a DAW, but a new instance starts in <Ui>Stored correction</Ui>; choose <Ui>Follow desktop active</Ui> or a Profile in the editor's profile picker.
+Neutrafi Monitor Correction is a stereo CLAP plugin, wrapped as VST3 for macOS, Windows and Linux and as AUv2 for macOS. The plugin can load the desktop Profile to apply the same Correction inside a DAW, but a new instance starts in <Ui>Stored correction</Ui>; choose <Ui>Follow desktop active</Ui> or a Profile in the editor's profile picker.
 
 ![Neutrafi Monitor Correction plugin editor](/landing/plugin.webp)
 
@@ -14,7 +14,7 @@ Neutrafi is an alpha. The plugin is built and validated with local tools, but it
 ## Before you start
 
 - Build the desktop app and save an active Profile in it.
-- For the VST3 and AUv2 wrappers, use macOS with Xcode or Command Line Tools, CMake 3.21+ and network access for pinned SDK downloads.
+- Install Rust, CMake 3.21+ and a C++ compiler: Xcode or its Command Line Tools on macOS, Visual Studio Build Tools and Git for Windows on Windows, GCC or Clang on Linux. The first build downloads pinned SDKs.
 
 ## Build and install the plugin
 
@@ -22,48 +22,34 @@ Neutrafi is an alpha. The plugin is built and validated with local tools, but it
 
 <Step>
 
-**Build the CLAP.** From the repository root, run:
+**Build and install.** From the repository root, run this. On Windows, run it in Git Bash, and set `CMAKE_BIN` to your `cmake.exe` if CMake is not on `PATH`.
 
 ```sh
 cd rust
-cargo xtask bundle nf-plugin --release
-```
-
-</Step>
-
-<Step>
-
-**On Linux and Windows, copy the CLAP.** The build puts it in `rust/target/bundled/Neutrafi Monitor Correction.clap`. Copy that into a CLAP folder of your account, and create the folder if it does not exist: `~/.clap` on Linux, `%LOCALAPPDATA%\Programs\Common\CLAP` on Windows. Then scan for plugins in your DAW and go to [Load your desktop Profile](#load-your-desktop-profile). The next three steps are for macOS.
-
-</Step>
-
-<Step>
-
-**Build the wrappers on macOS.** Stay in `rust`. This step also builds VST3 and AUv2 and needs CMake 3.21+ and network.
-
-```sh
-scripts/build-plugin.sh
-```
-
-</Step>
-
-<Step>
-
-**Install the bundles on macOS.** Stay in `rust`. This command copies the bundles into `~/Library/Audio/Plug-Ins`.
-
-```sh
 scripts/build-plugin.sh --install
 ```
 
+It copies the plugin into these folders of your account:
+
+| System | CLAP | VST3 | AUv2 |
+|---|---|---|---|
+| macOS | `~/Library/Audio/Plug-Ins/CLAP` | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/Components` |
+| Windows | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%LOCALAPPDATA%\Programs\Common\VST3` | none |
+| Linux | `~/.clap` | `~/.vst3` | none |
+
 </Step>
 
 <Step>
 
-**Check the outputs on macOS.** The CLAP builds to `rust/target/bundled/Neutrafi Monitor Correction.clap`. The wrappers build to `rust/target/plugin-wrapper/bundled/Neutrafi Monitor Correction.vst3` and `Neutrafi Monitor Correction.component`.
+**Scan for plugins in your DAW.** Load the VST3 or the CLAP. Both are the same plugin, and a VST3 project keeps it when you move the project to another system.
 
 </Step>
 
 </Steps>
+
+<Callout type="warn" title="The VST3 needs the CLAP on Windows and Linux">
+On macOS, the VST3 holds its own copy of the CLAP. On Windows and Linux it loads the installed CLAP, so keep both. Without the CLAP, your DAW cannot load the VST3, and Settings › Plugin in the desktop app says so.
+</Callout>
 
 A DAW looks for CLAP plugins in these folders. If the environment variable `CLAP_PATH` is set, it also looks there.
 
@@ -73,9 +59,7 @@ A DAW looks for CLAP plugins in these folders. If the environment variable `CLAP
 | Linux | `~/.clap` | `/usr/lib/clap` |
 | Windows | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%CommonProgramFiles%\CLAP` |
 
-<Callout type="warn" title="macOS wrappers">
-The VST3 and AUv2 wrappers are for macOS only. The build script signs the bundles ad-hoc, which macOS needs before `auval` or a DAW loads them. Release builds still need Developer ID signing and notarization.
-</Callout>
+Audio Units exist on macOS only. The build script signs the macOS bundles ad-hoc, which macOS needs before `auval` or a DAW loads them. Release builds still need Developer ID signing and notarization. The Windows plugin files are not code-signed.
 
 ## Load your desktop Profile
 

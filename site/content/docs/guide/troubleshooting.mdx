@@ -243,19 +243,19 @@ systemctl --user restart pipewire pipewire-pulse wireplumber
 
 <Step>
 
-**Check that your DAW loads the format.** There is a CLAP for macOS, Windows and Linux. The VST3 and AUv2 versions are for macOS only. There is no AAX, AUv3 or standalone version, so a DAW that loads only VST3 cannot load the plugin on Windows or Linux.
+**Check that your DAW loads the format.** There is a CLAP and a VST3 for macOS, Windows and Linux, and an AUv2 for macOS only, because Audio Units exist nowhere else. There is no AAX, AUv3 or standalone version.
 
 </Step>
 
 <Step>
 
-**Confirm that you built it.** The CLAP lands in `rust/target/bundled`. On macOS, the VST3 and the AUv2 land in `rust/target/plugin-wrapper/bundled`.
+**Confirm that you built it.** The CLAP lands in `rust/target/bundled`. The VST3, and on macOS the AUv2, land in `rust/target/plugin-wrapper/bundled`.
 
 </Step>
 
 <Step>
 
-**Check the folder.** The CLAP must be in one of these folders, or in one that the environment variable `CLAP_PATH` names:
+**Check the folders.** The CLAP must be in one of these folders, or in one that the environment variable `CLAP_PATH` names:
 
 | System | Your account | All accounts |
 |---|---|---|
@@ -263,7 +263,13 @@ systemctl --user restart pipewire pipewire-pulse wireplumber
 | Linux | `~/.clap` | `/usr/lib/clap` |
 | Windows | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%CommonProgramFiles%\CLAP` |
 
-On macOS, `rust/scripts/build-plugin.sh --install` copies all three formats into `~/Library/Audio/Plug-Ins`. On Windows and Linux, copy `Neutrafi Monitor Correction.clap` yourself. In the desktop app, Settings › Plugin shows what it finds and where it looks.
+`rust/scripts/build-plugin.sh --install` copies every format into the folders of your account. In the desktop app, Settings › Plugin shows what it finds and where it looks.
+
+</Step>
+
+<Step>
+
+**For the VST3 on Windows and Linux, check the CLAP too.** The VST3 loads `Neutrafi Monitor Correction.clap` from one of the CLAP folders above. Without it, your DAW reports that the VST3 failed to load. An older CLAP for all accounts is used before the one of your account, so remove or update it.
 
 </Step>
 
@@ -275,7 +281,7 @@ On macOS, `rust/scripts/build-plugin.sh --install` copies all three formats into
 
 <Step>
 
-**On Windows and Linux, build on the same kind of computer.** A CLAP that you built on another system, or for another processor type, does not load.
+**On Windows and Linux, build on the same kind of computer.** A plugin that you built on another system, or for another processor type, does not load.
 
 </Step>
 

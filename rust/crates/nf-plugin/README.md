@@ -369,8 +369,9 @@ cargo xtask bundle nf-plugin --release
 
 Result: `rust/target/bundled/Neutrafi Monitor Correction.clap`.
 
-The VST3 and AUv2 wrappers need macOS, Xcode/Command Line Tools, CMake ≥ 3.21
-and network access for the pinned SDK downloads:
+The wrappers need CMake ≥ 3.21, a C++ compiler and network access for the pinned
+SDK downloads. VST3 builds on macOS, Windows (Git Bash, MSVC) and Linux (GCC or
+Clang), AUv2 on macOS only. By hand, on macOS:
 
 ```sh
 rust/scripts/build-plugin.sh
@@ -408,6 +409,9 @@ standard CLAP search paths (`~/Library/Audio/Plug-Ins/CLAP`,
 rust/scripts/build-plugin.sh --install
 ```
 
+On Windows and Linux the VST3 does not hold the CLAP; see
+[`plugin-wrapper/README.md`](../../plugin-wrapper/README.md).
+
 macOS requires the ad-hoc deep signature produced by the script before `auval`
 or a DAW will load the bundles. Release builds still need Developer ID signing
 and notarisation; that is outside this crate.
@@ -423,6 +427,7 @@ Run from `rust/`:
 | `cargo clippy -p nf-plugin --all-targets -- -D warnings` | clean (also fixed the pre-existing `nf-eq` `clippy::manual_is_multiple_of` lint under Rust 1.98) |
 | `clap-validator validate "target/bundled/Neutrafi Monitor Correction.clap"` | After the nice-plug port, on Linux x86_64 with clap-validator 0.4.1-127-g152b982 (2026-12-18): **33 passed, 0 failed, 1 warning (`process-audio-denormals`), 10 skipped**. CI runs it on every plug-in change (`clap-validator.yml`). Before the port: 34 passed, 0 failed, 0 warnings, 10 skipped |
 | `pluginval --validate ".../Neutrafi Monitor Correction.vst3" --strictness-level 5 --skip-gui-tests` | SUCCESS |
+| Both validators on Windows 11 x86_64, MSVC | 2026-12-31: clap-validator 0.4.1 on the CLAP 33 passed, 0 failed; pluginval 1.0.4 on the VST3 (level 5, `--skip-gui-tests`) SUCCESS. The class id is `5C5A931807AE36C78B2C9F1A2A7FA12E`, as on macOS |
 | `auval -v aufx mcor Ntrf` | AU VALIDATION SUCCEEDED after the deep ad-hoc signature; manufacturer `Ntrf`, subtype `mcor`, type `aufx` |
 
 ### State load safety
@@ -466,8 +471,8 @@ implement.
   same engine.
 - The correction is an IIR bank (`nf-eq` vocabulary), not a convolution engine.
 - No built-in correction/headphone profiles; v1 is import-only.
-- Wrappers are macOS-only in this build; no universal binary, notarisation or
-  installer. The CLAP itself is portable.
+- No universal binary and no installer. AUv2 exists on macOS only. Outside
+  macOS the VST3 needs the installed CLAP.
 - AAX and JUCE are intentionally absent; nice-plug's native VST3 exporter is
   intentionally not built.
 - AU/VST3 wrappers need a deep ad-hoc (or Developer ID) signature on current
