@@ -48,7 +48,7 @@ Updates (`rust/apps/desktop/src/updates.rs`) start in Rust, so no window may ins
 
 `rust/apps/desktop/src/sync/` is the client of `docs/protocol/SYNC.md`. It gives `nf-sync` its two traits: the requests to the server and the files of this computer. One thread, `nf-sync`, runs only while the computer is signed in and owns the token, the key, the engine and the rhythm; without a sign-in there is no thread and no request. The page, the CLI and the events of the app only send it messages, and what a person asks for interrupts a running sync, which starts again afterwards. `Control` holds the one `SyncState` that every window shows, and emits `sync:changed` only when something in it changed. The token, the key and the state of the engine lie in the folder `sync` of the app data directory, which only this user can read. Every server answer has a limit in size and time, and an answer of the server never decides about the key: only the recovery key, or a number that a person compared on two computers, does.
 
-The server is `rust/apps/sync-server`, the program `neutrafi-sync`. It keeps accounts, computers and documents that it cannot read in one SQLite file, speaks plain HTTP and runs behind a proxy that does HTTPS. It has the version of the workspace. It is built from source or with its Dockerfile, and no release carries it.
+The server is `rust/apps/sync-server`, the program `neutrafi-sync`. It keeps accounts, computers and documents that it cannot read in one SQLite file, speaks plain HTTP and runs behind a proxy that does HTTPS. It has the version of the workspace. Publishing a release also publishes it as a Docker image (RELEASING.md).
 
 ## Phone companion
 

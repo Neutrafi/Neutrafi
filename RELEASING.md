@@ -20,7 +20,7 @@ Every Windows build given to other people needs a new version: the installed eff
 6. Tag the commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow checks the tag against the version and the changelog, builds, and makes a **draft** release.
 7. Download the files from the draft, check them against `SHA256SUMS` (`sha256sum --check SHA256SUMS`) and test them on real machines: install, start, play sound, update from the last release, uninstall.
 8. Sign the Windows files by hand (below) if the certificate is ready.
-9. Publish the draft on GitHub. The workflow never does. The app's updater sees a release only once it is published.
+9. Publish the draft on GitHub. The workflow never does. The app's updater sees a release only once it is published. Publishing also publishes the [sync server image](#the-sync-server-image).
 10. Do the steps under [After publishing](#after-publishing).
 
 A draft whose text starts with "Not ready to publish" holds unsigned files. A wrong draft: delete it and the tag (`git push origin :vX.Y.Z`), fix, and tag again. Never reuse the number of a published release.
@@ -51,7 +51,15 @@ The desktop app looks for a new version in `latest.json` on the newest published
 
 Every program and plug-in bundle carries the licence texts of its libraries, which `rust/scripts/licences.py` collects during the release. It fails when a package has none: add the upstream licence file to `rust/scripts/licence-texts`.
 
-The sync server is not part of a release. The workflow does not build it, and `licences.py` does not collect the licence texts of its libraries. People build it from this repository, with its Dockerfile or with Cargo (BUILDING.md).
+## The sync server image
+
+`.github/workflows/sync-image.yml` makes `ghcr.io/neutrafi/neutrafi-sync` for x86-64 and ARM, each built and tested on its own kind of runner.
+
+- **Publishing a release** builds, tests and pushes the tags `X.Y.Z` and `latest`. A prerelease gets no `latest`, because `compose.yaml` uses it and servers would take the prerelease on their next update. A tag or a draft publishes nothing.
+- **Dry run:** GitHub → Actions → Sync server image → Run workflow. It pushes nothing and keeps one compressed image for each architecture as a workflow artifact for 3 days. `docker load -i <file>` reads it.
+- **Once, after the first push:** a new package on GitHub is private, and nobody else can pull it. Open the organisation's Packages → `neutrafi-sync` → Package settings → Change visibility → Public. Then try `docker pull ghcr.io/neutrafi/neutrafi-sync` without a login.
+
+The image holds `LICENSE` and the licence texts of its libraries in `/usr/share/doc/neutrafi-sync`. `gh attestation verify oci://ghcr.io/neutrafi/neutrafi-sync:X.Y.Z --repo Neutrafi/Neutrafi` checks its build provenance.
 
 ## Signing secrets
 

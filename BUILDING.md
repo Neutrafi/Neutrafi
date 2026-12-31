@@ -35,7 +35,7 @@ Open the printed link to choose a password, then enter `http://localhost:8080` i
 
 The tests in `rust/apps/desktop/src/sync/tests` run the app's sync against this server in one process. The load check takes about 40 seconds: `cargo test --release -p neutrafi-sync --test load -- --ignored --nocapture`.
 
-`docker build -f apps/sync-server/Dockerfile -t neutrafi-sync .` in `rust/` makes the image, and `compose.yaml` beside the Dockerfile adds HTTPS, as the [server guide](https://neutrafi.com/docs/guide/sync-server/) describes. The server has the version of the workspace. No release carries it.
+`docker build -f apps/sync-server/Dockerfile -t neutrafi-sync .` in `rust/` makes the image, and `compose.yaml` beside the Dockerfile adds HTTPS, as the [server guide](https://neutrafi.com/docs/guide/sync-server/) describes. The server has the version of the workspace, and publishing a release publishes its image.
 
 ## Linux packages
 
