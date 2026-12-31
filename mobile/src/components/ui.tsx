@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import {
   Pressable,
   ScrollView,
@@ -105,17 +105,25 @@ export function Dot({
 export function Screen({
   children,
   scroll = true,
+  topNotice,
   contentStyle,
 }: {
   children: React.ReactNode
   scroll?: boolean
+  /** A notice at the top: the screen scrolls up when it appears, or a tap further down seems to do nothing. */
+  topNotice?: string | null
   contentStyle?: StyleProp<ViewStyle>
 }) {
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null)
+  useEffect(() => {
+    if (topNotice) scroller.current?.scrollTo({ y: 0 })
+  }, [topNotice])
   if (!scroll) {
     return <View style={[uiStyles.screen, uiStyles.pad, contentStyle]}>{children}</View>
   }
   return (
     <ScrollView
+      ref={scroller}
       contentContainerStyle={[uiStyles.screen, uiStyles.pad, contentStyle]}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}

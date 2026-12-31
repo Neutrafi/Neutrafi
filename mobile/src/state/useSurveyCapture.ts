@@ -97,12 +97,13 @@ export function useSurveyCapture({
   const joinSurvey = useCallback(() => {
     if (phase !== 'ready' || !onlineRef.current) return
     void logEvent('info', 'survey.join.started')
+    // Also so that a second refusal shows its notice as a new one.
+    setNotice(null)
     const sendJoin = () => {
       if (phase !== 'ready' || !onlineRef.current) return
       void logEvent('info', 'survey.join.finished')
       // A late message of the survey this phone left must not hide the new one.
       resetSurvey()
-      setNotice(null)
       const id = nextId('m')
       joinIdRef.current = id
       session.send(

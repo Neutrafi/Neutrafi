@@ -214,7 +214,7 @@ export function CalibrateScreen() {
 
   if (surveyView === 'ended') {
     return (
-      <Screen>
+      <Screen key="ended">
         <View style={styles.titleRow}>
           <Title>Calibrate</Title>
           <StatusBadge label="Survey ended" tone="neutral" />
@@ -240,7 +240,7 @@ export function CalibrateScreen() {
     const result = captureResult
     const accepted = result.accepted
     return (
-      <Screen>
+      <Screen key="result">
         <View style={styles.titleRow}>
           <Title>Calibrate</Title>
           <Meta>{guidance ? `Spot ${guidance.pointIndex} of ${guidance.pointCount}` : ''}</Meta>
@@ -338,7 +338,7 @@ export function CalibrateScreen() {
     const level = guidance?.level
     const directionDeg = guidance?.guidance.directionDeg
     return (
-      <Screen contentStyle={{ gap: 14 }}>
+      <Screen key="measure" contentStyle={{ gap: 14 }}>
         <View style={styles.titleRow}>
           <Title>Calibrate</Title>
           {guidance ? <Meta>{`Spot ${guidance.pointIndex} of ${guidance.pointCount}`}</Meta> : null}
@@ -485,7 +485,7 @@ export function CalibrateScreen() {
   const outputLine = output ? `Output: ${output.name} · ${rateText(output.sampleRateHz)}` : null
   const localNetworkProven = mode === 'network' && connection === 'connected'
   return (
-    <Screen>
+    <Screen key="start" topNotice={notice}>
       <View style={styles.titleRow}>
         <Title>Calibrate</Title>
         {spots ? <Meta>{`Spot ${spots.pointIndex} of ${spots.pointCount}`}</Meta> : null}

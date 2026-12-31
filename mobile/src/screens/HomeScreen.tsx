@@ -243,7 +243,7 @@ export function HomeScreen() {
   }))
 
   return (
-    <Screen>
+    <Screen topNotice={notice}>
       <View style={{ gap: 2 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <Title style={{ flexGrow: 1 }}>Home</Title>
