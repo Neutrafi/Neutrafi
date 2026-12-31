@@ -6,6 +6,10 @@
 //! levels use `pactl`'s scale: the sink's linear channel volume is the device
 //! level cubed.
 //!
+//! A device's own control over USB or MIDI differs in two ways. At 0 it need
+//! not silence the jack in use, so the sink never shows it as fully silent. And
+//! its knob sends no event, so a write reads the device first.
+//!
 //! Device reports must not fight a user dragging the sink. While a write is
 //! queued or running, or a device read started before the last write finished,
 //! the report is dropped. After the last write the sink settles on what the
@@ -15,6 +19,7 @@ use crate::app_state::{LiveEqProcessor, LiveSession};
 use crate::correction_commands::CorrectionRuntime;
 use crate::{device_commands, volume_control, AppHandle, AppState};
 use nf_audio_linux::{LinuxAudioSession, SessionOptions, SinkVolume};
+use nf_devices::DeviceVolume;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -24,6 +29,9 @@ use tauri::Manager;
 const RESTORE_FILE: &str = "linux-audio-restore.json";
 /// The Neutrafi sink is stereo (`[ FL FR ]`).
 const SINK_CHANNELS: usize = 2;
+/// The lowest level the sink shows for a device's own control. It still reads
+/// as 0 %, and a silent sink would take away a headphone jack with its own level.
+const QUIETEST_SHOWN: f32 = 1e-4;
 
 /// Pure state of the two-way volume bridge. Tests drive it without audio.
 #[derive(Clone, Debug, Default)]
@@ -36,6 +44,9 @@ struct VolumeBridge {
     requested: Option<SinkVolume>,
     /// The value the writer is currently applying to the device.
     writing: Option<SinkVolume>,
+    /// What the sink showed when the queued request was made, if that is not
+    /// the device's value: the value of the write that ran then.
+    base: Option<SinkVolume>,
     /// True while the device write outcome is being shown on the sink.
     settling: bool,
     /// Bumped on every sink request and write completion, so a device read
@@ -81,11 +92,20 @@ impl VolumeBridge {
         Some(next)
     }
 
+    /// The device level that a change on the sink is relative to.
+    fn known_level(&self) -> Option<f32> {
+        self.base
+            .as_ref()
+            .or(self.device.as_ref())
+            .map(loudest_device_level)
+    }
+
     /// A finished device write. `Ok(taken)` is what the device really took;
     /// `Err(())` means the device kept its previous value. Returns a value to
     /// show on the sink when the last write needs settling.
     fn write_finished(&mut self, result: Result<SinkVolume, ()>) -> Option<SinkVolume> {
-        self.writing = None;
+        let asked = self.writing.take();
+        self.base = asked.filter(|_| result.is_ok() && self.requested.is_some());
         self.settling = false;
         self.revision = self.revision.wrapping_add(1);
         match result {
@@ -159,6 +179,7 @@ static BRIDGE: Mutex<VolumeBridge> = Mutex::new(VolumeBridge {
     shown: None,
     requested: None,
     writing: None,
+    base: None,
     settling: false,
     revision: 0,
 });
@@ -190,6 +211,27 @@ pub(crate) fn sink_volume_for(level: f32, muted: bool) -> SinkVolume {
 /// The loudest channel's device level: the one level the device takes.
 fn loudest_device_level(volume: &SinkVolume) -> f32 {
     device_level(volume.volumes.iter().copied().fold(0.0_f32, f32::max))
+}
+
+/// The level the sink shows for the device's `volume`.
+fn shown_level(volume: &DeviceVolume) -> f32 {
+    match volume.path.as_str() {
+        "usb" | "midi" => volume.level.max(QUIETEST_SHOWN),
+        _ => volume.level,
+    }
+}
+
+/// The level to write when the sink asks for `asked`. `known` is what the sink
+/// showed before and `read` what the device says now. When the two differ, the
+/// level was changed on the device, and only the user's change counts. A drag
+/// to silence stays silence.
+fn level_to_write(asked: f32, known: Option<f32>, read: Option<f32>) -> f32 {
+    match (known, read) {
+        (Some(known), Some(read)) if asked > 0.0 && (read - known).abs() > 0.01 => {
+            (read + asked - known).clamp(0.0, 1.0)
+        }
+        _ => asked,
+    }
 }
 
 /// The restore file in the app data folder.
@@ -228,7 +270,7 @@ fn device_sink_volume() -> Option<SinkVolume> {
         .ok()
         .flatten()
         .is_some_and(|mute| mute.muted);
-    Some(sink_volume_for(volume.level, muted))
+    Some(sink_volume_for(shown_level(&volume), muted))
 }
 
 /// Starts the live session with the restore file, the device's volume and the
@@ -338,8 +380,15 @@ fn write_device(app: &AppHandle, volume: &SinkVolume) -> Result<SinkVolume, ()> 
     let Ok(Some(uid)) = backend.default_output_uid() else {
         return Err(());
     };
-    let level = match backend.set_volume(&uid, loudest_device_level(volume)) {
-        Ok(taken) => taken.level,
+    let known = bridge().known_level();
+    let read = backend.get_volume(&uid).ok().flatten();
+    let level = level_to_write(
+        loudest_device_level(volume),
+        known,
+        read.map(|volume| volume.level),
+    );
+    let level = match backend.set_volume(&uid, level) {
+        Ok(taken) => shown_level(&taken),
         Err(error) => {
             tracing::warn!("Could not set the output volume: {error}");
             return Err(());
@@ -406,282 +455,4 @@ pub(crate) fn mirror_device(app: &AppHandle) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn volume(level: f32, muted: bool) -> SinkVolume {
-        sink_volume_for(level, muted)
-    }
-
-    fn same(actual: &SinkVolume, expected: &SinkVolume) -> bool {
-        actual.same(expected)
-    }
-
-    #[test]
-    fn copied_linux_node_names_match_the_engine() {
-        assert_eq!(
-            nf_devices::LINUX_SINK_NODE_NAME,
-            nf_audio_linux::SINK_NODE_NAME
-        );
-        assert_eq!(
-            nf_devices::LINUX_OUTPUT_NODE_NAME,
-            nf_audio_linux::OUTPUT_NODE_NAME
-        );
-    }
-
-    #[test]
-    fn device_level_is_the_cube_root_of_the_sink_channel() {
-        for level in [0.0_f32, 0.1, 0.25, 0.5, 0.8, 1.0] {
-            let round_trip = device_level(sink_channel(level));
-            assert!((round_trip - level).abs() < 1e-6, "{level}");
-        }
-        assert!((sink_channel(0.5) - 0.125).abs() < 1e-6);
-        assert!((device_level(0.125) - 0.5).abs() < 1e-6);
-    }
-
-    #[test]
-    fn out_of_range_values_are_clamped() {
-        assert_eq!(sink_channel(2.0), 1.0);
-        assert_eq!(device_level(-1.0), 0.0);
-    }
-
-    #[test]
-    fn the_loudest_channel_sets_the_device_level() {
-        let volume = SinkVolume {
-            volumes: vec![0.125, 0.001],
-            mute: false,
-        };
-        assert!((loudest_device_level(&volume) - 0.5).abs() < 1e-6);
-    }
-
-    #[test]
-    fn a_different_level_or_mute_is_a_change() {
-        let base = sink_volume_for(0.5, false);
-        assert!(!base.same(&sink_volume_for(0.6, false)));
-        assert!(!base.same(&sink_volume_for(0.5, true)));
-    }
-
-    #[test]
-    fn a_drag_ignores_late_device_reports_and_writes_only_the_newest_value() {
-        let mut bridge = VolumeBridge::new(Some(volume(0.2, false)));
-        let stale_ticket = bridge.report_begin().expect("idle monitor");
-        assert!(bridge.sink_changed(volume(0.4, false)));
-        assert!(same(
-            &bridge.take_write().expect("first write"),
-            &volume(0.4, false)
-        ));
-        assert!(bridge.report_begin().is_none(), "a write is running");
-        assert!(bridge.sink_changed(volume(0.5, false)));
-        assert!(bridge.sink_changed(volume(0.8, false)));
-        assert!(
-            bridge.take_write().is_none(),
-            "the newest drag waits for the writer"
-        );
-        assert!(
-            bridge
-                .device_reported(volume(0.25, false), stale_ticket)
-                .is_none(),
-            "a late device report never goes back to the sink"
-        );
-        assert!(
-            bridge.write_finished(Ok(volume(0.4, false))).is_none(),
-            "do not settle on an intermediate write while a newer value is queued"
-        );
-        assert!(same(
-            &bridge.take_write().expect("queued write"),
-            &volume(0.8, false)
-        ));
-        assert!(bridge
-            .device_reported(volume(0.4, false), stale_ticket)
-            .is_none());
-        let settled = bridge
-            .write_finished(Ok(volume(0.8, false)))
-            .expect("settle after the last write");
-        assert!(same(&settled, &volume(0.8, false)));
-        assert!(
-            bridge.report_begin().is_none(),
-            "own result is not shown yet"
-        );
-        bridge.settle_finished();
-        let ticket = bridge.report_begin().expect("idle again");
-        assert!(bridge.device_reported(volume(0.8, false), ticket).is_none());
-        assert!(bridge.take_write().is_none());
-    }
-
-    #[test]
-    fn a_device_knob_during_idle_mirrors_to_the_sink_without_writing_back() {
-        let mut bridge = VolumeBridge::new(Some(volume(0.5, false)));
-        let ticket = bridge.report_begin().expect("idle monitor");
-        assert!(bridge.device_reported(volume(0.5, false), ticket).is_none());
-        let ticket = bridge.report_begin().expect("idle monitor");
-        let mirrored = bridge
-            .device_reported(volume(0.7, false), ticket)
-            .expect("new device level");
-        assert!(same(&mirrored, &volume(0.7, false)));
-        let ticket = bridge.report_begin().expect("idle monitor");
-        assert!(bridge.device_reported(volume(0.7, false), ticket).is_none());
-        assert!(
-            bridge.take_write().is_none(),
-            "device changes never write back"
-        );
-    }
-
-    #[test]
-    fn a_rounded_device_result_settles_the_sink_without_a_rewrite_loop() {
-        let requested = volume(0.6, false);
-        // pactl stores the device level as a whole number on a 65536 scale.
-        let raw = (loudest_device_level(&requested) * 65536.0).round() / 65536.0;
-        let taken = sink_volume_for(raw, false);
-        let mut bridge = VolumeBridge::new(Some(volume(0.2, false)));
-        assert!(bridge.sink_changed(requested));
-        assert!(bridge.take_write().is_some());
-        let settled = bridge
-            .write_finished(Ok(taken.clone()))
-            .expect("sink shows what the device took");
-        assert!(same(&settled, &taken));
-        bridge.settle_finished();
-        let ticket = bridge.report_begin().expect("idle monitor");
-        assert!(bridge.device_reported(taken.clone(), ticket).is_none());
-        assert!(
-            !bridge.sink_changed(taken),
-            "the settled value is not written back to the device"
-        );
-    }
-
-    #[test]
-    fn a_coarse_device_result_shows_the_device_value_on_the_sink() {
-        let mut bridge = VolumeBridge::new(Some(volume(0.2, false)));
-        assert!(bridge.sink_changed(volume(0.6, false)));
-        assert!(bridge.take_write().is_some());
-        let taken = volume(0.5, false);
-        let settled = bridge.write_finished(Ok(taken.clone())).expect("settle");
-        assert!(same(&settled, &taken));
-        bridge.settle_finished();
-    }
-
-    #[test]
-    fn mute_follows_the_same_rule_as_level() {
-        let starting = volume(0.5, false);
-        let muted = volume(0.5, true);
-        let mut bridge = VolumeBridge::new(Some(starting.clone()));
-        let stale_ticket = bridge.report_begin().expect("idle monitor");
-        assert!(bridge.sink_changed(muted.clone()));
-        assert!(bridge.take_write().is_some());
-        assert!(bridge
-            .device_reported(starting.clone(), stale_ticket)
-            .is_none());
-        let settled = bridge.write_finished(Ok(muted.clone())).expect("settle");
-        assert!(settled.mute);
-        bridge.settle_finished();
-        let ticket = bridge.report_begin().expect("idle monitor");
-        assert!(bridge.device_reported(muted, ticket).is_none());
-        let ticket = bridge.report_begin().expect("idle monitor");
-        let mirrored = bridge
-            .device_reported(starting, ticket)
-            .expect("an outside unmute reaches the sink");
-        assert!(!mirrored.mute);
-    }
-
-    #[test]
-    fn an_outside_change_right_after_a_drag_mirrors_to_the_sink() {
-        let mut bridge = VolumeBridge::new(Some(volume(0.2, false)));
-        let before_drag = bridge.report_begin().expect("idle monitor");
-        assert!(bridge.sink_changed(volume(0.6, false)));
-        assert!(bridge.take_write().is_some());
-        assert!(bridge.write_finished(Ok(volume(0.6, false))).is_some());
-        bridge.settle_finished();
-        assert!(
-            bridge
-                .device_reported(volume(0.3, false), before_drag)
-                .is_none(),
-            "a read from before the drag is stale"
-        );
-        let ticket = bridge.report_begin().expect("idle monitor");
-        let mirrored = bridge
-            .device_reported(volume(0.3, false), ticket)
-            .expect("the outside change reaches the sink");
-        assert!(same(&mirrored, &volume(0.3, false)));
-        assert!(bridge.take_write().is_none());
-    }
-
-    #[test]
-    fn a_failing_write_settles_the_sink_back_to_the_device_and_clears_busy() {
-        let device = volume(0.5, false);
-        let mut bridge = VolumeBridge::new(Some(device.clone()));
-        assert!(bridge.sink_changed(volume(0.9, false)));
-        assert!(bridge.take_write().is_some());
-        let settled = bridge
-            .write_finished(Err(()))
-            .expect("sink returns to the device level");
-        assert!(same(&settled, &device));
-        bridge.settle_finished();
-        let ticket = bridge.report_begin().expect("idle again after a failure");
-        assert!(bridge.device_reported(device, ticket).is_none());
-        assert!(
-            bridge.take_write().is_none(),
-            "a failed write is not retried"
-        );
-        assert!(bridge.sink_changed(volume(0.6, false)));
-        assert!(bridge.take_write().is_some());
-    }
-
-    #[test]
-    fn volume_functions_use_the_device_not_software_while_the_engine_relinks() {
-        use crate::correction_commands::CorrectionControl;
-        use nf_devices::{sample_output, DeviceBackend, DeviceMute, DeviceVolume, FakeBackend};
-
-        let mut device = sample_output("dev-a", "Desk A");
-        device.is_default_output = true;
-        device.volume = Some(DeviceVolume {
-            level: 0.4,
-            writable: true,
-            path: "usb".to_string(),
-        });
-        device.mute = Some(DeviceMute {
-            muted: false,
-            writable: true,
-        });
-        let backend = FakeBackend::with_devices(vec![device]);
-        let software = Mutex::new(CorrectionControl::default());
-        software.lock().unwrap().set_software_volume(0.9).unwrap();
-
-        let now = crate::volume_control::current(&backend, &software, true);
-        assert_eq!(now.path, "usb");
-        assert_eq!(now.level, 0.4);
-        assert!(!now.muted);
-
-        let step = crate::volume_control::step(&backend, &software, 0.02, true).unwrap();
-        assert_eq!(step.path, "usb");
-        assert!((step.level - 0.42).abs() < 1e-5);
-        assert_eq!(
-            backend.get_volume("dev-a").unwrap().unwrap().level,
-            step.level
-        );
-        assert_eq!(
-            software.lock().unwrap().software_volume(),
-            0.9,
-            "nothing is saved to software volume"
-        );
-
-        let muted = crate::volume_control::toggle_mute(&backend, &software, true).unwrap();
-        assert!(muted.muted);
-        assert!(backend.get_mute("dev-a").unwrap().unwrap().muted);
-        assert!(
-            !software.lock().unwrap().software_muted(),
-            "mute stays on the device"
-        );
-    }
-
-    #[test]
-    fn a_failing_write_with_a_newer_drag_keeps_that_drag_queued() {
-        let mut bridge = VolumeBridge::new(Some(volume(0.5, false)));
-        assert!(bridge.sink_changed(volume(0.9, false)));
-        assert!(bridge.take_write().is_some());
-        assert!(bridge.sink_changed(volume(0.6, false)));
-        assert!(bridge.write_finished(Err(())).is_none());
-        assert!(same(
-            &bridge.take_write().expect("newest drag still runs"),
-            &volume(0.6, false)
-        ));
-    }
-}
+mod tests;
