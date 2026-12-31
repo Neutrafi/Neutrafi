@@ -33,7 +33,7 @@ describe('App room target apply', () => {
     })
     render(<App />)
     await waitFor(() => expect(screen.getByTestId('profile-chip')).toHaveTextContent('Studio room'))
-    expect(screen.getByTestId('headroom-value')).toHaveTextContent('−4.0 dB')
+    await waitFor(() => expect(screen.getByTestId('headroom-value')).toHaveTextContent('−4.0 dB'))
 
     await user.click(screen.getByRole('tab', { name: 'EQ' }))
     await user.click(await screen.findByRole('button', { name: 'Target' }))
@@ -46,7 +46,7 @@ describe('App room target apply', () => {
     await user.click(screen.getByRole('tab', { name: 'Home' }))
     await screen.findByRole('heading', { name: 'Home' })
     expect(getCorrection).toHaveBeenCalled()
-    expect(screen.getByTestId('headroom-value')).toHaveTextContent('−9.0 dB')
+    await waitFor(() => expect(screen.getByTestId('headroom-value')).toHaveTextContent('−9.0 dB'))
   })
 
   it('offers each target only where it is heard', async () => {
