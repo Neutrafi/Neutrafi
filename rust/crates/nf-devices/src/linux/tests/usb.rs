@@ -448,6 +448,22 @@ fn without_a_spare_interface_nothing_is_opened() {
 }
 
 #[test]
+fn an_interface_that_another_app_claimed_is_waited_for() {
+    let rig = Rig::new();
+    let driver = rig.device().join("1-3.4:1.4/driver");
+    std::os::unix::fs::symlink("../../../../bus/usb/drivers/usbfs", driver).unwrap();
+    rig.usb.0.lock().unwrap().busy_claims = 1;
+    assert_eq!(rig.volume(SPEAKERS).path, "usb");
+
+    let rig = Rig::new();
+    let driver = rig.device().join("1-3.4:1.4/driver");
+    std::os::unix::fs::symlink("../../../../bus/usb/drivers/usbfs", driver).unwrap();
+    rig.usb.0.lock().unwrap().busy_claims = usize::MAX;
+    assert_eq!(rig.volume(SPEAKERS).path, "hardware");
+    assert!(rig.reason().unwrap().contains("Another app holds"));
+}
+
+#[test]
 fn a_replugged_device_is_resolved_again_also_when_it_had_no_control() {
     let rig = Rig::new();
     // The same unit without its monitor node and its headphones' Feature Unit.

@@ -163,7 +163,8 @@ impl Found {
     }
 
     /// The first vendor or firmware-update interface that no driver holds.
-    /// Claiming one with a driver would stop the sound.
+    /// Claiming one with a driver would stop the sound. The driver `usbfs` is
+    /// another app, which can let go again: the claim waits for that.
     pub(crate) fn spare_interface(&self) -> Option<u8> {
         let name = self.folder.file_name()?.to_str()?;
         let prefix = format!(
@@ -182,9 +183,12 @@ impl Found {
                     .ok()?;
                 let folder = entry.path();
                 let class = attribute(&folder, "bInterfaceClass")?;
+                let driver = folder.join("driver");
+                let free = driver.symlink_metadata().is_err()
+                    || std::fs::read_link(driver).is_ok_and(|to| to.ends_with("usbfs"));
                 let spare = matches!(class.as_str(), "fe" | "ff")
                     && attribute(&folder, "bAlternateSetting")?.parse() == Ok(0_u8)
-                    && folder.join("driver").symlink_metadata().is_err();
+                    && free;
                 spare.then_some(number)
             })
             .min()
