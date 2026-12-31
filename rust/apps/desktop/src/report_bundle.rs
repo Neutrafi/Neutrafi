@@ -1,5 +1,6 @@
 //! The report bundle: one zip with the hardware-check report, the rolling log
-//! files, crash reports and a short system summary.
+//! files, crash reports, the logs of the Windows effect and a short system
+//! summary.
 //!
 //! The zip is written only to the path the user picked. Every text file goes
 //! through the redactor again, logs included, as a second line of defence. When
@@ -10,7 +11,7 @@ use crate::logging::{is_log_folder_file, CRASH_FILE_PREFIX};
 use crate::redact::{redact_log_line, Redactor};
 use std::fs;
 use std::io::{self, Cursor, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
@@ -33,6 +34,8 @@ pub struct BundleParts<'a> {
     pub os: &'a str,
     pub arch: &'a str,
     pub generated_at: &'a str,
+    /// Logs outside the log folder: those of the Windows effect.
+    pub other_logs: &'a [PathBuf],
 }
 
 /// What the bundle left out, so the caller can tell the user.
@@ -44,7 +47,7 @@ pub struct BundleOutcome {
 
 struct LogFile {
     name: String,
-    path: std::path::PathBuf,
+    path: PathBuf,
     modified: SystemTime,
     crash: bool,
 }
@@ -67,13 +70,45 @@ fn collect_logs(dir: &Path) -> Vec<LogFile> {
             })
         })
         .collect();
-    found.sort_by(|left, right| {
+    newest_first(&mut found);
+    found
+}
+
+fn newest_first(files: &mut [LogFile]) {
+    files.sort_by(|left, right| {
         right
             .modified
             .cmp(&left.modified)
             .then_with(|| right.name.cmp(&left.name))
     });
-    found
+}
+
+/// Add `paths` to `files`. A file that is not there goes to `missing`, and one
+/// that is not a plain file or cannot be looked at goes to `unread`. A link is
+/// not followed: the audio service writes these folders.
+fn add_other_logs(
+    paths: &[PathBuf],
+    files: &mut Vec<LogFile>,
+    missing: &mut Vec<String>,
+    unread: &mut Vec<String>,
+) {
+    for path in paths {
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        match fs::symlink_metadata(path) {
+            Ok(meta) if meta.is_file() => files.push(LogFile {
+                modified: meta.modified().unwrap_or(UNIX_EPOCH),
+                path: path.clone(),
+                name,
+                crash: false,
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => missing.push(name),
+            _ => unread.push(name),
+        }
+    }
+    newest_first(files);
 }
 
 /// Redact a text file line by line, keeping its line breaks.
@@ -83,13 +118,21 @@ pub fn redact_text(redactor: &Redactor, text: &str) -> String {
         .collect()
 }
 
-fn system_text(parts: &BundleParts<'_>, unread: &[String], left_out: &[String]) -> String {
+fn system_text(
+    parts: &BundleParts<'_>,
+    missing: &[String],
+    unread: &[String],
+    left_out: &[String],
+) -> String {
     let mut out = format!(
         "Neutrafi report bundle\nApp: Neutrafi {}\nOS: {}\nArchitecture: {}\nGenerated: {}\n",
         parts.app, parts.os, parts.arch, parts.generated_at
     );
-    if unread.is_empty() && left_out.is_empty() {
+    if missing.is_empty() && unread.is_empty() && left_out.is_empty() {
         out.push_str("Logs left out: none\n");
+    }
+    if !missing.is_empty() {
+        out.push_str(&format!("Logs not found: {}\n", missing.join(", ")));
     }
     if !unread.is_empty() {
         out.push_str(&format!(
@@ -133,7 +176,10 @@ pub fn write_bundle(
 ) -> io::Result<BundleOutcome> {
     let mut logs: Vec<(String, Vec<u8>, bool)> = Vec::new();
     let mut unread: Vec<String> = Vec::new();
-    for file in collect_logs(log_dir) {
+    let mut missing: Vec<String> = Vec::new();
+    let mut files = collect_logs(log_dir);
+    add_other_logs(parts.other_logs, &mut files, &mut missing, &mut unread);
+    for file in files {
         let bytes = match fs::read(&file.path) {
             Ok(bytes) => bytes,
             Err(error) => {
@@ -158,7 +204,8 @@ pub fn write_bundle(
             ("report.json".to_string(), report_json.clone().into_bytes()),
             (
                 "system.txt".to_string(),
-                redact_text(redactor, &system_text(parts, &unread, &left_out)).into_bytes(),
+                redact_text(redactor, &system_text(parts, &missing, &unread, &left_out))
+                    .into_bytes(),
             ),
         ];
         entries.extend(
@@ -235,6 +282,7 @@ mod tests {
             os: "Linux Arch Linux",
             arch: "x86_64",
             generated_at: "2026-12-19T10:00:00Z",
+            other_logs: &[],
         }
     }
 
@@ -424,6 +472,44 @@ mod tests {
         );
         assert!(!system.contains("25 MB"), "{system}");
         let _ = fs::remove_dir_all(&logs);
+        let _ = fs::remove_dir_all(&out);
+    }
+
+    #[test]
+    fn effect_logs_are_added_redacted_and_a_missing_one_is_named() {
+        let effect = temp_dir("effect");
+        fs::write(
+            effect.join("effect.log"),
+            b"1 opened /home/tester/live.json\n",
+        )
+        .expect("write");
+        // A folder where a log should be stands for one that cannot be read.
+        fs::create_dir(effect.join("odd.log")).expect("folder");
+        let other = ["effect.log", "setup.log", "odd.log"].map(|name| effect.join(name));
+        let out = temp_dir("effect-out");
+        let zip = out.join("report.zip");
+        let outcome = write_bundle(
+            &zip,
+            &BundleParts {
+                other_logs: &other,
+                ..parts()
+            },
+            &out.join("no-app-logs"),
+            &Redactor::new(Some("/home/tester"), Some("tester")),
+            MAX_BUNDLE_BYTES,
+        )
+        .expect("bundle");
+
+        assert_eq!(
+            entry_names(&zip),
+            vec!["effect.log", "report.json", "report.md", "system.txt"]
+        );
+        assert_eq!(read_entry(&zip, "effect.log"), "1 opened ~/live.json\n");
+        let system = read_entry(&zip, "system.txt");
+        assert!(system.contains("Logs not found: setup.log\n"), "{system}");
+        assert!(system.contains("could not be read: odd.log\n"), "{system}");
+        assert_eq!(outcome.left_out, vec!["odd.log"]);
+        let _ = fs::remove_dir_all(&effect);
         let _ = fs::remove_dir_all(&out);
     }
 

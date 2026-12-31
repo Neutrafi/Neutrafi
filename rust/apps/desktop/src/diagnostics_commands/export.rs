@@ -109,6 +109,7 @@ fn export_report(
         os: &format!("{} {}", report.system.platform, report.system.os_version),
         arch: &report.system.arch,
         generated_at: &generated_at,
+        other_logs: &effect_logs(),
     };
     let outcome = report_bundle::write_bundle(
         &dest,
@@ -123,6 +124,22 @@ fn export_report(
         overall: report.overall,
         left_out: outcome.left_out,
     })
+}
+
+/// `setup.log` and `effect.log` of the Windows effect, which are not in the
+/// app's log folder.
+#[cfg(windows)]
+fn effect_logs() -> Vec<std::path::PathBuf> {
+    let paths = nf_audio_windows::native::paths(Path::new(""), "");
+    vec![
+        paths.log_file(),
+        nf_audio_windows::ids::effect_log_path(&paths.data_dir),
+    ]
+}
+
+#[cfg(not(windows))]
+fn effect_logs() -> Vec<std::path::PathBuf> {
+    Vec::new()
 }
 
 /// The GitHub bug report link, prefilled from the redacted report. It carries

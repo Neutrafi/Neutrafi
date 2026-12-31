@@ -261,6 +261,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On Windows, the exported report holds the effect's own logs, `effect.log` and `setup.log`.
 - On Linux, the pairing sheet and the guide say which ports a firewall has to allow for the phone.
 - On Windows, the disabled Bit-perfect when Neutrafi is off switch says why.
 - On Windows, the signal path card and the guide say that sound through ASIO or in WASAPI exclusive mode skips Neutrafi's effect.
