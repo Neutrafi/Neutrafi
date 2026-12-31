@@ -18,6 +18,7 @@ use crate::linux::{position, LinuxBackend};
 use crate::midi_volume as mv;
 use crate::types::{DeviceError, DeviceVolume, FullRange, Transport};
 use crate::usb_volume::{self as uv, Family, Topology, UnitKind};
+use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 /// A smaller shortfall is a rounded step, not a second volume.
@@ -445,5 +446,24 @@ impl LinuxBackend {
                 .ok_or_else(|| DeviceError::no_volume(sink.display_name()))?,
         };
         Ok(FullRange { volume, gained_db })
+    }
+
+    /// The levels of the volumes in series, for the device report.
+    pub(in crate::linux) fn series_levels(&self, uid: &str) -> Option<String> {
+        let sinks = self.sinks().ok()?;
+        let sink = &sinks[position(&sinks, uid).ok()?];
+        let (own, alsa) = self.own_level(&sinks, sink);
+        if !can_be_held(sink, &own, alsa) {
+            return None;
+        }
+        let series = self.alsa.series(&sinks, sink)?;
+        let mut out = String::new();
+        for stage in &series.stages {
+            let (name, index) = (&stage.part.id.name, stage.part.id.index);
+            let level = stage.level(&stage.raw);
+            let top = stage.part.scale.position(stage.part.scale.cap());
+            let _ = writeln!(out, "\"{name}\",{index}: {level:.2} dB of {top:.2} dB");
+        }
+        Some(out)
     }
 }

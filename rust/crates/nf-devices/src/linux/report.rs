@@ -1,12 +1,13 @@
-//! What the device report reads on Linux. All of it is a file the kernel
-//! keeps: sysfs holds the descriptors it read when the device was plugged in,
-//! and `/proc/asound` what it made of them. Nothing here opens
-//! `/dev/snd/controlC*` or asks for a control value: that can make the kernel
-//! ask the device, which has hung an Audient unit.
+//! What the device report reads on Linux. Almost all of it is a file the
+//! kernel keeps: sysfs holds the descriptors it read when the device was
+//! plugged in, and `/proc/asound` what it made of them. A control value is
+//! asked for only where the list of outputs asks for it too, for volumes in
+//! series (`alsa/full_range.rs`): asking can make the kernel ask the device,
+//! which has hung an Audient unit, so its card is never opened.
 
 use super::model::parse_sinks;
 use super::pw_format::base_name;
-use super::{PactlRunner, SystemPactl};
+use super::{LinuxBackend, PactlRunner, SystemPactl};
 use crate::report::Facts;
 use crate::types::AudioDevice;
 use std::fs;
@@ -15,11 +16,15 @@ use std::path::{Path, PathBuf};
 const DEVICE_DESCRIPTOR: usize = 18;
 
 pub(crate) fn report_facts(device: &AudioDevice) -> Facts {
-    facts(
+    let mut facts = facts(
         alsa_card(&SystemPactl, &device.uid),
         Path::new("/sys/bus/usb/devices"),
         Path::new("/proc/asound"),
-    )
+    );
+    if let Some(levels) = LinuxBackend::default().series_levels(&device.uid) {
+        facts.sections.push(("Volume controls in series", levels));
+    }
+    facts
 }
 
 /// The ALSA card the sound server made this output from.

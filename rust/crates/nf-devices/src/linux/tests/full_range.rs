@@ -444,6 +444,7 @@ fn the_card_of_an_audient_id_is_not_opened_for_it() {
         write(&case.rig.root.join(DEVICE), "idVendor", "2708\n");
         assert_eq!(case.held(), None, "{product:#x}");
         assert!(case.press().is_err());
+        assert_eq!(case.rig.backend.series_levels(NAME), None);
         assert_eq!(case.rig.opened(), 0, "{product:#x}");
     }
 }
@@ -453,4 +454,14 @@ fn one_volume_alone_is_not_opened_for_it() {
     let case = Case::of(Rig::standard(64, 64), 0.0, &[0], true);
     assert_eq!(case.held(), None);
     assert_eq!(case.rig.opened(), 0);
+}
+
+#[test]
+fn the_device_report_has_the_levels() {
+    let case = Case::hidizs(0, -20, 0.0);
+    assert_eq!(
+        case.rig.backend.series_levels(NAME).unwrap(),
+        "\"PCM Playback Volume\",0: 0.00 dB of 0.00 dB\n\
+         \"PCM Playback Volume\",1: -20.00 dB of 0.00 dB\n"
+    );
 }
