@@ -39,7 +39,7 @@ pub use linux::usb_probe_report;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use windows::output_playing;
+pub use windows::{output_playing, topology_probe_report};
 
 pub use coalesce::{CoalesceSink, Coalescer};
 pub use duck::{

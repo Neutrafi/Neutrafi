@@ -13,12 +13,14 @@ mod format;
 mod midi;
 mod names;
 mod notifier;
+mod probe;
 mod report;
 mod session_watch;
 mod sessions;
 mod topology;
 
 use notifier::{Control, Notifier, VolumeCallback};
+pub use probe::topology_probe_report;
 pub(crate) use report::report_facts;
 use session_watch::SessionWatch;
 use sessions::for_each_session;
