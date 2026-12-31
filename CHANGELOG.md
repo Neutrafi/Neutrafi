@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- On Linux, Neutrafi says when a second volume inside a USB DAC or interface holds the output down, which the volume slider does not move. Use the full range in Outputs › Details raises it and lowers the volume by as much, so nothing gets louder. Not tried with a real device yet.
 - The guide lists which feature works on macOS, Windows and Linux, and why one is missing.
 - Neutrafi reads the level back from an RME ADI-2 DAC, ADI-2 Pro and ADI-2/4 Pro SE, so it is known from the start and a volume step starts where the knob left it. Not tried with a real device yet.
 - Neutrafi sets the volume of outputs 1 and 2 in a Topping E2x2 OTG on Linux, macOS and Windows. The interface does not report it, so it is unknown until you set it once. Not tried with a real device yet.

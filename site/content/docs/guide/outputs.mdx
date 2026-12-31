@@ -167,7 +167,37 @@ Some USB devices have a volume of their own that the sound server does not drive
 
 An ADI-2 reports its level over MIDI, so it shows from the start and the next volume step starts where the knob on the device left it. While it does not answer, for example with MIDI control switched off, the level is unknown. The Babyface, the Fireface UCX II and the Flow 8 do not report theirs: it shows as 0 % until you set it once. The volume keys do not step from an unknown level. Neutrafi never sets a device above 0 dB. Nobody has tried these on a real device with Neutrafi yet; see [supported interfaces](/docs/guide/supported-interfaces).
 
-When Neutrafi cannot tell which output a control belongs to, or what its numbers mean, the system volume works and <Ui>Details</Ui> says why. If another volume on the same card also turns the output down, <Ui>Details</Ui> names it.
+When Neutrafi cannot tell which output a control belongs to, or what its numbers mean, the system volume works and <Ui>Details</Ui> says why.
+
+### A second volume inside the device
+
+Many USB DACs and interfaces have two volumes one after the other, and the volume slider moves only one of them. On Linux, a device that was never plugged into this computer before can have the other one 20 dB down. Neutrafi then says so in <Ui>Details</Ui>, and the output plays that much too low even at 100 %.
+
+<Clip name="outputs-full-range" caption="Open Details on the USB device and press Use the full range. The volume slider moves down, the sound stays as loud as before, and the page says how much further you can turn it up." />
+
+<Steps>
+
+<Step>
+
+**Open the device.** On <Ui>Outputs</Ui>, open <Ui>Details</Ui> on the USB device.
+
+</Step>
+
+<Step>
+
+**Press <Ui>Use the full range</Ui>.** Neutrafi first turns the volume down, then raises the second volume by as much, never above 0 dB. The sound does not get louder at any moment.
+
+</Step>
+
+<Step>
+
+**Turn it up if you want to.** The slider now has room above where it is.
+
+</Step>
+
+</Steps>
+
+Linux saves the levels when the computer shuts down, so the sentence can come back if you unplug the device before that. Neutrafi does not offer this on an Audient iD, or on a device whose own volume it sets in another way. Nobody has tried it on a real device yet.
 
 ### The Audient iD14 MkII and iD24
 
