@@ -4,6 +4,7 @@ use super::super::scarlett2;
 use super::*;
 use crate::midi_volume;
 use crate::mixer::support;
+use crate::usb_volume::maker_ids;
 
 #[test]
 fn the_matrix_lists_every_device_that_macos_drives() {
@@ -37,5 +38,18 @@ fn the_matrix_lists_every_device_that_windows_drives() {
             "{} is not in supported-interfaces.json",
             device.name
         );
+    }
+}
+
+#[test]
+fn the_matrix_says_where_each_dac_is_driven() {
+    for (vendor, product, over_hid, _) in maker_ids() {
+        for system in ["linux", "macos", "windows"] {
+            assert_eq!(
+                support::lists(vendor, product, system, "Output volume"),
+                over_hid || system != "windows",
+                "{vendor:04x}:{product:04x} on {system}"
+            );
+        }
     }
 }
