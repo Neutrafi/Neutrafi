@@ -367,7 +367,13 @@ A change needs the `wireplumber.service` user service. If your session has none,
 
 ## The mixer of an audio interface
 
-<Ui>Mixer</Ui> is one more view beside Devices, Routes & Compare and Groups. It shows only while an interface with a mixer that Neutrafi can drive is connected. Today that is the Audient iD14 MkII on Linux and macOS. On Linux it needs the [udev rule](/docs/guide/install#usb-volume-on-linux). Windows has no Mixer view, because Neutrafi sends nothing over USB there; use the maker's app.
+<Ui>Mixer</Ui> is one more view beside Devices, Routes & Compare and Groups. It shows only while an interface with a mixer that Neutrafi can drive is connected:
+
+- the Audient iD14 MkII, on Linux and macOS. On Linux it needs the [udev rule](/docs/guide/install#usb-volume-on-linux).
+- Focusrite interfaces with a mixer, on Linux: Scarlett 2nd, 3rd and 4th Gen, Clarett USB, Clarett+ and Vocaster.
+- the RME Fireface UCX II in class-compliant mode, on Linux, macOS and Windows.
+
+With more than one connected, choose the interface beside its name. [Supported interfaces](/docs/guide/supported-interfaces) says what is tested. The steps below use the iD14 MkII; [large mixers](#focusrite-and-the-fireface-ucx-ii) differ in a few places.
 
 <Clip name="mixer" caption="On Outputs, choose Mixer, set the level of a source, mute it, choose what the headphones play and press Restore last mix." />
 
@@ -407,13 +413,45 @@ A change needs the `wireplumber.service` user service. If your session has none,
 
 A question mark means unknown. The interface does not report most mixer values, and Neutrafi never guesses one: a fader that is unknown does not move with the arrow keys. What you set stays shown until you unplug the interface.
 
-Neutrafi writes only what you move. It sends nothing on its own, not when you connect the interface and not when the app starts. <Ui>Restore last mix</Ui> sends the last mix that Neutrafi set, when you press it. Talkback is never part of it.
+Neutrafi writes only what you move. It sends nothing on its own, not when you connect the interface and not when the app starts. <Ui>Restore last mix</Ui> sends the last mix that Neutrafi set, when you press it. Talkback and phantom power are never part of it.
 
 The word beside a control says how far it is verified: <Ui>Tested</Ui>, <Ui>Reported</Ui> or <Ui>Not tested</Ui>. [Supported interfaces](/docs/guide/supported-interfaces) explains the words and lists each function.
 
 <Callout type="info" title="The lights on the interface">
 Neutrafi talks to the interface beside the sound that is playing. The lights and buttons on the interface may not follow a switch that you press in Neutrafi.
 </Callout>
+
+### Focusrite and the Fireface UCX II
+
+These two keep their mix themselves and report it, so there is no <Ui>Restore last mix</Ui>. What you turn on the interface shows up while the view is open. An interface has only the controls that it has: a strip without a pan or <Ui>M</Ui> is not a fault.
+
+<Clip name="mixer-large" caption="Choose a mix from the list, open a group of controls, press 48V twice to switch it on, then choose another interface." />
+
+<Steps>
+
+<Step>
+
+**Choose the mix.** An interface with many mixes lists them instead of showing a button for each.
+
+</Step>
+
+<Step>
+
+**Open a group.** <Ui>Inputs</Ui>, <Ui>Routing</Ui>, <Ui>Talkback</Ui> and <Ui>Outputs</Ui> sit under the strips. An interface shows only the groups it has something for.
+
+</Step>
+
+<Step>
+
+**Switch phantom power.** 48 V can damage some microphones, so turning it on takes two presses: the first says what the second does. A double click or a held key counts once. Turning it off takes one press.
+
+</Step>
+
+</Steps>
+
+**Focusrite** (Linux only so far). For Scarlett and Clarett, the way to their mixer on macOS and Windows is known, through Focusrite Control 2's own server, but Neutrafi does not have it yet. Each mix is one channel, such as <Ui>Mix A</Ui>: a mixer input has a level into it and no pan, mute or solo. For a stereo pair, send one side to each mix of a pair. The lists on the strips choose what feeds each mixer input. The levels of line outputs 1 and 2 are the output's volume, as on Devices. The 16i16, 18i16 and 18i20 4th Gen have their mixer in Focusrite's control server, `fcp-server`; without it the view says so. The first generation cannot be read, so Neutrafi leaves its mixer alone.
+
+**Fireface UCX II.** Put the unit in class-compliant mode. In its normal mode Neutrafi cannot reach it. Neutrafi asks the unit for its mix every few seconds while the view is open, and each question takes its MIDI port for a moment: close the view if a DAW says that the port is busy. What the unit does not send is shown with a question mark. There is no mute or solo, and outputs 1 and 2 have no <Ui>Mix level</Ui>: set them with the volume. <Ui>Phones 7/8</Ui> and the other pairs are the mixes.
 
 ## Routes and Groups
 
