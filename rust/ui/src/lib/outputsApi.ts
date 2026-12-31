@@ -7,7 +7,7 @@ export const SAMPLE_RATES = [44_100, 48_000, 88_200, 96_000, 192_000] as const
 
 /**
  * Preview knobs for the browser mock (`mock/outputsState.ts`):
- * `?outputs=empty|loading|error|missing|group-error|survey|mixer`.
+ * `?outputs=empty|loading|error|missing|group-error|survey|mixer|quiet`.
  */
 export type OutputsScenario =
   | 'default'
@@ -19,6 +19,7 @@ export type OutputsScenario =
   | 'survey'
   | 'headphone'
   | 'mixer'
+  | 'quiet'
 type Transport =
   | 'usb'
   | 'builtin'
@@ -63,6 +64,8 @@ export interface AudioDevice {
   sampleRateReason?: string | null
   /** Why the output's own volume cannot be used now. Null or absent when nothing is wrong. */
   volumeReason?: string | null
+  /** Whole dB that a second volume inside the device holds the output down. */
+  volumeHeldDb?: number | null
   defaultOutput?: boolean
   capabilities?: DeviceCapabilities
 }
@@ -275,6 +278,13 @@ export async function deleteGroup(id: string): Promise<OutputsState> {
 /** Set the device's own master volume. Read-only devices reject honestly. */
 export async function setDeviceVolume(id: string, percent: number): Promise<OutputsState> {
   return call<OutputsState>('outputs_set_device_volume', { deviceId: id, percent })
+}
+
+/** Raise the second volume inside the device. The sound stays as loud as it was. */
+export async function raiseFullRange(
+  id: string,
+): Promise<{ state: OutputsState; gainedDb: number }> {
+  return call('outputs_use_full_range', { deviceId: id })
 }
 
 /** Mute or unmute the device itself. */

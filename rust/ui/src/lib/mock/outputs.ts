@@ -31,7 +31,7 @@ import {
   setGroupPlaying,
   switchPair,
 } from './outputsGroups'
-import { getOutputsState, setDeviceMute, setDeviceVolume } from './outputsState'
+import { getOutputsState, setDeviceMute, setDeviceVolume, raiseFullRange } from './outputsState'
 
 interface DeviceSet {
   devices: AudioDevice[]
@@ -238,6 +238,26 @@ export function seed(platform: Platform, scenario: OutputsScenario): OutputsStat
     }
   }
 
+  // ?outputs=quiet: a second volume in the USB device holds it down.
+  if (scenario === 'quiet') {
+    const held = {
+      volumeLevel: 1,
+      volumeHeldDb: 20,
+      volumeReason:
+        'A second volume inside this device holds the sound 20 dB down. The volume slider does not move it.',
+    }
+    return {
+      ...base,
+      devices: set.devices.map((device) =>
+        device.id === 'out-main' ? { ...device, ...held } : device,
+      ),
+      routes: seedRoutes(false),
+      groups: seedGroups(scenario),
+      activeOutputId: 'out-main',
+      activeRouteId: null,
+    }
+  }
+
   // ?outputs=headphone: the output that plays is named after a headphone.
   const devices =
     scenario === 'headphone'
@@ -295,6 +315,7 @@ export const outputsCommands: Record<string, (args: Record<string, unknown>) => 
   outputs_create_group: (args) => createGroup(String(args.name), args.routeIds as string[]),
   outputs_delete_group: (args) => deleteGroup(String(args.id)),
   outputs_set_device_volume: (args) => setDeviceVolume(String(args.deviceId), Number(args.percent)),
+  outputs_use_full_range: (args) => raiseFullRange(String(args.deviceId)),
   outputs_set_device_mute: (args) => setDeviceMute(String(args.deviceId), Boolean(args.muted)),
   devices_watch_start: () => undefined,
 }

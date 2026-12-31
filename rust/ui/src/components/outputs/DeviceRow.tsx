@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DeviceReport } from '@/components/outputs/DeviceReport'
+import { FullRange } from '@/components/outputs/FullRange'
 import { StatusBadge } from '@/components/StatusBadge'
 import { connectionPrefix, type AudioDevice, type OutputsState } from '@/lib/outputsApi'
 import { hardwareVolumeLabel, type Platform } from '@/lib/platform'
@@ -248,6 +249,7 @@ export function DeviceRow({
                 {(!volumeWritable || device.volumeReason) && (
                   <span className="nf-meta w-full">{volumeReason}</span>
                 )}
+                <FullRange device={device} onState={onState} onNotice={onNotice} />
                 {device.transport === 'usb' && <DeviceReport device={device} />}
               </div>
             </details>

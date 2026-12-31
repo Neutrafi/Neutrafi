@@ -23,6 +23,7 @@ export function outputsScenario(search?: string): OutputsScenario {
     case 'survey':
     case 'headphone':
     case 'mixer':
+    case 'quiet':
       return value
     default:
       return 'default'
@@ -78,6 +79,17 @@ export async function setDeviceVolume(id: string, percent: number): Promise<Outp
   }
   device.volumeLevel = Math.max(0, Math.min(100, percent)) / 100
   return clone(state)
+}
+
+export async function raiseFullRange(id: string) {
+  const state = ensureStore()
+  const device = outputDevice(state, id)
+  const gainedDb = device.volumeHeldDb ?? 0
+  // The volume goes down by what the second one goes up, on the cubic scale.
+  device.volumeLevel = (device.volumeLevel ?? 0) * 10 ** (-gainedDb / 60)
+  device.volumeHeldDb = null
+  device.volumeReason = null
+  return { state: clone(state), gainedDb }
 }
 
 let mockSoftwareLevel = 1
