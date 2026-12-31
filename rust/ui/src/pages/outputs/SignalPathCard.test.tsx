@@ -135,6 +135,14 @@ describe('SignalPathCard', () => {
     expect(screen.queryByText('On · Studio room')).not.toBeInTheDocument()
   })
 
+  it('says on Windows only that ASIO and exclusive mode skip the effect', async () => {
+    const { unmount } = renderCard(true, undefined, 'win')
+    expect(screen.getByText(/ASIO or in WASAPI exclusive mode skips/)).toBeInTheDocument()
+    unmount()
+    renderCard(true)
+    expect(screen.queryByText(/WASAPI exclusive mode/)).not.toBeInTheDocument()
+  })
+
   it('shows untouched sound when Neutrafi is off', async () => {
     renderCard(false)
     expect(await screen.findByText('Off · Original sound')).toBeInTheDocument()

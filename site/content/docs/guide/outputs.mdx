@@ -135,6 +135,7 @@ On Windows, Neutrafi runs as an effect on the output. Each output that has the e
 - **A route** stays on with Neutrafi switched off. An output that is not the default one plays its last used route.
 - **While a room measurement runs**, every output plays the original sound.
 - **When Neutrafi is closed**, every output plays the original sound.
+- **ASIO and exclusive mode skip the effect.** A program that plays through ASIO or in WASAPI exclusive mode, such as some DAWs and players, sends its sound past the Windows audio engine, where the effect runs. Neutrafi does not change that sound. To hear your Correction, choose shared mode in that program.
 
 Windows knows an output by an id. A USB device on another port, or a new driver, can give the same device a new id. Neutrafi cannot tell that it is the same device, so it is a new output: it starts flat and needs <Ui>Set up</Ui>. The old sound stays under <Ui>Outputs used before</Ui>. Press <Ui>Copy from…</Ui> on the new row to take over the Target and the EQ, and choose the Profile again in the menu in the top bar.
 

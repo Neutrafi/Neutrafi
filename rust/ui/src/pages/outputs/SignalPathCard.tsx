@@ -122,6 +122,11 @@ export function SignalPathCard({
         ))}
       </ol>
       <p className="nf-meta mt-3">Steps with a warning edge change the samples.</p>
+      {platform === 'win' && (
+        <p className="nf-meta mt-1">
+          Sound a program plays through ASIO or in WASAPI exclusive mode skips Neutrafi’s effect.
+        </p>
+      )}
 
       <div data-testid="signal-path-bit-perfect-slot" className="mt-3">
         <BitPerfectToggle />
