@@ -24,6 +24,7 @@ import {
   Body,
   Button,
   Card,
+  column,
   Divider,
   Dot,
   Eyebrow,
@@ -515,6 +516,7 @@ function DesktopIcon({ color }: { color: string }) {
 
 const styles = StyleSheet.create({
   content: {
+    ...column,
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 40,

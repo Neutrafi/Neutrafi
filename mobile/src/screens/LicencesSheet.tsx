@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FlatList, Modal, Pressable, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { backdrop, Body, Button, Divider, Meta, Title } from '../components/ui'
+import { backdrop, Body, Button, column, Divider, Meta, Title } from '../components/ui'
 import { libraries, type Library } from '../licences'
 import { useTheme } from '../theme/ThemeProvider'
 
@@ -49,7 +49,7 @@ export function LicencesSheet({ visible, onClose }: { visible: boolean; onClose:
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={[backdrop(theme), { flex: 1 }]}>
-        <View style={{ padding: 20, paddingBottom: 8, gap: 8 }}>
+        <View style={[column, { padding: 20, paddingBottom: 8, gap: 8 }]}>
           <Title style={{ fontSize: 24 }}>Licences</Title>
           <Meta maxFontSizeMultiplier={2}>
             Neutrafi Remote is MIT OR Apache-2.0. The desktop app has its own licence,
@@ -62,7 +62,7 @@ export function LicencesSheet({ visible, onClose }: { visible: boolean; onClose:
             data={libraries()}
             extraData={open}
             keyExtractor={(library) => `${library.name}@${library.version}`}
-            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+            contentContainerStyle={[column, { paddingHorizontal: 20, paddingBottom: 24 }]}
             ItemSeparatorComponent={Divider}
             renderItem={({ item }) => {
               const key = `${item.name}@${item.version}`

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg'
 
@@ -75,16 +75,20 @@ function TabIcon({ tab, color }: { tab: Tab; color: string }) {
 
 const LABELS: Record<Tab, string> = { home: 'Home', calibrate: 'Calibrate', settings: 'Settings' }
 
+/** Space each side of the bar: at most as wide as the page column's content, centred. */
+export const barInset = (width: number) => Math.max(20, (width - 600) / 2)
+
 /** Floating glass capsule; the selected tab is a lit accent pill (drawTabs in 28-liquid-glass.mjs). */
 export function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
   const { theme } = useTheme()
   const insets = useSafeAreaInsets()
+  const side = barInset(useWindowDimensions().width)
   return (
     <View
       style={[
         styles.bar,
         glass(theme.glass.bar, theme.radius.full),
-        { bottom: Math.max(insets.bottom, 12) },
+        { left: side, right: side, bottom: Math.max(insets.bottom, 12) },
       ]}
     >
       {(['home', 'calibrate', 'settings'] as Tab[]).map((item) => {
@@ -116,8 +120,6 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => vo
 const styles = StyleSheet.create({
   bar: {
     position: 'absolute',
-    left: 20,
-    right: 20,
     flexDirection: 'row',
     padding: 4,
     gap: 2,

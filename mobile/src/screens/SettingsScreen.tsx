@@ -9,6 +9,7 @@ import {
   Body,
   Button,
   Card,
+  column,
   Divider,
   Dot,
   Eyebrow,
@@ -281,7 +282,7 @@ export function SettingsScreen() {
         onRequestClose={() => setProtocolOpen(false)}
       >
         <SafeAreaView style={[backdrop(theme), { flex: 1 }]}>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+          <ScrollView contentContainerStyle={[column, { padding: 20, gap: 14 }]}>
             <Title style={{ fontSize: 24 }}>Local protocol v{PROTOCOL_VERSION}</Title>
             <Meta>Protocol name neutrafi.remote</Meta>
             <Body style={{ fontSize: 14, lineHeight: 21 }}>

@@ -17,6 +17,9 @@ import { alpha, type GlassLayer, type Theme } from '../theme/tokens'
 /** Largest text growth per kind of text; running text is not limited. */
 export const MAX_SCALE = { symbol: 1.2, title: 1.3, heading: 1.5, control: 1.6 }
 
+/** Page content, centred: a phone stays below the cap, an iPad is not stretched. */
+export const column: ViewStyle = { width: '100%', maxWidth: 640, alignSelf: 'center' }
+
 /** Glass surface: gradient fill, rim bright on top and fading down, layered shadow. */
 export function glass(layer: GlassLayer, radius: number): ViewStyle {
   return {
@@ -618,6 +621,7 @@ export function Divider() {
 
 const uiStyles = StyleSheet.create({
   screen: {
+    ...column,
     flexGrow: 1,
     gap: 16,
   },

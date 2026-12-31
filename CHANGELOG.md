@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A `.dmg` for macOS, and a zip with the CLAP, VST3 and AU plugins.
 - Settings › About shows the licence texts of the libraries in the app, and so does the phone app under Settings › Open source licences.
 - The phone app links to the privacy policy and to support.
+- The phone app keeps its pages, sheets and tab bar in a readable column on an iPad and on Android tablets.
 - The website has a privacy policy and a support page.
 - The in-ear headphone reference: a raw measurement can be corrected toward more bass and less upper treble for in-ear headphones. The Import EQ sheet asks Over-ear or In-ear only for a raw measurement.
 - Each output has its own Correction, Target and EQ. Choose another output in the window, in the tray, on the phone or with a shortcut, or let a fallback do it: it plays with its own sound. A new output starts flat.
