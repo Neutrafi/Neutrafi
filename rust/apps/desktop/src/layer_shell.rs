@@ -1,5 +1,6 @@
-//! The layer shell on Wayland, for the tray window, which has a place of its
-//! own. Wayland lets no program choose where a normal window opens. KDE Plasma, Sway, Hyprland and COSMIC have this
+//! The layer shell on Wayland, for the two windows that have a place of their
+//! own: the tray window and the volume display. Wayland lets no program choose
+//! where a normal window opens. KDE Plasma, Sway, Hyprland and COSMIC have this
 //! protocol, GNOME does not. `libgtk-layer-shell` speaks it for GTK; the calls
 //! and the numbers are those of its `gtk-layer-shell.h`. It is loaded here, so
 //! Neutrafi starts without it. GTK: call everything here on the main thread.
@@ -15,6 +16,8 @@ use tauri::WebviewWindow;
 const LIBRARY: &CStr = c"libgtk-layer-shell.so.0";
 // GtkLayerShellLayer and GtkLayerShellKeyboardMode.
 const LAYER_TOP: c_int = 2;
+const LAYER_OVERLAY: c_int = 3;
+const KEYBOARD_NONE: c_int = 0;
 const KEYBOARD_ON_DEMAND: c_int = 2;
 
 type Window = *mut gtk::ffi::GtkWindow;
@@ -138,6 +141,29 @@ pub fn popup(window: &WebviewWindow, size: (f64, f64)) {
         LAYER_TOP,
         KEYBOARD_ON_DEMAND,
     );
+}
+
+/// Make the hidden volume display a surface at the bottom centre, above all
+/// windows, that never takes the keys. The desktop picks the screen.
+pub fn display(window: &WebviewWindow, size: (f64, f64), bottom_gap: f64) {
+    let Some(library) = library() else {
+        return;
+    };
+    let Some(window) = make(
+        library,
+        window,
+        c"neutrafi-volume",
+        size,
+        LAYER_OVERLAY,
+        KEYBOARD_NONE,
+    ) else {
+        return;
+    };
+    // SAFETY: `window` is the surface made above, on the GTK thread.
+    unsafe {
+        (library.set_anchor)(window, Edge::Bottom as c_int, 1);
+        (library.set_margin)(window, Edge::Bottom as c_int, bottom_gap as c_int);
+    }
 }
 
 /// Anchor the tray window beside the panel that was clicked at `click`, on that

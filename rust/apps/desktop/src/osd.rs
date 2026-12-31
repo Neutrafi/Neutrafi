@@ -54,11 +54,19 @@ pub fn install(app: &App) -> tauri::Result<()> {
             .focusable(false)
             .visible(false)
             .build()?;
-    // GTK has no window to change until the first show and tao aborts, so Linux
-    // sets this in `show`.
     #[cfg(not(target_os = "linux"))]
     window.set_ignore_cursor_events(true)?;
+    // GTK undoes tao's click-through on Wayland, and tao aborts before the first
+    // show. GTK keeps a shape set on the widget.
+    #[cfg(target_os = "linux")]
+    gtk::prelude::WidgetExt::input_shape_combine_region(
+        &window.gtk_window()?,
+        Some(&gtk::cairo::Region::create()),
+    );
     crate::glass::apply(&window, crate::glass::Glass::Osd);
+    // Wayland places no normal window, and lets it take the keys.
+    #[cfg(target_os = "linux")]
+    crate::layer_shell::display(&window, (WIDTH, HEIGHT), BOTTOM_GAP);
     // A panel, so it also shows over other apps' full-screen Spaces.
     #[cfg(target_os = "macos")]
     // SAFETY: `window` is the live OSD window built just above, and the shim uses its NSWindow
@@ -200,8 +208,6 @@ fn show(app: &AppHandle) {
     }
     #[cfg(not(target_os = "macos"))]
     let _ = window.show();
-    #[cfg(target_os = "linux")]
-    let _ = window.set_ignore_cursor_events(true);
 }
 
 fn hide(app: &AppHandle) {

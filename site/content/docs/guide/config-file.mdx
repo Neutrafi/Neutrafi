@@ -60,7 +60,7 @@ priority = [{ name = "Desk Speakers" }, { name = "Built-in Output", id = "builti
 
 | Key | Default | Allowed values |
 | --- | --- | --- |
-| `osd` | `true` | Boolean. Shows the volume display at the bottom of the screen when the volume or mute changes, or when a volume key or shortcut could not do its job. On Linux, only a Neutrafi shortcut, the `neutrafi` command or the tray menu show it for a change. On Wayland, your desktop decides where it appears |
+| `osd` | `true` | Boolean. Shows the volume display at the bottom of the screen when the volume or mute changes, or when a volume key or shortcut could not do its job. On Linux, only a Neutrafi shortcut, the `neutrafi` command or the tray menu show it for a change. On Wayland, it appears at the bottom only where the desktop has the layer shell (KDE Plasma, Sway, Hyprland, COSMIC) and `gtk-layer-shell` is installed; elsewhere the desktop decides |
 
 ### `[window]`
 

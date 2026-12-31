@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - On Linux, Neutrafi says when a second volume inside a USB DAC or interface holds the output down, which the volume slider does not move. Use the full range in Outputs › Details raises it and lowers the volume by as much, so nothing gets louder. Not tried with a real device yet.
 - The guide lists which feature works on macOS, Windows and Linux, and why one is missing.
 - On Linux, a click on the tray icon opens the tray window, as on macOS and Windows. On X11 and on KDE Plasma, Sway, Hyprland and COSMIC it opens beside the panel; on GNOME it opens where the desktop puts it, after a double click. The menu stays on the right click.
+- On Wayland desktops with the layer shell, the volume display sits at the bottom centre above all windows and takes no clicks or keys. It needs the library `gtk-layer-shell`, which the Linux packages recommend and the AppImage carries.
 - Neutrafi reads the level back from an RME ADI-2 DAC, ADI-2 Pro and ADI-2/4 Pro SE, so it is known from the start and a volume step starts where the knob left it. Not tried with a real device yet.
 - Neutrafi sets the volume of outputs 1 and 2 in a Topping E2x2 OTG on Linux, macOS and Windows. The interface does not report it, so it is unknown until you set it once. Not tried with a real device yet.
 - On Linux, Neutrafi sets the volume of line outputs 1 and 2 of a Steinberg UR824 while the front knob does not hold them, and says so while it does. Not tried with a real device yet.
@@ -286,6 +287,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On Linux under Wayland, a click now passes through the volume display to the window below it.
 - On Windows, an output keeps its volume when Windows cannot say whether the device sets it.
 - On Windows, the exported report holds the effect's own logs, `effect.log` and `setup.log`.
 - On Linux, the pairing sheet and the guide say which ports a firewall has to allow for the phone.
