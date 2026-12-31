@@ -26,7 +26,7 @@ import {
   type OutputGroup,
   type OutputsState,
 } from '@/lib/outputsApi'
-import { sampleRateNote, supportsSampleRateChange } from '@/lib/platform'
+import { sampleRateNote } from '@/lib/platform'
 import { messageOf } from '@/lib/utils'
 
 const FALLBACK_HELP: Record<FallbackPolicy, string> = {
@@ -280,13 +280,6 @@ export function DevicesView({
           Rate changes are disabled while a measurement is running. {sampleRateNote(state.platform)}
         </p>
       </section>
-
-      {!supportsSampleRateChange(state.platform) && (
-        <PlatformNote className="mt-3" title="Sample rate is read-only here">
-          Windows changes the device rate in the OS. Neutrafi still reports it here so every route
-          shows the truth.
-        </PlatformNote>
-      )}
 
       {state.surveyActive && (
         <PlatformNote tone="warning" className="mt-2" title="Measurement is running">

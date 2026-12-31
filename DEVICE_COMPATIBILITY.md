@@ -21,6 +21,8 @@ Test 44.1, 48 and 96 kHz and buffers from 32 to 1024 frames where supported. Tes
 - Speakers and headphones played at the same time, each with its own EQ and route. A change on one left the other as it was.
 - Install, update over the running app and uninstall worked. After the uninstall, the audio settings in the registry were the same as before the install, apart from counters that Windows keeps itself.
 
+- The same PC, 2026-12-31, format changes on the idle Speakers output (Microsoft HD Audio driver). The driver accepted 44.1 to 192 kHz at 16 and 24 bits, and Neutrafi read the format in use. Windows refused every change with `ERROR_NO_MATCH` (`0x80070491`), also from a separate C# test, and the old format stayed. Changing the rate or bit depth on Windows is not yet seen to work on any device.
+
 ## Linux measurements
 
 - HDA Intel PCH, output "Built-in Audio Digital Stereo (IEC958)", PipeWire 1.6.12, WirePlumber 0.5.21, 2026-12-20. Two runs: the first before the fixes below, the second with them.

@@ -33,11 +33,13 @@ impl IMMNotificationClient_Impl for Notifier_Impl {
         _id: &PCWSTR,
         _state: DEVICE_STATE,
     ) -> windows::core::Result<()> {
+        super::format::forget();
         let _ = self.0.send(Control::Event(DeviceEvent::Devices));
         Ok(())
     }
 
     fn OnDeviceAdded(&self, _id: &PCWSTR) -> windows::core::Result<()> {
+        super::format::forget();
         let _ = self.0.send(Control::Event(DeviceEvent::Devices));
         Ok(())
     }

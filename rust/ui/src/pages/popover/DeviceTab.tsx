@@ -9,7 +9,6 @@ import {
   type AudioDevice,
   type OutputsState,
 } from '@/lib/outputsApi'
-import { supportsSampleRateChange } from '@/lib/platform'
 import { FormatPanel } from '@/pages/outputs/FormatControls'
 import { bufferText } from '@/pages/outputs/formatModel'
 import { openMain } from '@/popover/trayApi'
@@ -31,8 +30,8 @@ export function formatLine(
 
 /**
  * The Device tab: pick the output and change its format, with the same calls the
- * Outputs page uses. A playing group and Windows, where Neutrafi cannot write the
- * format, show it in words with a button to the Outputs page.
+ * Outputs page uses. A playing group shows its format in words, with a button to
+ * the Outputs page.
  */
 export function DeviceTab({ audio }: { audio: AudioStatus }) {
   const [state, setState] = useState<OutputsState | null>(null)
@@ -158,7 +157,7 @@ export function DeviceTab({ audio }: { audio: AudioStatus }) {
         </>
       )}
 
-      {active && supportsSampleRateChange(state.platform) ? (
+      {active ? (
         <FormatPanel
           device={active}
           platform={state.platform}

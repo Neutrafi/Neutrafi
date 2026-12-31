@@ -50,17 +50,26 @@ function notes(kind: FormatChangeKind, platform: Platform, value: number): strin
     if (value === SYSTEM_DEFAULT) lines.push("Default removes Neutrafi's setting for this output.")
     return lines
   }
+  const lines = [affects(kind)]
+  // Windows stores rate and bit depth as one format, so one can move the other.
+  if (platform === 'win') {
+    lines.push(
+      kind === 'rate'
+        ? 'If the device cannot keep its bit depth at this rate, it takes the nearest one it offers.'
+        : 'If the device cannot keep its sample rate at this bit depth, it takes the nearest one it offers.',
+    )
+  }
+  return lines
+}
+
+function affects(kind: FormatChangeKind): string {
   if (kind === 'rate') {
-    return [
-      'This affects every app using this device and may interrupt playback. Neutrafi does not keep a private rate; the OS device changes for everyone.',
-    ]
+    return 'This affects every app using this device and may interrupt playback. Neutrafi does not keep a private rate; the OS device changes for everyone.'
   }
   if (kind === 'bitDepth') {
-    return [
-      'This affects every app using this device and may interrupt playback. The bit depth stays on the device for every app after Neutrafi quits.',
-    ]
+    return 'This affects every app using this device and may interrupt playback. The bit depth stays on the device for every app after Neutrafi quits.'
   }
-  return ['This affects every app using this device and may interrupt playback.']
+  return 'This affects every app using this device and may interrupt playback.'
 }
 
 /**

@@ -48,8 +48,7 @@ pub(super) fn build_outputs_state(
             let capabilities = DeviceCapabilities {
                 volume: device.volume.as_ref().is_some_and(|volume| volume.writable),
                 mute: device.mute.as_ref().is_some_and(|mute| mute.writable),
-                sample_rate: cfg!(any(target_os = "macos", target_os = "linux"))
-                    && device.is_output()
+                sample_rate: device.is_output()
                     && !device.available_sample_rates.is_empty()
                     && device.sample_rate_reason.is_none(),
                 default_output: device.is_output() && device.alive,
@@ -142,7 +141,7 @@ pub(super) fn build_outputs_state(
 
     let capabilities = OutputCapabilities {
         default_output: true,
-        sample_rate_change: cfg!(any(target_os = "macos", target_os = "linux")),
+        sample_rate_change: true,
         volume: devices
             .iter()
             .any(|device| device.volume.as_ref().is_some_and(|volume| volume.writable)),

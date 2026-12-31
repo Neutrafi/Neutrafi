@@ -122,12 +122,9 @@ describe('outputs mock', () => {
     expect(await comeBack()).toBe('route-main')
   })
 
-  it('changes the sample rate on macOS only', async () => {
+  it('changes the sample rate, but not during a measurement', async () => {
     const state = await changeSampleRate('out-main', 96_000)
     expect(state.devices.find((device) => device.id === 'out-main')?.sampleRate).toBe(96_000)
-
-    resetOutputsMock('win', 'default')
-    await expect(changeSampleRate('out-main', 96_000)).rejects.toThrow(/OS sound settings/)
 
     resetOutputsMock('mac', 'survey')
     await expect(changeSampleRate('out-main', 96_000)).rejects.toThrow(

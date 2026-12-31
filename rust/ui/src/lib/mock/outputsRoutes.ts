@@ -1,4 +1,3 @@
-import { sampleRateNote, supportsSampleRateChange } from '../platform'
 import type {
   AudioDevice,
   OutputRoute,
@@ -135,9 +134,6 @@ export async function setReturnWhenReappears(enabled: boolean): Promise<OutputsS
 
 export async function changeSampleRate(deviceId: string, rate: number): Promise<OutputsState> {
   const state = ensureStore()
-  if (!supportsSampleRateChange(state.platform)) {
-    throw new OutputsApiError('outputs.sample_rate_unsupported', sampleRateNote(state.platform))
-  }
   if (state.surveyActive) {
     throw new OutputsApiError('outputs.survey_active', 'Finish or exit the measurement first.')
   }

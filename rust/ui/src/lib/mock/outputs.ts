@@ -189,7 +189,7 @@ export function seed(platform: Platform, scenario: OutputsScenario): OutputsStat
     surveyActive: scenario === 'survey',
     capabilities: {
       defaultOutput: true,
-      sampleRateChange: platform === 'mac',
+      sampleRateChange: true,
       volume: true,
       mute: true,
       groups: platform === 'mac',

@@ -4,12 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/StatusBadge'
 import { connectionPrefix, type AudioDevice, type OutputsState } from '@/lib/outputsApi'
-import {
-  hardwareVolumeLabel,
-  sampleRateNote,
-  supportsSampleRateChange,
-  type Platform,
-} from '@/lib/platform'
+import { hardwareVolumeLabel, type Platform } from '@/lib/platform'
 import { VolumeThrottle } from '@/lib/volumeThrottle'
 import { cn } from '@/lib/utils'
 import { FormatDisclosure } from '@/pages/outputs/FormatControls'
@@ -60,18 +55,15 @@ export function DeviceRow({
   onNotice: (message: string) => void
 }) {
   const input = device.kind === 'input'
-  const rateUnsupported =
-    !supportsSampleRateChange(platform) || device.capabilities?.sampleRate === false
+  const rateUnsupported = device.capabilities?.sampleRate === false
   const rateDisabled = rateUnsupported || surveyActive
   const rateLabel =
     device.sampleRateReason ??
-    (device.capabilities?.sampleRate === false
+    (rateUnsupported
       ? 'The device reports its sample rate read-only.'
-      : rateUnsupported
-        ? sampleRateNote(platform)
-        : surveyActive
-          ? 'Finish or exit the measurement first.'
-          : 'Change sample rate')
+      : surveyActive
+        ? 'Finish or exit the measurement first.'
+        : 'Change sample rate')
   const volumeUnsupported =
     input || device.volume === 'none' || device.capabilities?.volume === false
   const volumeWritable =

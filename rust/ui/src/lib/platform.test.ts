@@ -11,7 +11,6 @@ import {
   sampleRateNote,
   supportsExclusions,
   supportsGroups,
-  supportsSampleRateChange,
 } from './platform'
 
 describe('parsePlatform', () => {
@@ -55,7 +54,6 @@ describe('platform gating', () => {
   it('only enables tap-dependent features on macOS', () => {
     for (const platform of ['mac', 'win', 'linux'] as const) {
       expect(supportsExclusions(platform)).toBe(platform === 'mac')
-      expect(supportsSampleRateChange(platform)).toBe(platform === 'mac' || platform === 'linux')
       expect(supportsGroups(platform)).toBe(platform === 'mac')
     }
   })
@@ -78,9 +76,9 @@ describe('platform gating', () => {
     expect(groupsNote('linux')).toMatch(/macOS only/)
   })
 
-  it('sends non-macOS rate changes to the OS settings', () => {
+  it('says what a rate change does, and why Linux has no rates', () => {
     expect(sampleRateNote('mac')).toMatch(/affects every app/)
-    expect(sampleRateNote('win')).toMatch(/OS sound settings/)
+    expect(sampleRateNote('win')).toMatch(/affects every app/)
     expect(sampleRateNote('linux')).toMatch(/does not report the rates/)
   })
 })

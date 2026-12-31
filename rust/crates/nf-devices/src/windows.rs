@@ -6,6 +6,8 @@
 //! so no COM object outlives the call that created it.
 
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
+use crate::shared_format::Want;
+mod format;
 mod names;
 mod notifier;
 mod session_watch;
@@ -63,15 +65,21 @@ mod policy {
         reason = "the `#[interface]` macro expands to a reference transmute"
     )]
     use windows::core::{interface, IUnknown, IUnknown_Vtbl, GUID, HRESULT, PCWSTR};
-    use windows::Win32::Media::Audio::ERole;
+    use windows::Win32::Media::Audio::{ERole, WAVEFORMATEX};
 
     #[interface("f8679f50-850a-41cf-9c72-430f290290c8")]
     pub unsafe trait IPolicyConfig: IUnknown {
-        // Never called: declared only so `SetDefaultEndpoint` lands in vtable slot 13.
+        // The methods without arguments are never called: they keep the others in their
+        // vtable slots (`SetDefaultEndpoint` is slot 13).
         fn GetMixFormat(&self) -> HRESULT;
         fn GetDeviceFormat(&self) -> HRESULT;
         fn ResetDeviceFormat(&self) -> HRESULT;
-        fn SetDeviceFormat(&self) -> HRESULT;
+        pub fn SetDeviceFormat(
+            &self,
+            device: PCWSTR,
+            endpoint: *mut WAVEFORMATEX,
+            mix: *mut WAVEFORMATEX,
+        ) -> HRESULT;
         fn GetProcessingPeriod(&self) -> HRESULT;
         fn SetProcessingPeriod(&self) -> HRESULT;
         fn GetShareMode(&self) -> HRESULT;
@@ -339,6 +347,7 @@ impl DeviceBackend for WindowsBackend {
                     continue;
                 };
                 let endpoint = endpoint_volume(&device).ok();
+                let (available_sample_rates, sample_rate_reason) = format::rates(&device, &uid);
                 devices.push(AudioDevice {
                     name: property(&device, &PKEY_Device_FriendlyName, text)
                         .unwrap_or_else(|_| uid.clone()),
@@ -347,8 +356,8 @@ impl DeviceBackend for WindowsBackend {
                     output_channels: channels,
                     input_channels: 0,
                     nominal_sample_rate: rate,
-                    available_sample_rates: Vec::new(),
-                    sample_rate_reason: None,
+                    available_sample_rates,
+                    sample_rate_reason,
                     is_default_output: default.as_deref() == Some(uid.as_str()),
                     is_default_input: false,
                     alive: true,
@@ -436,25 +445,36 @@ impl DeviceBackend for WindowsBackend {
         })
     }
 
-    fn set_sample_rate(&self, _uid: &str, _rate: f64) -> Result<AudioDevice, DeviceError> {
-        Err(DeviceError::Unsupported(
-            "Windows sets the shared-mode sample rate in Sound settings (device properties, Advanced); Neutrafi cannot set it on Windows."
-                .to_string(),
-        ))
+    fn set_sample_rate(&self, uid: &str, rate: f64) -> Result<AudioDevice, DeviceError> {
+        if !rate.is_finite() || rate < 1.0 {
+            return Err(DeviceError::Invalid(format!("{rate} is not a sample rate")));
+        }
+        with_enumerator(|enumerator| {
+            let want = Want::Rate(rate.round() as u32);
+            format::set(&render_device(enumerator, uid)?, uid, want)
+        })?;
+        self.list_devices()?
+            .into_iter()
+            .find(|device| device.uid == uid)
+            .ok_or_else(|| DeviceError::NotFound(uid.to_string()))
+    }
+
+    fn output_format(&self, uid: &str) -> Result<OutputFormat, DeviceError> {
+        with_enumerator(|enumerator| format::read(&render_device(enumerator, uid)?, uid))
     }
 
     fn set_buffer_frames(&self, _uid: &str, _frames: u32) -> Result<OutputFormat, DeviceError> {
         Err(DeviceError::Unsupported(
-            "Windows sets the buffer size. Change it in the device's Sound settings (Advanced)."
-                .to_string(),
+            "Windows sets the buffer size. Neutrafi cannot change it.".to_string(),
         ))
     }
 
-    fn set_bit_depth(&self, _uid: &str, _bits: u32) -> Result<OutputFormat, DeviceError> {
-        Err(DeviceError::Unsupported(
-            "Windows sets the format the device receives. Change it in the device's Sound settings (Advanced)."
-                .to_string(),
-        ))
+    fn set_bit_depth(&self, uid: &str, bits: u32) -> Result<OutputFormat, DeviceError> {
+        with_enumerator(|enumerator| {
+            let device = render_device(enumerator, uid)?;
+            format::set(&device, uid, Want::Bits(bits))?;
+            format::read(&device, uid)
+        })
     }
 
     fn list_audio_processes(&self) -> Result<Vec<AudioProcess>, DeviceError> {

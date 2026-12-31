@@ -200,12 +200,6 @@ pub(super) fn change_sample_rate(
     rate: f64,
     measuring: bool,
 ) -> Result<(), CommandError> {
-    if !cfg!(any(target_os = "macos", target_os = "linux")) {
-        return Err(CommandError::new(
-            "outputs.sample_rate_unsupported",
-            "Change this in the OS sound settings.",
-        ));
-    }
     refuse_in_a_measurement(measuring)?;
     let devices = service.backend().list_devices()?;
     let device = output_device(&devices, device_id).ok_or_else(|| {

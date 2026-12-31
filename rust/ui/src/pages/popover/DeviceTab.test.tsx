@@ -104,13 +104,12 @@ describe('Device tab', () => {
     expect(screen.getByText('Finish or exit the measurement first.')).toBeVisible()
   })
 
-  it('on Windows, Format… opens the main window on the Outputs page', async () => {
+  it('on Windows, offers the rate and the bit depth but no buffer', async () => {
     resetOutputsMock('win')
     render(<DeviceTab audio={stopped} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Format…' }))
-    expect(openMain).toHaveBeenCalledWith('outputs')
-    expect(screen.getByTestId('device-format')).toHaveTextContent('48 kHz')
-    expect(screen.queryByRole('combobox', { name: 'Sample rate' })).toBeNull()
+    expect(await screen.findByRole('combobox', { name: 'Sample rate' })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: 'Bit depth' })).toBeEnabled()
+    expect(screen.queryByRole('combobox', { name: 'Buffer' })).toBeNull()
   })
 
   it('names the rate and the buffer only while they are known', () => {

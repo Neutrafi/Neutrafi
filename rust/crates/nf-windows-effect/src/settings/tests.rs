@@ -160,6 +160,18 @@ fn a_file_that_builds_at_the_rate_is_accepted() {
 }
 
 #[test]
+fn the_effect_builds_at_every_rate_the_app_offers() {
+    for rate in nf_devices::SHARED_FORMAT_RATES {
+        assert_eq!(
+            validate_for_rate(&params(true, -6.0), rate),
+            Ok(()),
+            "{rate} Hz"
+        );
+        assert!(nf_audio_windows::state::CORRECTED_RATES.contains(&rate));
+    }
+}
+
+#[test]
 fn a_missing_file_is_missing() {
     let dir = TempDir::new("missing");
     let file = FileSettings::new(dir.path().join("absent.json"));

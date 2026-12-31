@@ -88,12 +88,7 @@ fn a_format_does_not_change_during_a_measurement() {
     assert_eq!(read_format(&service, "out").expect("read"), before);
 
     let rate = change_sample_rate(&service, "out", 44_100.0, true).unwrap_err();
-    let expected = if cfg!(target_os = "windows") {
-        "outputs.sample_rate_unsupported"
-    } else {
-        "outputs.survey_active"
-    };
-    assert_eq!(rate.code, expected);
+    assert_eq!(rate.code, "outputs.survey_active");
 }
 
 #[test]

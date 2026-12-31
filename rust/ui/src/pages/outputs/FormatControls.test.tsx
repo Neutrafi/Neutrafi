@@ -300,21 +300,33 @@ describe('FormatControls on platforms that cannot set the format', () => {
     await waitFor(() => expect(setBufferFrames).toHaveBeenCalledWith('out-main', 512))
   })
 
-  it('shows the Windows formats read-only and opens the Sound settings page', () => {
+  it('asks before a Windows bit depth, keeps the buffer and opens Sound settings', async () => {
     vi.mocked(hostOpenSystemSettings).mockResolvedValue(undefined)
     const { onNotice } = renderControls({
       platform: 'win',
-      format: { ...unreported, channels: 2 },
+      format: { ...macFormat, bufferFrames: null, bufferWritable: false },
+    })
+    expect(screen.getByText(/Neutrafi cannot change it/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bit depth 16-bit' }))
+    const dialog = await screen.findByTestId('bit-depth-dialog')
+    expect(within(dialog).getByText(/cannot keep its sample rate/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Sound settings' }))
+    expect(hostOpenSystemSettings).toHaveBeenCalledWith('sound')
+    expect(onNotice).not.toHaveBeenCalled()
+  })
+
+  it('says why a busy Windows output has no choices, but not under the buffer', () => {
+    renderControls({
+      platform: 'win',
+      format: { ...unreported, channels: 2, readOnlyReason: 'Another app has this output.' },
       dev: {
         ...device,
         capabilities: { volume: false, mute: false, sampleRate: false, defaultOutput: true },
       },
     })
-    expect(screen.getAllByText(/Change it in the device's Sound settings/)).toHaveLength(2)
-    expect(screen.getByText('Change this in the OS sound settings.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Sound settings' }))
-    expect(hostOpenSystemSettings).toHaveBeenCalledWith('sound')
-    expect(onNotice).not.toHaveBeenCalled()
+    expect(screen.getAllByText('Another app has this output.')).toHaveLength(2)
+    expect(screen.getByText(/Neutrafi cannot change it/)).toBeInTheDocument()
+    expect(screen.queryByRole('group')).toBeNull()
   })
 
   it('reports a failed Sound settings open as a notice', async () => {

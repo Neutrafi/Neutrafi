@@ -13,6 +13,9 @@ mod fake;
 mod midi_volume;
 mod resolve;
 mod service;
+// Only the Windows backend uses it; elsewhere the pure logic is test-only.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod shared_format;
 // Only the macOS backend drives USB controls; elsewhere the pure logic is test-only.
 mod types;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -36,6 +39,7 @@ pub use resolve::{
     resolve_exclusion_objects, resolve_exclusions, ExclusionResolution, ExclusionState,
 };
 pub use service::{AppMixer, DeviceBackend, DeviceMonitor, DeviceService};
+pub use shared_format::SHARED_FORMAT_RATES;
 pub use types::{
     AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceKind, DeviceMute, DeviceVolume,
     FrameRange, OutputFormat, Platform, ProcessAudioCapability, Transport,

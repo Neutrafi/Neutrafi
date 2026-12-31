@@ -15,12 +15,7 @@ import {
   type AudioDevice,
   type OutputsState,
 } from '@/lib/outputsApi'
-import {
-  formatReadOnlyNote,
-  sampleRateNote,
-  supportsSampleRateChange,
-  type Platform,
-} from '@/lib/platform'
+import { formatReadOnlyNote, sampleRateNote, type Platform } from '@/lib/platform'
 import { cn, messageOf } from '@/lib/utils'
 import {
   bufferChoices,
@@ -163,10 +158,7 @@ export function FormatControls({
   // it removes Neutrafi's setting for that value.
   const withDefault = (choices: Choice[]) =>
     linux ? withSystemDefault(choices, surveyActive) : choices
-  const rateEditable =
-    supportsSampleRateChange(platform) &&
-    device.capabilities?.sampleRate !== false &&
-    format.readOnlyReason === null
+  const rateEditable = device.capabilities?.sampleRate !== false && format.readOnlyReason === null
   const rateList = withDefault(rates)
   const bufferWritable = format.bufferWritable
   const depthWritable = format.bitDepthWritable
@@ -242,7 +234,9 @@ export function FormatControls({
             <p className="text-[13px] tabular-nums">
               {bufferLabel}
               <span className="nf-meta block leading-4">
-                {format.readOnlyReason ?? formatReadOnlyNote(platform, 'buffer')}
+                {/* On Windows the reason is about the formats, never about the buffer. */}
+                {(platform !== 'win' && format.readOnlyReason) ||
+                  formatReadOnlyNote(platform, 'buffer')}
               </span>
             </p>
           )}

@@ -37,11 +37,12 @@ test('sample-rate sheet warns on macOS and is disabled on Windows', async ({ pag
   await page.goto('/?platform=win')
   await page.getByRole('tab', { name: 'Outputs' }).click()
   await page.getByTestId('device-details-out-main').getByText('Details').click()
-  const disabled = page.getByRole('button', {
-    name: /Change sample rate for Main Output/,
-  })
-  await expect(disabled).toBeDisabled()
-  await expect(page.getByText('Change this in the OS sound settings.').first()).toBeVisible()
+  await open.click()
+  await expect(dialog).toContainText('it takes the nearest one it offers')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(
+    page.getByText('Windows sets the buffer size. Neutrafi cannot change it.'),
+  ).toBeVisible()
 })
 
 test('a route whose output is not connected can be rebound', async ({ page }) => {

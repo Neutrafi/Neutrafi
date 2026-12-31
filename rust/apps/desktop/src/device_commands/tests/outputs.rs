@@ -52,10 +52,7 @@ fn outputs_state_seeds_a_route_and_reports_capabilities() {
     assert_eq!(state.devices[0].id, "dev-a");
     assert_eq!(state.devices[0].volume, "hardware");
     assert!(state.devices[0].capabilities.volume);
-    assert_eq!(
-        state.devices[0].capabilities.sample_rate,
-        cfg!(any(target_os = "macos", target_os = "linux"))
-    );
+    assert!(state.devices[0].capabilities.sample_rate);
     assert_eq!(state.routes.len(), 1);
     assert_eq!(state.active_output_id.as_deref(), Some("dev-a"));
     assert_eq!(
