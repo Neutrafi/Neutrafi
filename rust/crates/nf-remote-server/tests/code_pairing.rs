@@ -22,7 +22,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
-use tokio_tungstenite::tungstenite::Message as WsMessage;
+use tokio_tungstenite::tungstenite::{Error as WsError, Message as WsMessage};
 
 /// Long enough for a connection to look at the answers a few times.
 const A_WHILE: Duration = Duration::from_millis(700);
@@ -139,6 +139,40 @@ async fn dont_allow_ends_the_pairing_and_stores_nothing() {
     assert!(!error.retryable);
     wait_for_close(&mut socket, Duration::from_secs(2)).await;
     assert_eq!(devices(&server), 0);
+    server.shutdown();
+}
+
+// Closing over unread data resets the connection, and Windows then throws the reason away.
+#[tokio::test]
+async fn a_refused_phone_that_is_still_sending_reads_the_reason() {
+    let (server, _backend) = server_with("code-refused-busy", |_| {}).await;
+    let (socket, _) = waiting_phone(&server).await;
+    let (mut sink, mut stream) = socket.split();
+    tokio::spawn(async move {
+        while sink
+            .send(WsMessage::Ping(vec![0; 100].into()))
+            .await
+            .is_ok()
+        {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    });
+    let question = server.pairing_question().expect("a question is open");
+    assert!(server.answer_pairing(question.id, false));
+    let mut reason = false;
+    loop {
+        let next = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
+        match next.expect("the connection ends") {
+            Some(Ok(WsMessage::Text(text))) => reason |= text.contains("was not allowed"),
+            Some(Ok(_)) => {}
+            Some(Err(WsError::Io(error))) => {
+                assert_ne!(error.kind(), std::io::ErrorKind::ConnectionReset);
+                break;
+            }
+            Some(Err(_)) | None => break,
+        }
+    }
+    assert!(reason);
     server.shutdown();
 }
 

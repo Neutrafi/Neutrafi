@@ -259,6 +259,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A phone that you refuse on the computer always shows why. On a Windows computer it could show a broken connection.
 - The phone app no longer tells you to use a development build.
 - The demo desktop in the phone app runs a whole room measurement, so you can try it without a computer.
 - VoiceOver on the iPhone reaches the lists of profiles and outputs in the phone app.

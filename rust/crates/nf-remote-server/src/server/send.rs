@@ -1,12 +1,16 @@
 use super::{HandleOutcome, RemoteServer};
-use futures_util::SinkExt;
+use futures_util::{SinkExt, StreamExt};
 use nf_remote_proto::{Ack, ErrorCode, ErrorPayload, Message, MessageBody};
 use serde_json::{json, Value};
+use std::time::Duration;
 use tokio::net::TcpStream;
 use tokio_rustls::server::TlsStream;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_tungstenite::WebSocketStream;
+
+/// How long a phone may take to answer a close frame.
+const CLOSE_ANSWER: Duration = Duration::from_secs(1);
 
 impl RemoteServer {
     pub(crate) async fn send_ack(
@@ -119,13 +123,17 @@ impl RemoteServer {
         }
     }
 
-    /// Say goodbye with a close frame, within the same limit.
+    /// Say goodbye with a close frame, within the same limit, and read until the
+    /// phone has answered. Closing over unread data would reset the connection,
+    /// and a reset can take the last message away from the phone.
     pub(crate) async fn close_socket(
         &self,
         websocket: &mut WebSocketStream<TlsStream<TcpStream>>,
         frame: Option<CloseFrame>,
     ) {
         let _ = tokio::time::timeout(self.inner.config.idle_timeout, websocket.close(frame)).await;
+        let answered = async { while let Some(Ok(_)) = websocket.next().await {} };
+        let _ = tokio::time::timeout(CLOSE_ANSWER, answered).await;
     }
 
     pub(crate) async fn send_message(
