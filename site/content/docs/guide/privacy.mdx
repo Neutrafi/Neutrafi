@@ -112,7 +112,7 @@ Sync keeps profiles, EQs, microphone files and settings the same on several comp
 
 <Step>
 
-**What is sent.** Your profiles with their targets and measured curves, your EQs and microphone files, the name of each computer and its outputs with the sound they use, and, if you want, app settings such as appearance and shortcuts. Volume, routes, paired phones, permissions and room recordings stay on this computer.
+**What is sent.** Your profiles with their targets and measured curves, your EQs and microphone files, the name, system and Neutrafi version of each computer, and its outputs with the sound they use, and, if you want, app settings such as appearance and shortcuts. Volume, routes, paired phones, permissions and room recordings stay on this computer.
 
 </Step>
 
@@ -124,7 +124,7 @@ Sync keeps profiles, EQs, microphone files and settings the same on several comp
 
 <Step>
 
-**What the server still sees.** The name of your account, how many computers are signed in with their IP addresses and when they were last seen, and how many documents there are with their size and time. It cannot see what they are or what they are called.
+**What the server still sees.** The name of your account, with a hash of its password or your identifier at the provider you sign in with. How many computers are signed in, when each signed in and was last seen, and their IP addresses while they are connected. How many documents there are, with their size and time. It cannot see what they are or what they are called.
 
 </Step>
 
@@ -282,6 +282,7 @@ The [privacy policy](/privacy/) covers the apps and this website in one short te
 - Every room measurement capture is saved under the app data folder (`surveys/<survey id>/captures/`) as a mono float WAV impulse response with a JSON sidecar, so a measurement can be resumed or refined. Phone sweep audio is deconvolved on the desktop and the resulting impulse response is what is stored. Nothing is recorded outside a measurement.
 - A room profile keeps its impulse responses, the microphone calibration file and the data for a new target in `room/<id>/` in the app data folder. Next to it are the versions before and after the last refine. Deleting the profile deletes all of them, but `room/<id>/` stays while another saved profile, such as an imported one, still uses it.
 - The app data folder also holds your saved and imported EQs (`eq-library/`), the microphone calibration files you add (`microphones/`), the routes, groups and app levels (`devices/`), and, if you use Remote, the certificate of this computer and the paired phones (`remote/`): their name, when they paired and were last seen, and a hash of the pairing token. Before each restore of a backup file, Neutrafi saves this computer to `backups/` there. These files are not encrypted, and you can delete them.
+- With [sync](/docs/guide/sync), the folder `sync/` in the app data folder holds your sign-in and the key, for your user only. Whoever can read your files can read your synced data.
 - The state of a room measurement and small choices such as the note on Compare are in the storage of the app window. <Ui>Clear measurement data</Ui> does not remove them, nor your microphone calibration files. Delete a calibration file on the Microphones page.
 - On Windows, the effect keeps the sound of each output, a backup of its original settings and a log in `%ProgramData%\Neutrafi\effect\`.
 - On Linux, Outputs › Format writes one file in your WirePlumber config folder (`~/.config/wireplumber/` unless `XDG_CONFIG_HOME` is set): `wireplumber.conf.d/90-neutrafi-format.conf` for WirePlumber 0.5, or `main.lua.d/51-neutrafi-format.lua` for 0.4. It holds only the format rules you set, and Neutrafi removes it when none are left. The guide's Linux section shows how to delete it.
