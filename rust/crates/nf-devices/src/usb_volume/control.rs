@@ -16,7 +16,7 @@ use super::REQUEST_TYPE_SET;
 use super::UAC1_GET_CUR;
 use super::UAC1_GET_MAX;
 use super::UAC1_GET_MIN;
-use super::{scarlett2, vendor};
+use super::{maker, scarlett2, vendor};
 // ---------------------------------------------------------------------------
 // Controls
 // ---------------------------------------------------------------------------
@@ -177,13 +177,15 @@ pub enum UsbVolumeControl {
     Tascam,
     /// RME Babyface Pro FS (class-compliant) AN1/AN2 gain. Write-only.
     Rme,
+    /// A DAC's volume in its maker's own register, see [`maker`].
+    Maker(maker::Protocol),
 }
 
 impl UsbVolumeControl {
     /// True when the device answers a GET for the level. Readable controls
     /// are read before each write and read back after it.
     pub fn readback(&self) -> bool {
-        matches!(self, Self::Uac(_) | Self::Scarlett2(_))
+        matches!(self, Self::Uac(_) | Self::Scarlett2(_) | Self::Maker(_))
     }
 
     pub fn writable(&self) -> bool {
@@ -205,6 +207,7 @@ impl UsbVolumeControl {
             Self::Scarlett2(device) => device
                 .read_db(transport)
                 .map(|db| Some(scarlett2::db_level(db))),
+            Self::Maker(protocol) => protocol.read(transport).map(Some),
             Self::PreSonus | Self::Tascam | Self::Rme => Ok(None),
         }
     }
@@ -215,6 +218,7 @@ impl UsbVolumeControl {
         let level = level.clamp(0.0, 1.0);
         match self {
             Self::Uac(node) => node.write(transport, level),
+            Self::Maker(protocol) => protocol.write(transport, level),
             Self::Scarlett2(device) => {
                 let db = scarlett2::level_db(level);
                 device.write_db(transport, db)?;

@@ -14,6 +14,18 @@ Detected devices are untested until the following checks have passed on the exac
 
 Test 44.1, 48 and 96 kHz and buffers from 32 to 1024 frames where supported. Test each output, fades, bypass with system playback, input recording with a DAW, unplug/replug, sleep/wake, permissions and Core Audio restart in a controlled session. For room measurement, also test the chosen output and input pair, including a loopback channel where available. Do not run daemon restarts or disruptive format tests during real recording sessions.
 
+## DACs with a maker's own volume
+
+These DACs have no standard USB volume, or may lack one, so Neutrafi sets the volume in the maker's own register. **None is tested on the real device.** The byte layouts and tables come from the projects below; Neutrafi's tests run against fake devices that answer as those projects describe. A DAC whose descriptor has a standard Feature Unit volume on the output path uses that one instead.
+
+| Model | USB id | Over | Systems | Source (project, file, licence) | Status |
+|---|---|---|---|---|---|
+| Moondrop Dawn Pro, Dawn 4.4, Dawn 3.5 | 2FC6:F06A, F067, F068 | Vendor control transfer | macOS, Linux | [Tommy-Geenexus/usb-dongle-control](https://github.com/Tommy-Geenexus/usb-dongle-control), `core/dongle/moondrop/dawn/` (MIT); reply header from [RetR0-hex/moondrop-dawn-pro-gui](https://github.com/RetR0-hex/moondrop-dawn-pro-gui), `moondrop/protocol.py` (MIT) | Untested |
+| Moondrop Moonriver 2 Ti | 2FC6:F06B | Vendor control transfer | macOS, Linux | usb-dongle-control, `core/dongle/moondrop/moonriver2ti/` (MIT) | Untested |
+| FiiO KA5 | 2972:0055 | Vendor control transfer | macOS, Linux | usb-dongle-control, `core/dongle/fiio/ka5/` (MIT); reply header from [suprcharg3d/dongleCTRL](https://github.com/suprcharg3d/dongleCTRL), `FiioUsbCodecs.kt` (GPL-3.0, facts only) | Untested |
+
+Before a first test on a real DAC, turn its volume down with its own buttons and take off the headphones.
+
 ## Windows measurements
 
 - HP ProBook 445 G8, Realtek speakers and headphones, Windows 11 Home 25H2 (26200.8037), 2026-12-22. Secure Boot, test signing and Memory Integrity were off. PCs with one of them on are untested.

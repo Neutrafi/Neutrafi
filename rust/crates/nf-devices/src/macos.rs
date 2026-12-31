@@ -265,11 +265,16 @@ impl MacOsBackend {
                 && device.transport == Transport::Usb
                 && !device.volume.as_ref().is_some_and(|volume| volume.writable)
         }) {
-            if let Ok(Some(volume)) = usb::volume(device) {
-                device.volume = Some(volume);
-            } else if let Ok(Some(volume)) = midi::known_volume(device) {
-                // MIDI step: only for devices in midi_volume::DEVICES; sends nothing.
-                device.volume = Some(volume);
+            match usb::volume(device) {
+                Ok(Some(volume)) => device.volume = Some(volume),
+                // A control of its own that cannot be used: Details says why.
+                Err(DeviceError::Unsupported(reason)) => device.volume_reason = Some(reason),
+                _ => {
+                    // MIDI step: only for devices in midi_volume::DEVICES; sends nothing.
+                    if let Ok(Some(volume)) = midi::known_volume(device) {
+                        device.volume = Some(volume);
+                    }
+                }
             }
         }
         Ok(devices)
@@ -414,9 +419,12 @@ impl DeviceBackend for MacOsBackend {
         let Some(device) = self.usb_output(uid)? else {
             return Ok(hal);
         };
-        if let Some(volume) = usb::volume(&device)? {
-            return Ok(Some(volume));
-        }
+        match usb::volume(&device) {
+            Ok(Some(volume)) => return Ok(Some(volume)),
+            // It cannot be read, so the system's view stands.
+            Err(DeviceError::Unsupported(_)) => return Ok(hal),
+            other => other?,
+        };
         // MIDI step: only for devices in midi_volume::DEVICES.
         Ok(midi::volume(&device)?.or(hal))
     }

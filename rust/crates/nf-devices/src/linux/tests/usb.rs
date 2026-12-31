@@ -47,6 +47,9 @@ struct Bus {
     fails: Option<io::ErrorKind>,
     /// How long the device takes to answer.
     takes: Duration,
+    /// A Moondrop's volume register, and the answer it gives to a read.
+    register: u8,
+    reply: [u8; 3],
 }
 
 #[derive(Clone, Debug)]
@@ -90,6 +93,17 @@ impl UsbHandle for FakeHandle {
         }
         if let Some(kind) = bus.fails {
             return Err(kind.into());
+        }
+        // A maker's vendor request.
+        if request.bm_request_type & 0x60 == 0x40 {
+            if request.bm_request_type & 0x80 != 0 {
+                data.fill(0);
+                data[..3].copy_from_slice(&bus.reply);
+                data[4] = bus.register;
+            } else if data[2] == 0x04 {
+                bus.register = data[3];
+            }
+            return Ok(data.len());
         }
         let entity = (request.w_index >> 8) as u8;
         if bus.stalls == Some((request.bm_request_type, entity)) {
@@ -629,3 +643,6 @@ fn a_busy_or_refused_device_is_not_silenced() {
 mod id14;
 #[path = "usb_mixer.rs"]
 mod mixer;
+
+#[path = "usb_dac.rs"]
+mod dac;

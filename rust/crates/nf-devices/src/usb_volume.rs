@@ -4,7 +4,7 @@
 //! OS. The transports live in `macos/usb.rs` and `linux/usb.rs`; each
 //! platform says which devices it drives this way.
 //!
-//! Safety: only controls returned by [`resolve`] are ever written. Reads
+//! Safety: only controls returned by [`resolve`] and [`maker_control`] are ever written. Reads
 //! (GET_CUR, GET RANGE, vendor GETs) may be used to probe; writes go only to
 //! the node a family names. Readable controls are read before every write
 //! and read back after it. Write-only controls start at level 0 (silent) in
@@ -14,6 +14,7 @@ mod choice;
 mod control;
 mod descriptor;
 mod level;
+mod maker;
 mod scarlett2;
 mod select;
 mod sessions;
@@ -24,6 +25,9 @@ pub use control::{UacNode, UsbVolumeControl};
 pub(crate) use descriptor::parse_unit;
 pub use descriptor::{parse_range, parse_topology, Topology, Unit, UnitKind, VolumeRange};
 pub use level::{db_to_level, decode, encode, level_to_db, Scale};
+#[cfg(test)]
+pub use maker::maker_ids;
+pub use maker::{is_maker_model, maker_control, UNREADABLE};
 // Linux drives listed families only (linux/usb.rs).
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use select::resolve;

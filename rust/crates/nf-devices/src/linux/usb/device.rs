@@ -205,7 +205,8 @@ pub(crate) struct Usbfs<'a> {
     node: PathBuf,
     usb: &'a dyn Usb,
     clock: &'a dyn Clock,
-    open: Option<(Box<dyn UsbHandle>, u8)>,
+    /// The node, and the interface claimed on it. A vendor request needs none.
+    open: Option<(Box<dyn UsbHandle>, Option<u8>)>,
     deadline: Instant,
     /// Set when the device could not be opened or claimed.
     pub(crate) blocked: Option<Blocked>,
@@ -244,17 +245,20 @@ impl<'a> Usbfs<'a> {
         DeviceError::Io(format!("cannot open the device over USB: {error}"))
     }
 
-    fn connect(&mut self) -> Result<(Box<dyn UsbHandle>, u8), DeviceError> {
+    fn open_node(&mut self) -> Result<Box<dyn UsbHandle>, DeviceError> {
+        self.usb
+            .open(&self.node)
+            .map_err(|error| self.failed(&error))
+    }
+
+    fn connect(&mut self) -> Result<(Box<dyn UsbHandle>, Option<u8>), DeviceError> {
         let Some(interface) = self.found.spare_interface() else {
             self.blocked = Some(Blocked::NoInterface);
             return Err(DeviceError::Io(
                 "the device has no free USB interface".to_string(),
             ));
         };
-        let mut handle = self
-            .usb
-            .open(&self.node)
-            .map_err(|error| self.failed(&error))?;
+        let mut handle = self.open_node()?;
         let mut retries = 0;
         while let Err(error) = handle.claim(interface) {
             if error.raw_os_error() != Some(EBUSY) || retries == BUSY_RETRIES {
@@ -263,7 +267,7 @@ impl<'a> Usbfs<'a> {
             retries += 1;
             self.clock.sleep(BUSY_WAIT);
         }
-        Ok((handle, interface))
+        Ok((handle, Some(interface)))
     }
 }
 
@@ -273,13 +277,16 @@ impl Transport for Usbfs<'_> {
         mut request: ControlRequest,
         data: &mut [u8],
     ) -> Result<usize, DeviceError> {
+        let vendor = request.bm_request_type & 0x60 == 0x40;
         let (mut handle, interface) = match self.open.take() {
             Some(open) => open,
+            // usbfs asks for no claim before a vendor request.
+            None if vendor => (self.open_node()?, None),
             None => self.connect()?,
         };
         // usbfs takes a class request to an interface only when the low byte of
         // wIndex names a claimed one. Audient firmware ignores that byte.
-        if request.bm_request_type & 0x7F == 0x21 {
+        if let (0x21, Some(interface)) = (request.bm_request_type & 0x7F, interface) {
             request.w_index = (request.w_index & 0xFF00) | u16::from(interface);
         }
         let left = self.deadline.saturating_duration_since(self.clock.now());
@@ -297,6 +304,8 @@ impl Transport for Usbfs<'_> {
     }
 
     fn sleep(&mut self, duration: Duration) {
+        // A gap the protocol asks for is not the device being slow.
+        self.deadline += duration;
         self.clock.sleep(duration);
     }
 }

@@ -78,6 +78,24 @@ pub(super) fn uac1_descriptor() -> Vec<u8> {
     blob
 }
 
+/// A DAC's UAC1 playback path, USB-Streaming input to headphones, with a
+/// Feature Unit that advertises `controls` (master, each channel) or without
+/// one.
+pub(crate) fn dac_descriptor(controls: Option<[u8; 2]>) -> Vec<u8> {
+    let mut blob: Vec<u8> = vec![9, 0x02, 0x00, 0x00, 2, 1, 0, 0x80, 0x32];
+    blob.extend([9, 0x04, 0, 0, 0, 0x01, 0x01, 0x00, 0x00]);
+    blob.extend([12, 0x24, 0x02, 1, 0x01, 0x01, 0, 2, 3, 0, 0, 0]);
+    let mut source = 1;
+    if let Some([master, channel]) = controls {
+        blob.extend([10, 0x24, 0x06, 2, 1, 1, master, channel, channel, 0]);
+        source = 2;
+    }
+    blob.extend([9, 0x24, 0x03, 3, 0x02, 0x03, 0, source, 0]);
+    let total = blob.len() as u16;
+    blob[2..4].copy_from_slice(&total.to_le_bytes());
+    blob
+}
+
 /// Scripted transport: `handler` answers each request; every request,
 /// the data it carried and every sleep are recorded.
 pub struct MockTransport<S> {

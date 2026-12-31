@@ -162,6 +162,17 @@ After you turn a knob on the interface, the next volume step starts from the lev
 
 When Neutrafi cannot use this control, the sound server's volume works in its place, and <Ui>Details</Ui> on the output's row says why. See [troubleshooting](/docs/guide/troubleshooting#on-linux-the-volume-of-a-usb-interface-does-not-change). When the control works but the sound server's volume for this output is below 100 %, the sound is turned down twice, and <Ui>Details</Ui> says that too.
 
+### The own volume of a USB DAC
+
+Some DACs keep their volume in a setting of the maker and not in the standard USB volume. On macOS and Linux, Neutrafi sets that setting on these models:
+
+- Moondrop Dawn Pro, Dawn 4.4, Dawn 3.5 and Moonriver 2 Ti
+- FiiO KA5
+
+None of them is tested on the real device. Before the first use, turn the DAC down with its own buttons.
+
+A DAC that also has a standard USB volume uses that one, as any other output does. Neutrafi reads the level before every change, and it writes nothing when it cannot read it or does not know the value. The system volume then works in its place, and <Ui>Details</Ui> on the output's row says why. The volume moves in the maker's own steps. On Linux this needs the [udev rule](/docs/guide/install#usb-volume-on-linux).
+
 ### The two outputs of the iD14 MkII
 
 Neutrafi shows an iD14 MkII as two outputs. Each has its own volume, Correction, Target and EQ, and the volume keys move the one you chose.

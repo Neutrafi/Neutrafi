@@ -100,13 +100,14 @@ fn resolve(device: &AudioDevice, live: &mut Live) -> Result<Option<UsbVolumeCont
         return Ok(None);
     };
     let descriptor = configuration(usb.location_id)?;
-    Ok(uv::resolve(
+    let standard = uv::resolve(
         usb.vendor_id,
         usb.product_id,
         &descriptor,
         &stream_interfaces(&device.uid),
         live,
-    ))
+    );
+    Ok(standard.or_else(|| uv::maker_control(usb.vendor_id, usb.product_id, &descriptor)))
 }
 
 /// CoreAudio USB UIDs carry the location ID as bare hex in the field before

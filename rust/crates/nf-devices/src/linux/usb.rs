@@ -19,11 +19,13 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, Once, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Only these go over usbfs here, by exact model: the iD14 MkII and the iD24.
-/// Other iD models may refuse requests on the spare interface, and the first
-/// iD14 is reported to lock up from them. The kernel's driver holds the controls
-/// of other devices and offers them as ALSA controls, which Neutrafi will use
-/// in a later change. The udev rule in `packaging/linux` names the same models.
+/// Of the audio interfaces only these go over usbfs here, by exact model: the
+/// iD14 MkII and the iD24. Other iD models may refuse requests on the spare
+/// interface, and the first iD14 is reported to lock up from them. The kernel's
+/// driver holds the controls of other devices and offers them as ALSA controls,
+/// which Neutrafi will use in a later change. DACs with a maker's register
+/// (`uv::maker_control`) go here too, since the kernel does not know them. The
+/// udev rule in `packaging/linux` names the same models.
 const DRIVEN: &[(u16, u16)] = &[(0x2708, 0x0008), (0x2708, 0x000d)];
 
 /// Reads closer together than this get the last answer.
@@ -111,7 +113,7 @@ impl Device {
         } else if match &outcome {
             Ok(Answer::Level(_)) => true,
             // The unit answered, only with no level.
-            Ok(Answer::Blocked(reason)) => *reason == id14::NO_LEVEL,
+            Ok(Answer::Blocked(reason)) => [id14::NO_LEVEL, uv::UNREADABLE].contains(reason),
             _ => false,
         } {
             self.failures = 0;
@@ -199,7 +201,7 @@ impl UsbVolumes {
             return Err(Answer::None);
         };
         let id = (found.vendor_id, found.product_id);
-        if DRIVEN.contains(&id) {
+        if DRIVEN.contains(&id) || uv::is_maker_model(id.0, id.1) {
             let key = found.folder.to_string_lossy().into_owned();
             return Ok((found, key));
         }
@@ -449,9 +451,12 @@ impl UsbVolumes {
         let outcome = match result {
             Ok(Some(volume)) => Ok(Answer::Level(volume)),
             Ok(None) => Ok(Answer::None),
-            Err(error) => match transport.blocked {
-                Some(blocked) => Ok(Answer::Blocked(blocked.reason())),
-                None => Err(error),
+            Err(error) => match (transport.blocked, error) {
+                (Some(blocked), _) => Ok(Answer::Blocked(blocked.reason())),
+                (None, DeviceError::Unsupported(text)) if text == uv::UNREADABLE => {
+                    Ok(Answer::Blocked(uv::UNREADABLE))
+                }
+                (None, error) => Err(error),
             },
         };
         (outcome, transport.timed_out)
@@ -524,7 +529,15 @@ fn resolve(
     found: &Found,
     transport: &mut Usbfs<'_>,
 ) -> Result<Option<UsbVolumeControl>, DeviceError> {
-    let topology = uv::parse_topology(&found.configuration()?);
+    let descriptor = found.configuration()?;
+    if uv::is_maker_model(found.vendor_id, found.product_id) {
+        return Ok(uv::maker_control(
+            found.vendor_id,
+            found.product_id,
+            &descriptor,
+        ));
+    }
+    let topology = uv::parse_topology(&descriptor);
     // No driven model is probed, so this sends nothing.
     Ok(uv::family_control(
         found.vendor_id,
@@ -562,6 +575,10 @@ mod tests {
                 )
             })
             .collect();
-        assert_eq!(listed, DRIVEN);
+        let mut driven: Vec<(u16, u16)> = DRIVEN.iter().copied().chain(uv::maker_ids()).collect();
+        let mut listed = listed;
+        driven.sort_unstable();
+        listed.sort_unstable();
+        assert_eq!(listed, driven);
     }
 }
