@@ -16,7 +16,7 @@ The key words MUST, MUST NOT and SHOULD have the meaning of RFC 2119.
 
 The server, and anyone who gets hold of its database, **can see**:
 
-* the account: a name chosen for a password account, or the subject id of an
+* the account: its name, and a hash of its password or the subject id of an
   OpenID provider;
 * how many computers are signed in, when each signed in and was last seen, and
   their network addresses while they are connected;
