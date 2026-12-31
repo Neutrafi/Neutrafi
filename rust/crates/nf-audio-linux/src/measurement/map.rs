@@ -24,6 +24,8 @@ pub(super) struct NodeProps {
     pub(super) is_virtual: bool,
     /// `device.form_factor`, for example `internal` or `webcam`.
     pub(super) form_factor: Option<String>,
+    /// `node.link-group`, which the two halves of a filter share.
+    pub(super) link_group: Option<String>,
 }
 
 /// The channel count of a node: `audio.channels` when it is set, else the
@@ -49,6 +51,19 @@ pub(super) fn is_input(node: &NodeProps) -> bool {
         && !node.name.ends_with(".monitor")
         && node.name != SINK_NODE_NAME
         && node.name != OUTPUT_NODE_NAME
+}
+
+/// Whether a filter is known to sit in front of this source: PipeWire's filter
+/// chain and echo cancel, EasyEffects, or NoiseTorch. Only sure signs count. A
+/// virtual node or a loopback alone is not one: split sound cards use both.
+pub(super) fn is_processed(node: &NodeProps) -> bool {
+    let filter = node.link_group.as_deref().is_some_and(|group| {
+        group.starts_with("filter-chain-") || group.starts_with("echo-cancel-")
+    });
+    filter
+        || node.name == "easyeffects_source"
+        || node.name == "nui_mic_remap"
+        || node.name.starts_with("Filtered Microphone for ")
 }
 
 /// The device list entry for an input node. `rate` falls back to the graph

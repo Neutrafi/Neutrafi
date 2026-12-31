@@ -126,6 +126,35 @@ fn a_digital_pci_node_is_not_built_in() {
 }
 
 #[test]
+fn only_a_known_filter_counts_as_processing() {
+    let table = [
+        // PipeWire module-echo-cancel and a filter chain such as noise
+        // suppression.
+        ("echo-cancel-source", Some("echo-cancel-1234-19"), true),
+        ("effect_output.rnnoise", Some("filter-chain-1234-20"), true),
+        ("easyeffects_source", None, true),
+        ("Filtered Microphone for USB mic", None, true),
+        ("nui_mic_remap", None, true),
+        // One input of a split sound card is a loopback, not a filter.
+        (
+            "alsa_input.usb-X.HiFi__Mic1__source",
+            Some("loopback-2048-21"),
+            false,
+        ),
+        ("alsa_input.pci-0000_00_1f.3.analog-stereo", None, false),
+        ("my-virtual-source", None, false),
+    ];
+    for (name, group, expected) in table {
+        let node = NodeProps {
+            link_group: group.map(str::to_owned),
+            is_virtual: true,
+            ..source(name)
+        };
+        assert_eq!(is_processed(&node), expected, "{name}");
+    }
+}
+
+#[test]
 fn channel_count_reads_channels_then_positions() {
     assert_eq!(channel_count(Some("6"), Some("[ FL FR ]")), 6);
     assert_eq!(channel_count(None, Some("[ FL FR ]")), 2);

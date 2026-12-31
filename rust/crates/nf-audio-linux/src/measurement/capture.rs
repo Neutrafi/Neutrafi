@@ -6,6 +6,7 @@
 //! Neither callback allocates, locks, logs or panics.
 
 use super::devices;
+use super::map;
 use super::playback::{render_process, Counters, Timeline};
 use super::stream::{check_channels, connect, flags, listen, props, stream, triggered_flags};
 use super::worker::{Status, Worker};
@@ -32,6 +33,8 @@ pub(super) struct PipeWireCapture {
     sink: Option<Arc<CaptureSink>>,
     total: usize,
     duration: Duration,
+    /// Whether a filter processes the input of the running capture.
+    processed: bool,
 }
 
 impl PipeWireCapture {
@@ -41,6 +44,7 @@ impl PipeWireCapture {
             sink: None,
             total: 0,
             duration: Duration::ZERO,
+            processed: false,
         }
     }
 }
@@ -109,6 +113,8 @@ impl MeasurementBackend for PipeWireCapture {
                 *slot = 1;
             }
         }
+        // The stream stays on this node: it may not be moved or fall back.
+        self.processed = map::is_processed(&input);
         let job = Job {
             input_uid: plan.input_uid.clone(),
             output: output.name,
@@ -130,6 +136,10 @@ impl MeasurementBackend for PipeWireCapture {
         self.duration =
             Duration::from_secs_f64(plan.total_frames as f64 / f64::from(plan.sample_rate));
         Ok(())
+    }
+
+    fn input_is_processed(&self) -> bool {
+        self.processed
     }
 
     fn wait(

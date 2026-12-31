@@ -105,7 +105,7 @@ impl MeasureWarning {
                 "Two equal sweeps came back different. Turn off noise suppression, echo cancellation and automatic gain for the microphone, leave the volume alone and measure again."
             }
             Self::ProcessedInput => {
-                "The system may change this microphone's sound. Turn off its audio enhancements in the sound settings, or use another microphone."
+                "The system may change this microphone's sound. Turn off its audio enhancements or noise filter, or use another microphone."
             }
         }
     }

@@ -261,6 +261,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On Linux, a room measurement warns when a filter processes the microphone: PipeWire's echo cancel or filter chain, EasyEffects or NoiseTorch.
 - On Linux, the output fallback "Built-in speakers" finds the computer’s own sound chip. HDMI, DisplayPort and S/PDIF outputs do not count as built-in speakers.
 - On Linux, no helper process stays behind when Neutrafi quits, updates or crashes. Before, each start left one `pactl` running until you logged out, and it kept the old AppImage in use.
 - A phone that you refuse on the computer always shows why. On a Windows computer it could show a broken connection.
