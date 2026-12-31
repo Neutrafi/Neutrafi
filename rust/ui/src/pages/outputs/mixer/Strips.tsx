@@ -93,6 +93,8 @@ export function Strips({
   )
   const inStrip = state.controls.filter((control) => control.source !== null)
   const anyPan = state.sources.some((source) => source.pan)
+  // A list of sources needs room for names such as "Analogue 1".
+  const width = inStrip.some((control) => control.kind === 'choice') ? 'w-[92px]' : 'w-[76px]'
   // Room for the fullest strip, so that the faders stay in one row.
   const rows = Math.max(
     0,
@@ -110,7 +112,7 @@ export function Strips({
             key={source.name}
             role="group"
             aria-label={source.name}
-            className="flex w-[76px] shrink-0 flex-col items-center gap-2"
+            className={`flex ${width} shrink-0 flex-col items-center gap-2`}
           >
             <span className="flex h-8 items-end text-center text-[11.5px] font-medium leading-4">
               {/* A hyphen that does not break keeps "1-2" on one line. */}

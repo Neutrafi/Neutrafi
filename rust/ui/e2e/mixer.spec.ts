@@ -87,6 +87,19 @@ for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await page.setViewportSize({ width: 1280, height: 800 })
     await openLargeMixer(page)
+    // The chosen source can be read whole: "Analogue 1", not "Analogue".
+    const overflow = await page
+      .getByRole('group', { name: 'Mixer 1', exact: true })
+      .getByRole('combobox')
+      .evaluate((select: HTMLSelectElement) => {
+        const style = getComputedStyle(select)
+        const draw = document.createElement('canvas').getContext('2d')!
+        draw.font = `${style.fontSize} ${style.fontFamily}`
+        const room =
+          select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+        return draw.measureText(select.selectedOptions[0].text).width - room
+      })
+    expect(overflow).toBeLessThanOrEqual(0)
     await page.locator('summary', { hasText: 'Inputs' }).click()
     const phantom = page.getByRole('button', { name: 'Input 1-4 48V' })
     // A double click must not switch 48 V on.
