@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::mic_library::tests::mic;
+use nf_headphone::sha256_hex;
+use nf_room::RoomProfile;
 use nf_sync::engine::Change;
 
 #[test]
@@ -266,4 +268,44 @@ fn the_same_edit_on_two_computers_makes_no_copy() {
     let report = pc.sync();
     assert!(matches!(&report.changes[..], [Change::Taken { .. }]));
     assert_eq!(pc.document(&bass), mac.document(&bass));
+}
+
+/// Two rooms with the same name have the same id. The recordings do not sync,
+/// so the only ones of this computer have to go with its copy.
+#[test]
+fn a_room_that_both_computers_measured_keeps_its_recordings() {
+    let (mut pc, mut mac) = two();
+    let room = pc.save_room("Studio room");
+    assert_eq!(mac.save_room("Studio room"), room);
+    let rooms = mac.dir.path.join("room");
+    let recordings = |id: &str| {
+        let mut files = BTreeMap::new();
+        add_files(&rooms.join(id).join("ir"), &mut files);
+        files.into_values().collect::<Vec<_>>()
+    };
+    // Another room, so the recordings and their hashes differ.
+    let folder = rooms.join(room.id());
+    let text = fs::read_to_string(folder.join("profile.json")).expect("room");
+    let mut measured = RoomProfile::from_json(&text).expect("room");
+    for (number, measurement) in measured.measurements.iter_mut().enumerate() {
+        let recording = format!("recorded on the MacBook {}", number / 2);
+        fs::write(folder.join(&measurement.ir.path), &recording).expect("write");
+        measurement.ir.sha256 = sha256_hex(recording.as_bytes());
+    }
+    let text = measured.to_json_pretty().expect("text");
+    fs::write(folder.join("profile.json"), &text).expect("write");
+    let mut profile = mac.files().profiles.get(room.id()).expect("profile");
+    crate::room_commands::name_room_file(&mut profile, &sha256_hex(text.as_bytes()));
+    mac.files().profiles.save(&profile).expect("save");
+    mac.use_profile(SPEAKERS, &room);
+    let ours = recordings(room.id());
+    assert!(!ours.is_empty(), "the survey has recordings");
+
+    pc.sync();
+    let report = mac.sync();
+    assert!(report.problems.is_empty(), "{:?}", report.problems);
+    assert_eq!(mac.document(&room), pc.document(&room));
+    let copy = mac.sound_of(SPEAKERS).correction.expect("corrected");
+    assert_ne!(copy, room.id());
+    assert_eq!(recordings(&copy), ours);
 }

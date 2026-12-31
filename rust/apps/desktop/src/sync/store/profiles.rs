@@ -277,9 +277,9 @@ fn fill(next: &Path, live: &Path, room: Option<&Room>) -> std::io::Result<()> {
         remove(&next.join(file))?;
     }
     let Some(room) = room else { return Ok(()) };
-    for RoomSidecar { path, sha256 } in sidecars(&room.profile) {
-        let file = next.join(path);
-        if file.is_file() && sha256_hex(&fs::read(&file)?) != *sha256 {
+    for sidecar in sidecars(&room.profile) {
+        let file = next.join(&sidecar.path);
+        if file.is_file() && !holds(&file, sidecar)? {
             fs::remove_file(file)?;
         }
     }
@@ -288,6 +288,38 @@ fn fill(next: &Path, live: &Path, room: Option<&Room>) -> std::io::Result<()> {
         fs::write(next.join(DESIGN_INPUT_FILE), input)?;
     }
     Ok(())
+}
+
+/// Recordings do not sync, so a document does not have them. A copy takes the
+/// ones that it names from the room it was made of, before that one changes.
+pub(super) fn copy_recordings(files: &Files, from: &DocRef, to: &DocRef) -> Result<(), WriteError> {
+    let _one = lock_room_folders();
+    let rooms = files.app_data.join("room");
+    let made_of = files.profiles.get(from.id()).map_err(failed)?;
+    let Some(source) = own_folder(&made_of).or(borrowed_folder(&made_of)) else {
+        return Ok(());
+    };
+    let (source, copy) = (rooms.join(source), rooms.join(to.id()));
+    let Some(text) = if_there(read_text(&copy.join(PROFILE))).map_err(failed)? else {
+        return Ok(());
+    };
+    let room = RoomProfile::from_json(&text).map_err(failed)?;
+    for sidecar in sidecars(&room) {
+        let (have, next) = (source.join(&sidecar.path), copy.join(&sidecar.path));
+        if holds(&next, sidecar).map_err(failed)? || !holds(&have, sidecar).map_err(failed)? {
+            continue;
+        }
+        if let Some(folder) = next.parent() {
+            fs::create_dir_all(folder).map_err(failed)?;
+        }
+        fs::copy(have, next).map_err(failed)?;
+    }
+    Ok(())
+}
+
+/// Whether the file is there with the content that the room names.
+fn holds(file: &Path, sidecar: &RoomSidecar) -> std::io::Result<bool> {
+    Ok(file.is_file() && sha256_hex(&fs::read(file)?) == sidecar.sha256)
 }
 
 fn sidecars(room: &RoomProfile) -> impl Iterator<Item = &RoomSidecar> {

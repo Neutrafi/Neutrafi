@@ -8,7 +8,7 @@
 //! * A measurement, a refine, a check, live tracking and a blind test read a
 //!   profile for a while. [`is_busy`] is true meanwhile, and nothing changes.
 
-use super::{failed, Files, Told};
+use super::{failed, profiles, Files, Told};
 use crate::correction_commands::{CorrectionControl, OutputSound};
 use crate::mic_library;
 use crate::AppState;
@@ -98,7 +98,10 @@ pub(super) fn move_uses(files: &Files, from: &DocRef, to: &DocRef) -> Result<(),
         return Ok(());
     }
     let profile = match to.kind() {
-        Kind::Profile => Some(files.profiles.get(to.id()).map_err(failed)?),
+        Kind::Profile => {
+            profiles::copy_recordings(files, from, to)?;
+            Some(files.profiles.get(to.id()).map_err(failed)?)
+        }
         _ => None,
     };
     let mut control = files.control();
