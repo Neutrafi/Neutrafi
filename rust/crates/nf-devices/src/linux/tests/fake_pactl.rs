@@ -4,7 +4,8 @@
 use super::alsa::AlsaVolumes;
 use super::alsa_sys::{Card, Sound};
 use super::format_env::{CommandRunner, FormatEnv};
-use super::{end_with_this_thread, LinuxBackend, PactlRunner};
+use super::watch::end_with_this_thread;
+use super::{LinuxBackend, PactlRunner};
 use crate::service::DeviceBackend;
 use crate::types::{DeviceError, Transport};
 use serde_json::{json, Value};

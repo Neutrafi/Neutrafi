@@ -1,8 +1,10 @@
 //! `pactl` error mapping and the stop flag used by the subscribe reader. No
 //! `pactl` process is started here.
 
+use super::watch::{lock_child, stop_requested, wait_for_stop};
 use super::*;
-use std::sync::Mutex as StdMutex;
+use std::sync::{Condvar, Mutex as StdMutex};
+use std::time::Duration;
 
 #[test]
 fn unexpected_spawn_failures_keep_the_os_message() {

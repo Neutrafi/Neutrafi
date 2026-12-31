@@ -2,9 +2,11 @@ use super::model::SinkInput;
 use super::model::{
     parse_sample_spec, parse_sink_inputs, parse_sinks, scaled_volumes, scaled_volumes_to,
 };
+use super::watch::{is_app_event, next_backoff, parse_events};
 use super::LinuxBackend;
 use super::*;
-use crate::types::Transport;
+use crate::types::{DeviceEvent, Transport};
+use std::time::Duration;
 
 /// Shape of `pactl -f json list sinks` from pipewire-pulse, trimmed to the
 /// fields the backend reads plus a few it must ignore.

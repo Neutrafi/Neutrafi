@@ -94,7 +94,7 @@ fn monitor_emits_events_and_reconnects_after_the_reader_exits() {
 fn a_subscriber_ends_with_the_thread_that_started_it() {
     let start = || {
         let mut command = std::process::Command::new("sleep");
-        crate::linux::end_with_this_thread(command.arg("60"))
+        crate::linux::watch::end_with_this_thread(command.arg("60"))
             .spawn()
             .unwrap()
     };
