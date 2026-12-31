@@ -198,7 +198,7 @@ Build the program with `cargo build --release -p neutrafi-sync` in the folder `r
 PUBLIC_URL=https://sync.example.com DATA_DIR=/var/lib/neutrafi-sync neutrafi-sync serve
 ```
 
-`PUBLIC_URL` takes the place of `DOMAIN`, `DATA_DIR` is the folder for the database, and `LISTEN` sets another address and port. The other settings are the same. `neutrafi-sync --help` lists all of them.
+`PUBLIC_URL` takes the place of `DOMAIN`, `DATA_DIR` is the folder for the database, and `LISTEN` sets another address and port. The other settings are the same. In place of `OIDC_CLIENT_SECRET`, `OIDC_CLIENT_SECRET_FILE` can name a file that holds the secret. `neutrafi-sync --help` lists all of them.
 
 ## How it works
 
