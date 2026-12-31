@@ -33,6 +33,7 @@ export function SwitchButton({
 }) {
   const [armed, setArmed] = useState(false)
   const note = useId()
+  const name = on === null ? `${label}, unknown` : label
   useEffect(() => {
     if (!armed) return
     const handle = window.setTimeout(() => setArmed(false), ARMED_MS)
@@ -42,7 +43,8 @@ export function SwitchButton({
     <>
       <button
         type="button"
-        aria-label={on === null ? `${label}, unknown` : label}
+        // The name holds the words on the button, for voice control.
+        aria-label={armed ? `Press again: ${name}` : name}
         aria-pressed={on === true}
         aria-describedby={armed ? note : undefined}
         disabled={disabled}

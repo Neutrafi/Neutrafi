@@ -24,7 +24,7 @@ const openUcx = async () => {
 
 const press = (button: HTMLElement, detail = 1) => fireEvent.click(button, { detail })
 
-const phantom = () => screen.getByRole('button', { name: 'Input 1-4 48V' })
+const phantom = () => screen.getByRole('button', { name: /Input 1-4 48V/ })
 
 const stored = (id: string) => mixerCommands.mixer_state({ id }) as mixerApi.MixerState
 
@@ -62,6 +62,7 @@ describe('Outputs mixer of a large interface', () => {
     await openMixer()
     press(phantom())
     expect(phantom()).toHaveTextContent('Press again')
+    expect(phantom()).toHaveAccessibleName('Press again: Input 1-4 48V')
     expect(screen.getByText(/48 V can damage some microphones/)).toBeInTheDocument()
     // The rest of a double click, and a held key, are not a second press.
     press(phantom(), 2)
