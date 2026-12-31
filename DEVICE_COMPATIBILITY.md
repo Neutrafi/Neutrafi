@@ -32,3 +32,9 @@ Test 44.1, 48 and 96 kHz and buffers from 32 to 1024 frames where supported. Tes
 - With a rule in place the node offered only the forced values (one rate, one bit depth). Neutrafi now stores the values the node offered before its first rule and reports those.
 - Second run, with the fixes: the rule matched the base name through WirePlumber's regex, 44.1 kHz and S16LE ran on a playing stream, the node still offered every rate (44.1 to 192 kHz) and both bit depths (16, 32) while the rule was in place, and Default for both values removed Neutrafi's file. After the last restart the output was back at 96 kHz S32LE, with the default output and volume unchanged.
 - Checked on one PC on 2026-12-22: an Audient iD14 (USB) at 96 kHz with PipeWire 1.6.12 and WirePlumber 0.5.21. Routing, volume, EQ, quit and crash recovery worked.
+- Audient iD14 MkII (2708:0008, bcdDevice 1.12), Linux 7.3.11 with PipeWire, 2026-12-31, checked by ear:
+  - Entity 0x36 selector 0x12 sets the level of the speakers only.
+  - Feature Unit 0x0a selector 0x02 channels 5 and 6 (int16, 1/256 dB) sets the level of the headphones only. A write works.
+  - The sink `…HiFi__Headphones__sink` (USB channels 1/2) plays on the speakers and the headphones. The sink `…HiFi__Line__sink` ("Monitor Output 1-2", USB channels 3/4) plays on neither.
+  - The change queue (entity 0x3e selector 0x06, 4 bytes) reports every step of the knob: `12 00 00 36` for the speakers, `02 04 00 0a` and `02 05 00 0a` for the headphones. It does not report writes from the computer.
+- Not verified on this hardware yet: the headphone route Neutrafi writes (entity 0x33 selector 0x06, outputs 4 and 5) and Neutrafi's reads and writes of the headphone level.

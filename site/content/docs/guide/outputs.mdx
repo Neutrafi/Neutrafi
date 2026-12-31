@@ -128,11 +128,26 @@ The system volume, mute and the Neutrafi output's own slider set the volume of t
 
 ### The own volume of a USB interface
 
-On an Audient iD14 MkII or iD24, Neutrafi sets the level of the interface itself over USB, not the sound server's software volume. Other iD models cannot be set this way on Linux yet: they keep the sound server's volume, and <Ui>Details</Ui> says so. Mute still goes through the sound server. Linux needs a [udev rule](/docs/guide/install#usb-volume-on-linux) for this.
+On an Audient iD14 MkII or iD24, Neutrafi sets the volume in the interface over USB, not the sound server's software volume. Other iD models cannot be set this way on Linux yet: they keep the sound server's volume, and <Ui>Details</Ui> says so. Mute still goes through the sound server. Linux needs a [udev rule](/docs/guide/install#usb-volume-on-linux) for this.
 
-The knob on the interface tells the computer nothing. After you turn it, the next volume step starts from the level the interface has, not from the one shown before.
+After you turn a knob on the interface, the next volume step starts from the level the interface has, not from the one shown before.
 
 When Neutrafi cannot use this control, the sound server's volume works in its place, and <Ui>Details</Ui> on the output's row says why. See [troubleshooting](/docs/guide/troubleshooting#on-linux-the-volume-of-a-usb-interface-does-not-change). When the control works but the sound server's volume for this output is below 100 %, the sound is turned down twice, and <Ui>Details</Ui> says that too.
+
+### The two outputs of the iD14 MkII
+
+Neutrafi shows an iD14 MkII as two outputs. Each has its own volume, Correction, Target and EQ, and the volume keys move the one you chose.
+
+- **Audient iD14 (Speakers)** is for the speakers. Until Neutrafi plays on the headphones output, the headphones play the same sound.
+- **Audient iD14 (Headphones)** is for the headphone socket.
+
+Other programs and the system's sound settings keep their own names. **Headphones** there is the speakers output, and **Monitor Output 1-2** is the headphones output.
+
+To give the headphones their own sound, Neutrafi changes one setting in the interface when it starts to play on **Audient iD14 (Headphones)**: the headphone socket then plays USB channels 3 and 4. It stays like that while Neutrafi runs, so programs can play on both outputs at the same time. Neutrafi puts the setting back when you quit it, or when it leaves the audio path. If the headphones stay silent after Neutrafi crashed, unplug the iD14 and plug it in again.
+
+The interface does not report the level of the headphones when their knob is all the way up. The system volume then works in its place until you turn the knob down a little.
+
+The two outputs need the HiFi profile of the sound card, which is the usual one. With another profile, such as Pro Audio, the system volume works and the names stay as they are.
 
 ## Windows: every output plays its own sound
 
