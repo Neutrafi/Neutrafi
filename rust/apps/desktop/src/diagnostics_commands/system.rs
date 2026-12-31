@@ -53,10 +53,19 @@ pub(super) fn unix_millis() -> u64 {
         .unwrap_or_default()
 }
 
-/// Turn the user's path into the zip file to write. `~/` expands to the home
-/// folder; the path must be absolute, must not climb with `..`, and its folder
-/// must already exist. A missing `.zip` extension is added.
+/// The zip file the report bundle is written to.
 pub(crate) fn resolve_bundle_path(path: &str, home: Option<&str>) -> Result<PathBuf, CommandError> {
+    resolve_report_path(path, home, ".zip")
+}
+
+/// Turn the user's path into the report file to write. `~/` expands to the home
+/// folder; the path must be absolute, must not climb with `..`, and its folder
+/// must already exist. A missing `extension` is added.
+pub(crate) fn resolve_report_path(
+    path: &str,
+    home: Option<&str>,
+    extension: &str,
+) -> Result<PathBuf, CommandError> {
     let trimmed = path.trim();
     let expanded = match (trimmed.strip_prefix("~/"), home) {
         (Some(rest), Some(home)) => format!("{}/{rest}", home.trim_end_matches('/')),
@@ -72,7 +81,7 @@ pub(crate) fn resolve_bundle_path(path: &str, home: Option<&str>) -> Result<Path
     if !file.is_absolute() {
         return Err(CommandError::new(
             "report.path",
-            "Enter an absolute path, for example ~/Documents/Neutrafi-report.zip.",
+            format!("Enter an absolute path, for example ~/Documents/Neutrafi-report{extension}."),
         ));
     }
     // The report stays in the folder the user picked; `..` could climb out.
@@ -85,13 +94,13 @@ pub(crate) fn resolve_bundle_path(path: &str, home: Option<&str>) -> Result<Path
             "The report path cannot contain .. parts.",
         ));
     }
-    if !expanded.to_ascii_lowercase().ends_with(".zip") {
-        file = PathBuf::from(format!("{expanded}.zip"));
+    if !expanded.to_ascii_lowercase().ends_with(extension) {
+        file = PathBuf::from(format!("{expanded}{extension}"));
     }
     let name_ok = file
         .file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| name.len() > ".zip".len());
+        .is_some_and(|name| name.len() > extension.len());
     let parent_ok = file.parent().is_some_and(|parent| parent.is_dir());
     if !name_ok || !parent_ok {
         return Err(CommandError::new(

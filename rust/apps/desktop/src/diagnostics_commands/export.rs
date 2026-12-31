@@ -13,6 +13,11 @@ pub struct ReportPathSuggestion {
 /// A suggested zip path for the report: `~/Documents/Neutrafi-report-<stamp>.zip`.
 #[tauri::command]
 pub fn diagnostics_report_path() -> ReportPathSuggestion {
+    suggested_path("Neutrafi-report", "zip")
+}
+
+/// `<Documents>/<name>-<stamp>.<extension>`, else the home or temp folder.
+pub(crate) fn suggested_path(name: &str, extension: &str) -> ReportPathSuggestion {
     let folder = match home_dir() {
         Some(home) => {
             let documents = home.join("Documents");
@@ -30,7 +35,7 @@ pub fn diagnostics_report_path() -> ReportPathSuggestion {
     let stamp = stamp.trim_end_matches('Z');
     ReportPathSuggestion {
         path: folder
-            .join(format!("Neutrafi-report-{stamp}.zip"))
+            .join(format!("{name}-{stamp}.{extension}"))
             .to_string_lossy()
             .into_owned(),
     }
