@@ -89,6 +89,7 @@ fn route_request(channel: u8, write: bool) -> ControlRequest {
         interface: 0,
         uac2: true,
         scale: AUDIENT_SCALE,
+        balance: Vec::new(),
     };
     // One byte per output, where a volume has two.
     ControlRequest {
@@ -105,6 +106,7 @@ fn level_request(channel: u8, write: bool) -> ControlRequest {
         interface: 0,
         uac2: true,
         scale: AUDIENT_SCALE,
+        balance: Vec::new(),
     }
     .request(channel, write)
 }

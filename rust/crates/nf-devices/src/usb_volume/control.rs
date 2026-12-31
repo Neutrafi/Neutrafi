@@ -21,8 +21,9 @@ use super::{scarlett2, vendor};
 // Controls
 // ---------------------------------------------------------------------------
 
-/// A UAC class node (Feature Unit volume or Audient extension node). Every
-/// channel in `channels` gets the same value; the first one is read.
+/// A UAC class node (Feature Unit volume or Audient extension node). The level
+/// is that of the loudest channel in `channels`; a write moves every channel by
+/// the same amount, so a balance set elsewhere stays.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UacNode {
     pub entity: u8,
@@ -32,6 +33,9 @@ pub struct UacNode {
     /// UAC2 uses CUR (0x01) for GET; UAC1 uses GET_CUR (0x81).
     pub uac2: bool,
     pub scale: Scale,
+    /// Per channel of the last write: the value sent and its distance below
+    /// the loudest channel. Empty before the first write and for one channel.
+    pub balance: Vec<(i16, i32)>,
 }
 
 impl UacNode {
@@ -52,9 +56,14 @@ impl UacNode {
         }
     }
 
+    /// The raw value of the first channel.
     pub(super) fn read_raw(&self, transport: &mut dyn Transport) -> Result<i16, DeviceError> {
+        self.read_channel(transport, self.channels[0])
+    }
+
+    fn read_channel(&self, transport: &mut dyn Transport, channel: u8) -> Result<i16, DeviceError> {
         let mut data = [0_u8; 2];
-        let length = transport.control(self.request(self.channels[0], false), &mut data)?;
+        let length = transport.control(self.request(channel, false), &mut data)?;
         if length < data.len() {
             return Err(DeviceError::Io(
                 "USB device returned a short volume reply".to_string(),
@@ -63,19 +72,60 @@ impl UacNode {
         Ok(i16::from_le_bytes(data))
     }
 
+    fn read_channels(&self, transport: &mut dyn Transport) -> Result<Vec<i16>, DeviceError> {
+        self.channels
+            .iter()
+            .map(|channel| self.read_channel(transport, *channel))
+            .collect()
+    }
+
     pub(super) fn read(&self, transport: &mut dyn Transport) -> Result<f32, DeviceError> {
-        Ok(decode(self.scale, self.read_raw(transport)?))
+        let loudest = self.read_channels(transport)?.into_iter().max();
+        Ok(decode(self.scale, loudest.unwrap_or_default()))
+    }
+
+    /// What each channel gets when the loudest one gets `target`. No channel
+    /// goes above `target` or below the bottom of the range.
+    fn balanced(
+        &mut self,
+        transport: &mut dyn Transport,
+        target: i16,
+    ) -> Result<Vec<i16>, DeviceError> {
+        if self.channels.len() < 2 {
+            return Ok(vec![target; self.channels.len()]);
+        }
+        let current = self.read_channels(transport)?;
+        // While the device still holds the last write, keep the distances
+        // meant then: the bottom of the range may have cut them short.
+        let untouched = current.iter().eq(self.balance.iter().map(|(sent, _)| sent));
+        let loudest = i32::from(current.iter().copied().max().unwrap_or_default());
+        let offsets: Vec<i32> = if untouched {
+            self.balance.iter().map(|(_, offset)| *offset).collect()
+        } else {
+            current
+                .iter()
+                .map(|raw| i32::from(*raw) - loudest)
+                .collect()
+        };
+        let bottom = i32::from(encode(self.scale, 0.0).unwrap_or(target));
+        let values: Vec<i16> = offsets
+            .iter()
+            .map(|offset| (i32::from(target) + offset).max(bottom) as i16)
+            .collect();
+        self.balance = values.iter().copied().zip(offsets).collect();
+        Ok(values)
     }
 
     pub(super) fn write(
-        &self,
+        &mut self,
         transport: &mut dyn Transport,
         level: f32,
     ) -> Result<f32, DeviceError> {
         let raw = encode(self.scale, level)
             .ok_or_else(|| DeviceError::Invalid("volume level must be a finite number".into()))?;
-        for channel in &self.channels {
-            transport.control(self.request(*channel, true), &mut raw.to_le_bytes())?;
+        let values = self.balanced(transport, raw)?;
+        for (channel, value) in self.channels.iter().zip(values) {
+            transport.control(self.request(*channel, true), &mut value.to_le_bytes())?;
         }
         Ok(decode(self.scale, raw))
     }

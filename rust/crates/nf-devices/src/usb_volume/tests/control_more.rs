@@ -34,6 +34,7 @@ fn node(channels: Vec<u8>, scale: Scale) -> UacNode {
         interface: 0,
         uac2: true,
         scale,
+        balance: Vec::new(),
     }
 }
 
@@ -69,12 +70,13 @@ fn nan_is_refused_before_any_transfer_while_infinities_clamp() {
     let bottom = control.write(&mut transport, f32::NEG_INFINITY).unwrap();
     assert!((top - 1.0).abs() < 1e-6, "top {top}");
     assert_eq!(bottom, 0.0);
-    assert_eq!(transport.requests.len(), 4);
+    // Each write reads both channels, then writes both.
+    assert_eq!(transport.requests.len(), 8);
 }
 
 #[test]
 fn a_write_sends_the_same_little_endian_value_to_every_channel() {
-    let stereo = node(vec![1, 2], FULL);
+    let mut stereo = node(vec![1, 2], FULL);
     let mut transport = Replies {
         reply_len: 2,
         requests: Vec::new(),
@@ -82,13 +84,15 @@ fn a_write_sends_the_same_little_endian_value_to_every_channel() {
     let held = stereo.write(&mut transport, 0.5).unwrap();
     // Half is about -37.5 dB, in 1/256 dB.
     let raw = (-9598_i16).to_le_bytes().to_vec();
-    assert_eq!(transport.requests.len(), 2);
-    assert_eq!(transport.requests[0].0.w_value, (0x02 << 8) | 1);
-    assert_eq!(transport.requests[1].0.w_value, (0x02 << 8) | 2);
-    assert!(transport
+    let writes: Vec<_> = transport
         .requests
         .iter()
-        .all(|(_, payload)| *payload == raw));
+        .filter(|(request, _)| request.bm_request_type & 0x80 == 0)
+        .collect();
+    assert_eq!(writes.len(), 2);
+    assert_eq!(writes[0].0.w_value, (0x02 << 8) | 1);
+    assert_eq!(writes[1].0.w_value, (0x02 << 8) | 2);
+    assert!(writes.iter().all(|(_, payload)| *payload == raw));
     assert!((held - 0.5).abs() < 1e-4, "held {held}");
 }
 

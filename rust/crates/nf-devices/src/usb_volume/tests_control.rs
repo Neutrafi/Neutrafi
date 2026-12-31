@@ -14,6 +14,7 @@ fn uac_requests_pack_selector_channel_entity_and_interface() {
         interface: 0,
         uac2: true,
         scale: super::select::AUDIENT_SCALE,
+        balance: Vec::new(),
     };
     let set = node.request(0, true);
     assert_eq!(
@@ -300,6 +301,7 @@ fn per_channel_session() -> ControlSession {
             min: DEFAULT_MIN_RAW,
             max: 0,
         },
+        balance: Vec::new(),
     }))
 }
 
@@ -317,14 +319,19 @@ fn readable_write_reads_first_writes_each_channel_then_reads_back() {
     assert_eq!(
         kinds,
         vec![
+            // Read before the write, read again for the balance, then back.
             (0xA1, 0x0201),
+            (0xA1, 0x0202),
+            (0xA1, 0x0201),
+            (0xA1, 0x0202),
             (0x21, 0x0201),
             (0x21, 0x0202),
-            (0xA1, 0x0201)
+            (0xA1, 0x0201),
+            (0xA1, 0x0202)
         ]
     );
-    assert_eq!(transport.payloads[1], (-7198_i16).to_le_bytes());
-    assert_eq!(transport.payloads[2], (-7198_i16).to_le_bytes());
+    assert_eq!(transport.payloads[4], (-7198_i16).to_le_bytes());
+    assert_eq!(transport.payloads[5], (-7198_i16).to_le_bytes());
     // Out-of-range levels clamp; NaN is refused before any transfer.
     session.set_level(&mut transport, 3.0).unwrap();
     assert_eq!(transport.state.cur, Some(0));

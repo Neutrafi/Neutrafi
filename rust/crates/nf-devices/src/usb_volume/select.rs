@@ -150,6 +150,7 @@ pub fn family_control(
         interface: topology.audio_control_interface,
         uac2: topology.is_uac2,
         scale,
+        balance: Vec::new(),
     };
     let probed = |node: UacNode, confirmed: bool, transport: &mut dyn Transport| {
         (confirmed || node.read_raw(transport).is_ok()).then_some(UsbVolumeControl::Uac(node))
@@ -214,16 +215,12 @@ pub(super) fn feature_unit_control(
                     min: DEFAULT_MIN_RAW,
                     max: 0,
                 },
+                balance: Vec::new(),
             };
             match node.range(transport) {
-                Some(range) if range.min < 0 => {
-                    node.scale = Scale::Decibel {
-                        min: range.min,
-                        max: range.max,
-                    }
-                }
+                Some(range) => node.scale = Scale::from_range(range),
                 // No usable range: keep -96..0 dB only if the node answers GET_CUR.
-                _ => {
+                None => {
                     node.read_raw(transport).ok()?;
                 }
             }

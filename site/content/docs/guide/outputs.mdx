@@ -86,7 +86,7 @@ The card at the top of Devices describes the output in use. It lists these steps
 - **Source** shows <Ui>Unknown</Ui>. Neutrafi does not read an app's own sample rate, so it never guesses it.
 - **System mixer** shows the rate the system mixes at. Every app is mixed here, and apps at another rate are converted.
 - **Neutrafi** shows <Ui>Off</Ui>, <Ui>On</Ui>, <Ui>Bypassed</Ui>, <Ui>Not running</Ui>, or <Ui>Stopped</Ui> after an error; the sound is then not changed. When it is on, the line under it lists the number of filters, the Target, your EQ and the headroom, or says that there is nothing to apply.
-- **Volume** shows the level and whether it is set on the device, by the system mixer, or by Neutrafi. Neutrafi's own volume changes the samples only below 100% or when muted. On macOS, where the system offers no volume for a USB output, Neutrafi uses the standard USB volume of the device if it has one.
+- **Volume** shows the level and whether it is set on the device, by the system mixer, or by Neutrafi. Neutrafi's own volume changes the samples only below 100% or when muted. On macOS, where the system offers no volume for a USB output, Neutrafi uses the standard USB volume of the device if it has one, and a left/right balance set elsewhere stays.
 - **Route** shows only when the route in use changes something. It lists the channels, the mode, the trim and the balance that are applied now.
 - **Output** shows the rate and bit depth the device receives, with the buffer size.
 
