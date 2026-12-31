@@ -29,6 +29,7 @@ mod apps_state;
 mod format_commands;
 mod group_engine;
 mod groups;
+pub mod mixer;
 mod output_commands;
 mod outputs;
 mod route_commands;

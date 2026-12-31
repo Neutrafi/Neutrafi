@@ -11,7 +11,7 @@ let store: OutputsState | null = null
 let storeScenario: OutputsScenario = 'default'
 let firstLoadFailed = false
 
-function outputsScenario(search?: string): OutputsScenario {
+export function outputsScenario(search?: string): OutputsScenario {
   const query = search ?? (typeof window === 'undefined' ? '' : window.location.search)
   const value = new URLSearchParams(query).get('outputs')
   switch (value) {
@@ -22,6 +22,7 @@ function outputsScenario(search?: string): OutputsScenario {
     case 'group-error':
     case 'survey':
     case 'headphone':
+    case 'mixer':
       return value
     default:
       return 'default'

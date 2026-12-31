@@ -216,6 +216,28 @@ export function seed(platform: Platform, scenario: OutputsScenario): OutputsStat
     }
   }
 
+  // ?outputs=mixer: the two outputs of an iD14 MkII, which has a mixer.
+  if (scenario === 'mixer') {
+    const output = (id: string, name: string, level: number): AudioDevice => ({
+      ...set.devices[0],
+      id,
+      name,
+      volumeLevel: level,
+    })
+    return {
+      ...base,
+      devices: [
+        output('out-id14-speakers', 'Audient iD14 (Speakers)', 0.58),
+        output('out-id14-phones', 'Audient iD14 (Headphones)', 0.72),
+        ...set.devices,
+      ],
+      routes: seedRoutes(false),
+      groups: seedGroups(scenario),
+      activeOutputId: 'out-id14-speakers',
+      activeRouteId: null,
+    }
+  }
+
   // ?outputs=headphone: the output that plays is named after a headphone.
   const devices =
     scenario === 'headphone'

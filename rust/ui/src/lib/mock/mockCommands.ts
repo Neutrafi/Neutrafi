@@ -1,4 +1,5 @@
 import { appsCommands } from './apps'
+import { mixerCommands } from './mixer'
 import { outputsCommands } from './outputs'
 import { roomCommands } from './room'
 import { captureCommands } from './capture'
@@ -88,6 +89,7 @@ function setMockEq(
 const domainCommandMaps = [
   appsCommands,
   outputsCommands,
+  mixerCommands,
   roomCommands,
   captureCommands,
   hostCommands,

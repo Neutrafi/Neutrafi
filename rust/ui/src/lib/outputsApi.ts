@@ -7,10 +7,18 @@ export const SAMPLE_RATES = [44_100, 48_000, 88_200, 96_000, 192_000] as const
 
 /**
  * Preview knobs for the browser mock (`mock/outputsState.ts`):
- * `?outputs=empty|loading|error|missing|group-error|survey`.
+ * `?outputs=empty|loading|error|missing|group-error|survey|mixer`.
  */
 export type OutputsScenario =
-  'default' | 'empty' | 'loading' | 'error' | 'missing' | 'group-error' | 'survey' | 'headphone'
+  | 'default'
+  | 'empty'
+  | 'loading'
+  | 'error'
+  | 'missing'
+  | 'group-error'
+  | 'survey'
+  | 'headphone'
+  | 'mixer'
 type Transport =
   | 'usb'
   | 'builtin'

@@ -72,6 +72,9 @@ pub(super) struct DeviceSettings {
     /// before. Neutrafi starts audio by itself only after that.
     #[serde(default)]
     pub(super) system_audio_explained: bool,
+    /// The last mix Neutrafi set in each interface's mixer, by device. Sent
+    /// again only when the user asks for it.
+    pub(super) mixes: BTreeMap<String, Vec<nf_devices::Change>>,
 }
 
 fn unity_level() -> f32 {
@@ -91,6 +94,7 @@ impl Default for DeviceSettings {
             launch_at_login_program: None,
             tray_close_notice_shown: false,
             system_audio_explained: false,
+            mixes: BTreeMap::new(),
         }
     }
 }
