@@ -1,4 +1,13 @@
-import { Cable, CircleAlert, FlaskConical, Info, RefreshCw, Volume2, X } from 'lucide-react'
+import {
+  Cable,
+  CircleAlert,
+  FlaskConical,
+  Info,
+  RefreshCw,
+  SlidersVertical,
+  Volume2,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { MockPlatformSwitch } from '@/components/apps/MockPlatformSwitch'
 import { EffectSetupNotice } from '@/components/EffectSetupNotice'
@@ -7,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { useEqLibrary } from '@/hooks/useEqLibrary'
 import { DevicesView } from '@/pages/outputs/DevicesView'
 import { GroupsView } from '@/pages/outputs/GroupsView'
+import { MixerView } from '@/pages/outputs/MixerView'
 import { RoutesView } from '@/pages/outputs/RoutesView'
 import {
   getOutputsState,
@@ -15,13 +25,14 @@ import {
   type AudioDevice,
   type OutputsState,
 } from '@/lib/outputsApi'
+import { listMixers, type MixerUnit } from '@/lib/mixerApi'
 import { resolvePlatform } from '@/lib/platform'
 import { subscribeConfigChanges } from '@/lib/configApi'
 import { subscribeVolumeChanges, type VolumeChange } from '@/lib/volumeApi'
 import type { ProfileSummary } from '@/types'
 import { messageOf } from '@/lib/utils'
 
-type OutputsView = 'devices' | 'routes' | 'groups'
+type OutputsView = 'devices' | 'routes' | 'groups' | 'mixer'
 
 const VIEWS: ReadonlyArray<{
   id: OutputsView
@@ -31,6 +42,8 @@ const VIEWS: ReadonlyArray<{
   { id: 'devices', label: 'Devices', icon: Volume2 },
   { id: 'routes', label: 'Routes & Compare', icon: Cable },
   { id: 'groups', label: 'Groups', icon: FlaskConical },
+  // Shown only while a connected interface has a mixer.
+  { id: 'mixer', label: 'Mixer', icon: SlidersVertical },
 ]
 
 /** A row shows the device's own volume and mute, never Neutrafi's software ones. */
@@ -48,6 +61,17 @@ export function OutputsPage({ profiles = [] }: { profiles?: ReadonlyArray<Profil
   const [error, setError] = useState<string | null>(null)
   const [view, setView] = useState<OutputsView>('devices')
   const [notice, setNotice] = useState<string | null>(null)
+  const [mixers, setMixers] = useState<MixerUnit[]>([])
+  // One kind of interface has a mixer today.
+  const mixer = mixers.at(0)
+  const shownView = view === 'mixer' && !mixer ? 'devices' : view
+  // Listing sends nothing to a device. Asked again when one comes or goes.
+  const deviceIds = state?.devices.map(({ id }) => id).join()
+  useEffect(() => {
+    listMixers()
+      .then(setMixers)
+      .catch(() => setMixers([]))
+  }, [deviceIds])
   const library = useEqLibrary()
   const platform = state?.platform ?? resolvePlatform()
   const sound = (id: string) => (
@@ -150,14 +174,14 @@ export function OutputsPage({ profiles = [] }: { profiles?: ReadonlyArray<Profil
           role="group"
           aria-label="Outputs sections"
         >
-          {VIEWS.map((entry) => {
+          {VIEWS.filter((entry) => entry.id !== 'mixer' || mixer).map((entry) => {
             const Icon = entry.icon
             return (
               <button
                 key={entry.id}
                 type="button"
                 className="nf-segment inline-flex items-center gap-1.5"
-                aria-pressed={view === entry.id}
+                aria-pressed={shownView === entry.id}
                 onClick={() => setView(entry.id)}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -212,7 +236,7 @@ export function OutputsPage({ profiles = [] }: { profiles?: ReadonlyArray<Profil
         </div>
       ) : state ? (
         <>
-          {view === 'devices' && (
+          {shownView === 'devices' && (
             <DevicesView
               state={state}
               sound={sound}
@@ -221,10 +245,18 @@ export function OutputsPage({ profiles = [] }: { profiles?: ReadonlyArray<Profil
               onReload={load}
             />
           )}
-          {view === 'routes' && (
+          {shownView === 'routes' && (
             <RoutesView state={state} onState={setState} onNotice={setNotice} />
           )}
-          {view === 'groups' && (
+          {shownView === 'mixer' && mixer && (
+            <MixerView
+              unit={mixer}
+              devices={state.devices}
+              onNotice={setNotice}
+              onReload={refresh}
+            />
+          )}
+          {shownView === 'groups' && (
             <GroupsView state={state} sound={sound} onState={setState} onNotice={setNotice} />
           )}
         </>

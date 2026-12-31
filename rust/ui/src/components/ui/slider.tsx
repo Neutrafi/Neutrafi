@@ -5,10 +5,15 @@ import { cn } from '@/lib/utils'
 interface SliderProps extends React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> {
   thumbClassName?: string
   thumbLabel?: string
+  /** What a screen reader says for the value, when the number is not it. */
+  thumbValueText?: string
 }
 
 const Slider = React.forwardRef<React.ElementRef<typeof SliderPrimitive.Root>, SliderProps>(
-  ({ className, orientation = 'horizontal', thumbClassName, thumbLabel, ...props }, ref) => (
+  (
+    { className, orientation = 'horizontal', thumbClassName, thumbLabel, thumbValueText, ...props },
+    ref,
+  ) => (
     <SliderPrimitive.Root
       ref={ref}
       orientation={orientation}
@@ -36,6 +41,7 @@ const Slider = React.forwardRef<React.ElementRef<typeof SliderPrimitive.Root>, S
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         aria-label={thumbLabel}
+        aria-valuetext={thumbValueText}
         className={cn(
           'block h-[18px] w-[18px] rounded-full bg-[linear-gradient(180deg,#fff,#eee)] shadow-[0_2px_5px_rgba(0,0,0,0.3),0_0_0_1px_rgba(0,0,0,0.12)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--nf-color-surface-base)] disabled:pointer-events-none disabled:opacity-50',
           thumbClassName,
