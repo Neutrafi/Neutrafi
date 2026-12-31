@@ -66,7 +66,18 @@ pub async fn apps_activity() -> Result<Vec<AppActivity>, CommandError> {
                 })
                 .map_err(CommandError::from)
         }
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        #[cfg(target_os = "linux")]
+        {
+            use nf_audio_linux::{app_peaks, Listener};
+            Ok(app_peaks(Listener::Activity, None)
+                .into_iter()
+                .map(|heard| AppActivity {
+                    identifier: heard.app.to_lowercase(),
+                    activity: activity_percent(heard.peak),
+                })
+                .collect())
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
             Ok(Vec::new())
         }

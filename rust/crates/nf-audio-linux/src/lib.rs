@@ -12,6 +12,7 @@ mod engine;
 mod format;
 mod graph;
 pub mod measurement;
+mod meter;
 mod restore;
 mod routes;
 mod rt;
@@ -22,6 +23,7 @@ mod volume;
 pub use dropouts::{dropout_snapshot, DropoutCounts};
 pub use engine::OutputCallback;
 pub use measurement::live::waits_for_output;
+pub use meter::{app_peaks, Listener};
 pub use rt::in_audio_callback;
 pub use session::{
     available, play_on, restore_after_crash, set_excluded_apps, LinuxAudioSession, SessionOptions,

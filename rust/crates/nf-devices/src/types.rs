@@ -442,3 +442,12 @@ mod tests {
 #[cfg(test)]
 #[path = "types/tests/more.rs"]
 mod more;
+
+/// One app stream and its loudest sample since the last question.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Heard {
+    pub id: String,
+    /// The app, as the Apps list names it.
+    pub app: String,
+    pub peak: f32,
+}

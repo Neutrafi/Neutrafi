@@ -234,8 +234,7 @@ use routes::switch_output;
 use routes::unique_id;
 use routes::why_unavailable;
 use routes::RoutesFirst;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
 use service::activity_percent;
 use service::activity_supported;
 pub(crate) use service::service;

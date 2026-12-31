@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The website has a privacy policy and a support page.
 - The in-ear headphone reference: a raw measurement can be corrected toward more bass and less upper treble for in-ear headphones. The Import EQ sheet asks Over-ear or In-ear only for a raw measurement.
 - On Linux, Apps › Exclusions works. An excluded app plays straight to the output that Neutrafi plays to, and follows it when you switch outputs. Its level and mute still work.
+- On Linux, the Apps page shows the activity bar for every app that plays.
 - Each output has its own Correction, Target and EQ. Choose another output in the window, in the tray, on the phone or with a shortcut, or let a fallback do it: it plays with its own sound. A new output starts flat.
 - On Windows, Neutrafi changes the sound live through its audio effect. Every output that has the effect plays its own Correction, Target, EQ and route, also when an app plays on one that is not the default output. Home, the tray, the CLI and Remote show what the effect of the default output is doing.
 - On Linux with PipeWire, Neutrafi changes the sound live. It adds a Neutrafi output, makes it the default, moves playing apps into it and passes the sound on to the output you chose. Quitting or stopping puts the default output and the apps back; after a crash, the next start does.

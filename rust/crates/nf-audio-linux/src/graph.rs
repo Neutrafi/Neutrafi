@@ -73,6 +73,8 @@ pub struct Graph {
     formats: HashMap<u32, Kind>,
     /// The app of each stream, once its node has said.
     apps: HashMap<u32, String>,
+    /// `object.serial` of each stream, which `target.object` takes.
+    stream_serials: HashMap<u32, u64>,
     defaults: HashMap<String, String>,
     settings: HashMap<String, String>,
     targets: HashMap<u32, Target>,
@@ -119,6 +121,16 @@ impl Graph {
     /// The app of stream `id`, as the Apps list names it.
     pub fn app(&self, id: u32) -> Option<&str> {
         self.apps.get(&id).map(String::as_str)
+    }
+
+    pub fn set_stream_serial(&mut self, id: u32, serial: Option<u64>) {
+        if let Some(serial) = serial {
+            self.stream_serials.insert(id, serial);
+        }
+    }
+
+    pub fn stream_serial(&self, id: u32) -> Option<u64> {
+        self.stream_serials.get(&id).copied()
     }
 
     /// Records the format an output port of node `id` negotiated.
@@ -190,6 +202,7 @@ impl Graph {
         self.routes.remove(&id);
         self.formats.remove(&id);
         self.apps.remove(&id);
+        self.stream_serials.remove(&id);
         self.clear_stream(id);
         self.stream_names.remove(&id);
         if let Some(sink) = self.sinks.remove(&id) {

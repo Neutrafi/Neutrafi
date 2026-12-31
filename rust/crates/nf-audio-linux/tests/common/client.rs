@@ -289,6 +289,8 @@ pub fn play_sides(seconds: u64, amplitude: [f64; 2]) -> JoinHandle<()> {
                 *pipewire::keys::MEDIA_TYPE => "Audio",
                 *pipewire::keys::MEDIA_CATEGORY => "Playback",
                 *pipewire::keys::MEDIA_ROLE => "Music",
+                // An app says who it is: the meter and the Apps list need that.
+                "application.id" => "org.example.Sine",
             },
         )
         .expect("sine stream");

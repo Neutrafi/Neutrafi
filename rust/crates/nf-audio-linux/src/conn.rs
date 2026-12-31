@@ -349,10 +349,12 @@ fn on_node(shared: &Shared, global: &GlobalObject<&DictRef>, props: &DictRef) {
             if base_name(props.get("node.name").unwrap_or_default()) != OUTPUT_NODE_NAME =>
         {
             let name = props.get("node.name").unwrap_or_default();
-            shared
-                .graph
-                .borrow_mut()
-                .add_stream_named(global.id, base_name(name));
+            {
+                let mut graph = shared.graph.borrow_mut();
+                graph.add_stream_named(global.id, base_name(name));
+                let serial = props.get("object.serial");
+                graph.set_stream_serial(global.id, serial.and_then(|value| value.parse().ok()));
+            }
             bind_stream_app(shared, global);
             // PipeWire 1.0 sends no metadata of an object before the client has
             // answered since it was announced. The saved output of an app comes

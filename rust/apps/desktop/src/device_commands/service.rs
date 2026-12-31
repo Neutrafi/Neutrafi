@@ -10,7 +10,7 @@ pub struct AppActivity {
     pub activity: u32,
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(windows, allow(dead_code))]
 pub(super) fn activity_percent(peak: f32) -> u32 {
     if !peak.is_finite() || peak <= 0.0 {
         0
@@ -24,7 +24,11 @@ pub(super) fn activity_supported() -> bool {
     {
         nf_audio_macos::exclusions_supported()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    {
+        nf_audio_linux::available()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         cfg!(target_os = "windows")
     }

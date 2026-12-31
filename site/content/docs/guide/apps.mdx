@@ -17,7 +17,7 @@ Each platform applies app levels in its own way. The page tells you when a contr
 | --- | --- | --- | --- |
 | Highest app level | 200 % | 150 % | 100 % |
 | How levels apply | Core Audio tap in Neutrafi | PipeWire or PulseAudio, through the system mixer | Windows audio session volume |
-| Activity bar | Apps with their own level, mute or ducking role | Hidden | Every playing app |
+| Activity bar | Apps with their own level, mute or ducking role | Every playing app, with PipeWire | Every playing app |
 | Exclusions | Available | Available with PipeWire | Not available on this platform |
 | Ducking | Available | Not available | Not available |
 
@@ -129,7 +129,7 @@ On Linux, Neutrafi plays an excluded app straight to the output that Neutrafi pl
 
 ## The activity bar
 
-Each row can show a thin activity bar. It rises with the app's sound. On macOS it appears only for apps with their own level, mute or ducking role. On Windows it appears for every playing app. Linux hides it. An app with no sound yet shows <Ui>Waiting for audio</Ui>.
+Each row can show a thin activity bar. It rises with the app's sound. On macOS it appears only for apps with their own level, mute or ducking role. On Linux and Windows it appears for every playing app. Linux needs PipeWire for it. An app with no sound yet shows <Ui>Waiting for audio</Ui>.
 
 ## Ducking
 
