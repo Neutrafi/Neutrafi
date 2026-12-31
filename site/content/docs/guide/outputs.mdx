@@ -33,6 +33,34 @@ The Outputs page chooses the device that plays your sound. The card at the top s
 
 The list also shows microphones and other inputs, marked <Ui>Input</Ui>. They cannot play sound, so they have no <Ui>Listen here</Ui>. Open <Ui>Details</Ui> on a row to change the device's sample rate, its own volume and its mute, where the device allows it. Press <Ui>Scan again</Ui> after you connect a device that does not appear. The fallback rules for a disconnected output are in [config file](/docs/guide/config-file).
 
+## Save a report about a USB device
+
+A USB interface can lack a volume control or a format in Neutrafi because nobody has published what it declares. The device report is how you send that.
+
+<Clip name="outputs-device-report" caption="Open Details on a USB device and press Save device report…. The page says where the file is and offers Report device on GitHub." />
+
+<Steps>
+
+<Step>
+
+**Open the device.** On <Ui>Outputs</Ui>, open <Ui>Details</Ui> on the USB device.
+
+</Step>
+
+<Step>
+
+**Save the file.** Press <Ui>Save device report…</Ui> and choose where to save it. It is one text file with the version of Neutrafi and of your system, what Neutrafi shows for the device, and what the device and your system say about its controls. It has no serial number. Neutrafi only reads the device and sends nothing.
+
+</Step>
+
+<Step>
+
+**Read it, then send it.** Open the file and look through it. Press <Ui>Report device on GitHub</Ui> and attach the file to the issue yourself.
+
+</Step>
+
+</Steps>
+
 ## Each output has its own sound
 
 Your speakers and your headphones need different corrections. Neutrafi keeps a Correction, a Target and an EQ for each output, and a group counts as one output. When the sound moves to another output, for any reason, Neutrafi loads the sound of that output with it. The Neutrafi switch stays one switch for all of them.
