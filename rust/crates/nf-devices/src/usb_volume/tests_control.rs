@@ -13,7 +13,7 @@ fn uac_requests_pack_selector_channel_entity_and_interface() {
         channels: vec![0],
         interface: 0,
         uac2: true,
-        scale: Scale::VendorLinear,
+        scale: super::select::AUDIENT_SCALE,
     };
     let set = node.request(0, true);
     assert_eq!(
@@ -100,9 +100,9 @@ fn selection_table_matches_each_family() {
     let mut scarlett2_blob = id14.clone();
     scarlett2_blob.extend([9, 0x04, 5, 0, 0, 0xFF, 0, 0, 0]);
     let cases: &[(u16, u16, &[u8], &str)] = &[
-        (0x2708, 0x0008, &id14, "Uac(36/12 [0] VendorLinear)"),
-        (0x2708, 0x0002, &id14, "Uac(36/12 [0] VendorLinear)"),
-        (0x2708, 0x000d, &id14, "Uac(36/12 [0] VendorLinear)"),
+        (0x2708, 0x0008, &id14, "Uac(36/12 [0] monitor)"),
+        (0x2708, 0x0002, &id14, "Uac(36/12 [0] monitor)"),
+        (0x2708, 0x000d, &id14, "Uac(36/12 [0] monitor)"),
         (0x1235, 0x8012, &id14, "Uac(0a/02 [0] Decibel)"),
         (0x1235, 0x800c, &id14, "Uac(0a/02 [0] Decibel)"),
         (
@@ -131,8 +131,8 @@ fn selection_table_matches_each_family() {
                 node.entity,
                 node.selector,
                 node.channels,
-                if node.scale == Scale::VendorLinear {
-                    "VendorLinear"
+                if node.scale == super::select::AUDIENT_SCALE {
+                    "monitor"
                 } else {
                     "Decibel"
                 }

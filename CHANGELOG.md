@@ -128,6 +128,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The volume percentage of an Audient iD interface now follows the same curve as other outputs, so 50 % is about -37.5 dB and no longer -64 dB. The loudness of the device stays as it is; only the number shown for it changes.
 - The Android app scans the pairing code with open-source code. Before, it used a Google library that reports usage data to Google.
 - The phone app no longer asks for the biometric permissions, which it did not use.
 - Calibrate is one page with a Speakers and Headphones switch. The Headphones side searches headphone corrections, takes a file by choosing, dropping or pasting, and saves and turns on a correction with one button.

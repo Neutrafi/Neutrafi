@@ -39,6 +39,11 @@ pub(super) struct Model {
 }
 
 pub(super) const AUDIENT: u16 = 0x2708;
+/// The iD monitor node takes 1/256 dB, -128..0 dB.
+pub(super) const AUDIENT_SCALE: Scale = Scale::Decibel {
+    min: i16::MIN,
+    max: 0,
+};
 pub(super) const FOCUSRITE: u16 = 0x1235;
 pub(super) const PRESONUS: u16 = 0x194f;
 
@@ -146,7 +151,7 @@ pub fn family_control(
             let node = UacNode {
                 interface: 0,
                 uac2: true,
-                ..node(0x36, 0x12, &[0], Scale::VendorLinear)
+                ..node(0x36, 0x12, &[0], AUDIENT_SCALE)
             };
             probed(node, confirmed, transport)
         }

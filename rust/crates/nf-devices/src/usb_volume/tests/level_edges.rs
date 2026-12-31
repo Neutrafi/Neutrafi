@@ -4,17 +4,14 @@ use super::super::level::{db_to_level, decode, encode, level_to_db, Scale};
 
 #[test]
 fn encode_rejects_non_finite_and_clamps_range() {
-    let linear = Scale::VendorLinear;
-    assert_eq!(encode(linear, f32::NAN), None);
-    assert_eq!(encode(linear, f32::NEG_INFINITY), None);
-    assert_eq!(encode(linear, -3.0), Some(-32768));
-    assert_eq!(encode(linear, 7.0), Some(-1));
-
     let decibel = Scale::Decibel {
         min: -12_800,
         max: 0,
     };
+    assert_eq!(encode(decibel, f32::NAN), None);
+    assert_eq!(encode(decibel, f32::NEG_INFINITY), None);
     assert_eq!(encode(decibel, f32::INFINITY), None);
+    assert_eq!(encode(decibel, -3.0), Some(-12_800));
     assert_eq!(encode(decibel, 0.0), Some(-12_800));
     assert_eq!(encode(decibel, 1.0), Some(0));
     assert_eq!(encode(decibel, 1.5), Some(0));
@@ -37,5 +34,9 @@ fn level_and_db_round_trip_inside_the_taper() {
     }
     assert_eq!(level_to_db(2.0, -60.0), 0.0);
     assert_eq!(db_to_level(-100.0, -60.0), 0.0);
-    assert_eq!(decode(Scale::VendorLinear, i16::MAX), 1.0);
+    let full = Scale::Decibel {
+        min: i16::MIN,
+        max: 0,
+    };
+    assert_eq!(decode(full, i16::MAX), 1.0);
 }

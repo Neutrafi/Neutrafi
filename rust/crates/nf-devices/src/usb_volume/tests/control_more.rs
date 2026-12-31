@@ -21,6 +21,11 @@ impl Transport for Replies {
     fn sleep(&mut self, _duration: Duration) {}
 }
 
+const FULL: Scale = Scale::Decibel {
+    min: i16::MIN,
+    max: 0,
+};
+
 fn node(channels: Vec<u8>, scale: Scale) -> UacNode {
     UacNode {
         entity: 12,
@@ -34,7 +39,7 @@ fn node(channels: Vec<u8>, scale: Scale) -> UacNode {
 
 #[test]
 fn short_volume_reply_is_an_io_error_not_a_zero_level() {
-    let linear = node(vec![1], Scale::VendorLinear);
+    let linear = node(vec![1], FULL);
     let mut transport = Replies {
         reply_len: 1,
         requests: Vec::new(),
@@ -50,7 +55,7 @@ fn short_volume_reply_is_an_io_error_not_a_zero_level() {
 
 #[test]
 fn nan_is_refused_before_any_transfer_while_infinities_clamp() {
-    let mut control = UsbVolumeControl::Uac(node(vec![1, 2], Scale::VendorLinear));
+    let mut control = UsbVolumeControl::Uac(node(vec![1, 2], FULL));
     let mut transport = Replies {
         reply_len: 2,
         requests: Vec::new(),
@@ -69,14 +74,14 @@ fn nan_is_refused_before_any_transfer_while_infinities_clamp() {
 
 #[test]
 fn a_write_sends_the_same_little_endian_value_to_every_channel() {
-    let stereo = node(vec![1, 2], Scale::VendorLinear);
+    let stereo = node(vec![1, 2], FULL);
     let mut transport = Replies {
         reply_len: 2,
         requests: Vec::new(),
     };
     let held = stereo.write(&mut transport, 0.5).unwrap();
-    // (int16)(-32768 + 32767 * 0.5) truncates to -16384.
-    let raw = (-16384_i16).to_le_bytes().to_vec();
+    // Half is about -37.5 dB, in 1/256 dB.
+    let raw = (-9598_i16).to_le_bytes().to_vec();
     assert_eq!(transport.requests.len(), 2);
     assert_eq!(transport.requests[0].0.w_value, (0x02 << 8) | 1);
     assert_eq!(transport.requests[1].0.w_value, (0x02 << 8) | 2);
@@ -89,7 +94,7 @@ fn a_write_sends_the_same_little_endian_value_to_every_channel() {
 
 #[test]
 fn out_of_range_levels_clamp_to_the_control_range() {
-    let linear = node(vec![1], Scale::VendorLinear);
+    let linear = node(vec![1], FULL);
     let mut control = UsbVolumeControl::Uac(linear);
     let mut transport = Replies {
         reply_len: 2,
@@ -104,6 +109,6 @@ fn out_of_range_levels_clamp_to_the_control_range() {
         .iter()
         .map(|(_, payload)| i16::from_le_bytes([payload[0], payload[1]]))
         .collect();
-    // VendorLinear: level 1.0 maps to raw -1, level 0.0 to raw -32768.
-    assert_eq!(payloads, vec![-1, -32768]);
+    // Level 1.0 is 0 dB, level 0.0 is silence.
+    assert_eq!(payloads, vec![0, -32768]);
 }

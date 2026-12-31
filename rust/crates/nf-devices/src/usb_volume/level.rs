@@ -23,10 +23,7 @@ pub fn db_to_level(db: f64, min_db: f64) -> f32 {
 /// How a raw 16-bit control value maps to a 0..1 level.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scale {
-    /// Audient monitor node: `raw = (int16)(-32768 + 32767 * level)`. Kept
-    /// linear because the user's own tool writes the node this way.
-    VendorLinear,
-    /// Signed 1/256 dB (UAC Feature Unit). Tapered over `min..0 dB`; `max`
+    /// Signed 1/256 dB (UAC Feature Unit and the Audient monitor node). Tapered over `min..0 dB`; `max`
     /// above 0 dB is never used.
     Decibel { min: i16, max: i16 },
 }
@@ -38,30 +35,21 @@ pub fn encode(scale: Scale, level: f32) -> Option<i16> {
         return None;
     }
     let level = level.clamp(0.0, 1.0);
-    Some(match scale {
-        // Truncating cast on purpose: matches the `(int16)` the reference tool uses.
-        Scale::VendorLinear => (-32768.0 + 32767.0 * f64::from(level)) as i16,
-        Scale::Decibel { min, max } => {
-            if level <= 0.0 {
-                min
-            } else {
-                let db = level_to_db(level, f64::from(min) / 256.0);
-                ((db * 256.0).round() as i16).max(min).min(max.min(0))
-            }
-        }
+    let Scale::Decibel { min, max } = scale;
+    Some(if level <= 0.0 {
+        min
+    } else {
+        let db = level_to_db(level, f64::from(min) / 256.0);
+        ((db * 256.0).round() as i16).max(min).min(max.min(0))
     })
 }
 
 /// Raw control value to level (0..1).
 pub fn decode(scale: Scale, raw: i16) -> f32 {
-    match scale {
-        Scale::VendorLinear => ((f64::from(raw) + 32768.0) / 32767.0).clamp(0.0, 1.0) as f32,
-        Scale::Decibel { min, .. } => {
-            if raw <= min {
-                0.0
-            } else {
-                db_to_level(f64::from(raw) / 256.0, f64::from(min) / 256.0)
-            }
-        }
+    let Scale::Decibel { min, .. } = scale;
+    if raw <= min {
+        0.0
+    } else {
+        db_to_level(f64::from(raw) / 256.0, f64::from(min) / 256.0)
     }
 }

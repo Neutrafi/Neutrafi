@@ -292,27 +292,19 @@ pub(super) fn range_parses_subranges_and_rejects_empty_or_flat() {
 }
 
 #[test]
-pub(super) fn vendor_linear_mapping_round_trips_clamps_and_uses_little_endian() {
-    let scale = Scale::VendorLinear;
-    assert_eq!(encode(scale, 0.0), Some(-32768));
-    assert_eq!(encode(scale, 1.0), Some(-1));
-    assert_eq!(encode(scale, 0.5), Some(-16384));
-    assert_eq!(encode(scale, -3.0), Some(-32768));
-    assert_eq!(encode(scale, 9.0), Some(-1));
-    assert_eq!(encode(scale, f32::NAN), None);
-    assert_eq!(encode(scale, f32::INFINITY), None);
-    assert_eq!(decode(scale, -32768), 0.0);
-    assert_eq!(decode(scale, -1), 1.0);
-    assert!((decode(scale, -16384) - 0.5).abs() < 0.0001);
-    // Little-endian on the wire: -16384 = 0xC000 -> [0x00, 0xC0].
-    assert_eq!((-16384_i16).to_le_bytes(), [0x00, 0xC0]);
-    for raw in (-32768_i32..=-1).step_by(97) {
-        let raw = raw as i16;
-        let back = encode(scale, decode(scale, raw)).unwrap();
-        assert!(
-            (i32::from(back) - i32::from(raw)).abs() <= 1,
-            "raw {raw} -> {back}"
-        );
+pub(super) fn the_monitor_node_uses_the_db_taper_and_holds_what_it_reads() {
+    let scale = super::select::AUDIENT_SCALE;
+    assert_eq!(encode(scale, 0.0), Some(i16::MIN));
+    assert_eq!(encode(scale, 1.0), Some(0));
+    // Half is about -37.5 dB.
+    assert_eq!(encode(scale, 0.5), Some(-9598));
+    assert_eq!(decode(scale, i16::MIN), 0.0);
+    assert_eq!(decode(scale, 0), 1.0);
+    // Little-endian on the wire: -9598 = 0xDA82 -> [0x82, 0xDA].
+    assert_eq!((-9598_i16).to_le_bytes(), [0x82, 0xDA]);
+    // A level read and written back must not move the device.
+    for raw in i16::MIN..=0 {
+        assert_eq!(encode(scale, decode(scale, raw)), Some(raw), "raw {raw}");
     }
 }
 
