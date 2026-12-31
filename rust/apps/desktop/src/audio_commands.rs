@@ -605,6 +605,8 @@ pub(crate) async fn stop_audio(
     if end_session(state.inner()) {
         tray::audio_changed(&app);
     }
+    #[cfg(target_os = "linux")]
+    crate::linux_audio::release_outputs();
     live_audio_status(state.inner())
 }
 

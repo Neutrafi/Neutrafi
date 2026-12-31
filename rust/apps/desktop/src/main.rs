@@ -551,6 +551,8 @@ pub(crate) fn release_audio(app: &AppHandle) {
     #[cfg(not(target_os = "macos"))]
     ducking::release();
     stop_on_exit(app);
+    #[cfg(target_os = "linux")]
+    linux_audio::release_outputs();
     device_commands::stop_group_on_exit(app);
     output_fallback::unmute_on_exit(app);
     if let Ok(control) = app.state::<AppState>().correction.lock() {

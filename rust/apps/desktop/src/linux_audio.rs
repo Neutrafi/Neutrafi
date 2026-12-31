@@ -8,7 +8,7 @@
 //!
 //! A device's own control over USB or MIDI differs in two ways. At 0 it need
 //! not silence the jack in use, so the sink never shows it as fully silent. And
-//! its knob sends no event, so a write reads the device first.
+//! Neutrafi does not listen for its knob, so a write reads the device first.
 //!
 //! Device reports must not fight a user dragging the sink. While a write is
 //! queued or running, or a device read started before the last write finished,
@@ -23,7 +23,7 @@ use nf_devices::DeviceVolume;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 /// Where the engine keeps the output it replaced, so a crash can undo it.
 const RESTORE_FILE: &str = "linux-audio-restore.json";
@@ -292,6 +292,7 @@ pub(crate) fn start_session(
         // Called between two outputs, while nothing plays.
         on_output: Some(Box::new(move |output| {
             crate::correction_commands::output_starts(&output_app, output);
+            prepare_output(&output_app, output.to_string());
         })),
         excluded_apps: excluded_apps(app),
     };
@@ -303,6 +304,7 @@ pub(crate) fn start_session(
         }
         Err(error) => {
             session_ended();
+            release_outputs();
             tracing::warn!("Could not start the audio: {error:?}");
             Err(error.to_string())
         }
@@ -312,6 +314,29 @@ pub(crate) fn start_session(
 /// The apps that keep their original sound.
 fn excluded_apps(app: &AppHandle) -> Vec<String> {
     device_commands::excluded_identifiers(&crate::config::manager(app).config().apps)
+}
+
+/// Lets the device give the output what it needs of its own, such as the iD14's
+/// headphones their own signal. On another thread: the caller is the engine.
+fn prepare_output(app: &AppHandle, output: String) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Err(error) = device_commands::service().backend().output_starts(&output) {
+            tracing::warn!("Could not prepare the output: {error}");
+            // Details says why.
+            if let Err(error) = app.emit(device_commands::DEVICE_EVENT, ()) {
+                tracing::warn!("device event emit failed: {error}");
+            }
+        }
+    });
+}
+
+/// Puts back what [`prepare_output`] changed, when Neutrafi stops or quits. Not
+/// for a restart or a measurement, which play on the same output again.
+pub(crate) fn release_outputs() {
+    if let Err(error) = device_commands::service().backend().release_outputs() {
+        tracing::warn!("Could not put the output back as it was: {error}");
+    }
 }
 
 /// Forgets the bridge when the session ends, so the next start begins from
