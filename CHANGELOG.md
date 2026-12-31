@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Neutrafi looks for a new version once a day, and with Check now in Settings › General. The macOS app, the Windows installer version and the AppImage install it after you click Install and restart; other copies open the release page. Switch the automatic check off in Settings › General or with `check` under `[updates]` in `config.toml`.
 - Linux packages: `.deb`, `.rpm`, AppImage and a recipe for the AUR.
 - A `.dmg` for macOS, and a zip with the CLAP, VST3 and AU plugins.
+- A VST3 plugin for Windows and Linux beside the CLAP, and a download with both for each system. It loads the CLAP, so install both; Settings › Plugin says when the CLAP is missing.
 - Settings › About shows the licence texts of the libraries in the app, and so does the phone app under Settings › Open source licences.
 - The phone app links to the privacy policy and to support.
 - The phone app keeps its pages, sheets and tab bar in a readable column on an iPad and on Android tablets.

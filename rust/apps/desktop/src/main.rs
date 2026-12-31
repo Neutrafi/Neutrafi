@@ -32,6 +32,7 @@ mod name_match;
 mod osd;
 mod output_fallback;
 mod plugin_ipc;
+mod plugin_scan;
 mod profile_store;
 mod redact;
 mod remote_commands;
@@ -425,7 +426,7 @@ fn run_gui(hidden: bool) {
             host_commands::host_permissions,
             host_commands::host_open_system_settings,
             host_commands::host_open_url,
-            host_commands::host_plugin_status,
+            plugin_scan::host_plugin_status,
             licences::licences_text,
             host_commands::effect_setup,
             saved_files::saved_files_problems,

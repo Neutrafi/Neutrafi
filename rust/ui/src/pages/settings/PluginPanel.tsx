@@ -41,6 +41,12 @@ export function PluginPanel() {
   }, [scan])
 
   const conflict = hasPluginConflict(correction?.enabled ?? false, status)
+  // Outside macOS the VST3 holds no sound processing: it loads the CLAP.
+  const vst3WithoutClap =
+    status !== null &&
+    (status.platform === 'windows' || status.platform === 'linux') &&
+    status.installed.some((item) => item.format === 'VST3') &&
+    !status.installed.some((item) => item.format === 'CLAP')
 
   return (
     <SettingsPanel
@@ -87,9 +93,9 @@ export function PluginPanel() {
         {status &&
           FORMATS.map((format) => {
             const found = status.installed.filter((item) => item.format === format)
-            // AU and VST3 exist on macOS only.
+            // AU exists on macOS only.
             const hidden =
-              format !== 'CLAP' &&
+              format === 'AU' &&
               found.length === 0 &&
               status.platform !== 'macos' &&
               !isHostSimulated()
@@ -109,6 +115,12 @@ export function PluginPanel() {
               </Row>
             )
           })}
+        {vst3WithoutClap && (
+          <p role="alert" className="mt-2 text-[12px] text-[var(--nf-color-feedback-danger)]">
+            The VST3 plugin needs the CLAP plugin, which was not found. Your music software cannot
+            load the VST3 without it. Install both, then scan again.
+          </p>
+        )}
         {status && status.installed.length === 0 && (
           <p className="mt-2 text-[12px] text-[var(--nf-color-text-secondary)]">
             No Neutrafi plugin was found. Neutrafi cannot install it for you yet. Build it from
