@@ -221,6 +221,7 @@ fn device_kind_helpers_follow_channel_counts() {
         available_sample_rates: vec![],
         sample_rate_reason: None,
         volume_reason: None,
+        volume_held_db: None,
         is_default_output: false,
         is_default_input: false,
         alive: true,

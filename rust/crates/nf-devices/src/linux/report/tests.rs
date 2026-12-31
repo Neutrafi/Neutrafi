@@ -134,6 +134,7 @@ fn output() -> AudioDevice {
             path: "system".to_string(),
         }),
         volume_reason: None,
+        volume_held_db: None,
         mute: None,
     }
 }

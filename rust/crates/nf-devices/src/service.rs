@@ -3,8 +3,8 @@
 use crate::duck::{DuckMixer, Ducker};
 use crate::mixer::InterfaceMixers;
 use crate::types::{
-    AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceMute, DeviceVolume, Heard,
-    OutputFormat, Platform, ProcessAudioCapability,
+    AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceMute, DeviceVolume, FullRange,
+    Heard, OutputFormat, Platform, ProcessAudioCapability,
 };
 use std::sync::mpsc::Receiver;
 use std::sync::Mutex;
@@ -63,6 +63,14 @@ pub trait DeviceBackend: Send + Sync {
     fn get_volume(&self, uid: &str) -> Result<Option<DeviceVolume>, DeviceError>;
 
     fn set_volume(&self, uid: &str, level: f32) -> Result<DeviceVolume, DeviceError>;
+
+    /// Raise a second volume inside the device that holds `uid` down, and lower
+    /// the volume in charge by as much first, so that nothing gets louder.
+    fn use_full_range(&self, _uid: &str) -> Result<FullRange, DeviceError> {
+        Err(DeviceError::Unsupported(
+            "Neutrafi cannot raise a second volume inside this output here.".to_string(),
+        ))
+    }
 
     /// Whether the device holds the level that `volume`, read from `uid`, says.
     /// One that takes a level but never tells it reads as 0.0 until the first

@@ -100,6 +100,16 @@ pub enum DeviceKind {
     Input,
 }
 
+/// What raising a second volume inside a device did.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FullRange {
+    /// The output's volume now. The sound is as loud as before.
+    pub volume: DeviceVolume,
+    /// Whole dB that the volume can now be raised further.
+    pub gained_db: u32,
+}
+
 /// Current master level of one output, plus whether this backend may write it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -187,6 +197,9 @@ pub struct AudioDevice {
     /// system's, or what else lowers the sound. `None` when nothing is wrong.
     #[serde(default)]
     pub volume_reason: Option<String>,
+    /// Whole dB that a second volume inside the device holds the output down,
+    /// which [`use_full_range`](crate::DeviceBackend::use_full_range) can raise.
+    pub volume_held_db: Option<u32>,
     pub mute: Option<DeviceMute>,
 }
 

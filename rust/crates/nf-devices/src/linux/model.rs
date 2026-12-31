@@ -35,6 +35,9 @@ pub(super) struct Sink {
     pub(super) mute: bool,
     #[serde(default)]
     pub(super) volume: BTreeMap<String, ChannelVolume>,
+    /// The volume at which the device's own is at 0 dB.
+    #[serde(default)]
+    pub(super) base_volume: Option<ChannelVolume>,
     #[serde(default)]
     pub(super) flags: Vec<String>,
     #[serde(default)]
@@ -63,6 +66,17 @@ impl Sink {
     /// `pactl set-sink-volume` expects.
     pub(super) fn channel_volumes(&self) -> Vec<u32> {
         ordered_volumes(&self.channel_map, &self.volume)
+    }
+
+    /// The dB that the sound server asks of the device's own volumes: its
+    /// cubic scale (`pa_sw_volume_to_dB`), counted from `base_volume`.
+    pub(super) fn hardware_db(&self) -> f64 {
+        let peak = self.channel_volumes().into_iter().max().unwrap_or(0);
+        let base = self
+            .base_volume
+            .as_ref()
+            .map_or(VOLUME_NORM, |base| f64::from(base.value.max(1)));
+        60.0 * (f64::from(peak) / base).log10()
     }
 
     pub(super) fn device_volume(&self) -> Option<DeviceVolume> {
@@ -162,6 +176,7 @@ impl Sink {
             available_sample_rates: Vec::new(),
             sample_rate_reason: None,
             volume_reason: None,
+            volume_held_db: None,
             is_default_output: default
                 .is_some_and(|uid| uid == super::pw_format::base_name(&self.name)),
             is_default_input: false,

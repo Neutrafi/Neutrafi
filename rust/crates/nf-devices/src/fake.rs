@@ -454,6 +454,7 @@ pub fn sample_output(uid: &str, name: &str) -> AudioDevice {
         available_sample_rates: vec![44_100.0, 48_000.0, 96_000.0],
         sample_rate_reason: None,
         volume_reason: None,
+        volume_held_db: None,
         is_default_output: false,
         is_default_input: false,
         alive: true,

@@ -43,8 +43,8 @@ use model::{
 };
 
 use crate::types::{
-    AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceMute, DeviceVolume, OutputFormat,
-    Platform, ProcessAudioCapability,
+    AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceMute, DeviceVolume, FullRange,
+    OutputFormat, Platform, ProcessAudioCapability,
 };
 use std::fmt;
 use std::io::{self, BufRead, BufReader};
@@ -286,6 +286,20 @@ fn also_turned_down(server: Option<&DeviceVolume>) -> Option<String> {
     })
 }
 
+/// Says that a second volume inside the device holds the output down.
+fn say_held(device: &mut AudioDevice, db: u32) {
+    // True where the sound server drives the device and where Neutrafi does.
+    let held = format!(
+        "A second volume inside this device holds the sound {db} dB down. The volume slider does \
+         not move it."
+    );
+    device.volume_reason = Some(match device.volume_reason.take() {
+        Some(reason) => format!("{held} {reason}"),
+        None => held,
+    });
+    device.volume_held_db = Some(db);
+}
+
 /// Per-app control with a running sound server.
 pub(crate) fn full_process_capability() -> ProcessAudioCapability {
     ProcessAudioCapability {
@@ -309,12 +323,16 @@ impl DeviceBackend for LinuxBackend {
         // A device that does not answer keeps the sound server's view.
         let owns: Vec<_> = sinks
             .iter()
-            .map(|sink| self.own_level(&sinks, sink))
+            .map(|sink| {
+                let (own, alsa) = self.own_level(&sinks, sink);
+                let held = self.held_down(&sinks, sink, &own, alsa);
+                (own, held)
+            })
             .collect();
         Ok(sinks
             .into_iter()
             .zip(owns)
-            .map(|(sink, (own, note))| {
+            .map(|(sink, (own, held))| {
                 let name = self.usb.shown_name(&sink);
                 let route_problem = self.usb.route_problem(&sink);
                 let format = formats.get(pw_format::base_name(&sink.name));
@@ -326,13 +344,14 @@ impl DeviceBackend for LinuxBackend {
                 device.sample_rate_reason = format_write::rate_reason(format);
                 match own {
                     Ok(Answer::Level(volume)) => {
-                        let turned_down = also_turned_down(device.volume.as_ref());
-                        let said: Vec<String> = note.into_iter().chain(turned_down).collect();
-                        device.volume_reason = (!said.is_empty()).then(|| said.join(" "));
+                        device.volume_reason = also_turned_down(device.volume.as_ref());
                         device.volume = Some(volume);
                     }
                     Ok(Answer::Blocked(reason)) => device.volume_reason = Some(reason.to_string()),
                     Ok(Answer::None) | Err(_) => {}
+                }
+                if let Some(db) = held {
+                    say_held(&mut device, db);
                 }
                 if let Some(name) = name {
                     device.name = name.to_string();
@@ -437,6 +456,10 @@ impl DeviceBackend for LinuxBackend {
         self.sink(uid)?
             .device_volume()
             .ok_or_else(|| DeviceError::no_volume(sink.display_name()))
+    }
+
+    fn use_full_range(&self, uid: &str) -> Result<FullRange, DeviceError> {
+        self.raise_held(uid)
     }
 
     fn get_mute(&self, uid: &str) -> Result<Option<DeviceMute>, DeviceError> {

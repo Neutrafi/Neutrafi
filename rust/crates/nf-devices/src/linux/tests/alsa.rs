@@ -26,6 +26,7 @@ const DEVICE: &str = "sys/devices/pci0/usb1/1-2";
 #[derive(Debug)]
 struct Control {
     name: &'static str,
+    index: u32,
     values: Vec<i64>,
     item: u32,
     max: i64,
@@ -37,6 +38,7 @@ struct Control {
 fn control(name: &'static str, values: &[i64], max: i64, db: (i32, i32)) -> Control {
     Control {
         name,
+        index: 0,
         values: values.to_vec(),
         item: 0,
         max,
@@ -56,6 +58,12 @@ struct Bus {
     asked: Vec<(u32, u32, Vec<u8>)>,
     says: Vec<u8>,
     write_error: Option<i32>,
+    /// The control, by its place, that refuses every write.
+    refuses: Option<usize>,
+    /// How many more writes the card takes.
+    accepts: Option<usize>,
+    /// Every write in order: the control's place, or none for the sound server.
+    log: Vec<(Option<usize>, Vec<i64>)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -115,7 +123,7 @@ impl Card for Fake {
             .map(|(numid, control)| ElemId {
                 numid,
                 name: control.name.to_string(),
-                index: 0,
+                index: control.index,
             })
             .collect())
     }
@@ -138,14 +146,21 @@ impl Card for Fake {
     }
 
     fn write(&mut self, id: &ElemId, values: &[i64]) -> io::Result<()> {
-        if let Some(code) = self.0.lock().unwrap().write_error {
+        let at = id.numid as usize - 1;
+        let mut bus = self.0.lock().unwrap();
+        let refused = bus.refuses == Some(at) || bus.accepts == Some(0);
+        bus.accepts = bus.accepts.map(|left| left.saturating_sub(1));
+        if let Some(code) = bus.write_error.or(refused.then_some(5)) {
             return Err(io::Error::from_raw_os_error(code));
         }
+        drop(bus);
         let name = self.with(id, |control| {
             control.values = values.to_vec();
             control.name.to_string()
         });
-        self.0.lock().unwrap().writes.push((name, values.to_vec()));
+        let mut bus = self.0.lock().unwrap();
+        bus.writes.push((name, values.to_vec()));
+        bus.log.push((Some(at), values.to_vec()));
         Ok(())
     }
 
@@ -300,7 +315,7 @@ impl Rig {
 
     fn answer(&self) -> Answer {
         let sinks = parse_sinks(&json!([a_sink(NAME)]).to_string()).unwrap();
-        self.backend.alsa.read(&sinks, &sinks[0]).answer
+        self.backend.alsa.read(&sinks, &sinks[0])
     }
 }
 
@@ -406,7 +421,7 @@ fn outputs_that_share_the_card_device_get_no_own_volume() {
 }
 
 #[test]
-fn a_volume_in_series_that_is_turned_down_is_named() {
+fn a_volume_in_series_that_is_turned_down_is_said() {
     let low = control("Line A Playback Volume", &[30, 30], 64, (-6400, 0));
     let near = control("PCM Playback Volume", &[64, 64], 64, (-6400, 0));
     let rig = Rig::new(0x1234, 0x0001, vec![near, low]);
@@ -415,7 +430,7 @@ fn a_volume_in_series_that_is_turned_down_is_named() {
     let units = [(4, "PCM Playback Volume"), (2, "Line A Playback Volume")];
     write(&rig.root.join("proc/card1"), "usbmixer", listing(&units));
     let reason = rig.device().volume_reason.unwrap();
-    assert!(reason.contains("\"Line A\" also turns"), "{reason}");
+    assert!(reason.contains("holds the sound 34 dB down"), "{reason}");
     rig.set(0.5);
     assert_eq!(rig.writes().len(), 1, "the other one is not touched");
     assert_eq!(rig.writes()[0].0, "PCM Playback Volume");
@@ -642,3 +657,6 @@ fn a_silent_ur824_is_not_written() {
     assert_eq!(rig.fake.0.lock().unwrap().midi, []);
     assert!(rig.refusal().starts_with("This device does not answer"));
 }
+
+#[path = "full_range.rs"]
+mod full_range;

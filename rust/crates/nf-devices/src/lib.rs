@@ -61,7 +61,7 @@ pub use service::{AppMixer, DeviceBackend, DeviceMonitor, DeviceService};
 pub use shared_format::SHARED_FORMAT_RATES;
 pub use types::{
     AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceKind, DeviceMute, DeviceVolume,
-    FrameRange, Heard, OutputFormat, Platform, ProcessAudioCapability, Transport,
+    FrameRange, FullRange, Heard, OutputFormat, Platform, ProcessAudioCapability, Transport,
 };
 
 /// PipeWire node name of the Linux engine's sink. The desktop crate tests

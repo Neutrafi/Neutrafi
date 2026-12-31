@@ -28,6 +28,16 @@ pub(super) enum Scale {
     Linear { min: i64, max: i64 },
 }
 
+/// Whether the lowest step of a control with this TLV is silence.
+pub(super) fn bottom_mutes(tlv: &[u32]) -> bool {
+    match *tlv {
+        [DB_MINMAX_MUTE, ..] => true,
+        [DB_SCALE, _, _, step] => step & !DB_SCALE_STEP != 0,
+        [DB_LINEAR, _, first, _] => first as i32 == GAIN_MUTE,
+        _ => false,
+    }
+}
+
 impl Scale {
     /// The scale of a control with the raw range `min..max`. `None` when the
     /// TLV says something that this code cannot read, so that nobody knows

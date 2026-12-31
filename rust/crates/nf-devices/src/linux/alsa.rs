@@ -4,6 +4,8 @@
 //! it belongs to are all clear; in doubt the system volume works, with a
 //! reason.
 
+mod full_range;
+
 use super::alsa_proc::{mixer_controls, playback_interfaces, ProcControl};
 use super::alsa_scale::Scale;
 use super::alsa_sys::{Card, ElemId, Sound, SystemSound};
@@ -50,19 +52,6 @@ pub(super) const IN_USE: &str = "Another program holds this device's mixer, so t
 const FAILED: &str =
     "This output's own volume does not answer, so the system volume works in its place.";
 
-/// What the output's own control says, and what Details adds to it.
-#[derive(Debug)]
-pub(super) struct Own {
-    pub(super) answer: Answer,
-    pub(super) note: Option<String>,
-}
-
-impl From<Answer> for Own {
-    fn from(answer: Answer) -> Self {
-        Self { answer, note: None }
-    }
-}
-
 #[derive(Debug, Default)]
 struct Memory {
     identity: u64,
@@ -90,7 +79,6 @@ struct Chosen {
     parts: Vec<Part>,
     /// False where the driver only repeats what was written to it.
     readable: bool,
-    note: Option<String>,
 }
 
 enum Target {
@@ -137,6 +125,40 @@ fn upstream(topology: &Topology, unit: u8) -> Vec<u8> {
         at += 1;
     }
     seen
+}
+
+/// Whether another output plays through the same card device.
+fn shares(sinks: &[Sink], sink: &Sink, card: u32, pcm: u32) -> bool {
+    sinks.iter().any(|other| {
+        other.name != sink.name
+            && number(other, "alsa.card") == Some(card)
+            && number(other, "alsa.device").unwrap_or(0) == pcm
+    })
+}
+
+/// Whether this model is set through controls of its own, not a Feature Unit.
+fn named(found: &Found) -> bool {
+    let id = (found.vendor_id, found.product_id);
+    id.0 == FOCUSRITE && SCARLETT_LINES.contains(&id.1) || id == BABYFACE || kernel_sets(found)
+}
+
+/// The volume control that the kernel made for these channels of a unit.
+fn control_of<'a>(
+    listed: &'a [ProcControl],
+    interface: u8,
+    unit: u8,
+    channels: &[u8],
+) -> Option<&'a ProcControl> {
+    let mask = channels
+        .iter()
+        .filter(|channel| **channel > 0)
+        .fold(0_u64, |mask, channel| mask | 1 << (channel - 1).min(63));
+    listed.iter().find(|control| {
+        control.interface == interface
+            && control.unit == unit
+            && control.selector == VOLUME
+            && control.channels == mask
+    })
 }
 
 fn element<'a>(ids: &'a [ElemId], name: &str, index: u32) -> Option<&'a ElemId> {
@@ -349,15 +371,11 @@ impl AlsaVolumes {
             return Target::Nothing;
         };
         let pcm = number(sink, "alsa.device").unwrap_or(0);
-        let shares = sinks.iter().any(|other| {
-            other.name != sink.name
-                && number(other, "alsa.card") == Some(card)
-                && number(other, "alsa.device").unwrap_or(0) == pcm
-        });
+        let shares = shares(sinks, sink, card, pcm);
         let midi = mv::lookup(id.0, id.1);
         // Without its driver `usb.rs` sets the E2x2 over HID.
         let e2x2 = kernel_sets(found);
-        let named = id.0 == FOCUSRITE && SCARLETT_LINES.contains(&id.1) || id == BABYFACE || e2x2;
+        let named = named(found);
         if shares && (midi.is_some() || named) {
             return Target::Blocked(SHARED);
         }
@@ -379,7 +397,6 @@ impl AlsaVolumes {
                     card,
                     parts,
                     readable,
-                    note: None,
                 })
             });
             return chosen.map_or_else(Target::Blocked, Target::Controls);
@@ -400,22 +417,9 @@ impl AlsaVolumes {
         let streams = playback_interfaces(&text(&format!("stream{pcm}")));
         let units = topology.volume_units(&streams);
         let listed = mixer_controls(&text("usbmixer"));
-        let find = |unit: u8, channels: &[u8]| -> Option<&ProcControl> {
-            let mask = channels
-                .iter()
-                .filter(|channel| **channel > 0)
-                .fold(0_u64, |mask, channel| mask | 1 << (channel - 1).min(63));
-            listed.iter().find(|control| {
-                control.interface == topology.audio_control_interface
-                    && control.unit == unit
-                    && control.selector == VOLUME
-                    && control.channels == mask
-            })
-        };
-        let Some((unit, control)) = units
-            .iter()
-            .find_map(|(unit, channels)| Some((*unit, find(*unit, channels)?)))
-        else {
+        let Some(control) = units.iter().find_map(|(unit, channels)| {
+            control_of(&listed, topology.audio_control_interface, *unit, channels)
+        }) else {
             return Target::Nothing;
         };
         if shares {
@@ -436,41 +440,15 @@ impl AlsaVolumes {
             Ok(chosen) => chosen,
             Err(reason) => return Target::Blocked(reason),
         };
-        // Other volumes in series with this one that are turned down.
-        let low: Vec<String> = units
-            .iter()
-            .filter(|(other, _)| *other != unit)
-            .filter(|(other, _)| {
-                upstream(&topology, unit).contains(other)
-                    || upstream(&topology, *other).contains(&unit)
-            })
-            .filter_map(|(other, channels)| {
-                let control = find(*other, channels)?;
-                let id = element(&ids, &control.name, control.index)?;
-                let part = part(&mut *card, id).ok()?;
-                let values = read_all(&mut *card, std::slice::from_ref(&part)).ok()?;
-                let below = values.iter().all(|(raw, scale)| *raw < scale.cap());
-                let name = control.name.trim_end_matches(" Playback Volume");
-                below.then(|| format!("\"{name}\""))
-            })
-            .collect();
-        let note = (!low.is_empty()).then(|| {
-            format!(
-                "The control {} also turns this output down. Raise it in the system's sound \
-                 mixer for the full range.",
-                low.join(" and ")
-            )
-        });
         Target::Controls(Chosen {
             card,
             parts: vec![chosen],
             readable: true,
-            note,
         })
     }
 
     /// The level of the output's own control.
-    pub(super) fn read(&self, sinks: &[Sink], sink: &Sink) -> Own {
+    pub(super) fn read(&self, sinks: &[Sink], sink: &Sink) -> Answer {
         let mut memory = self.lock();
         let (identity, target) = self.target(sinks, sink);
         let midi = match &target {
@@ -478,14 +456,14 @@ impl AlsaVolumes {
             _ => None,
         };
         let mut chosen = match target {
-            Target::Nothing => return Answer::None.into(),
-            Target::Blocked(reason) => return Answer::Blocked(reason).into(),
+            Target::Nothing => return Answer::None,
+            Target::Blocked(reason) => return Answer::Blocked(reason),
             Target::Controls(chosen) => Some(chosen),
             Target::Midi(..) => None,
         };
         let memory = Self::entry(&mut memory, sink, identity);
         if let Some(problem) = memory.problem {
-            return Answer::Blocked(problem).into();
+            return Answer::Blocked(problem);
         }
         let Some(chosen) = chosen.as_mut() else {
             let key = midi_key(sink, identity);
@@ -494,15 +472,15 @@ impl AlsaVolumes {
                     memory.held = answer.err();
                 }
                 if let Some(reason) = memory.held {
-                    return Answer::Blocked(reason).into();
+                    return Answer::Blocked(reason);
                 }
             }
             memory.unknown = !levels::knows_level(&key);
-            return Answer::Level(levels::reported(&key)).into();
+            return Answer::Level(levels::reported(&key));
         };
         let values = match read_all(&mut *chosen.card, &chosen.parts) {
             Ok(values) => values,
-            Err(reason) => return Answer::Blocked(reason).into(),
+            Err(reason) => return Answer::Blocked(reason),
         };
         memory.unknown = !(chosen.readable || memory.written);
         let level = if memory.unknown {
@@ -510,10 +488,7 @@ impl AlsaVolumes {
         } else {
             loudest(&values)
         };
-        Own {
-            answer: Answer::Level(own_volume(level)),
-            note: chosen.note.take(),
-        }
+        Answer::Level(own_volume(level))
     }
 
     /// Writes a level.
@@ -602,18 +577,15 @@ fn write_controls(
 
 impl LinuxBackend {
     /// The level of the output's own control, over usbfs, ALSA or MIDI, and
-    /// what Details adds to it.
+    /// whether ALSA or MIDI is the side that answered.
     pub(super) fn own_level(
         &self,
         sinks: &[Sink],
         sink: &Sink,
-    ) -> (Result<Answer, DeviceError>, Option<String>) {
+    ) -> (Result<Answer, DeviceError>, bool) {
         match self.usb.read(sink) {
-            Ok(Answer::None) => {
-                let own = self.alsa.read(sinks, sink);
-                (Ok(own.answer), own.note)
-            }
-            other => (other, None),
+            Ok(Answer::None) => (Ok(self.alsa.read(sinks, sink)), true),
+            other => (other, false),
         }
     }
 

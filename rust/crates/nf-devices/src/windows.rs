@@ -423,6 +423,7 @@ impl DeviceBackend for WindowsBackend {
                     alive: true,
                     volume,
                     volume_reason: volume_reason.flatten(),
+                    volume_held_db: None,
                     mute: endpoint.as_ref().and_then(|e| read_mute(e).ok()),
                     uid,
                 });
