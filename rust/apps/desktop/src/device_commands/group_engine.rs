@@ -10,6 +10,11 @@ use std::{
     time::Instant,
 };
 
+#[cfg(target_os = "linux")]
+use super::group_linux as own_engine;
+#[cfg(target_os = "windows")]
+use super::group_windows as own_engine;
+
 #[cfg(target_os = "macos")]
 pub(super) struct GroupPlayback {
     group_id: String,
@@ -39,11 +44,11 @@ pub(crate) fn running_group_id() -> Option<String> {
             .as_ref()
             .map(|playback| playback.group_id.clone())
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     {
-        super::group_linux::group_id()
+        own_engine::group_id()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
         None
     }
@@ -108,7 +113,6 @@ pub(crate) fn restart_group(app: &AppHandle) -> Option<Result<(), CommandError>>
 
 /// A group started or stopped: the windows, the tray and the rule that keeps
 /// Neutrafi out of the audio path follow.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn group_changed(app: &AppHandle) {
     crate::tray::audio_changed(app);
     crate::bit_perfect::sync(app);
@@ -222,10 +226,10 @@ pub(super) fn start_group_engine(
     }
 }
 
-#[cfg(target_os = "linux")]
-pub(super) use super::group_linux::start as start_group_engine;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub(super) use own_engine::start as start_group_engine;
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 pub(super) fn start_group_engine(
     _app: &AppHandle,
     _group_id: &str,
@@ -289,9 +293,9 @@ fn take_group_engine<T>(app: &AppHandle, stop: impl FnOnce(&GroupPlayback) -> T)
 }
 
 /// As on macOS. The session that played it ends with the same stop.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) fn stop_group(app: &AppHandle) {
-    if super::group_linux::clear() {
+    if own_engine::clear() {
         group_changed(app);
         // The card of the group shows that it stopped.
         let _ = app.emit(DEVICE_EVENT, ());
@@ -319,9 +323,9 @@ pub(super) fn stop_group_engine(app: &AppHandle) {
         crate::volume_control::emit_current(app, None);
         group_changed(app);
     }
-    #[cfg(target_os = "linux")]
-    super::group_linux::stop(app);
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    own_engine::stop(app);
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     let _ = app;
 }
 
@@ -336,9 +340,10 @@ pub(super) fn leave_group(app: &AppHandle) {
 pub(crate) fn stop_group_on_exit(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     let _ = take_group_engine(app, |group| group.session.stop());
-    // The engine ends with the session, which the quit stops.
-    #[cfg(target_os = "linux")]
-    super::group_linux::clear();
+    // The engine of Linux ends with the session, which the quit stops. The one
+    // of Windows fades out here.
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    own_engine::clear();
     #[cfg(not(target_os = "macos"))]
     let _ = app;
 }
@@ -438,8 +443,8 @@ pub(super) fn reconcile_group_playback(
             }
         }
     }
-    #[cfg(target_os = "linux")]
-    if let Some((group_id, notice)) = super::group_linux::follow(app, service, settings) {
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    if let Some((group_id, notice)) = own_engine::follow(app, service, settings) {
         if let Some(group) = settings
             .groups
             .iter_mut()
@@ -448,7 +453,7 @@ pub(super) fn reconcile_group_playback(
             group.notice = notice;
         }
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     let _ = (app, service);
     let running = running_group_id();
     for group in &mut settings.groups {

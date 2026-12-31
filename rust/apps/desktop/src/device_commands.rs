@@ -23,10 +23,15 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
-/// Playing on several outputs at once. Windows cannot do it yet.
-pub(crate) const GROUPS_SUPPORTED: bool = cfg!(any(target_os = "macos", target_os = "linux"));
+/// Playing on several outputs at once. An old Windows cannot, which
+/// `groups_supported` finds out when the app runs.
+pub(crate) const GROUPS_SUPPORTED: bool = cfg!(any(
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "windows"
+));
 /// One private aggregate drives every destination on macOS, so a group has a
-/// sound of its own. On Linux each one plays the sound of its output.
+/// sound of its own. On Linux and Windows each plays the sound of its output.
 pub(crate) const GROUP_SOUND: bool = cfg!(target_os = "macos");
 
 mod app_commands;
@@ -36,6 +41,8 @@ mod format_commands;
 mod group_engine;
 #[cfg(target_os = "linux")]
 mod group_linux;
+#[cfg(any(target_os = "windows", test))]
+mod group_windows;
 mod groups;
 pub mod mixer;
 mod output_commands;
@@ -136,7 +143,6 @@ pub use format_commands::outputs_set_buffer_frames;
 use group_engine::reconcile_after_device_change;
 use group_engine::reconcile_group_playback;
 use group_engine::start_group_engine;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) use group_engine::stop_group;
 pub(crate) use group_engine::stop_group_on_exit;
 #[cfg(target_os = "macos")]
@@ -147,6 +153,8 @@ use group_engine::{leave_group, stop_group_engine};
 pub(crate) use group_linux::{
     destinations_at as group_destinations, first_destination, sound_changed as group_sound_changed,
 };
+#[cfg(target_os = "windows")]
+pub(crate) use group_windows::sound_of as group_sound_of;
 pub use groups::__cmd__outputs_create_group;
 pub use groups::__cmd__outputs_delete_group;
 pub use groups::__cmd__outputs_set_compare_pair;
@@ -170,7 +178,7 @@ use groups::group_change;
 use groups::group_targets;
 #[cfg(test)]
 use groups::group_trim;
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
 use groups::kept_destinations;
 #[cfg(test)]
 use groups::normalize_compare_pair;

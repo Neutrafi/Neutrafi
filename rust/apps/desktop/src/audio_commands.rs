@@ -600,7 +600,6 @@ pub(crate) async fn stop_audio(
     *retry_after() = None;
     remember_failure(None);
     crate::audio_start::stopped();
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
     crate::device_commands::stop_group(&app);
     if end_session(state.inner()) {
         tray::audio_changed(&app);

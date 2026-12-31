@@ -137,8 +137,21 @@ pub async fn outputs_set_group_destination_trim(
 pub(super) fn groups_unsupported() -> CommandError {
     CommandError::new(
         "outputs.groups_unsupported",
-        "Multi-device output groups work on macOS and Linux only.",
+        "Groups need Windows 10 version 2004 (build 19041) or newer.",
     )
+}
+
+/// Whether this system can play a group.
+pub(super) fn groups_supported() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        super::GROUPS_SUPPORTED
+            && nf_audio_windows::group::windows_build() >= nf_audio_windows::group::MIN_BUILD
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        super::GROUPS_SUPPORTED
+    }
 }
 
 #[tauri::command]
@@ -170,8 +183,9 @@ pub async fn outputs_set_group_playing(
         }
         let devices = service.backend().list_devices()?;
         let targets = group_targets(settings, &devices, &group_id)?;
-        // On Linux the first destination is the output of the system.
-        if let Some(target) = targets.first().filter(|_| cfg!(target_os = "linux")) {
+        // On Linux and Windows the first destination is the output of the system.
+        let first_is_output = cfg!(any(target_os = "linux", target_os = "windows"));
+        if let Some(target) = targets.first().filter(|_| first_is_output) {
             apply_route_id(service, settings, &target.route_id, &first)?;
         }
         start_group_engine(&engine_app, &group_id, targets)
@@ -186,7 +200,7 @@ pub async fn outputs_create_group(
     route_ids: Vec<String>,
 ) -> Result<OutputsState, CommandError> {
     output_command(app, move |service, settings| {
-        if cfg!(target_os = "windows") {
+        if !groups_supported() {
             return Err(groups_unsupported());
         }
         let name = name.trim().to_string();
@@ -210,6 +224,7 @@ pub async fn outputs_create_group(
         }
         let devices = service.backend().list_devices()?;
         let mut rates = Vec::new();
+        let mut devices_taken = Vec::new();
         for id in &unique {
             let route = route_with_id(&settings.routes, id).ok_or_else(|| {
                 CommandError::new("outputs.route_not_found", "That route no longer exists.")
@@ -218,6 +233,10 @@ pub async fn outputs_create_group(
                 CommandError::new("outputs.device_missing", "A destination is disconnected.")
             })?;
             refuse_combined(device)?;
+            if cfg!(target_os = "windows") {
+                refuse_on_windows(device, &devices_taken)?;
+                devices_taken.push(device.uid.clone());
+            }
             rates.push(device.nominal_sample_rate);
         }
         if let Some(error) = clock_mismatch(&rates) {
@@ -312,6 +331,35 @@ fn refuse_combined(device: &AudioDevice) -> Result<(), CommandError> {
     ))
 }
 
+/// A group on Windows plays a copy of the default output on each further one.
+/// The program of a virtual device could play that copy back into it, and the
+/// effect of an output plays one route of it. `taken` are the outputs that the
+/// group has already.
+pub(super) fn refuse_on_windows(
+    device: &AudioDevice,
+    taken: &[String],
+) -> Result<(), CommandError> {
+    if device.transport == Transport::Virtual {
+        return Err(CommandError::new(
+            "outputs.group_virtual_device",
+            format!(
+                "{} is a virtual device. Its program can play the sound again, so it cannot be in a group.",
+                device.name
+            ),
+        ));
+    }
+    if taken.contains(&device.uid) {
+        return Err(CommandError::new(
+            "outputs.group_channels_overlap",
+            format!(
+                "Windows plays one route of an output at a time, so {} can be in a group once.",
+                device.name
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// One group destination resolved to its device and channel pair.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct GroupTarget {
@@ -322,8 +370,8 @@ pub(super) struct GroupTarget {
     pub(super) sample_rate: f64,
     pub(super) trim_db: f64,
     pub(super) muted: bool,
-    /// The whole route, which Linux plays with a chain of its own.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    /// The whole route, which Linux and Windows play with the sound of its output.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(super) route: nf_live::Route,
 }
 
@@ -362,6 +410,10 @@ pub(super) fn resolve_group(
             continue;
         };
         refuse_combined(device)?;
+        if cfg!(target_os = "windows") {
+            let taken: Vec<String> = targets.iter().map(|t| t.device_uid.clone()).collect();
+            refuse_on_windows(device, &taken)?;
+        }
         let pair = [route.left_channel, route.right_channel];
         if targets.iter().any(|target| {
             target.device_uid == device.uid
@@ -472,10 +524,13 @@ pub(super) fn watch_group(
     }
 }
 
-/// What a running group on Linux plays after its outputs or routes changed, in
+/// What a running group on Linux or Windows plays after its outputs or routes changed, in
 /// the saved order, and what its card says. The engine waits for an output that
 /// went away, so its destination stays. An error says why the group stops.
-#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "linux", target_os = "windows", test)),
+    allow(dead_code)
+)]
 pub(super) fn kept_destinations(
     settings: &DeviceSettings,
     devices: &[AudioDevice],

@@ -1,5 +1,7 @@
 use super::*;
-use crate::device_commands::groups::{other_of_compare_pair, watch_group, Fault};
+use crate::device_commands::groups::{
+    other_of_compare_pair, refuse_on_windows, watch_group, Fault,
+};
 use std::cell::Cell;
 use std::time::Instant;
 
@@ -431,4 +433,17 @@ fn on_linux_a_lost_destination_stays_for_the_engine_to_wait_on() {
     rewired.routes[1].mode = "mono".to_string();
     let (kept, _) = kept_destinations(&rewired, &devices, "group-a", &running).expect("kept");
     assert_eq!(kept[1].route.mode, nf_live::RouteMode::Mono);
+}
+
+#[test]
+fn a_group_on_windows_takes_each_real_output_once() {
+    let speakers = sample_output("dev-a", "Speakers");
+    assert!(refuse_on_windows(&speakers, &["dev-b".to_string()]).is_ok());
+    let again = refuse_on_windows(&speakers, &["dev-a".to_string()]).unwrap_err();
+    assert_eq!(again.code, "outputs.group_channels_overlap");
+
+    let mut cable = sample_output("dev-c", "Cable");
+    cable.transport = Transport::Virtual;
+    let refused = refuse_on_windows(&cable, &[]).unwrap_err();
+    assert_eq!(refused.code, "outputs.group_virtual_device");
 }

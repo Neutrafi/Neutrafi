@@ -447,10 +447,10 @@ impl CorrectionControl {
         self.params_of(output, self.route_of(output))
     }
 
-    /// What a destination of a group plays on Linux, where the first one is the
-    /// output that plays: the sound of its output with the route of the
-    /// destination. A bypass that is held is one for the whole group.
-    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    /// What a destination of a group plays on Linux and Windows, where the first
+    /// one is the output that plays: the sound of its output with the route of
+    /// the destination. A bypass that is held is one for the whole group.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub fn destination_params(&self, output: &str, route: nf_live::Route) -> nf_live::LiveParams {
         let mut params = if output == self.output {
             self.live_params()

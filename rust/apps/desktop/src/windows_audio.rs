@@ -61,6 +61,11 @@ pub(crate) fn set_measurement_suspended(suspended: bool) {
 
 /// What the effect of `output` is to play now.
 fn sound_of(state: &AppState, output: &str) -> nf_live::LiveParams {
+    // An output of a group plays with the route of its destination.
+    #[cfg(windows)]
+    let mut params = crate::device_commands::group_sound_of(&state.correction, output)
+        .unwrap_or_else(|| state.live_params_of(output));
+    #[cfg(not(windows))]
     let mut params = state.live_params_of(output);
     params.process &= !MEASUREMENT_SUSPENDED.load(Ordering::Acquire);
     params
@@ -97,6 +102,12 @@ pub(crate) fn idle_state() -> LiveState {
 /// Message and fields for the audio status of a Windows session.
 pub(crate) fn live_message(info: &LiveInfo) -> String {
     info.state.message()
+}
+
+/// The ids of the outputs that have the effect.
+#[cfg(windows)]
+pub(crate) fn set_up_outputs() -> Result<Vec<String>, String> {
+    platform::system().set_up_outputs()
 }
 
 #[cfg(windows)]

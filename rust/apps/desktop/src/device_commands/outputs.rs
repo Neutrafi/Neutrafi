@@ -149,9 +149,9 @@ pub(super) fn build_outputs_state(
         mute: devices
             .iter()
             .any(|device| device.mute.as_ref().is_some_and(|mute| mute.writable)),
-        groups: super::GROUPS_SUPPORTED,
+        groups: super::groups::groups_supported(),
         // Experimental.
-        group_playback: super::GROUPS_SUPPORTED,
+        group_playback: super::groups::groups_supported(),
         group_sound: super::GROUP_SOUND,
         notifications: cfg!(target_os = "macos"),
     };
