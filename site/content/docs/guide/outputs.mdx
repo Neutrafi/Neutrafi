@@ -126,6 +126,14 @@ Quitting Neutrafi removes the Neutrafi output, gives the default output back and
 
 The system volume, mute and the Neutrafi output's own slider set the volume of the real output. The volume is never applied twice. An output with no hardware volume control shows <Ui>System volume</Ui> in Outputs, and the signal path says the system mixer changes the samples.
 
+### The own volume of a USB interface
+
+On an Audient iD14 MkII or iD24, Neutrafi sets the level of the interface itself over USB, not the sound server's software volume. Other iD models cannot be set this way on Linux yet: they keep the sound server's volume, and <Ui>Details</Ui> says so. Mute still goes through the sound server. Linux needs a [udev rule](/docs/guide/install#usb-volume-on-linux) for this.
+
+The knob on the interface tells the computer nothing. After you turn it, the next volume step starts from the level the interface has, not from the one shown before.
+
+When Neutrafi cannot use this control, the sound server's volume works in its place, and <Ui>Details</Ui> on the output's row says why. See [troubleshooting](/docs/guide/troubleshooting#on-linux-the-volume-of-a-usb-interface-does-not-change).
+
 ## Windows: every output plays its own sound
 
 On Windows, Neutrafi runs as an effect on the output. Each output that has the effect plays its own Correction, Target, EQ and route, also when it is not the default output and an app plays there. A new EQ, Target, Profile or route for one output leaves the others as they are.

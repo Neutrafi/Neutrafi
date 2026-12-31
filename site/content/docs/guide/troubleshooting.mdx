@@ -189,6 +189,38 @@ systemctl --user restart pipewire pipewire-pulse wireplumber
 
 </Steps>
 
+## On Linux, the volume of a USB interface does not change
+
+On an Audient iD14 MkII or iD24, Neutrafi sets the interface's own level. When it cannot, the slider sets the sound server's volume instead. For other iD models this is not possible on Linux yet.
+
+<Steps>
+
+<Step>
+
+**Read the reason.** On the Outputs page, open <Ui>Details</Ui> on the output's row. It is under <Ui>Volume</Ui>.
+
+</Step>
+
+<Step>
+
+**If Linux does not let Neutrafi open the device,** add the [udev rule](/docs/guide/install#usb-volume-on-linux) and plug the device in again.
+
+</Step>
+
+<Step>
+
+**If another app holds the control,** close it, for example BiD, and try again.
+
+</Step>
+
+<Step>
+
+**If the device does not answer,** unplug it, plug it in again, and close other apps that control it. Neutrafi asks it again after 30 seconds, then less often, up to every 5 minutes.
+
+</Step>
+
+</Steps>
+
 ## Neutrafi seems to do nothing
 
 <Steps>

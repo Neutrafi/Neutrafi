@@ -122,6 +122,40 @@ install -Dm755 ../target/release/neutrafi ~/.local/bin/neutrafi
 
 </Steps>
 
+### USB volume on Linux
+
+To set the own volume of an Audient iD14 MkII or iD24, Neutrafi needs permission to open it. The `.deb`, `.rpm` and AUR packages install this rule. With the AppImage or a build from source, add it yourself.
+
+<Steps>
+
+<Step>
+
+**Add the rule.** It names each model, because access to a USB device also allows a firmware update.
+
+```sh
+sudo tee /etc/udev/rules.d/70-neutrafi.rules > /dev/null <<'RULES'
+# Neutrafi: lets the person at this computer set the hardware volume of these
+# devices over USB. Install to /etc/udev/rules.d/ or /usr/lib/udev/rules.d/.
+# One line for each model: write access to a USB device also allows a firmware
+# update, so never list a whole vendor.
+#
+# Audient iD14 MkII and iD24
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2708", ATTR{idProduct}=="0008", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2708", ATTR{idProduct}=="000d", TAG+="uaccess"
+RULES
+sudo udevadm control --reload-rules
+```
+
+</Step>
+
+<Step>
+
+**Plug the interface in again.**
+
+</Step>
+
+</Steps>
+
 The setup wizard opens once on every system. [First launch](/docs/guide/first-launch) shows each step.
 
 ## Update
@@ -166,7 +200,7 @@ For a build from source, quit Neutrafi, run `git pull` in the `neutrafi` folder 
 
 <Step>
 
-**Delete the app.** On macOS, move it to the Trash. On Windows, uninstall it in Windows Settings: the uninstaller takes the effect off every output and puts the maker's settings back. On Linux, delete `~/.local/bin/neutrafi`.
+**Delete the app.** On macOS, move it to the Trash. On Windows, uninstall it in Windows Settings: the uninstaller takes the effect off every output and puts the maker's settings back. On Linux, delete `~/.local/bin/neutrafi`, and `/etc/udev/rules.d/70-neutrafi.rules` if you added it.
 
 </Step>
 
