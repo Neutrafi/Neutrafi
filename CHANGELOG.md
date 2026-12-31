@@ -142,6 +142,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- On macOS, each output of a group plays its own Correction, Target, EQ and route, as on Linux. A group had one sound for all its outputs; what you saved for a group as a whole is not used any more and stays in the file.
 - The volume percentage of an Audient iD interface now follows the same curve as other outputs, so 50 % is about -37.5 dB and no longer -64 dB. The loudness of the device stays as it is; only the number shown for it changes.
 - On Windows, a volume that only lowers the sound in Windows is called Windows software volume. Details on the Outputs page says when a device's own volume makes the sound louder than normal or has fewer than three steps, and why its MIDI control is not used.
 - The Android app scans the pairing code with open-source code. Before, it used a Google library that reports usage data to Google.
