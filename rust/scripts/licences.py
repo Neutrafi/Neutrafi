@@ -40,6 +40,7 @@ TEXTS = {
     "rust-bakery/cookie-factory": "cookie-factory.txt",
     "OpenByteDev/dlopen2": "dlopen2.txt",
     "wravery/webview2-rs": "webview2-rs.txt",
+    "DoumanAsh/clipboard-win": "clipboard-win.txt",
     "aclysma/profiling": "profiling.txt",
     "servo/stylo": "MPL-2.0.txt",
     "libappindicator-sys": "libappindicator.txt",

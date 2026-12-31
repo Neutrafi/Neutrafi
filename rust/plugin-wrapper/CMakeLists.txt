@@ -30,6 +30,10 @@ if(APPLE)
     enable_language(OBJCXX)
 endif()
 
+# The static MSVC runtime, as clap-wrapper's own libraries use: the VST3 then
+# needs no Visual C++ redistributable, and the two do not clash at link time.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # The static SDK libraries end up in a shared module, which Linux links only

@@ -1,4 +1,4 @@
-# VST3 + AUv2 wrappers
+# VST3 and AUv2 wrappers
 
 This directory contains only the `clap-wrapper` build. The plugin itself is
 `rust/crates/nf-plugin`, a nice-plug CLAP.
@@ -20,9 +20,27 @@ scripts/build-plugin.sh
   `5c5a931807ae36c78b2c9f1a2a7fa12e`;
 - builds an **effect** AUv2 (`aufx`, subtype `mcor`, manufacturer `Ntrf`), not
   the instrument type clap-wrapper's top-level default uses;
-- embeds the `.clap` in each bundle's `Contents/PlugIns`, so the wrappers are
-  self-contained on macOS while still falling back to the standard CLAP paths;
-- writes both bundles to `target/plugin-wrapper/bundled`.
+- on macOS embeds the `.clap` in each bundle's `Contents/PlugIns`, so the
+  wrappers are self-contained while still falling back to the standard CLAP
+  paths;
+- builds no AUv2 on Windows and Linux: Audio Units exist on macOS only;
+- writes the bundles to `target/plugin-wrapper/bundled`.
+
+## Windows and Linux
+
+The VST3 is the folder bundle of the VST3 specification
+(`Contents/x86_64-win` or `Contents/x86_64-linux`), with the class id of the
+macOS one. It does not hold the CLAP: when a DAW opens it, clap-wrapper loads
+the `.clap` of the same name from the CLAP folders (`/usr/lib/clap`,
+`~/.clap`; `%CommonProgramFiles%\CLAP`, `%LOCALAPPDATA%\Programs\Common\CLAP`)
+or from `CLAP_PATH`. Linking the CLAP in would need nice-plug built as a static
+library; run-time loading keeps the one validated binary. So the two ship and
+install together.
+
+The wrapper has no window of its own, and the VST3 SDK is built without VSTGUI,
+so it needs no system package on Linux beyond a C++ compiler and CMake.
+
+## macOS signing
 
 The wrapper host loads the same-named `.clap` through its CLAP search paths;
 `Contents/PlugIns` is one of those paths on macOS. Deep ad-hoc signing is
