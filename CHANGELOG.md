@@ -143,7 +143,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Apps: "Count as a call app" in the "…" menu of an app chooses which apps lower the others (macOS).
 - Settings › About links the guide and the place for questions.
 - "You are editing …" offers Listen here.
-- Sync: keep profiles, EQs, microphone files and app settings the same on all your computers through your own server, encrypted before they leave the computer (Settings › Sync, or `neutrafi sync`).
+- Sync: keep profiles, EQs, microphone files and app settings the same on all your computers through your own server, encrypted before they leave the computer (Settings › Sync, or `neutrafi sync`). At first launch you can sign in to bring your sound along, and Outputs › Copy from… takes the sound of another computer.
 - Run your own Neutrafi Sync server: one program with one database file, with Docker or without it. People get an account from an invite link or an OpenID provider, and the server cannot read what they sync.
 - Save your Profiles, EQs, microphone files and app settings to one backup file, and restore it on another computer: Settings › Sync, or `neutrafi backup save` and `neutrafi backup restore`. No sound is replaced, and Neutrafi saves a backup of the computer first.
 
