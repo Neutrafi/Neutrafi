@@ -1,4 +1,5 @@
-# Neutrafi Monitor Correction — VST3 and AUv2 wrappers.
+# Neutrafi Monitor Correction — VST3 wrapper (macOS, Windows, Linux) and
+# AUv2 wrapper (macOS only: Audio Units exist nowhere else).
 #
 # The plugin itself is a CLAP built with nice-plug (see rust/crates/nf-plugin).
 # This project only wraps that already-built .clap:
@@ -15,7 +16,8 @@
 #     -DCLAP_BUNDLE="$PWD/target/bundled/Neutrafi Monitor Correction.clap"
 #   cmake --build target/plugin-wrapper --config Release
 #
-# `rust/scripts/build-plugin.sh` does this for you. Set
+# `rust/scripts/build-plugin.sh` does this for you. CLAP_BUNDLE is only used on
+# macOS; elsewhere the VST3 loads the installed CLAP when a DAW opens it. Set
 # CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES=OFF and point VST3_SDK_ROOT /
 # AUDIOUNIT_SDK_ROOT at local checkouts to build offline.
 
@@ -30,6 +32,9 @@ endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# The static SDK libraries end up in a shared module, which Linux links only
+# from position-independent code.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bundled")
 
@@ -47,7 +52,7 @@ set(CLAP_BUNDLE "${CMAKE_CURRENT_SOURCE_DIR}/../target/bundled/Neutrafi Monitor 
 # AudioUnitSDK 1.1.0 (Apache-2.0).
 set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES ON CACHE BOOL
     "Fetch clap-wrapper's pinned VST3 SDK and AudioUnitSDK")
-set(CLAP_WRAPPER_BUILD_AUV2 ON CACHE BOOL "Build the AUv2 wrapper")
+set(CLAP_WRAPPER_BUILD_AUV2 ${APPLE} CACHE BOOL "Build the AUv2 wrapper")
 set(CLAP_WRAPPER_BUILD_TESTS OFF CACHE BOOL "Do not build clap-wrapper tests")
 # The workspace version in rust/Cargo.toml is the product version.
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../Cargo.toml" CLAP_WRAPPER_BUNDLE_VERSION
@@ -58,11 +63,7 @@ if(NOT CLAP_WRAPPER_BUNDLE_VERSION)
     message(FATAL_ERROR "No workspace version found in rust/Cargo.toml.")
 endif()
 
-if(NOT APPLE)
-    message(FATAL_ERROR "This project produces macOS VST3/AUv2 bundles; build it on macOS.")
-endif()
-
-if(NOT EXISTS "${CLAP_BUNDLE}")
+if(APPLE AND NOT EXISTS "${CLAP_BUNDLE}")
     message(FATAL_ERROR
         "No CLAP bundle at '${CLAP_BUNDLE}'. Build it first with "
         "`cargo xtask bundle nf-plugin --release`, or pass -DCLAP_BUNDLE=/path/to/plugin.clap")
@@ -81,34 +82,47 @@ FetchContent_MakeAvailable(clap_wrapper)
 # VST3
 # ---------------------------------------------------------------------------
 add_library(neutrafi_monitor_correction_vst3 MODULE)
+if(APPLE)
+    # Embed the CLAP in Contents/PlugIns so the wrapper is self-contained on
+    # macOS. clap-wrapper also searches the standard CLAP directories.
+    set(vst3_platform_args MACOS_EMBEDDED_CLAP_LOCATION "${CLAP_BUNDLE}")
+else()
+    # The folder bundle of the VST3 specification (Contents/x86_64-win or
+    # x86_64-linux). The wrapper loads the CLAP of the same name from the
+    # CLAP folders when a DAW opens it.
+    file(MAKE_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+    set(vst3_platform_args
+        WINDOWS_FOLDER_VST3 TRUE
+        ASSET_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+endif()
 target_add_vst3_wrapper(
     TARGET neutrafi_monitor_correction_vst3
     OUTPUT_NAME "${CLAP_WRAPPER_OUTPUT_NAME}"
     BUNDLE_IDENTIFIER "com.neutrafi.monitor-correction.vst3"
     BUNDLE_VERSION "${CLAP_WRAPPER_BUNDLE_VERSION}"
     # Stable random TUID (new for Neutrafi; never reuse a legacy id)
-    # so sessions survive wrapper rebuilds.
+    # so sessions survive wrapper rebuilds, and open on another system.
     SINGLE_PLUGIN_TUID "5c5a931807ae36c78b2c9f1a2a7fa12e"
-    # Embed the CLAP in Contents/PlugIns so the wrapper is self-contained on
-    # macOS. clap-wrapper also searches the standard CLAP directories.
-    MACOS_EMBEDDED_CLAP_LOCATION "${CLAP_BUNDLE}"
+    ${vst3_platform_args}
 )
 
 # ---------------------------------------------------------------------------
 # AUv2 (effect, not instrument)
 # ---------------------------------------------------------------------------
-add_library(neutrafi_monitor_correction_auv2 MODULE)
-target_add_auv2_wrapper(
-    TARGET neutrafi_monitor_correction_auv2
-    OUTPUT_NAME "${CLAP_WRAPPER_OUTPUT_NAME}"
-    BUNDLE_IDENTIFIER "com.neutrafi.monitor-correction.auv2"
-    BUNDLE_VERSION "${CLAP_WRAPPER_BUNDLE_VERSION}"
-    MANUFACTURER_NAME "Neutrafi"
-    # Four-character codes used by `auval -v aufx mcor Ntrf`.
-    MANUFACTURER_CODE "Ntrf"
-    SUBTYPE_CODE "mcor"
-    INSTRUMENT_TYPE "aufx"
-    MACOS_EMBEDDED_CLAP_LOCATION "${CLAP_BUNDLE}"
-)
+if(APPLE)
+    add_library(neutrafi_monitor_correction_auv2 MODULE)
+    target_add_auv2_wrapper(
+        TARGET neutrafi_monitor_correction_auv2
+        OUTPUT_NAME "${CLAP_WRAPPER_OUTPUT_NAME}"
+        BUNDLE_IDENTIFIER "com.neutrafi.monitor-correction.auv2"
+        BUNDLE_VERSION "${CLAP_WRAPPER_BUNDLE_VERSION}"
+        MANUFACTURER_NAME "Neutrafi"
+        # Four-character codes used by `auval -v aufx mcor Ntrf`.
+        MANUFACTURER_CODE "Ntrf"
+        SUBTYPE_CODE "mcor"
+        INSTRUMENT_TYPE "aufx"
+        MACOS_EMBEDDED_CLAP_LOCATION "${CLAP_BUNDLE}"
+    )
+endif()
 
 message(STATUS "Neutrafi Monitor Correction wrappers will be written to ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")

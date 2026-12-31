@@ -1,24 +1,36 @@
 #!/usr/bin/env bash
-# Build the Neutrafi Monitor Correction CLAP and wrap it as VST3 + AUv2.
+# Build the Neutrafi Monitor Correction CLAP and wrap it as VST3, on macOS
+# also as AUv2 (Audio Units exist on macOS only). Windows: run it in Git Bash.
 #
 # Layout after a successful run (relative to rust/):
 #   target/bundled/Neutrafi Monitor Correction.clap
 #   target/plugin-wrapper/bundled/Neutrafi Monitor Correction.vst3
-#   target/plugin-wrapper/bundled/Neutrafi Monitor Correction.component
+#   target/plugin-wrapper/bundled/Neutrafi Monitor Correction.component  (macOS)
 #
-# Requirements: Rust, macOS with Xcode/Command Line Tools, CMake >= 3.21 and
-# network access for the pinned clap-wrapper / VST3 SDK / AudioUnitSDK
-# downloads. Set CMAKE_BIN=/path/to/cmake if CMake is not on PATH.
+# Requirements: Rust, CMake >= 3.21, network access for the pinned clap-wrapper
+# and SDK downloads, and a C++ compiler: Xcode or its Command Line Tools on
+# macOS, MSVC (Visual Studio Build Tools) on Windows, GCC or Clang on Linux.
+# Set CMAKE_BIN=/path/to/cmake if CMake is not on PATH.
+#
+# Outside macOS the VST3 does not hold the CLAP: it loads the installed one, so
+# install both.
 #
 # APPLE_SIGNING_IDENTITY names a Developer ID identity to sign with; without it
-# the bundles are signed ad hoc. NF_LICENCES=1 puts the licence texts into each
-# bundle, as a release must (needs cargo-about, see rust/scripts/licences.py).
+# the macOS bundles are signed ad hoc. NF_LICENCES=1 puts the licence texts into
+# each bundle, as a release must (needs cargo-about, see rust/scripts/licences.py).
 #
 # Usage:
-#   rust/scripts/build-plugin.sh                 build, sign, print paths
-#   rust/scripts/build-plugin.sh --install       also copy into ~/Library/Audio/Plug-Ins
-#   rust/scripts/build-plugin.sh --auval         install the AU temporarily and run auval
+#   rust/scripts/build-plugin.sh                 build, print paths
+#   rust/scripts/build-plugin.sh --install       also copy into your plug-in folders
+#   rust/scripts/build-plugin.sh --auval         macOS: install the AU temporarily and run auval
 #   rust/scripts/build-plugin.sh --help
+#
+# --install copies to the per-user folders that the formats name:
+#   CLAP (include/clap/entry.h of the CLAP SDK) and VST3 (VST 3 Developer
+#   Portal, "Plug-in Locations")
+#   macOS    ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components}
+#   Windows  %LOCALAPPDATA%\Programs\Common\{CLAP,VST3}
+#   Linux    ~/.clap and ~/.vst3
 
 set -euo pipefail
 
@@ -33,6 +45,20 @@ vst3_bundle="${wrapper_dir}/bundled/${plugin_name}.vst3"
 au_bundle="${wrapper_dir}/bundled/${plugin_name}.component"
 
 cmake_bin="${CMAKE_BIN:-cmake}"
+python_bin=python3
+
+case "$(uname -s)" in
+  Darwin) os=macos ;;
+  Linux) os=linux ;;
+  MINGW*|MSYS*)
+    os=windows
+    python_bin=python
+    ;;
+  *)
+    echo "the plug-in is built on macOS, Windows and Linux only" >&2
+    exit 1
+    ;;
+esac
 
 run_auval=0
 install=0
@@ -41,7 +67,7 @@ for arg in "$@"; do
     --auval) run_auval=1 ;;
     --install) install=1 ;;
     --help|-h)
-      sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,/^$/p' "${script_dir}/build-plugin.sh" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -50,6 +76,11 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+if [[ "${run_auval}" -eq 1 && "${os}" != macos ]]; then
+  echo "--auval checks the Audio Unit, which exists on macOS only" >&2
+  exit 2
+fi
 
 if ! command -v "${cmake_bin}" >/dev/null 2>&1; then
   cat >&2 <<EOF
@@ -65,12 +96,13 @@ fi
 printf '\n== CLAP bundle ==\n'
 cargo xtask bundle nf-plugin --release
 
-if [[ ! -d "${clap_bundle}" ]]; then
+# A folder on macOS, one file elsewhere.
+if [[ ! -e "${clap_bundle}" ]]; then
   echo "expected CLAP bundle at '${clap_bundle}' but it does not exist" >&2
   exit 1
 fi
 
-printf '\n== VST3 + AUv2 wrappers ==\n'
+printf '\n== Wrappers ==\n'
 # macos_include_clap_in_bundle() is a PRE_BUILD command. If the bundle already
 # exists and the wrapper itself is up to date, CMake will not rerun it, leaving
 # a stale embedded .clap. Always rebuild the two bundles from scratch.
@@ -93,52 +125,69 @@ rm -rf "${wrapper_dir}/neutrafi_monitor_correction_auv2-build-helper-output"
 
 if [[ -n "${NF_LICENCES:-}" ]]; then
   licences="${wrapper_dir}/licences.txt"
-  python3 -I "${script_dir}/licences.py" --plugin --target "$(rustc -vV | sed -n 's/^host: //p')" \
+  "${python_bin}" -I "${script_dir}/licences.py" --plugin --target "$(rustc -vV | sed -n 's/^host: //p')" \
     --sdks "${wrapper_dir}" --out "${licences}"
 fi
 
-# The wrappers embed the CLAP and load it through CFBundle/dlopen. A signature
-# is required on current macOS before auval/hosts will load the bundle, and the
-# embedded CLAP is signed before the bundle around it.
+bundles=("${clap_bundle}" "${vst3_bundle}")
+if [[ "${os}" == macos ]]; then
+  bundles+=("${au_bundle}")
+fi
+
+# The macOS wrappers embed the CLAP and load it through CFBundle/dlopen. A
+# signature is required on current macOS before auval/hosts will load the
+# bundle, and the embedded CLAP is signed before the bundle around it.
 identity="${APPLE_SIGNING_IDENTITY:--}"
 sign=(codesign --force --sign "${identity}")
 if [[ "${identity}" != "-" ]]; then
   # What notarization asks for.
   sign+=(--options runtime --timestamp)
 fi
-for bundle in "${clap_bundle}" "${vst3_bundle}" "${au_bundle}"; do
+for bundle in "${bundles[@]}"; do
+  # The CLAP outside macOS is one file and holds nothing else.
   [[ -d "${bundle}" ]] || continue
   if [[ -n "${NF_LICENCES:-}" ]]; then
     mkdir -p "${bundle}/Contents/Resources"
     cp "${licences}" "${bundle}/Contents/Resources/licences.txt"
   fi
+  [[ "${os}" == macos ]] || continue
   for embedded in "${bundle}/Contents/PlugIns/"*.clap; do
     [[ -e "${embedded}" ]] && "${sign[@]}" "${embedded}"
   done
   "${sign[@]}" "${bundle}"
 done
 
-for bundle in "${clap_bundle}" "${vst3_bundle}" "${au_bundle}"; do
+for bundle in "${bundles[@]}"; do
   if [[ ! -e "${bundle}" ]]; then
     echo "missing build output: '${bundle}'" >&2
     exit 1
   fi
 done
 
-printf '\nBuilt:\n  %s\n  %s\n  %s\n' "${clap_bundle}" "${vst3_bundle}" "${au_bundle}"
+printf '\nBuilt:\n'
+printf '  %s\n' "${bundles[@]}"
 
 if [[ "${install}" -eq 1 ]]; then
   printf '\n== Install ==\n'
-  mkdir -p "${HOME}/Library/Audio/Plug-Ins/CLAP"
-  mkdir -p "${HOME}/Library/Audio/Plug-Ins/VST3"
-  mkdir -p "${HOME}/Library/Audio/Plug-Ins/Components"
-  rm -rf "${HOME}/Library/Audio/Plug-Ins/CLAP/${plugin_name}.clap"
-  rm -rf "${HOME}/Library/Audio/Plug-Ins/VST3/${plugin_name}.vst3"
-  rm -rf "${HOME}/Library/Audio/Plug-Ins/Components/${plugin_name}.component"
-  cp -R "${clap_bundle}" "${HOME}/Library/Audio/Plug-Ins/CLAP/"
-  cp -R "${vst3_bundle}" "${HOME}/Library/Audio/Plug-Ins/VST3/"
-  cp -R "${au_bundle}" "${HOME}/Library/Audio/Plug-Ins/Components/"
-  printf 'Installed CLAP, VST3 and AUv2 in ~/Library/Audio/Plug-Ins.\n'
+  case "${os}" in
+    macos)
+      root="${HOME}/Library/Audio/Plug-Ins"
+      folders=("${root}/CLAP" "${root}/VST3" "${root}/Components")
+      ;;
+    windows)
+      root="$(cygpath -u "${LOCALAPPDATA:?}")/Programs/Common"
+      folders=("${root}/CLAP" "${root}/VST3")
+      ;;
+    linux) folders=("${HOME}/.clap" "${HOME}/.vst3") ;;
+  esac
+  # Same order in both lists.
+  for i in "${!bundles[@]}"; do
+    mkdir -p "${folders[i]}"
+    target="${folders[i]}/$(basename "${bundles[i]}")"
+    rm -rf "${target}"
+    cp -R "${bundles[i]}" "${target}"
+    printf 'Installed %s\n' "${target}"
+  done
 fi
 
 if [[ "${run_auval}" -eq 1 ]]; then

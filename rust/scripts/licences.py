@@ -193,6 +193,9 @@ def main():
         # Its sources in clap-wrapper name their licence only in the headers.
         sections.setdefault((TEXTS_DIR / "fmt.txt").read_text(encoding="utf-8").strip(), []).append("{fmt}")
         for sdk, patterns in SDKS.items():
+            # Only the AUv2 wrapper is built from it.
+            if sdk == "AudioUnitSDK" and "apple" not in args.target:
+                continue
             files = sorted({f for pattern in patterns for f in args.sdks.glob(pattern) if f.is_file()})
             if not files:
                 missing.append(f"{sdk} (no {patterns} below {args.sdks})")
