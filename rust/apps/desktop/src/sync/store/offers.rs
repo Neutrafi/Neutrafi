@@ -3,6 +3,7 @@
 use super::computer::{self, Computer, Sound};
 use super::{Files, Told};
 use crate::correction_commands::OutputSound;
+use crate::device_commands::is_group_id;
 use crate::eq_library_commands::{EqLibraryDraft, EqLibraryKind};
 use crate::profile_store::FLAT_ID;
 use crate::sync::contract::{OutputOffer, SoundOffer, TakeSound};
@@ -69,7 +70,9 @@ pub(super) fn offers_for(
     let found = found(files, computers);
     let sounds = files.control().sounds();
     let mut all = Vec::new();
-    for (output_id, output_name) in outputs {
+    // A group plays the sounds of its outputs and has none of its own.
+    let devices = outputs.iter().filter(|(id, _)| !is_group_id(id));
+    for (output_id, output_name) in devices {
         let now = sounds.get(output_id).cloned().unwrap_or_default();
         let mut offers: Vec<SoundOffer> = found
             .iter()

@@ -73,7 +73,7 @@ pub(super) fn in_use(files: &Files, doc: &DocRef) -> bool {
     }
     files
         .control()
-        .sounds()
+        .listed_sounds()
         .values()
         .any(|sound| names(sound, doc))
 }
@@ -125,7 +125,7 @@ pub(super) fn move_uses(files: &Files, from: &DocRef, to: &DocRef) -> Result<(),
 
 /// The names of the outputs that use a profile or an EQ.
 pub(crate) fn outputs_using(control: &CorrectionControl, doc: &DocRef) -> Vec<String> {
-    let sounds = control.sounds().into_iter();
+    let sounds = control.listed_sounds().into_iter();
     let used = sounds.filter(|(_, sound)| names(sound, doc));
     used.map(|(output, sound)| {
         if sound.name.is_empty() {

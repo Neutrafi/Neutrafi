@@ -34,6 +34,19 @@ fn a_profile_and_an_eq_are_in_use_on_any_output() {
 }
 
 #[test]
+fn the_unused_sound_of_a_group_uses_nothing() {
+    let mut pc = Pc::new("Studio PC");
+    let (room, eq) = (pc.save_room("Studio room"), pc.save_eq(None, "Bass", 3.0));
+    pc.use_profile("group-desk", &room);
+    pc.load_eq("group-desk", &eq);
+    for doc in [&room, &eq] {
+        assert!(!pc.store.in_use(doc));
+        let named = outputs_using(&pc.files().control(), doc);
+        assert!(named.is_empty(), "{named:?}");
+    }
+}
+
+#[test]
 fn a_microphone_file_is_in_use_by_a_choice_and_by_a_paired_phone() {
     let mut pc = Pc::new("Studio PC");
     let save = |id: &str, phone: Option<&str>| {

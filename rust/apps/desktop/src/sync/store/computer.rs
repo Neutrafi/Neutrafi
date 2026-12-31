@@ -102,7 +102,7 @@ pub(super) fn document(
     id: &str,
     device_id: Option<&str>,
 ) -> Result<Document, String> {
-    let sounds = files.control().sounds();
+    let sounds = files.control().listed_sounds();
     let computer = Computer {
         name: name(),
         system: files.system.to_owned(),

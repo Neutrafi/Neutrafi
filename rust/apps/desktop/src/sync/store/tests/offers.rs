@@ -105,3 +105,24 @@ fn a_sound_is_taken_whole_or_not_at_all() {
     assert_eq!(code(&mac, &take("usb-dac", &id)), "sync.offer_gone");
     assert_eq!(mac.files().control().sounds(), before);
 }
+
+#[test]
+fn a_group_neither_offers_a_sound_nor_is_offered_one() {
+    let (mut pc, mut mac, _, _, eq) = set_up();
+    // An earlier version saved one for a group as a whole. It never plays now.
+    pc.load_eq("group-desk", &eq);
+    pc.sync();
+    mac.sync();
+    let computers: Vec<Document> = mac.engine().computers().cloned().collect();
+    let theirs = computer::parse(&computers[0]).expect("the studio PC");
+    let named: Vec<&str> = theirs.outputs.keys().map(String::as_str).collect();
+    assert!(named.contains(&"dac"), "{named:?}");
+    assert!(!named.contains(&"group-desk"), "{named:?}");
+
+    let mut here = outputs();
+    here.insert(0, ("group-both".to_owned(), "Both".to_owned()));
+    let offers = serde_json::to_value(offers_for(mac.files(), &computers, &here)).expect("json");
+    let to: Vec<_> = offers.as_array().expect("a list").iter().collect();
+    assert_eq!(to.len(), 2, "{to:?}");
+    assert!(to.iter().all(|offer| offer["outputId"] != "group-both"));
+}
