@@ -103,7 +103,10 @@ pub(crate) fn probe(endpoint: &impl Endpoint) -> Result<Vec<Pair>, DeviceError> 
     for rate in SHARED_FORMAT_RATES {
         for sample in SAMPLES {
             let pair = Pair { rate, sample };
-            if shared.as_ref().is_some_and(|shared| !shared.contains(&pair)) {
+            if shared
+                .as_ref()
+                .is_some_and(|shared| !shared.contains(&pair))
+            {
                 continue;
             }
             if endpoint.accepts(pair)? {
