@@ -148,3 +148,28 @@ describe('DeviceRow sample rate', () => {
     expect(screen.getAllByText(reason).length).toBeGreaterThan(0)
   })
 })
+
+describe('DeviceRow volume reason', () => {
+  it('says why the own volume is not used, also while the slider works', () => {
+    const reason = 'Another app holds this output’s volume control.'
+    render(
+      <ul>
+        <DeviceRow
+          device={{ ...device(0.5), volume: 'system', volumeWritable: true, volumeReason: reason }}
+          selected
+          platform="linux"
+          surveyActive={false}
+          onUse={vi.fn()}
+          onSampleRate={vi.fn()}
+          onVolumeInput={vi.fn()}
+          onVolumeSettled={vi.fn()}
+          onMuteChange={vi.fn()}
+          onState={vi.fn()}
+          onNotice={vi.fn()}
+        />
+      </ul>,
+    )
+    expect(screen.getByRole('slider', { name: 'Main Output volume' })).toBeEnabled()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+  })
+})

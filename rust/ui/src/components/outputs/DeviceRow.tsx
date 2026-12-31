@@ -123,11 +123,12 @@ export function DeviceRow({
   const muteWritable = !input && device.muteWritable === true && (device.capabilities?.mute ?? true)
   const volumeReason = input
     ? 'This is an input; its level is not a playback control.'
-    : device.volume === 'none'
-      ? 'This device reports no hardware volume control. Neutrafi software volume is used.'
-      : device.capabilities?.volume === false
-        ? 'The device exposes a level, but it is read-only.'
-        : 'The driver or another app owns this level.'
+    : (device.volumeReason ??
+      (device.volume === 'none'
+        ? 'This device reports no hardware volume control. Neutrafi software volume is used.'
+        : device.capabilities?.volume === false
+          ? 'The device exposes a level, but it is read-only.'
+          : 'The driver or another app owns this level.'))
   return (
     <li
       className={cn(
@@ -202,7 +203,11 @@ export function DeviceRow({
                     disabled={!volumeWritable}
                     aria-label={`${device.name} volume`}
                     aria-valuetext={volumeWritable ? `${shownPercent} percent` : volumeReason}
-                    title={volumeWritable ? 'Device hardware volume' : volumeReason}
+                    title={
+                      volumeWritable && !device.volumeReason
+                        ? 'Device hardware volume'
+                        : volumeReason
+                    }
                     style={{ '--range-progress': `${shownPercent ?? 0}%` } as CSSProperties}
                     onPointerDown={beginDrag}
                     onPointerUp={settleDrag}
@@ -239,7 +244,9 @@ export function DeviceRow({
                     <span className="nf-meta">Mute is read-only on this device.</span>
                   )}
                 </div>
-                {!volumeWritable && <span className="nf-meta w-full">{volumeReason}</span>}
+                {(!volumeWritable || device.volumeReason) && (
+                  <span className="nf-meta w-full">{volumeReason}</span>
+                )}
               </div>
             </details>
           )}

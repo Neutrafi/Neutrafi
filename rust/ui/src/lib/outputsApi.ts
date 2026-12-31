@@ -53,6 +53,8 @@ export interface AudioDevice {
   sampleRates?: number[]
   /** Why the sample rate cannot be changed here. Null or absent when it can. */
   sampleRateReason?: string | null
+  /** Why the output's own volume cannot be used now. Null or absent when nothing is wrong. */
+  volumeReason?: string | null
   defaultOutput?: boolean
   capabilities?: DeviceCapabilities
 }

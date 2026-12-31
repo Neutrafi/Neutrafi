@@ -29,6 +29,7 @@ pub struct UiDevice {
     pub(super) muted: bool,
     pub(super) sample_rates: Vec<f64>,
     pub(super) sample_rate_reason: Option<String>,
+    pub(super) volume_reason: Option<String>,
     pub(super) default_output: bool,
     pub(super) capabilities: DeviceCapabilities,
 }

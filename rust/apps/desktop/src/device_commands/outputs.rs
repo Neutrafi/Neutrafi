@@ -76,6 +76,7 @@ pub(super) fn build_outputs_state(
                 muted: device.mute.as_ref().is_some_and(|mute| mute.muted),
                 sample_rates: device.available_sample_rates.clone(),
                 sample_rate_reason: device.sample_rate_reason.clone(),
+                volume_reason: device.volume_reason.clone(),
                 default_output: default_output.as_deref() == Some(device.uid.as_str()),
                 capabilities,
             }
