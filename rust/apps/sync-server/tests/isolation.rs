@@ -2,7 +2,10 @@
 
 mod common;
 
-use common::{doc, message, read, refused, Computer, Server, KEY};
+use common::{
+    doc, hidden, message, oauth_error, read, refused, Computer, Server, DEVICE_CODE_GRANT, KEY,
+    PASSWORD,
+};
 use nf_sync::wire::{
     Account, Devices, Documents, ErrorCode, JoinCreated, Joins, KEY_HEADER, VERSION_HEADER,
 };
@@ -152,4 +155,36 @@ async fn no_route_leads_to_another_account() {
         }
         assert_eq!(state(&mira).await, before, "{method} {route}");
     }
+}
+
+/// Mira lets a terminal in and removes her account before it asks again. Tom's
+/// account comes right after hers and must not be the one that it gets.
+#[tokio::test]
+async fn a_yes_for_a_removed_account_is_not_one_for_the_next_account() {
+    let server = Server::start().await;
+    let mira = server.ready("mira").await;
+    let start = [("client_id", "neutrafi-desktop")];
+    let start = server.submit_from(None, "/device_authorization", &start);
+    let start: Value = read(start.await).await;
+    let code = start["user_code"].as_str().expect("code");
+    let form = [("code", code), ("name", "mira"), ("password", PASSWORD)];
+    let page = server.submit("/connect", &form).await.text().await;
+    let ticket = hidden(&page.expect("page"), "ticket");
+    let yes = [("ticket", ticket.as_str()), ("answer", "yes")];
+    assert_eq!(
+        server.submit("/confirm", &yes).await.status(),
+        StatusCode::OK
+    );
+    let removed = mira.send(Method::DELETE, "/v1/account").await;
+    assert_eq!(removed.status(), StatusCode::NO_CONTENT);
+
+    let tom = server.ready("tom").await;
+    let poll = [
+        ("grant_type", DEVICE_CODE_GRANT),
+        ("client_id", "neutrafi-desktop"),
+        ("device_code", start["device_code"].as_str().expect("code")),
+    ];
+    oauth_error(server.token(&poll).await, "invalid_grant").await;
+    let devices: Devices = tom.get("/v1/devices").await;
+    assert_eq!(devices.devices.len(), 1);
 }

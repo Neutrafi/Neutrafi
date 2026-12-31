@@ -1,6 +1,7 @@
 -- Version 1. Never edit a released version: add the next one to `MIGRATIONS`.
 CREATE TABLE accounts (
-    id INTEGER PRIMARY KEY,
+    -- Never used again: a sign-in that waits in memory names the account by it.
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     -- An argon2id PHC string, or the identity at the OpenID provider.
     password TEXT,
