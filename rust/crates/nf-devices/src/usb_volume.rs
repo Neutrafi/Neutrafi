@@ -1,5 +1,5 @@
 //! USB hardware volume: descriptor parsing, per-family control selection,
-//! request layout, level mapping and the session that reads and writes a
+//! request layout, level mapping and the sessions that read and write a
 //! device. Pure logic over a [`Transport`], so it builds and tests on every
 //! OS. The macOS transport lives in `macos/usb.rs`.
 //!
@@ -14,15 +14,17 @@ mod descriptor;
 mod level;
 mod scarlett2;
 mod select;
+mod sessions;
 mod vendor;
 pub use control::{UacNode, UsbVolumeControl};
-// Used only by the macOS transport (macos/usb.rs).
-#[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use control::ControlSession;
 pub use descriptor::{parse_range, parse_topology, Topology, Unit, UnitKind, VolumeRange};
 pub use level::{db_to_level, decode, encode, level_to_db, Scale};
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use select::resolve;
+// Used only by the macOS transport (macos/usb.rs).
+#[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
+pub use sessions::Sessions;
 
 use crate::types::DeviceError;
 use std::time::{Duration, Instant};

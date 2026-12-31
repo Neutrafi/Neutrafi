@@ -1,13 +1,11 @@
 // USB hardware-volume path for the Core Audio backend. The C transport in
 // usb.c opens devices non-exclusively and sends only default-pipe requests.
 // Descriptor parsing, family selection and the protocols live in
-// crate::usb_volume; this file matches devices and keeps per-UID sessions.
+// crate::usb_volume, as do the per-UID sessions; this file matches devices.
 
 use crate::types::{AudioDevice, DeviceError, DeviceVolume, Transport as AudioTransport};
-use crate::usb_volume::{self as uv, ControlRequest, ControlSession, Transport};
-use std::collections::HashMap;
+use crate::usb_volume::{self as uv, ControlRequest, Sessions, Transport, UsbVolumeControl};
 use std::fmt::Write as _;
-use std::sync::Mutex;
 use std::time::Duration;
 
 const DEVICE_CAPACITY: usize = 128;
@@ -52,105 +50,64 @@ impl Transport for Live {
     }
 }
 
-/// A matched device and its control session (Scarlett2 sequence state, the
-/// last level written to a write-only device, write pacing).
-struct Entry {
-    location_id: u32,
-    session: ControlSession,
+static SESSIONS: Sessions = Sessions::new();
+
+/// The transport for the device a UID names, and its identity: the location ID.
+fn live(uid: &str) -> (Live, u64) {
+    let location_id = location(uid).unwrap_or(0);
+    (Live { location_id }, u64::from(location_id))
 }
 
-/// Per-UID cache. `None` means the device was read and has no USB volume
-/// control (including a failed probe), so it is not probed again. The lock
-/// is held for a whole operation, which also serialises requests per device.
-static CACHE: Mutex<Option<HashMap<String, Option<Entry>>>> = Mutex::new(None);
-
-/// Runs `op` on the device's session. `Ok(None)` when the device has no USB
-/// control. A failed operation drops the entry (the device may have moved
-/// or been re-plugged), so the next call matches and initialises again;
-/// a write-only device then restarts from its safe level 0.
-fn with_session<T>(
-    device: &AudioDevice,
-    op: impl FnOnce(&mut ControlSession, &mut Live) -> Result<T, DeviceError>,
-) -> Result<Option<T>, DeviceError> {
-    let mut guard = CACHE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let map = guard.get_or_insert_with(HashMap::new);
-    if !map.contains_key(&device.uid) {
-        let entry = resolve(device)?;
-        map.insert(device.uid.clone(), entry);
-    }
-    let Some(Some(entry)) = map.get_mut(&device.uid) else {
-        return Ok(None);
-    };
-    let mut live = Live {
-        location_id: entry.location_id,
-    };
-    let result = op(&mut entry.session, &mut live);
-    if result.is_err() {
-        map.remove(&device.uid);
-    }
-    result.map(Some)
-}
-
-/// Reads the current USB level for an output device. `Ok(None)` when the
-/// device has no USB control. Write-only devices report the last level
-/// written this session, or 0.0 (silent) before the first write.
+/// Reads the current USB level for an output device, see [`Sessions::volume`].
 pub fn volume(device: &AudioDevice) -> Result<Option<DeviceVolume>, DeviceError> {
-    with_session(device, |session, live| {
-        Ok(DeviceVolume {
-            level: session.level(live)?,
-            writable: session.writable(),
-            path: "usb".to_string(),
-        })
+    let (mut transport, identity) = live(&device.uid);
+    SESSIONS.volume(&device.uid, identity, &mut transport, |live| {
+        resolve(device, live)
     })
 }
 
 /// Whether the level that [`volume`] read last is one the device holds. Sends
 /// nothing.
 pub fn knows_level(uid: &str) -> bool {
-    CACHE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .as_ref()
-        .and_then(|sessions| sessions.get(uid)?.as_ref())
-        .is_none_or(|entry| entry.session.knows_level())
+    SESSIONS.knows_level(uid)
 }
 
-/// Writes a level over USB. Returns the level now held, or `Ok(None)` when
-/// the device has no USB control. Errors are returned as-is; no other
-/// control is tried.
+/// Writes a level over USB, see [`Sessions::set_volume`].
 pub fn set_volume(device: &AudioDevice, level: f32) -> Result<Option<f32>, DeviceError> {
-    with_session(device, |session, live| session.set_level(live, level))
+    let (mut transport, identity) = live(&device.uid);
+    SESSIONS.set_volume(&device.uid, identity, level, &mut transport, |live| {
+        resolve(device, live)
+    })
 }
 
-fn resolve(device: &AudioDevice) -> Result<Option<Entry>, DeviceError> {
+fn resolve(device: &AudioDevice, live: &mut Live) -> Result<Option<UsbVolumeControl>, DeviceError> {
     let attached = attached()?;
     let Some(usb) = match_device(&device.uid, &attached) else {
         return Ok(None);
     };
     let descriptor = configuration(usb.location_id)?;
-    let mut live = Live {
-        location_id: usb.location_id,
-    };
-    Ok(
-        uv::resolve(usb.vendor_id, usb.product_id, &descriptor, &mut live).map(|control| Entry {
-            location_id: usb.location_id,
-            session: ControlSession::new(control),
-        }),
-    )
+    Ok(uv::resolve(
+        usb.vendor_id,
+        usb.product_id,
+        &descriptor,
+        live,
+    ))
 }
 
 /// CoreAudio USB UIDs carry the location ID as bare hex in the field before
 /// the last one: `AppleUSBAudioEngine:Audient:Audient iD14:1124000:1,2` is
-/// location 0x01124000. Matches only an attached device; anything else is no match.
-fn match_device(uid: &str, attached: &[FfiUsbDevice]) -> Option<FfiUsbDevice> {
+/// location 0x01124000.
+fn location(uid: &str) -> Option<u32> {
     let fields: Vec<&str> = uid.split(':').collect();
     if fields.len() < 4 {
         return None;
     }
-    let field = fields[fields.len() - 2];
-    let location = u32::from_str_radix(field, 16).ok()?;
+    u32::from_str_radix(fields[fields.len() - 2], 16).ok()
+}
+
+/// Matches only an attached device; anything else is no match.
+fn match_device(uid: &str, attached: &[FfiUsbDevice]) -> Option<FfiUsbDevice> {
+    let location = location(uid)?;
     attached
         .iter()
         .copied()
@@ -263,17 +220,24 @@ pub fn probe_report() -> Result<String, DeviceError> {
             topology.vendor_interface,
             topology.units.len()
         );
-        let report = with_session(device, |session, live| {
-            let readback = session.control.readback();
-            let level = session.level(live)?;
-            Ok(format!(
-                "  control {:?}\n  readable={} writable={} level={:.4}%",
-                session.control,
-                readback,
-                session.writable(),
-                level * 100.0
-            ))
-        });
+        let (mut transport, identity) = live(&device.uid);
+        let report = SESSIONS.with(
+            &device.uid,
+            identity,
+            &mut transport,
+            |live| resolve(device, live),
+            |session, live| {
+                let readback = session.control.readback();
+                let level = session.level(live)?;
+                Ok(format!(
+                    "  control {:?}\n  readable={} writable={} level={:.4}%",
+                    session.control,
+                    readback,
+                    session.writable(),
+                    level * 100.0
+                ))
+            },
+        );
         let _ = writeln!(
             out,
             "{}",
