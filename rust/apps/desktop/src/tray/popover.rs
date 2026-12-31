@@ -1,6 +1,6 @@
 use super::{
-    apply_profile, close_to_tray, geometry, open_main, popover_origin, request_quit, shows_icon,
-    AppHandle, CommandError, Emitter, Instant, Manager, MouseButton, MouseButtonState,
+    apply_profile, close_to_tray, geometry, monitor_at, open_main, popover_origin, request_quit,
+    shows_icon, AppHandle, CommandError, Emitter, Instant, Manager, MouseButton, MouseButtonState,
     PhysicalPosition, PxRect, RunEvent, Tray, TrayIconEvent, WebviewUrl, WebviewWindowBuilder,
     Window, WindowEvent, MAIN_WINDOW, POPOVER_SHOWN_EVENT, POPOVER_SIZE, POPOVER_WINDOW,
     REOPEN_GUARD,
@@ -64,6 +64,8 @@ pub(super) fn create_popover(app: &AppHandle) -> tauri::Result<()> {
     .transparent(true)
     .build()?;
     crate::glass::apply(&window, crate::glass::Glass::Popover);
+    #[cfg(target_os = "linux")]
+    crate::layer_shell::popup(&window, POPOVER_SIZE);
     // A non-activating panel, so it also shows over other apps' full-screen Spaces.
     #[cfg(target_os = "macos")]
     // SAFETY: `window` is the live popover window built just above. nf_panel_convert changes its
@@ -78,11 +80,21 @@ pub(super) fn on_tray_event(app: &AppHandle, event: TrayIconEvent) {
     match event {
         TrayIconEvent::Click {
             rect,
+            position,
             button: MouseButton::Left,
             button_state,
             ..
         } => {
-            // macOS menu-bar items act on mouse down, Windows tray icons on up.
+            // Linux gives no icon rectangle, only where the click was.
+            let rect = if cfg!(target_os = "linux") {
+                tauri::Rect {
+                    position: position.into(),
+                    ..rect
+                }
+            } else {
+                rect
+            };
+            // macOS menu-bar items act on mouse down, the others on up.
             let wanted = if cfg!(target_os = "macos") {
                 MouseButtonState::Down
             } else {
@@ -118,8 +130,17 @@ pub(super) fn toggle_popover(app: &AppHandle, icon_rect: tauri::Rect) {
     if recently_hidden {
         return;
     }
-    if let Some(position) = popover_position(app, icon_rect) {
-        let _ = window.set_position(position);
+    #[cfg(target_os = "linux")]
+    let anchored = {
+        let click = icon_rect.position.to_physical::<i32>(1.0);
+        crate::layer_shell::place_popup(&window, (click.x, click.y), POPOVER_SIZE)
+    };
+    #[cfg(not(target_os = "linux"))]
+    let anchored = false;
+    if !anchored {
+        if let Some(position) = popover_position(app, icon_rect) {
+            let _ = window.set_position(position);
+        }
     }
     // set_focus would activate Neutrafi, which leaves a full-screen Space.
     #[cfg(target_os = "macos")]
@@ -141,7 +162,7 @@ pub(super) fn popover_position(
     icon_rect: tauri::Rect,
 ) -> Option<PhysicalPosition<i32>> {
     let monitors = app.available_monitors().ok()?;
-    // The icon rect is physical on macOS and Windows; scale 1 is a no-op.
+    // The icon rect is physical on every system; scale 1 is a no-op.
     let position = icon_rect.position.to_physical::<i32>(1.0);
     let size = icon_rect.size.to_physical::<i32>(1.0);
     let icon = PxRect {
@@ -151,16 +172,19 @@ pub(super) fn popover_position(
         height: size.height,
     };
     let (cx, cy) = (icon.x + icon.width / 2, icon.y + icon.height / 2);
-    let monitor = monitors
+    let areas: Vec<PxRect> = monitors
         .iter()
-        .find(|monitor| {
+        .map(|monitor| {
             let (origin, size) = (monitor.position(), monitor.size());
-            cx >= origin.x
-                && cx < origin.x + size.width as i32
-                && cy >= origin.y
-                && cy < origin.y + size.height as i32
+            PxRect {
+                x: origin.x,
+                y: origin.y,
+                width: size.width as i32,
+                height: size.height as i32,
+            }
         })
-        .or_else(|| monitors.first())?;
+        .collect();
+    let monitor = monitors.get(monitor_at(&areas, (cx, cy)).unwrap_or(0))?;
     let area = monitor.work_area();
     let work = PxRect {
         x: area.position.x,

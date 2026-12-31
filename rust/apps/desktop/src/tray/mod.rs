@@ -1,10 +1,13 @@
-//! System tray: macOS menu bar, Windows notification area, Linux AppIndicator.
+//! System tray: macOS menu bar, Windows notification area, Linux
+//! StatusNotifierItem (Tauri's `linux-ksni`).
 //!
 //! - macOS: left click toggles the Home popover, right click shows the menu.
 //! - Windows: left click toggles the flyout, double click opens the main
 //!   window, right click shows the menu.
-//! - Linux: AppIndicator delivers no click events, only menu activations, so
-//!   every click shows the native menu and no popover exists (interface spec §0.4).
+//! - Linux: as Windows without the double click. The desktop's tray decides:
+//!   the GNOME extension opens the menu on a click and the flyout on a double
+//!   click. Where the flyout opens: `popover_position` on X11, `layer_shell`
+//!   on Wayland.
 //!
 //! The menu is rebuilt from a [`model::TrayState`] snapshot whenever
 //! correction, profile, output, processing, clipping or the device list
@@ -15,14 +18,14 @@
 //! `audio://changed`, `device://changed`).
 
 mod clip;
-mod geometry;
+pub(crate) mod geometry;
 mod icon;
 mod model;
 
 use crate::correction_commands::{emit_correction, CorrectionSnapshot};
 use crate::profile_store::ProfileStore;
 use crate::{device_commands, AppState, CommandError};
-use geometry::{popover_origin, PxRect};
+use geometry::{monitor_at, popover_origin, PxRect};
 use model::{menu_entries, parse_action, Action, Choice, Entry, Glyph, Mute, TrayState};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -37,7 +40,12 @@ use tauri::{
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-const TRAY_ID: &str = "main";
+/// Linux trays list their icons under this name, so it is the app's own there.
+const TRAY_ID: &str = if cfg!(target_os = "linux") {
+    "neutrafi"
+} else {
+    "main"
+};
 const MAIN_WINDOW: &str = "main";
 const POPOVER_WINDOW: &str = "popover";
 
@@ -52,17 +60,17 @@ pub const NAVIGATE_EVENT: &str = "app://navigate";
 pub const POPOVER_SHOWN_EVENT: &str = "tray://popover-shown";
 const DEVICE_EVENT: &str = "device://changed";
 
-/// Popover size in logical pixels (interface spec: 360 × 520 macOS, 360 × 560
-/// Windows).
+/// Popover size in logical pixels (interface spec: 360 × 520 macOS and Linux,
+/// 360 × 560 Windows).
 #[cfg(target_os = "windows")]
 const POPOVER_SIZE: (f64, f64) = (360.0, 560.0);
 #[cfg(not(target_os = "windows"))]
 const POPOVER_SIZE: (f64, f64) = (360.0, 520.0);
 
+/// The window under the tray icon, on every system.
+pub(crate) const HAS_POPOVER: bool = true;
 /// A popover hidden by focus loss this recently was hidden by the click on
 /// the tray icon itself; that click must not reopen it (HOM-18 second click).
-/// The window under the tray icon. A Linux tray icon opens a menu only.
-pub(crate) const HAS_POPOVER: bool = cfg!(any(target_os = "macos", target_os = "windows"));
 const REOPEN_GUARD: Duration = Duration::from_millis(350);
 
 /// The menu bar behind the tray icon is dark (macOS; always false elsewhere).
@@ -91,12 +99,6 @@ struct Navigate {
 }
 
 pub fn install(app: &App) -> tauri::Result<()> {
-    // Making the icon would panic without the library.
-    #[cfg(target_os = "linux")]
-    if !one_loads(&ICON_LIBRARIES) {
-        let missing = "libayatana-appindicator3 is not installed";
-        return Err(std::io::Error::new(std::io::ErrorKind::NotFound, missing).into());
-    }
     let handle = app.handle();
     let initial = TrayState::default();
     let menu = build_menu(handle, &menu_entries(&initial))?;
@@ -106,10 +108,16 @@ pub fn install(app: &App) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Neutrafi")
         .menu(&menu)
-        // Linux ignores this: AppIndicator always opens the menu.
+        // Linux ignores this: the desktop's tray decides which click opens the menu.
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| on_tray_event(tray.app_handle(), event));
+    // The name the desktop shows in its tray settings; macOS would write it in
+    // the menu bar.
+    #[cfg(target_os = "linux")]
+    {
+        builder = builder.title("Neutrafi");
+    }
     let glyph = initial.status().glyph();
     if let Some(image) = tray_image(app_icon.as_ref(), glyph, false) {
         builder = builder.icon(image);

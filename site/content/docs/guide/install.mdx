@@ -15,7 +15,7 @@ Every system needs [Git](https://git-scm.com/downloads), a current stable [Rust 
 
 - **macOS 14.2 or newer**: Xcode or its Command Line Tools (`xcode-select --install`).
 - **Windows 11**: the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows).
-- **Linux**: PipeWire, the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux), and the development files of PipeWire and Clang. On Debian and Ubuntu, these two are `libpipewire-0.3-dev` and `libclang-dev`.
+- **Linux**: PipeWire, the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux), and the development files of PipeWire and Clang. On Debian and Ubuntu, these two are `libpipewire-0.3-dev` and `libclang-dev`. On Wayland, also install `gtk-layer-shell` (`libgtk-layer-shell0` on Debian and Ubuntu), so that the [tray window](/docs/guide/tray) and the volume display open in their places. Neutrafi builds and starts without it.
 
 Neutrafi is built and tested on Macs with Apple silicon, and on Windows and Linux with an Intel or AMD processor (x86-64). Intel Macs, Windows on ARM and Linux on ARM are not tested.
 

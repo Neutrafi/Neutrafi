@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "popover",
-  "description": "Tray Home popover (macOS) and flyout (Windows)",
+  "description": "Tray Home popover (macOS) and flyout (Windows and Linux)",
   "windows": ["popover"],
   "permissions": [
     "core:default",

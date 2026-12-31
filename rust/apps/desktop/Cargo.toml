@@ -11,7 +11,8 @@ name = "neutrafi"
 path = "src/main.rs"
 
 [dependencies]
-tauri = { version = "2.13", features = ["tray-icon", "macos-private-api"] }
+# `linux-ksni` speaks the Linux tray protocol itself, so clicks reach the app.
+tauri = { version = "2.13", features = ["tray-icon", "linux-ksni", "macos-private-api"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

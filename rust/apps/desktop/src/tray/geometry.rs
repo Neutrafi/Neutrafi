@@ -1,8 +1,9 @@
-//! Where the Home popover (macOS) or flyout (Windows) opens.
+//! Where the tray window opens: the Home popover (macOS) or flyout (Windows
+//! and Linux).
 //!
-//! Pure integer math in physical pixels so it can be tested without a
-//! display. The tray hands us the icon's rectangle; the monitor gives its work
-//! area (the screen minus the menu bar, Dock or taskbar).
+//! Pure integer math so it can be tested without a display. The tray hands us
+//! the icon's rectangle, on Linux only the point that was clicked; the monitor
+//! gives its work area (the screen minus the menu bar, Dock or taskbar).
 
 /// An axis-aligned rectangle in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +36,69 @@ impl PxRect {
 pub const GAP: i32 = 6;
 /// Smallest distance kept from a work-area edge (interface spec §0.4: 12 pt).
 pub const MARGIN: i32 = 12;
+
+/// The monitor that holds `point`.
+pub fn monitor_at(monitors: &[PxRect], (x, y): (i32, i32)) -> Option<usize> {
+    monitors
+        .iter()
+        .position(|m| x >= m.x && x < m.right() && y >= m.y && y < m.bottom())
+}
+
+/// A screen edge, numbered as `GtkLayerShellEdge` is.
+#[cfg(any(target_os = "linux", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edge {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+/// How far from its screen edge the middle of an icon in a panel is at most.
+#[cfg(any(target_os = "linux", test))]
+const PANEL: i32 = 48;
+
+/// For Wayland, where only the monitor is known and not the panels on it: the
+/// edge of `monitor` the panel of a click is on, and the distance of the
+/// `width` × `height` window from the start of that edge. The desktop itself
+/// keeps the window off the panel.
+#[cfg(any(target_os = "linux", test))]
+pub fn beside_click(
+    (x, y): (i32, i32),
+    monitor: PxRect,
+    width: i32,
+    height: i32,
+    margin: i32,
+) -> (Edge, i32) {
+    let (left, right) = (x - monitor.x, monitor.right() - x);
+    let (top, bottom) = (y - monitor.y, monitor.bottom() - y);
+    let side = if left < right {
+        Edge::Left
+    } else {
+        Edge::Right
+    };
+    let flat = if top < bottom {
+        Edge::Top
+    } else {
+        Edge::Bottom
+    };
+    // A click this close to the top or bottom is on a panel there, also near a
+    // corner. Panels on the sides are rare.
+    let on_flat_panel = top.min(bottom) <= PANEL;
+    if !on_flat_panel && left.min(right) < top.min(bottom) {
+        let start = top - height / 2;
+        (
+            side,
+            clamp_span(start, height, 0, monitor.height, (margin, margin)),
+        )
+    } else {
+        let start = left - width / 2;
+        (
+            flat,
+            clamp_span(start, width, 0, monitor.width, (margin, margin)),
+        )
+    }
+}
 
 /// Top-left corner for a `width` × `height` popover anchored to `icon`.
 ///
@@ -188,6 +252,30 @@ mod tests {
         let (x, y) = popover_origin(icon, work, 360, 520, GAP, MARGIN);
         assert_eq!(x, -285 - 180);
         assert_eq!(y, 25 + GAP);
+    }
+
+    #[test]
+    fn a_click_picks_the_monitor_that_holds_it() {
+        let monitors = [rect(0, 0, 1920, 1080), rect(1920, 0, 1280, 720)];
+        assert_eq!(monitor_at(&monitors, (1919, 1079)), Some(0));
+        assert_eq!(monitor_at(&monitors, (1920, 0)), Some(1));
+        assert_eq!(monitor_at(&monitors, (1920, 720)), None);
+    }
+
+    #[test]
+    fn a_wayland_click_opens_beside_the_panel_it_was_on() {
+        // The second of two monitors.
+        let monitor = rect(1920, 0, 1920, 1080);
+        let beside = |x, y| beside_click((x, y), monitor, 360, 520, MARGIN);
+        // A bottom panel: centred on the click, then kept on the monitor.
+        assert_eq!(beside(2920, 1058), (Edge::Bottom, 1000 - 180));
+        assert_eq!(beside(3770, 1058), (Edge::Bottom, 1920 - 360 - MARGIN));
+        // The far corner of a bottom or top panel is not a side panel.
+        assert_eq!(beside(3830, 1058).0, Edge::Bottom);
+        assert_eq!(beside(3770, 12), (Edge::Top, 1920 - 360 - MARGIN));
+        // Panels on the left and the right.
+        assert_eq!(beside(1942, 900), (Edge::Left, 1080 - 520 - MARGIN));
+        assert_eq!(beside(3818, 300), (Edge::Right, 300 - 260));
     }
 
     #[test]

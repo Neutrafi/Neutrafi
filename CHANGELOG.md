@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - On Linux, Neutrafi says when a second volume inside a USB DAC or interface holds the output down, which the volume slider does not move. Use the full range in Outputs › Details raises it and lowers the volume by as much, so nothing gets louder. Not tried with a real device yet.
 - The guide lists which feature works on macOS, Windows and Linux, and why one is missing.
+- On Linux, a click on the tray icon opens the tray window, as on macOS and Windows. On X11 and on KDE Plasma, Sway, Hyprland and COSMIC it opens beside the panel; on GNOME it opens where the desktop puts it, after a double click. The menu stays on the right click.
 - Neutrafi reads the level back from an RME ADI-2 DAC, ADI-2 Pro and ADI-2/4 Pro SE, so it is known from the start and a volume step starts where the knob left it. Not tried with a real device yet.
 - Neutrafi sets the volume of outputs 1 and 2 in a Topping E2x2 OTG on Linux, macOS and Windows. The interface does not report it, so it is unknown until you set it once. Not tried with a real device yet.
 - On Linux, Neutrafi sets the volume of line outputs 1 and 2 of a Steinberg UR824 while the front knob does not hold them, and says so while it does. Not tried with a real device yet.
@@ -144,6 +145,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - On macOS, each output of a group plays its own Correction, Target, EQ and route, as on Linux. A group had one sound for all its outputs; what you saved for a group as a whole is not used any more and stays in the file.
+- On Linux, Neutrafi no longer loads the AppIndicator library for its tray icon. The `.deb` and `.rpm` packages still list it, because the packaging tool adds it.
 - The volume percentage of an Audient iD interface now follows the same curve as other outputs, so 50 % is about -37.5 dB and no longer -64 dB. The loudness of the device stays as it is; only the number shown for it changes.
 - On Windows, a volume that only lowers the sound in Windows is called Windows software volume. Details on the Outputs page says when a device's own volume makes the sound louder than normal or has fewer than three steps, and why its MIDI control is not used.
 - The Android app scans the pairing code with open-source code. Before, it used a Google library that reports usage data to Google.
@@ -717,7 +719,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - On Windows, the plugin stays loaded once its Load file dialog has opened, so a DAW that unloads it under the open dialog no longer crashes.
 - Export report no longer blocks the windows, and names a log it could not read instead of failing.
 - On Linux without a tray, Close quits Neutrafi. Before, the window was hidden with no way back.
-- Neutrafi starts on Linux without the AppIndicator library.
 - On Linux, audio starts when PipeWire comes up after Neutrafi.
 - On Linux, Open at login writes to the folder that `XDG_CONFIG_HOME` names.
 - The computer stays awake while a room measurement runs.

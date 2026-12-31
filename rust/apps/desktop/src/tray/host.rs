@@ -1,11 +1,9 @@
 //! Whether the screen shows the tray icon. A Linux desktop can come without a
-//! tray, and the icon library reports success there all the same.
+//! tray. The icon is made there all the same and waits for one.
 
 use super::{AppHandle, Manager, Tray};
 #[cfg(target_os = "linux")]
 use gtk::gio::{self, BusType, Cancellable, DBusCallFlags, DBusConnection};
-#[cfg(target_os = "linux")]
-use std::ffi::{c_char, c_int, c_void, CStr};
 
 /// Owned on the session bus while the desktop has a tray for icons.
 #[cfg(target_os = "linux")]
@@ -20,29 +18,6 @@ pub(super) fn shows_icon(app: &AppHandle) -> bool {
 #[tauri::command(async)]
 pub fn tray_shows_icon(app: AppHandle) -> bool {
     shows_icon(&app)
-}
-
-/// The names under which `libappindicator-sys` looks for the icon library.
-#[cfg(target_os = "linux")]
-pub(super) const ICON_LIBRARIES: [&CStr; 4] = [
-    c"libayatana-appindicator3.so.1",
-    c"libappindicator3.so.1",
-    c"libayatana-appindicator3.so",
-    c"libappindicator3.so",
-];
-
-/// Whether one of these libraries can be loaded. It stays loaded.
-#[cfg(target_os = "linux")]
-pub(super) fn one_loads(libraries: &[&CStr]) -> bool {
-    extern "C" {
-        fn dlopen(file: *const c_char, mode: c_int) -> *mut c_void;
-    }
-    const RTLD_LAZY: c_int = 1;
-    libraries.iter().any(|name| {
-        // SAFETY: `name` ends with NUL and outlives the call. Loading these runs only their own
-        // start code, as it does when the tray icon is made.
-        !unsafe { dlopen(name.as_ptr(), RTLD_LAZY) }.is_null()
-    })
 }
 
 #[cfg(not(target_os = "linux"))]

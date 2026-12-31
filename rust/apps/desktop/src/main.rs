@@ -22,6 +22,8 @@ mod glass;
 mod host_commands;
 mod issue_link;
 mod launch_at_login;
+#[cfg(target_os = "linux")]
+mod layer_shell;
 mod licences;
 #[cfg(target_os = "linux")]
 mod linux_audio;
@@ -310,7 +312,7 @@ fn run_gui(hidden: bool) {
             if let Err(error) = device_commands::devices_watch_start(app.handle().clone()) {
                 tracing::warn!("Neutrafi device watch is unavailable: {}", error.message);
             }
-            // A missing tray (for example Linux without the AppIndicator library)
+            // A missing tray (for example Linux without a session bus)
             // must not stop the app; the main window still works.
             if let Err(error) = tray::install(app) {
                 tracing::warn!("Neutrafi tray icon is unavailable: {error}");

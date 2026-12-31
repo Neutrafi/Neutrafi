@@ -33,7 +33,7 @@ export function popoverStatus(
 }
 
 /**
- * The tray Home surface: macOS menu-bar popover and Windows flyout. The
+ * The tray Home surface: macOS menu-bar popover, Windows and Linux flyout. The
  * desktop keeps this window alive while hidden, so every show remounts the
  * panel and re-reads volume, output, profiles and audio state.
  */
