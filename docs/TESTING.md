@@ -35,7 +35,10 @@ truth for CI.
 - **Scope:** several crates or processes working together through their public
   interfaces, for example `rust/crates/nf-remote-server/tests/sessions.rs`
   (a real WebSocket server on loopback), `nf-room/tests/chain.rs` and
-  `nf-correction/tests/room_verification.rs`.
+  `nf-correction/tests/room_verification.rs`. Sync has
+  `rust/apps/sync-server/tests/` (the server on loopback) and
+  `rust/apps/desktop/src/sync/tests/` (computers that sync through it).
+  `sync-server/tests/load.rs` is `#[ignore]`d and run by hand (BUILDING.md).
 - **May touch:** loopback sockets, temporary directories, in-memory fixtures.
 - **Must not touch:** public networks, audio devices, the user's profile
   directories.
@@ -48,7 +51,9 @@ truth for CI.
 - **Scope:** the wire protocol. Every example in `docs/protocol/examples/` must
   validate against `docs/protocol/schema.json`. Checked by
   `rust/crates/nf-remote-proto/tests/fixtures.rs` and
-  `mobile/src/protocol/__tests__/fixtures.test.ts`.
+  `mobile/src/protocol/__tests__/fixtures.test.ts`. The test vectors in
+  `docs/protocol/SYNC.md` are checked by the `keys` and `join` tests of
+  `nf-sync`.
 - **May touch:** files under `docs/protocol/`.
 - **Must not touch:** a running server or phone.
 - **Runs:** `cargo test --workspace` (`rust.yml`, `test`); `npm test` in
@@ -59,7 +64,8 @@ truth for CI.
 
 - **Scope:** randomized inputs checked against invariants, using `proptest`:
   `nf-remote-proto/tests/proptest_parsers.rs`, `nf-remote-server/tests/proptest_pin.rs`,
-  and the `proptest!` blocks in `nf-plugin`.
+  the `proptest!` blocks in `nf-plugin`, and
+  `nf-sync/src/engine/tests/simulation.rs`.
 - **May touch:** generated values only.
 - **Must not touch:** anything outside the test's process.
 - **Runs:** `cargo test --workspace` (`rust.yml`, `test`).

@@ -4,11 +4,11 @@ Before public release, complete the hardware matrix in DEVICE_COMPATIBILITY.md, 
 
 ## Versions
 
-The desktop app, command line, Windows effect, plugin and phone app share one version, one tag and one changelog. `[workspace.package] version` in `rust/Cargo.toml` is the source, and CI checks that the other files match it. A release that changes nothing in the phone app is not sent to the app stores; the phone app then takes the next number later.
+The desktop app, command line, Windows effect, plugin, sync server and phone app share one version, one tag and one changelog. `[workspace.package] version` in `rust/Cargo.toml` is the source, and CI checks that the other files match it. A release that changes nothing in the phone app is not sent to the app stores; the phone app then takes the next number later.
 
 Versions are plain `MAJOR.MINOR.PATCH` numbers without a suffix, because the App Store accepts nothing else. Before 1.0.0, a new feature or a breaking change raises MINOR, and a release with only fixes raises PATCH. From 1.0.0 on, Semantic Versioning applies to the command line, the settings file, Profiles and the plugin state.
 
-Every Windows build given to other people needs a new version: the installed effect file has the version in its name. The protocol, Profile and plugin state formats keep their own version numbers.
+Every Windows build given to other people needs a new version: the installed effect file has the version in its name. The remote and sync protocols, Profiles and the plugin state keep their own version numbers.
 
 ## Make a release
 
@@ -50,6 +50,8 @@ The macOS plug-ins go in a zip rather than an installer package: a `.pkg` needs 
 The desktop app looks for a new version in `latest.json` on the newest published release and installs it only on a click. `tauri.release.conf.json` marks a build as one that may replace itself: the macOS app, the Windows installer version and the AppImage. Every other copy, the `.deb`, `.rpm` and AUR packages among them, opens the release page instead.
 
 Every program and plug-in bundle carries the licence texts of its libraries, which `rust/scripts/licences.py` collects during the release. It fails when a package has none: add the upstream licence file to `rust/scripts/licence-texts`.
+
+The sync server is not part of a release. The workflow does not build it, and `licences.py` does not collect the licence texts of its libraries. People build it from this repository, with its Dockerfile or with Cargo (BUILDING.md).
 
 ## Signing secrets
 

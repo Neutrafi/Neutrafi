@@ -1,6 +1,6 @@
 # Building Neutrafi
 
-Everything lives under `rust/` (workspace, Tauri desktop app, React UI, plugin) and `mobile/` (phone companion). Requirements: a current stable Rust toolchain, Node 22+ and npm. On macOS, you need Xcode or Command Line Tools, and the live system-audio path needs macOS 14.2+. On Windows 11, you need the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows), and the live system-audio path needs the effect that the [installer](#windows-installer) sets up. On Linux, the live system-audio path and room measurement need PipeWire. If `~/.cargo` is not writable, set `CARGO_HOME` to a writable directory.
+Everything lives under `rust/` (workspace, Tauri desktop app, React UI, plugin, sync server) and `mobile/` (phone companion). Requirements: a current stable Rust toolchain, Node 22+ and npm. On macOS, you need Xcode or Command Line Tools, and the live system-audio path needs macOS 14.2+. On Windows 11, you need the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows), and the live system-audio path needs the effect that the [installer](#windows-installer) sets up. On Linux, the live system-audio path and room measurement need PipeWire. If `~/.cargo` is not writable, set `CARGO_HOME` to a writable directory.
 
 ## Rust workspace and desktop app
 
@@ -18,6 +18,24 @@ npm run tauri:build -- --bundles app   # macOS: Neutrafi.app in rust/target/rele
 `rust/scripts/test-all.sh` runs the full local gate: the UI bundle, format, clippy, Rust tests, TypeScript, lint, component tests, Playwright E2E and a Tauri build. Install the browser once with `cd rust/ui && npx playwright install chromium`. `npm run dev` runs the UI in a browser against an in-memory mock, without Tauri.
 
 Starting live processing on macOS asks for System Audio Recording permission. The app bundle's `Info.plist` is `rust/apps/desktop/Info.plist`. A development build is not Developer ID signed and not notarized, and macOS may ask again for permission after a rebuild. On Windows and Linux, Neutrafi asks no permission for system audio or the microphone.
+
+## Sync server
+
+`rust/apps/sync-server` is `neutrafi-sync`, the server for [sync](docs/protocol/SYNC.md). The messages, encryption and merging that it shares with the app are in `rust/crates/nf-sync`. The workspace checks above build and test both. To test them alone and to run a server on this computer:
+
+```sh
+cd rust
+cargo test -p nf-sync -p neutrafi-sync
+export PUBLIC_URL=http://localhost:8080 DATA_DIR=/tmp/neutrafi-sync
+cargo run -p neutrafi-sync -- serve
+cargo run -p neutrafi-sync -- invite mira   # second terminal, same two variables
+```
+
+Open the printed link to choose a password, then enter `http://localhost:8080` in Settings › Sync. Plain `http://` works only on the same computer. `cargo run -p neutrafi-sync -- --help` lists every setting.
+
+The tests in `rust/apps/desktop/src/sync/tests` run the app's sync against this server in one process. The load check takes about 40 seconds: `cargo test --release -p neutrafi-sync --test load -- --ignored --nocapture`.
+
+`docker build -f apps/sync-server/Dockerfile -t neutrafi-sync .` in `rust/` makes the image, and `compose.yaml` beside the Dockerfile adds HTTPS, as the [server guide](https://neutrafi.com/docs/guide/sync-server/) describes. The server has the version of the workspace. No release carries it.
 
 ## Linux packages
 
