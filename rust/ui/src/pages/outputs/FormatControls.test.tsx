@@ -59,8 +59,9 @@ function model(
   error: string | null = null,
 ): OutputFormatModel & {
   apply: ReturnType<typeof vi.fn>
+  reread: ReturnType<typeof vi.fn>
 } {
-  return { format, error, apply: vi.fn(async () => undefined) }
+  return { format, error, apply: vi.fn(async () => undefined), reread: vi.fn(() => undefined) }
 }
 
 function renderControls(options: {
@@ -115,6 +116,16 @@ describe('FormatControls on macOS', () => {
     expect(onNotice).toHaveBeenCalledWith(
       'Main Output is now 96.0 kHz. Every app using it changed.',
     )
+  })
+
+  it('reads the format again when a rate change fails, and says why', async () => {
+    const { state } = renderControls({})
+    vi.mocked(changeSampleRate).mockRejectedValue(new Error('Windows did not take it.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Sample rate 96.0 kHz' }))
+    const dialog = await screen.findByTestId('sample-rate-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change' }))
+    expect(await within(dialog).findByText('Windows did not take it.')).toBeInTheDocument()
+    expect(state.reread).toHaveBeenCalledTimes(1)
   })
 
   it('asks before a bit-depth change and says the depth stays on the device', async () => {

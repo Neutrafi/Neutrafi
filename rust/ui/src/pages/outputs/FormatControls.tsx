@@ -303,7 +303,10 @@ export function FormatControls({
           initial={dialog.value}
           onClose={() => setDialog(null)}
           onConfirm={async (rate) => {
-            const next = await changeSampleRate(device.id, rate)
+            const next = await changeSampleRate(device.id, rate).catch((caught: unknown) => {
+              model.reread()
+              throw caught
+            })
             onState(next)
             onNotice(
               rate === SYSTEM_DEFAULT

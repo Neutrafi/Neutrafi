@@ -54,4 +54,15 @@ describe('useOutputFormat', () => {
     window.dispatchEvent(new Event('focus'))
     await waitFor(() => expect(hook.result.current.format?.bitDepth).toBe(16))
   })
+
+  it('reads again after a refused change and keeps why it failed', async () => {
+    vi.mocked(getOutputFormat).mockResolvedValueOnce(format(16))
+    const hook = renderHook(() => useOutputFormat('speakers', 48_000))
+    await waitFor(() => expect(hook.result.current.format?.bitDepth).toBe(16))
+    const refused = { bitDepth: 16, readOnlyReason: 'No changes here.' } as OutputFormat
+    vi.mocked(getOutputFormat).mockResolvedValueOnce(refused)
+    await act(() => hook.result.current.apply(Promise.reject(new Error('Windows did not.'))))
+    await waitFor(() => expect(hook.result.current.format).toBe(refused))
+    expect(hook.result.current.error).toBe('Windows did not.')
+  })
 })

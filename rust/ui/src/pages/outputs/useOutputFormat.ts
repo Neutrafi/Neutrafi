@@ -8,6 +8,8 @@ export interface OutputFormatModel {
   error: string | null
   /** Run a format write; the result replaces the format, a failure becomes `error`. */
   apply: (change: Promise<OutputFormat>) => Promise<void>
+  /** Read the format again after a failed change, which can leave the output read only. */
+  reread: () => void
 }
 
 interface Read {
@@ -45,16 +47,31 @@ export function useOutputFormat(deviceId: string, sampleRate: number): OutputFor
     }
   }, [deviceId, sampleRate])
 
+  const reread = () => {
+    getOutputFormat(deviceId).then(
+      (format) => setRead((last) => (last.deviceId === deviceId ? { ...last, format } : last)),
+      () => {},
+    )
+  }
+
   const apply = async (change: Promise<OutputFormat>) => {
     const next = await change.then(
       (format) => (): Read => ({ deviceId, format, error: null }),
-      (caught: unknown) => (last: Read) => failed(last, deviceId, caught),
+      (caught: unknown) => {
+        reread()
+        return (last: Read) => failed(last, deviceId, caught)
+      },
     )
     setRead((last) => (last.deviceId === deviceId ? next(last) : last))
   }
 
   const current = read.deviceId === deviceId
-  return { format: current ? read.format : null, error: current ? read.error : null, apply }
+  return {
+    format: current ? read.format : null,
+    error: current ? read.error : null,
+    apply,
+    reread,
+  }
 }
 
 /** A failed read or write keeps this device's last format and says why. */
