@@ -1,4 +1,4 @@
-//! The GitHub bug report link. It opens the bug report form prefilled from the
+//! The GitHub issue links. The bug report link opens the bug report form prefilled from the
 //! redacted hardware-check report: app version, system, the overall status and
 //! the check table. Log lines never go into the link. The user attaches the
 //! report zip to the issue by hand.
@@ -10,6 +10,7 @@ use serde_json::Value;
 /// Longest link the app builds. Shorter links paste reliably everywhere.
 pub const MAX_URL_LEN: usize = 8000;
 const TEMPLATE: &str = "bug_report.yml";
+const DEVICE_TEMPLATE: &str = "device_report.yml";
 const SHORTENED: &str =
     "Some checks are left out of this link to keep it short. The attached report has every check.";
 
@@ -27,6 +28,19 @@ pub fn bug_report_url(report: &Report) -> String {
         }
         shown -= 1;
     }
+}
+
+/// The prefilled device report form. `device` is the ids and product name; the
+/// user attaches the saved file.
+pub fn device_report_url(version: &str, platform: &str, device: &str) -> String {
+    let device = short(device);
+    query(&[
+        ("template", DEVICE_TEMPLATE.to_string()),
+        ("title", format!("Device report: {device}")),
+        ("version", short(version)),
+        ("platform", short(platform)),
+        ("device", device),
+    ])
 }
 
 /// Header fields are cut to 200 characters, so the header never nears the cap.
@@ -48,6 +62,10 @@ fn link_with(report: &Report, body: &str) -> String {
         ),
         ("logs", body.to_string()),
     ];
+    query(&fields)
+}
+
+fn query(fields: &[(&str, String)]) -> String {
     let query: Vec<String> = fields
         .iter()
         .map(|(key, value)| format!("{key}={}", encode(value)))
@@ -221,6 +239,24 @@ mod tests {
             "{body}"
         );
         assert!(body.contains("Attach the report zip"), "{body}");
+    }
+
+    #[test]
+    fn the_device_report_link_opens_its_own_form() {
+        let link = device_report_url(
+            "0.1.0",
+            "Linux Arch Linux, x86_64",
+            "2708:0008 Audient iD14",
+        );
+        assert!(link.starts_with(
+            "https://github.com/Neutrafi/Neutrafi/issues/new?template=device_report.yml&title="
+        ));
+        let body = decode(&link);
+        assert!(
+            body.contains("title=Device report: 2708:0008 Audient iD14&version=0.1.0"),
+            "{body}"
+        );
+        assert!(body.ends_with("&device=2708:0008 Audient iD14"), "{body}");
     }
 
     #[test]

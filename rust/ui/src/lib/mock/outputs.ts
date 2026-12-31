@@ -252,6 +252,12 @@ export const outputsCommands: Record<string, (args: Record<string, unknown>) => 
   outputs_set_bit_perfect_when_off: (args) => setBitPerfectWhenOff(Boolean(args.enabled)),
   outputs_change_sample_rate: (args) => changeSampleRate(String(args.deviceId), Number(args.rate)),
   outputs_device_format: (args) => getOutputFormat(String(args.deviceId)),
+  device_report_path: () => ({ path: '~/Documents/Neutrafi-device-report-20261231-100000.md' }),
+  // The browser preview has no device to read, so it only says where the file would be.
+  device_report_export: (args) => ({
+    path: String(args.path),
+    issueUrl: 'https://github.com/Neutrafi/Neutrafi/issues/new?template=device_report.yml',
+  }),
   outputs_set_buffer_frames: (args) => setBufferFrames(String(args.deviceId), Number(args.frames)),
   outputs_set_bit_depth: (args) => setBitDepth(String(args.deviceId), Number(args.bits)),
   outputs_set_active_route: (args) => setActiveRoute(String(args.id)),

@@ -1,0 +1,44 @@
+name: USB device report
+description: Send the device report of a USB audio device that Neutrafi does not fully support.
+labels: [area:audio, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        In Neutrafi, open **Outputs**, then **Details** on the USB device, and press **Save device report…**.
+        Read the file, then attach it below. It has no serial number.
+  - type: input
+    id: version
+    attributes:
+      label: Neutrafi version or commit
+      placeholder: 0.1.0 or a commit hash
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and version
+      placeholder: macOS 26.1 (Apple silicon)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Maker and model, as printed on the device.
+    validations:
+      required: true
+  - type: textarea
+    id: missing
+    attributes:
+      label: What is missing or wrong?
+      description: For example, no volume control, or a sample rate that the maker's program offers and Neutrafi does not.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Device report file
+      description: Drag the saved file here.
+    validations:
+      required: true

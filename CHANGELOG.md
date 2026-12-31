@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - On Windows, Neutrafi changes the sample rate and the bit depth of an output, as on macOS and Linux, where Windows and the driver allow it. It offers only the formats the driver accepts, and puts the old format back if Windows does not take the new one. An output whose driver offers only one format, or that Windows refuses to change, is read-only and says why. The buffer stays read-only.
+- Outputs › Details of a USB device has Save device report…, a text file about what the device declares, without its serial number, to attach to a GitHub issue so that support for the device can be added. Nothing is sent by itself.
 - Neutrafi looks for a new version once a day, and with Check now in Settings › General. The macOS app, the Windows installer version and the AppImage install it after you click Install and restart; other copies open the release page. Switch the automatic check off in Settings › General or with `check` under `[updates]` in `config.toml`.
 - Linux packages: `.deb`, `.rpm`, AppImage and a recipe for the AUR.
 - A `.dmg` for macOS, and a zip with the CLAP, VST3 and AU plugins.

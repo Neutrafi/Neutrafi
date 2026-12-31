@@ -125,6 +125,8 @@
     "allow-diagnostics-report-link",
     "allow-diagnostics-pending-crash",
     "allow-diagnostics-dropouts",
+    "allow-device-report-path",
+    "allow-device-report-export",
     "allow-outputs-state",
     "allow-outputs-select-device",
     "allow-outputs-set-follow-system",

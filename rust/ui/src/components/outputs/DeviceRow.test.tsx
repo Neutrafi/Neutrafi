@@ -23,6 +23,19 @@ function device(volumeLevel: number): AudioDevice {
   }
 }
 
+const noProps = {
+  selected: true,
+  platform: 'mac' as const,
+  surveyActive: false,
+  onUse: () => {},
+  onSampleRate: () => {},
+  onVolumeInput: () => {},
+  onVolumeSettled: () => {},
+  onMuteChange: () => {},
+  onState: () => {},
+  onNotice: () => {},
+}
+
 function renderRow(level: number) {
   const onVolumeInput = vi.fn()
   const onVolumeSettled = vi.fn()
@@ -171,5 +184,18 @@ describe('DeviceRow volume reason', () => {
     )
     expect(screen.getByRole('slider', { name: 'Main Output volume' })).toBeEnabled()
     expect(screen.getByText(reason)).toBeInTheDocument()
+  })
+})
+
+describe('DeviceRow device report', () => {
+  it('is offered for a USB device and for no other', () => {
+    const { rerender } = renderRow(0.5)
+    expect(screen.getByRole('button', { name: /^Save device report/ })).toBeInTheDocument()
+    rerender(
+      <ul>
+        <DeviceRow device={{ ...device(0.5), transport: 'bluetooth' }} {...noProps} />
+      </ul>,
+    )
+    expect(screen.queryByRole('button', { name: /^Save device report/ })).toBeNull()
   })
 })

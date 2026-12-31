@@ -10,6 +10,7 @@ mod control_ipc;
 mod correction_commands;
 mod crash;
 mod device_commands;
+mod device_report;
 mod diagnostics_commands;
 mod dropout_counters;
 #[cfg(not(target_os = "macos"))]
@@ -446,6 +447,8 @@ fn run_gui(hidden: bool) {
             diagnostics_commands::diagnostics_export_report,
             diagnostics_commands::diagnostics_report_link,
             diagnostics_commands::diagnostics_pending_crash,
+            device_report::device_report_path,
+            device_report::device_report_export,
             dropout_counters::diagnostics_dropouts,
             device_commands::outputs_state,
             device_commands::outputs_select_device,

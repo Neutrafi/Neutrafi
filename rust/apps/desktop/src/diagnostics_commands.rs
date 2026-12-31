@@ -95,6 +95,7 @@ pub use export::diagnostics_export_report;
 pub use export::diagnostics_pending_crash;
 pub use export::diagnostics_report_link;
 pub use export::diagnostics_report_path;
+pub(crate) use export::{current_report, suggested_path, ReportPathSuggestion};
 pub use loopback::__cmd__diagnostics_loopback;
 pub use loopback::__tauri_command_name_diagnostics_loopback;
 #[cfg(test)]
@@ -151,6 +152,7 @@ pub(crate) use system::iso_utc;
 #[cfg(test)]
 pub(crate) use system::parse_os_release;
 pub(crate) use system::resolve_bundle_path;
+pub(crate) use system::resolve_report_path;
 pub(crate) use system::system_info;
 use system::unix_millis;
 use system::unix_secs;
