@@ -10,9 +10,13 @@
 
 mod adi2;
 pub mod levels;
+mod ur824;
 
 pub use adi2::{adi2_line_out, adi2_request, adi2_sysex, ADI2_LINE_OUT, ADI2_MIN_DB};
 use std::time::Duration;
+pub use ur824::{
+    ur824_answer, ur824_change, ur824_level, ur824_request, ur824_value, UR824_KNOB, UR824_LINE_OUT,
+};
 
 /// How a device's main output level is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,7 +30,15 @@ pub enum Protocol {
     RmeUcxII,
     /// Behringer Flow 8 main bus fader: channel 8, CC 7. Set-only.
     Flow8,
+    /// Steinberg UR824 mixer SysEx, line outputs 1 and 2. Linux only: see
+    /// [`LINUX_ONLY`].
+    SteinbergUr824,
 }
+
+/// Why macOS and Windows send a UR824 nothing. Its control port is on a
+/// vendor interface, which Linux opens as a MIDI port. Steinberg's driver for
+/// Windows hides it; no source says what the one for macOS does.
+pub const LINUX_ONLY: &str = "Neutrafi can set this device's own volume on Linux only. On Windows, Steinberg's driver keeps the control port for its own mixer program. On macOS, nobody has checked yet whether the port can be used.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MidiDevice {
@@ -86,6 +98,14 @@ pub const DEVICES: &[MidiDevice] = &[
         protocol: Protocol::Flow8,
         port: 0,
         hint: "check that the mixer's USB MIDI port is connected",
+    },
+    MidiDevice {
+        vendor_id: 0x0499,
+        product_id: 0x1505,
+        name: "Steinberg UR824",
+        protocol: Protocol::SteinbergUr824,
+        port: 0,
+        hint: "check that no other program uses its MIDI port",
     },
 ];
 
@@ -199,6 +219,10 @@ pub fn question(protocol: Protocol) -> Option<Vec<u8>> {
             Some(ucx2_sysex(register, value).to_vec())
         }
         Protocol::Flow8 => None,
+        // The knob first: it says whether the level means anything.
+        Protocol::SteinbergUr824 => {
+            Some([ur824_request(UR824_KNOB), ur824_request(UR824_LINE_OUT)].concat())
+        }
     }
 }
 
@@ -231,6 +255,10 @@ pub fn messages(protocol: Protocol, level: f32) -> Option<Vec<Vec<u8>>> {
             )
         }
         Protocol::Flow8 => Some(vec![vec![0xB7, 0x07, flow8_value(level)?]]),
+        Protocol::SteinbergUr824 => {
+            let value = ur824_value(level)?;
+            Some(vec![ur824_change(UR824_LINE_OUT, value).to_vec()])
+        }
     }
 }
 

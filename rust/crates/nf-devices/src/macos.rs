@@ -272,8 +272,10 @@ impl MacOsBackend {
                 Err(DeviceError::Unsupported(reason)) => device.volume_reason = Some(reason),
                 _ => {
                     // MIDI step: only for devices in midi_volume::DEVICES; sends nothing.
-                    if let Ok(Some(volume)) = midi::known_volume(device) {
-                        device.volume = Some(volume);
+                    match midi::known_volume(device) {
+                        Ok(Some(volume)) => device.volume = Some(volume),
+                        Err(DeviceError::Unsupported(why)) => device.volume_reason = Some(why),
+                        _ => {}
                     }
                 }
             }
@@ -427,7 +429,10 @@ impl DeviceBackend for MacOsBackend {
             other => other?,
         };
         // MIDI step: only for devices in midi_volume::DEVICES.
-        Ok(midi::volume(&device)?.or(hal))
+        match midi::volume(&device) {
+            Err(DeviceError::Unsupported(_)) => Ok(hal),
+            volume => Ok(volume?.or(hal)),
+        }
     }
 
     fn volume_known(&self, uid: &str, volume: &DeviceVolume) -> bool {

@@ -103,7 +103,8 @@ pub fn line_out(protocol: Protocol, assembler: &mut SysexAssembler, bytes: &[u8]
                 }
             }
         }
-        Protocol::Flow8 => {}
+        // `linux/midi.rs` reads it: the level counts only with the knob's word.
+        Protocol::Flow8 | Protocol::SteinbergUr824 => {}
     });
     latest
 }

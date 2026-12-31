@@ -152,6 +152,9 @@ fn route(device: &IMMDevice) -> Option<Result<Route, String>> {
     }
     let container = endpoint_container(device)?;
     let model = match table_device(container, &usb)? {
+        Ok(model) if model.protocol == Protocol::SteinbergUr824 => {
+            return Some(Err(mv::LINUX_ONLY.to_string()))
+        }
         Ok(model) => model,
         Err(reason) => return Some(Err(reason)),
     };

@@ -75,6 +75,8 @@ struct Memory {
     offsets: Vec<f64>,
     /// Why the last write failed.
     problem: Option<&'static str>,
+    /// Why a UR824 cannot be written, as its last answer said.
+    held: Option<&'static str>,
 }
 
 struct Part {
@@ -488,7 +490,12 @@ impl AlsaVolumes {
         let Some(chosen) = chosen.as_mut() else {
             let key = midi_key(sink, identity);
             if let Some((card, model)) = midi {
-                midi::ask(&*self.sound, card, model, &key, true);
+                if let Some(answer) = midi::ask(&*self.sound, card, model, &key, true) {
+                    memory.held = answer.err();
+                }
+                if let Some(reason) = memory.held {
+                    return Answer::Blocked(reason).into();
+                }
             }
             memory.unknown = !levels::knows_level(&key);
             return Answer::Level(levels::reported(&key)).into();
@@ -519,7 +526,14 @@ impl AlsaVolumes {
             Target::Midi(card, model) => {
                 let key = midi_key(sink, identity);
                 // Read before the first write.
-                midi::ask(&*self.sound, card, model, &key, false);
+                let answer = midi::ask(&*self.sound, card, model, &key, false);
+                let entry = Self::entry(&mut memory, sink, identity);
+                if let Some(answer) = answer {
+                    entry.held = answer.err();
+                }
+                if let Some(reason) = entry.held {
+                    return Answer::Blocked(reason);
+                }
                 midi::write(&*self.sound, card, model, level).map(|()| {
                     levels::store(&key, level.clamp(0.0, 1.0));
                     levels::reported(&key)

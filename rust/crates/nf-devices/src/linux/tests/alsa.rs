@@ -4,6 +4,7 @@
 use super::alsa::{self, AlsaVolumes, BABYFACE, SCARLETT_LINES};
 use super::alsa_sys::{Card, ElemId, ElemInfo, Sound};
 use super::fake_pactl::{make_backend, sink, stereo, FakePactl, SINKS};
+use super::midi::ON_KNOB;
 use super::model::parse_sinks;
 use super::usb::Answer;
 use super::LinuxBackend;
@@ -604,4 +605,40 @@ fn a_topping_e2x2_is_set_through_the_fader_of_its_driver() {
     let taken = rig.set(1.0);
     assert_eq!(rig.writes(), [("Master Playback Volume".into(), vec![81])]);
     assert!(rig.backend.volume_known(NAME, &taken));
+}
+
+/// What a UR824 answers: the pairs its knob holds, then the level of line 1/2.
+fn ur824_says(pairs: u8, level: u8) -> Vec<u8> {
+    let knob = mv::ur824_change(mv::UR824_KNOB, pairs);
+    [knob, mv::ur824_change(mv::UR824_LINE_OUT, level)].concat()
+}
+
+#[test]
+fn a_ur824_is_set_only_while_its_knob_does_not_hold_the_outputs() {
+    let rig = Rig::new(0x0499, 0x1505, Vec::new());
+    // The factory setting: the knob holds every pair.
+    rig.fake.0.lock().unwrap().says = ur824_says(15, 87);
+    assert_eq!(rig.refusal(), ON_KNOB);
+    rig.server_takes(32768);
+    assert_eq!(rig.set(0.5).path, "system");
+    assert_eq!(rig.fake.0.lock().unwrap().midi, []);
+
+    let rig = Rig::new(0x0499, 0x1505, Vec::new());
+    rig.fake.0.lock().unwrap().says = ur824_says(14, 87);
+    let volume = rig.volume();
+    assert_eq!(volume.path, "midi");
+    assert_eq!(volume.level, mv::ur824_level(87).unwrap());
+    assert!(rig.backend.volume_known(NAME, &volume));
+    rig.set(1.0);
+    let set = mv::ur824_change(mv::UR824_LINE_OUT, 127).to_vec();
+    assert_eq!(rig.fake.0.lock().unwrap().midi, [(1, 0, vec![set])]);
+}
+
+#[test]
+fn a_silent_ur824_is_not_written() {
+    let rig = Rig::new(0x0499, 0x1505, Vec::new());
+    rig.server_takes(32768);
+    assert_eq!(rig.set(0.5).path, "system");
+    assert_eq!(rig.fake.0.lock().unwrap().midi, []);
+    assert!(rig.refusal().starts_with("This device does not answer"));
 }

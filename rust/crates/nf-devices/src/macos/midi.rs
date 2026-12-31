@@ -134,6 +134,9 @@ fn route(device: &AudioDevice) -> Result<Option<Route>, DeviceError> {
     else {
         return Ok(None);
     };
+    if model.protocol == Protocol::SteinbergUr824 {
+        return Err(DeviceError::Unsupported(mv::LINUX_ONLY.to_string()));
+    }
     let endpoints = endpoints()?;
     let (destination, source) =
         mv::select_endpoints(location, model, &endpoints).ok_or_else(|| {

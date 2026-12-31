@@ -6,14 +6,19 @@ use crate::midi_volume;
 use crate::mixer::support;
 use crate::usb_volume::maker_ids;
 
+/// The MIDI devices that macOS and Windows drive too.
+fn elsewhere() -> impl Iterator<Item = &'static midi_volume::MidiDevice> {
+    let linux_only = midi_volume::Protocol::SteinbergUr824;
+    let devices = midi_volume::DEVICES.iter();
+    devices.filter(move |device| device.protocol != linux_only)
+}
+
 #[test]
 fn the_matrix_lists_every_device_that_macos_drives() {
     let focusrite = scarlett2::MODELS
         .iter()
         .map(|model| (FOCUSRITE, model.product_id));
-    let midi = midi_volume::DEVICES
-        .iter()
-        .map(|device| (device.vendor_id, device.product_id));
+    let midi = elsewhere().map(|device| (device.vendor_id, device.product_id));
     let families = MODELS
         .iter()
         .map(|model| (model.vendor_id, model.product_id));
@@ -27,7 +32,7 @@ fn the_matrix_lists_every_device_that_macos_drives() {
 
 #[test]
 fn the_matrix_lists_every_device_that_windows_drives() {
-    for device in midi_volume::DEVICES {
+    for device in elsewhere() {
         assert!(
             support::lists(
                 device.vendor_id,
