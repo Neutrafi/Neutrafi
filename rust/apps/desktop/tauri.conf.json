@@ -47,6 +47,7 @@
     "targets": "all",
     "category": "Music",
     "shortDescription": "Global EQ, headphone correction and room correction",
+    "longDescription": "Neutrafi changes the sound of everything that plays on this computer, on its way to your speakers or headphones. It has a global EQ, headphone correction, and room correction from measurements with your microphone or your phone.",
     "publisher": "Neutrafi",
     "homepage": "https://neutrafi.com",
     "license": "AGPL-3.0-only",
