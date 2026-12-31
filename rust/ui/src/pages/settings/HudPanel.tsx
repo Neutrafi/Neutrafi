@@ -48,7 +48,11 @@ export function HudPanel() {
     <SettingsPanel
       id="hud"
       title="HUD"
-      intro="The HUD is the small overlay that shows the output and volume when you change them."
+      intro={
+        linux
+          ? 'The HUD is the small overlay that shows the volume. On Linux, it shows when a Neutrafi shortcut, the neutrafi command or Mute in the tray menu changes it. Your desktop shows its own display for the volume keys.'
+          : 'The HUD is the small overlay that shows the output and volume when you change them.'
+      }
     >
       <SettingsCard>
         <div

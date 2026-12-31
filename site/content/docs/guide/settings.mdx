@@ -28,7 +28,7 @@ When a new version is out, the card and Home offer it. [Update](/docs/guide/inst
 
 ### Volume keys
 
-On Windows, Neutrafi takes the volume keys and shows its own display. On Linux, Neutrafi has no system-wide way to capture the volume keys, so they keep using the system volume. On macOS there are two ways:
+On Windows, Neutrafi takes the volume keys and shows its own display. On Linux, the volume keys stay with your desktop: they change the system volume, your output follows, also while Neutrafi plays through it, and your desktop shows its own display. For Neutrafi's display, bind a key to `neutrafi volume up` and one to `neutrafi volume down` in your desktop's keyboard settings instead. [Use it from a window manager or shortcuts](/docs/guide/cli#use-it-from-a-window-manager-or-shortcuts) has examples. On macOS there are two ways:
 
 | | <Ui>Volume keys</Ui> on (default) | <Ui>Neutrafi takes over all volume keys</Ui> also on |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Records system-wide shortcuts and lists the built-in keyboard shortcuts. See [Sy
 
 ## HUD
 
-The HUD is the small overlay that shows the volume when you change it or mute the sound. It also says when a volume key or a shortcut could not do its job. <Ui>Show the volume display</Ui> turns it off or on. It is on by default and stored as `osd` under `[hud]`. It stays on screen for 1.5 seconds after the last change. Turn it off if your system already shows its own.
+The HUD is the small overlay that shows the volume when you change it or mute the sound. It also says when a volume key or a shortcut could not do its job. On Linux, it shows only when a [Neutrafi shortcut](/docs/guide/shortcuts), the `neutrafi` command or <Ui>Mute</Ui> in the tray menu changes the volume or mute. Your desktop shows its own display for the system's volume keys. <Ui>Show the volume display</Ui> turns it off or on. It is on by default and stored as `osd` under `[hud]`. It stays on screen for 1.5 seconds after the last change. Turn it off if your system already shows its own.
 
 ## Remote devices
 

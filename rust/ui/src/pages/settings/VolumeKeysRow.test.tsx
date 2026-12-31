@@ -115,7 +115,9 @@ describe('VolumeKeysRow', () => {
       status({ platform: 'linux', enabled: false, trusted: false, active: false }),
     )
     render(<VolumeKeysRow />)
-    expect(await screen.findByText(/Linux has no system-wide way/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/volume keys change the system volume, and your output follows/),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 })

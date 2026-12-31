@@ -130,6 +130,9 @@ describe('settings panels', () => {
         'On Wayland, your desktop decides where it appears.',
       ),
     )
+    expect(screen.getByTestId('settings-hud')).toHaveTextContent(
+      'Your desktop shows its own display for the volume keys.',
+    )
   })
 
   it('Privacy asks for confirmation before clearing measurement data', async () => {

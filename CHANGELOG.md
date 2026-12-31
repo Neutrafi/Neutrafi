@@ -261,6 +261,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On Linux, Settings and the guide no longer promise the volume display for the system's volume keys, which your desktop shows itself. They say which changes show it, and that you can bind a key to `neutrafi volume up`.
 - On Linux, a room measurement warns when a filter processes the microphone: PipeWire's echo cancel or filter chain, EasyEffects or NoiseTorch.
 - On Linux, the output fallback "Built-in speakers" finds the computer’s own sound chip. HDMI, DisplayPort and S/PDIF outputs do not count as built-in speakers.
 - On Linux, no helper process stays behind when Neutrafi quits, updates or crashes. Before, each start left one `pactl` running until you logged out, and it kept the old AppImage in use.

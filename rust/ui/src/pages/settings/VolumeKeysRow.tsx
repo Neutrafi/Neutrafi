@@ -34,8 +34,10 @@ export function VolumeKeysRow() {
   if (status?.platform === 'linux') {
     return (
       <Row label="Volume keys">
-        Linux has no system-wide way to capture the volume keys, so they keep using the system
-        volume.
+        The volume keys change the system volume, and your output follows, also while Neutrafi plays
+        through it. Your desktop shows its own display. For Neutrafi’s display, bind a key to{' '}
+        <code>neutrafi volume up</code> and one to <code>neutrafi volume down</code> in your
+        desktop’s keyboard settings.
       </Row>
     )
   }
