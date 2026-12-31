@@ -140,7 +140,7 @@ fn a_zeroed_or_missing_level_never_becomes_full_level() {
 #[test]
 fn a_standard_volume_on_the_output_path_wins() {
     let ids = (0x2fc6, 0xf06a);
-    let control = |descriptor: &[u8]| maker_control(ids.0, ids.1, descriptor);
+    let control = |descriptor: &[u8]| maker_control(ids.0, ids.1, "", descriptor);
     assert!(control(&dac_descriptor(None)).is_some());
     // A Feature Unit that only mutes sets no volume.
     assert!(control(&dac_descriptor(Some([0x01, 0x00]))).is_some());
@@ -151,7 +151,16 @@ fn a_standard_volume_on_the_output_path_wins() {
     assert!(control(&[]).is_none());
     assert!(control(&dac_descriptor(None)[..20]).is_none());
     // Only the listed models.
-    assert!(maker_control(0x2fc6, 0xf0ff, &dac_descriptor(None)).is_none());
+    assert!(maker_control(0x2fc6, 0xf0ff, "", &dac_descriptor(None)).is_none());
+}
+
+#[test]
+fn a_shared_id_needs_its_product_name() {
+    let control = |name| maker_control(0x152a, 0x27c1, name, &dac_descriptor(None));
+    assert!(control("Fosi Audio C1").is_some());
+    assert!(control("Fosi StepSense C1").is_some());
+    assert!(control("Another DAC").is_none());
+    assert!(!is_maker_model(0x152a, 0x889b, ""));
 }
 
 #[test]

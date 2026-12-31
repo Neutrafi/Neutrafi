@@ -3,6 +3,7 @@
 // Descriptor parsing, family selection and the protocols live in
 // crate::usb_volume, as do the per-UID sessions; this file matches devices.
 
+use super::hid;
 use crate::types::{AudioDevice, DeviceError, DeviceVolume, Transport as AudioTransport};
 use crate::usb_volume::{self as uv, ControlRequest, Sessions, Transport, UsbVolumeControl};
 use std::fmt::Write as _;
@@ -15,13 +16,36 @@ const DEVICE_CAPACITY: usize = 128;
 const DESCRIPTOR_START: usize = 4096;
 
 #[repr(C)]
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub(super) struct FfiUsbDevice {
     pub(super) location_id: u32,
     pub(super) vendor_id: u16,
     pub(super) product_id: u16,
     /// The registry entry, new after each replug.
     pub(super) entry_id: u64,
+    /// UTF-8 with a zero at the end.
+    product: [u8; 64],
+}
+
+impl Default for FfiUsbDevice {
+    fn default() -> Self {
+        Self {
+            location_id: 0,
+            vendor_id: 0,
+            product_id: 0,
+            entry_id: 0,
+            product: [0; 64],
+        }
+    }
+}
+
+impl FfiUsbDevice {
+    fn product(&self) -> &str {
+        std::ffi::CStr::from_bytes_until_nul(&self.product)
+            .ok()
+            .and_then(|name| name.to_str().ok())
+            .unwrap_or_default()
+    }
 }
 
 unsafe extern "C" {
@@ -42,7 +66,9 @@ unsafe extern "C" {
 
 /// Default-pipe transport for one device (non-seize open per transfer).
 pub(super) struct Live {
-    pub(super) location_id: u32,
+    location_id: u32,
+    /// Its HID interface, opened at the first report.
+    hid: Option<hid::Hid>,
 }
 
 impl Transport for Live {
@@ -52,6 +78,38 @@ impl Transport for Live {
 
     fn sleep(&mut self, duration: Duration) {
         std::thread::sleep(duration);
+    }
+
+    fn hid_send(&mut self, id: u8, data: &[u8]) -> Result<(), DeviceError> {
+        let mut report = vec![id];
+        report.extend_from_slice(data);
+        self.hid(data.len())?.send(&report)
+    }
+
+    fn hid_receive(&mut self, id: u8, data: &mut [u8]) -> Result<usize, DeviceError> {
+        self.hid(0)?.receive(id, data)
+    }
+
+    fn hid_feature(&mut self, id: u8, data: &mut [u8]) -> Result<usize, DeviceError> {
+        self.hid(0)?.feature(id, data)
+    }
+}
+
+impl Live {
+    pub(super) fn at(location_id: u32) -> Self {
+        Self {
+            location_id,
+            hid: None,
+        }
+    }
+
+    /// The open interface; opening takes the one for reports of `output` bytes.
+    fn hid(&mut self, output: usize) -> Result<&mut hid::Hid, DeviceError> {
+        let open = match self.hid.take() {
+            Some(open) => open,
+            None => hid::Hid::open(self.location_id, output)?,
+        };
+        Ok(self.hid.insert(open))
     }
 }
 
@@ -67,7 +125,7 @@ pub(super) fn bus() -> MutexGuard<'static, ()> {
 /// The transport for the device a UID names, and its identity: the location ID.
 fn live(uid: &str) -> (Live, u64) {
     let location_id = location(uid).unwrap_or(0);
-    (Live { location_id }, u64::from(location_id))
+    (Live::at(location_id), u64::from(location_id))
 }
 
 /// Reads the current USB level for an output device, see [`Sessions::volume`].
@@ -107,7 +165,8 @@ fn resolve(device: &AudioDevice, live: &mut Live) -> Result<Option<UsbVolumeCont
         &stream_interfaces(&device.uid),
         live,
     );
-    Ok(standard.or_else(|| uv::maker_control(usb.vendor_id, usb.product_id, &descriptor)))
+    let maker = || uv::maker_control(usb.vendor_id, usb.product_id, usb.product(), &descriptor);
+    Ok(standard.or_else(maker))
 }
 
 /// CoreAudio USB UIDs carry the location ID as bare hex in the field before
@@ -285,7 +344,7 @@ mod tests {
             location_id,
             vendor_id: 0x2708,
             product_id: 0x0008,
-            entry_id: 0,
+            ..FfiUsbDevice::default()
         }
     }
 

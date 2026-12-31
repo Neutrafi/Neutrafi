@@ -2,7 +2,7 @@
 //! clock. No device is opened.
 
 use super::fake_pactl::{make_backend, sink, stereo, FakePactl, SINKS};
-use super::usb::device::{Clock, Usb, UsbHandle, EBUSY};
+use super::usb::device::{Clock, HidHandle, Usb, UsbHandle, EBUSY};
 use super::usb::UsbVolumes;
 use super::LinuxBackend;
 use crate::service::DeviceBackend;
@@ -50,6 +50,9 @@ struct Bus {
     /// A Moondrop's volume register, and the answer it gives to a read.
     register: u8,
     reply: [u8; 3],
+    /// The hidraw nodes opened, and the input reports waiting there.
+    hid_opened: Vec<String>,
+    hid_waiting: std::collections::VecDeque<Vec<u8>>,
 }
 
 #[derive(Clone, Debug)]
@@ -64,6 +67,15 @@ impl Usb for FakeUsb {
         match bus.open_error {
             Some(code) => Err(io::Error::from_raw_os_error(code)),
             None => Ok(Box::new(FakeHandle(Arc::clone(&self.0), self.1.clone()))),
+        }
+    }
+
+    fn open_hid(&self, name: &str) -> io::Result<Box<dyn HidHandle>> {
+        let mut bus = self.0.lock().unwrap();
+        bus.hid_opened.push(name.to_string());
+        match bus.open_error {
+            Some(code) => Err(io::Error::from_raw_os_error(code)),
+            None => Ok(Box::new(dac::FakeHid(Arc::clone(&self.0)))),
         }
     }
 }

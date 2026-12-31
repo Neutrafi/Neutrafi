@@ -13,3 +13,22 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2fc6", ATTR{idPro
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2fc6", ATTR{idProduct}=="f06b", TAG+="uaccess"
 # FiiO KA5
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2972", ATTR{idProduct}=="0055", TAG+="uaccess"
+# DACs set over HID (hidraw). FiiO KA15 and JA11
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0104", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0103", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0102", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0101", TAG+="uaccess"
+# SnowSky Melody, SnowSky Tiny A and JadeAudio JIEZI
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0126", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0127", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0147", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0146", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0151", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0150", TAG+="uaccess"
+# Fosi Audio DS3 and C1, by name too: other devices use these ids
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="889b", ATTRS{product}=="Fosi Audio DS3", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="20b1", ATTRS{idProduct}=="80d5", ATTRS{product}=="Fosi Audio DS3", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="27c1", ATTRS{product}=="Fosi StepSense C1", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="27c1", ATTRS{product}=="Fosi Audio C1", TAG+="uaccess"
+# miniDSP 2x4HD
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2752", ATTRS{idProduct}=="0011", TAG+="uaccess"

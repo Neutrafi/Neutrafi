@@ -80,6 +80,27 @@ pub trait Transport {
     /// One control transfer. Returns the bytes transferred.
     fn control(&mut self, request: ControlRequest, data: &mut [u8]) -> Result<usize, DeviceError>;
     fn sleep(&mut self, duration: Duration);
+
+    /// Sends one HID output report. `data` follows the report id; 0 means the
+    /// device numbers none.
+    fn hid_send(&mut self, _report: u8, _data: &[u8]) -> Result<(), DeviceError> {
+        Err(no_hid())
+    }
+
+    /// The next HID input report with that id, without the id. 0 bytes: none
+    /// came.
+    fn hid_receive(&mut self, _report: u8, _data: &mut [u8]) -> Result<usize, DeviceError> {
+        Err(no_hid())
+    }
+
+    /// A HID feature report, without its id.
+    fn hid_feature(&mut self, _report: u8, _data: &mut [u8]) -> Result<usize, DeviceError> {
+        Err(no_hid())
+    }
+}
+
+fn no_hid() -> DeviceError {
+    DeviceError::Unsupported("Neutrafi cannot send HID reports to this output here.".to_string())
 }
 
 #[cfg(test)]

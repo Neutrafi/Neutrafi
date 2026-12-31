@@ -3,6 +3,7 @@
 //! because a unit under load can stop answering until it is replugged.
 
 pub(super) mod device;
+mod hidraw;
 mod id14;
 mod mixer;
 mod usbfs;
@@ -23,9 +24,9 @@ use std::time::{Duration, Instant};
 /// iD14 MkII and the iD24. Other iD models may refuse requests on the spare
 /// interface, and the first iD14 is reported to lock up from them. The kernel's
 /// driver holds the controls of other devices and offers them as ALSA controls,
-/// which Neutrafi will use in a later change. DACs with a maker's register
-/// (`uv::maker_control`) go here too, since the kernel does not know them. The
-/// udev rule in `packaging/linux` names the same models.
+/// which Neutrafi will use in a later change. DACs with their maker's own
+/// volume (`uv::maker_control`) are driven too, over usbfs or hidraw, since
+/// the kernel does not know it. The udev rule in `packaging/linux` names the same models.
 const DRIVEN: &[(u16, u16)] = &[(0x2708, 0x0008), (0x2708, 0x000d)];
 
 /// Reads closer together than this get the last answer.
@@ -201,7 +202,7 @@ impl UsbVolumes {
             return Err(Answer::None);
         };
         let id = (found.vendor_id, found.product_id);
-        if DRIVEN.contains(&id) || uv::is_maker_model(id.0, id.1) {
+        if DRIVEN.contains(&id) || uv::is_maker_model(id.0, id.1, &found.product) {
             let key = found.folder.to_string_lossy().into_owned();
             return Ok((found, key));
         }
@@ -530,10 +531,11 @@ fn resolve(
     transport: &mut Usbfs<'_>,
 ) -> Result<Option<UsbVolumeControl>, DeviceError> {
     let descriptor = found.configuration()?;
-    if uv::is_maker_model(found.vendor_id, found.product_id) {
+    if uv::is_maker_model(found.vendor_id, found.product_id, &found.product) {
         return Ok(uv::maker_control(
             found.vendor_id,
             found.product_id,
+            &found.product,
             &descriptor,
         ));
     }
@@ -560,23 +562,45 @@ mod tests {
             "/../../../packaging/linux/70-neutrafi.rules"
         ))
         .expect("the udev rule");
-        let attribute = |line: &str, name: &str| {
-            let (_, rest) = line.split_once(&format!("ATTR{{{name}}}==\""))?;
-            u16::from_str_radix(rest.split('"').next()?, 16).ok()
+        // A HID node is the child of the USB device, so its rule asks the
+        // parents (`ATTRS`).
+        let value = |line: &str, name: &str| {
+            let kind = if line.starts_with("SUBSYSTEM==\"hidraw\"") {
+                "ATTRS"
+            } else {
+                "ATTR"
+            };
+            let (_, rest) = line.split_once(&format!("{kind}{{{name}}}==\""))?;
+            Some(rest.split('"').next()?.to_string())
         };
-        let listed: Vec<(u16, u16)> = rules
+        let id = |line: &str, name: &str| {
+            u16::from_str_radix(&value(line, name).expect("an id on every line"), 16)
+                .expect("a hex id")
+        };
+        let mut listed: Vec<(u16, u16, bool, Option<String>)> = rules
             .lines()
             .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
             .map(|line| {
                 assert!(line.ends_with("TAG+=\"uaccess\""), "{line}");
                 (
-                    attribute(line, "idVendor").expect("a vendor on every line"),
-                    attribute(line, "idProduct").expect("a product on every line"),
+                    id(line, "idVendor"),
+                    id(line, "idProduct"),
+                    line.starts_with("SUBSYSTEM==\"hidraw\""),
+                    value(line, "product"),
                 )
             })
             .collect();
-        let mut driven: Vec<(u16, u16)> = DRIVEN.iter().copied().chain(uv::maker_ids()).collect();
-        let mut listed = listed;
+        let mut driven: Vec<(u16, u16, bool, Option<String>)> = DRIVEN
+            .iter()
+            .map(|&(vendor, product)| (vendor, product, false, None))
+            .collect();
+        for (vendor, product, hid, names) in uv::maker_ids() {
+            if names.is_empty() {
+                driven.push((vendor, product, hid, None));
+            }
+            let named = names.iter().map(|name| Some(name.to_string()));
+            driven.extend(named.map(|name| (vendor, product, hid, name)));
+        }
         driven.sort_unstable();
         listed.sort_unstable();
         assert_eq!(listed, driven);

@@ -100,13 +100,13 @@ impl Register {
             .ok_or_else(unreadable)
     }
 
+    /// `level` is 0..1, checked by the caller.
     pub(super) fn write(
         self,
         transport: &mut dyn Transport,
         level: f32,
     ) -> Result<f32, DeviceError> {
-        // A level that is not a number rounds to step 0, the quietest.
-        let step = (level.clamp(0.0, 1.0) * self.top()).round() as usize;
+        let step = (level * self.top()).round() as usize;
         self.send(transport, SET_VOLUME, self.steps[step])?;
         Ok(step as f32 / self.top())
     }

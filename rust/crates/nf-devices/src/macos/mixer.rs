@@ -76,7 +76,7 @@ fn operate(
         return Err(DeviceError::Io(NOT_ANSWERING.to_string()));
     }
     let _bus = usb::bus();
-    let result = op(&mut held.desk, &mut Live { location_id });
+    let result = op(&mut held.desk, &mut Live::at(location_id));
     match &result {
         Ok(()) => held.silences = 0,
         Err(error) => {

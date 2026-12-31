@@ -43,6 +43,8 @@ typedef struct {
     uint16_t product_id;
     /* New after each replug, unlike the location. 0 when macOS gives none. */
     uint64_t entry_id;
+    /* UTF-8 with a zero at the end; empty when the device gives none. */
+    char product[64];
 } NFUsbDevice;
 
 static int read_uint(io_service_t service, const char *key, uint32_t *out) {
@@ -65,6 +67,22 @@ static int read_uint(io_service_t service, const char *key, uint32_t *out) {
     }
     CFRelease(value);
     return ok;
+}
+
+/* A string the registry already holds; empty when the key is not there. */
+static void read_string(io_service_t service, CFStringRef key, char *out, size_t capacity) {
+    if (out[0] != '\0') {
+        return;
+    }
+    CFTypeRef value = IORegistryEntryCreateCFProperty(service, key, kCFAllocatorDefault, 0);
+    if (value == NULL) {
+        return;
+    }
+    if (CFGetTypeID(value) != CFStringGetTypeID()
+            || !CFStringGetCString((CFStringRef)value, out, (CFIndex)capacity, kCFStringEncodingUTF8)) {
+        out[0] = '\0';
+    }
+    CFRelease(value);
 }
 
 /* Modern macOS publishes IOUSBHostDevice; older stacks publish IOUSBDevice. */
@@ -109,6 +127,9 @@ int nf_usb_list(NFUsbDevice *out, size_t capacity, size_t *count) {
                 if (IORegistryEntryGetRegistryEntryID(service, &out[*count].entry_id) != KERN_SUCCESS) {
                     out[*count].entry_id = 0;
                 }
+                out[*count].product[0] = '\0';
+                read_string(service, CFSTR("USB Product Name"), out[*count].product,
+                            sizeof(out[*count].product));
             }
             (*count)++;
         }
@@ -142,22 +163,6 @@ static io_service_t find_device(uint32_t location_id) {
     }
     IOObjectRelease(iterator);
     return matched;
-}
-
-/* A string the registry already holds; empty when the key is not there. */
-static void read_string(io_service_t service, CFStringRef key, char *out, size_t capacity) {
-    if (out[0] != '\0') {
-        return;
-    }
-    CFTypeRef value = IORegistryEntryCreateCFProperty(service, key, kCFAllocatorDefault, 0);
-    if (value == NULL) {
-        return;
-    }
-    if (CFGetTypeID(value) != CFStringGetTypeID()
-            || !CFStringGetCString((CFStringRef)value, out, (CFIndex)capacity, kCFStringEncodingUTF8)) {
-        out[0] = '\0';
-    }
-    CFRelease(value);
 }
 
 /*

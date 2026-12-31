@@ -1,4 +1,5 @@
-//! A DAC whose volume is its maker's register: a Moondrop Dawn Pro.
+//! DACs with their maker's own volume: a Moondrop Dawn Pro over usbfs, and a
+//! SnowSky Melody over hidraw.
 
 use super::*;
 use crate::usb_volume::tests::dac_descriptor;
@@ -56,4 +57,83 @@ fn a_dac_with_a_standard_volume_is_left_to_the_sound_server() {
     assert_eq!(rig.volume(SPEAKERS).path, "hardware");
     assert_eq!((rig.opens(), rig.transfers()), (0, 0));
     assert_eq!(rig.reason(), None);
+}
+
+/// A Melody: `register` is its level of 60.
+pub(super) struct FakeHid(pub(super) Arc<Mutex<Bus>>);
+
+impl HidHandle for FakeHid {
+    fn send(&mut self, report: &[u8]) -> io::Result<()> {
+        assert_eq!((report[0], report.len()), (7, 64));
+        let mut bus = self.0.lock().unwrap();
+        if report[1..3] == [0xBB, 0x0B] {
+            // Another report id, even one that looks like an answer, is not it.
+            bus.hid_waiting
+                .push_back(vec![2, 0xBB, 0x0B, 0, 0, 0x02, 1, 60, 0, 0xEE]);
+            let mut reply = vec![7, 0xBB, 0x0B, 0, 0, 0x02, 1, bus.register, 0, 0xEE];
+            reply.resize(64, 0);
+            bus.hid_waiting.push_back(reply);
+        } else {
+            bus.register = report[7];
+        }
+        Ok(())
+    }
+
+    fn receive(&mut self, data: &mut [u8], _: Duration) -> io::Result<usize> {
+        let Some(report) = self.0.lock().unwrap().hid_waiting.pop_front() else {
+            return Ok(0);
+        };
+        data[..report.len()].copy_from_slice(&report);
+        Ok(report.len())
+    }
+
+    fn feature(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+/// The rig with a Melody, and its hidraw node when `node`.
+fn melody(node: bool) -> Rig {
+    let rig = dawn(None);
+    let device = rig.device();
+    write(&device, "idVendor", "2972\n");
+    write(&device, "idProduct", "0126\n");
+    if node {
+        let hid = device.join("1-3.4:1.3/0003:2972:0126.0001");
+        // Output report 7.
+        write(&hid, "report_descriptor", [0x85, 0x07, 0x91, 0x02]);
+        let class = rig.root.join("sys/class/hidraw/hidraw0");
+        std::fs::create_dir_all(&class).unwrap();
+        std::os::unix::fs::symlink(&hid, class.join("device")).unwrap();
+    }
+    rig.usb.0.lock().unwrap().register = 30;
+    rig
+}
+
+#[test]
+fn a_hid_dac_is_read_and_set_over_its_hidraw_node() {
+    let rig = melody(true);
+    let volume = rig.volume(SPEAKERS);
+    assert_eq!((volume.path.as_str(), volume.level), ("usb", 0.5));
+    rig.later();
+    assert_eq!(rig.backend.set_volume(SPEAKERS, 1.0).unwrap().level, 1.0);
+    let bus = rig.usb.0.lock().unwrap();
+    assert_eq!(bus.register, 60);
+    assert!(bus.hid_opened.iter().all(|name| name == "hidraw0"));
+    assert!(bus.opened.is_empty(), "usbfs is not opened");
+}
+
+#[test]
+fn a_hid_dac_that_cannot_be_opened_keeps_the_sound_server_volume() {
+    for (node, code, words) in [
+        (true, Some(13), "Install the udev rule"),
+        (false, None, "no free USB interface"),
+    ] {
+        let rig = melody(node);
+        rig.usb.0.lock().unwrap().open_error = code;
+        assert_eq!(rig.volume(SPEAKERS).path, "hardware");
+        rig.later();
+        assert!(rig.reason().unwrap().contains(words));
+        assert_eq!(rig.usb.0.lock().unwrap().register, 30);
+    }
 }

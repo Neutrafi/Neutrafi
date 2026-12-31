@@ -8,6 +8,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/macos/shim_format.m");
     println!("cargo:rerun-if-changed=src/macos/shim_private.h");
     println!("cargo:rerun-if-changed=src/macos/usb.c");
+    println!("cargo:rerun-if-changed=src/macos/hid.c");
     println!("cargo:rerun-if-changed=src/macos/midi.c");
     println!("cargo:rerun-if-changed=src/macos/report.c");
     println!("cargo:rerun-if-changed=build.rs");
@@ -29,6 +30,7 @@ fn main() {
     // Legacy IOUSBLib (non-seize); deprecated but the only non-exclusive path.
     cc::Build::new()
         .file("src/macos/usb.c")
+        .file("src/macos/hid.c")
         .flag("-Wno-deprecated-declarations")
         .compile("nf_usb");
     // CoreMIDI transport for MIDI-controlled hardware volume (midi_volume.rs).

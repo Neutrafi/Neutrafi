@@ -1,6 +1,7 @@
 //! The USB device behind a sink, read from sysfs, and the transport that talks
 //! to it through a spare interface.
 
+use super::hidraw;
 use crate::types::DeviceError;
 use crate::usb_volume::{ControlRequest, Transport};
 use std::fmt;
@@ -16,6 +17,8 @@ const TRANSFER_TIMEOUT: Duration = Duration::from_millis(250);
 /// All that one operation may take on a device that answers slowly or not at
 /// all, so that no caller hangs on it.
 const OPERATION_LIMIT: Duration = Duration::from_millis(300);
+/// HID reports of other things read past in one wait.
+const OTHER_REPORTS: usize = 16;
 
 /// One open device node.
 pub(crate) trait UsbHandle {
@@ -30,9 +33,21 @@ pub(crate) trait UsbHandle {
     ) -> io::Result<usize>;
 }
 
+/// One open hidraw node.
+pub(crate) trait HidHandle {
+    /// `report` starts with its id.
+    fn send(&mut self, report: &[u8]) -> io::Result<()>;
+    /// The next input report, or 0 bytes when none came in time.
+    fn receive(&mut self, data: &mut [u8], timeout: Duration) -> io::Result<usize>;
+    /// The feature report `data[0]`, with that id in front of it.
+    fn feature(&mut self, data: &mut [u8]) -> io::Result<usize>;
+}
+
 /// Opens device nodes. Tests replace it.
 pub(crate) trait Usb: fmt::Debug + Send + Sync {
     fn open(&self, node: &Path) -> io::Result<Box<dyn UsbHandle>>;
+    /// The hidraw node `name`, such as `hidraw3`.
+    fn open_hid(&self, name: &str) -> io::Result<Box<dyn HidHandle>>;
 }
 
 /// Time, so that tests need not wait.
@@ -59,6 +74,10 @@ impl Clock for SystemClock {
 pub(crate) struct Found {
     /// Its folder in sysfs. It stays the same for the same port.
     pub(crate) folder: PathBuf,
+    /// Where sysfs is mounted.
+    pub(crate) root: PathBuf,
+    /// Its product name, or nothing.
+    pub(crate) product: String,
     pub(crate) vendor_id: u16,
     pub(crate) product_id: u16,
     pub(crate) bus: u32,
@@ -95,6 +114,8 @@ pub(crate) fn find(sysfs_root: &Path, sysfs_path: &str) -> Option<Found> {
                 product_id: hex(&folder, "idProduct")?,
                 bus: attribute(&folder, "busnum")?.parse().ok()?,
                 number: attribute(&folder, "devnum")?.parse().ok()?,
+                root: sysfs_root.to_path_buf(),
+                product: attribute(&folder, "product").unwrap_or_default(),
                 folder,
             });
         }
@@ -207,6 +228,8 @@ pub(crate) struct Usbfs<'a> {
     clock: &'a dyn Clock,
     /// The node, and the interface claimed on it. A vendor request needs none.
     open: Option<(Box<dyn UsbHandle>, Option<u8>)>,
+    /// The hidraw node, for a DAC that is set over HID.
+    hid: Option<Box<dyn HidHandle>>,
     deadline: Instant,
     /// Set when the device could not be opened or claimed.
     pub(crate) blocked: Option<Blocked>,
@@ -227,6 +250,7 @@ impl<'a> Usbfs<'a> {
             usb,
             clock,
             open: None,
+            hid: None,
             deadline: clock.now() + OPERATION_LIMIT,
             blocked: None,
             timed_out: None,
@@ -269,6 +293,34 @@ impl<'a> Usbfs<'a> {
         }
         Ok((handle, Some(interface)))
     }
+
+    /// One call on the node of the HID interface that takes report `id`.
+    fn with_hid<T>(
+        &mut self,
+        id: u8,
+        call: impl FnOnce(&mut dyn HidHandle) -> io::Result<T>,
+    ) -> Result<T, DeviceError> {
+        let mut handle = match self.hid.take() {
+            Some(handle) => handle,
+            None => {
+                let Some(name) = hidraw::node(&self.found.root, &self.found.folder, id) else {
+                    self.blocked = Some(Blocked::NoInterface);
+                    return Err(DeviceError::Io(
+                        "the device shows no HID interface for its volume".to_string(),
+                    ));
+                };
+                self.usb
+                    .open_hid(&name)
+                    .map_err(|error| self.failed(&error))?
+            }
+        };
+        let result = call(handle.as_mut());
+        self.hid = Some(handle);
+        result.map_err(|error| {
+            self.timed_out = Some(error.kind() == io::ErrorKind::TimedOut);
+            DeviceError::Io(format!("cannot set the volume over HID: {error}"))
+        })
+    }
 }
 
 impl Transport for Usbfs<'_> {
@@ -301,6 +353,43 @@ impl Transport for Usbfs<'_> {
             self.timed_out = Some(error.kind() == io::ErrorKind::TimedOut);
             DeviceError::Io(format!("cannot send a volume request over USB: {error}"))
         })
+    }
+
+    fn hid_send(&mut self, id: u8, data: &[u8]) -> Result<(), DeviceError> {
+        let mut report = vec![id];
+        report.extend_from_slice(data);
+        self.with_hid(id, |hid| hid.send(&report))
+    }
+
+    fn hid_receive(&mut self, id: u8, data: &mut [u8]) -> Result<usize, DeviceError> {
+        self.with_hid(id, |hid| {
+            // Reports with another id come from other things on the device.
+            for _ in 0..OTHER_REPORTS {
+                let mut report = [0_u8; 256];
+                let length = hid
+                    .receive(&mut report, TRANSFER_TIMEOUT)?
+                    .min(report.len());
+                if length == 0 {
+                    break;
+                }
+                if id == 0 || report[0] == id {
+                    let payload = &report[usize::from(id != 0)..length];
+                    let size = payload.len().min(data.len());
+                    data[..size].copy_from_slice(&payload[..size]);
+                    return Ok(size);
+                }
+            }
+            Ok(0)
+        })
+    }
+
+    fn hid_feature(&mut self, id: u8, data: &mut [u8]) -> Result<usize, DeviceError> {
+        let mut report = vec![0; data.len() + 1];
+        report[0] = id;
+        let length = self.with_hid(id, |hid| hid.feature(&mut report))?;
+        let size = length.min(report.len()).saturating_sub(1);
+        data[..size].copy_from_slice(&report[1..=size]);
+        Ok(size)
     }
 
     fn sleep(&mut self, duration: Duration) {

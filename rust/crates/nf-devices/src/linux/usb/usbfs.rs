@@ -2,7 +2,7 @@
 //! `linux/usbdevice_fs.h`. No other call: nothing here can detach a driver or
 //! reset a device.
 
-use super::device::{Usb, UsbHandle};
+use super::device::{HidHandle, Usb, UsbHandle};
 use std::io;
 use std::path::Path;
 
@@ -38,6 +38,10 @@ impl Usb for SystemUsb {
     fn open(&self, _node: &Path) -> io::Result<Box<dyn UsbHandle>> {
         Err(io::Error::from(io::ErrorKind::Unsupported))
     }
+
+    fn open_hid(&self, _name: &str) -> io::Result<Box<dyn HidHandle>> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -48,6 +52,10 @@ impl Usb for SystemUsb {
             .write(true)
             .open(node)?;
         Ok(Box::new(Node(file)))
+    }
+
+    fn open_hid(&self, name: &str) -> io::Result<Box<dyn HidHandle>> {
+        Ok(Box::new(super::hidraw::Hidraw::open(name)?))
     }
 }
 

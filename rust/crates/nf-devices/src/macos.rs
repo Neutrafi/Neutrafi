@@ -14,6 +14,7 @@ use std::sync::mpsc;
 
 mod apps;
 mod format;
+mod hid;
 mod midi;
 mod mixer;
 mod usb;
