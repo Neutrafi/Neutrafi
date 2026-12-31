@@ -22,9 +22,10 @@ cd "$(dirname "$0")/.."
 unset EXPO_PUBLIC_NEUTRAFI_TRANSPORT
 npm ci
 npx expo prebuild --platform android --no-install --clean
-(cd android && ./gradlew :app:bundleRelease --no-daemon)
+(cd android && ./gradlew -I ../scripts/strip-home.gradle :app:bundleRelease --no-daemon)
 
 bundle=android/app/build/outputs/bundle/release/app-release.aab
 # jarsigner prints "jar is unsigned." and still succeeds.
 jarsigner -verify "$bundle" | grep -q "jar verified" || { echo "$bundle is not signed" >&2; exit 1; }
+[ "$(unzip -p "$bundle" | grep -acF "$HOME")" = 0 ] || { echo "$bundle names $HOME" >&2; exit 1; }
 echo "Signed bundle: mobile/$bundle"

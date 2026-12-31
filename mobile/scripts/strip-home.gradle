@@ -1,0 +1,9 @@
+// Error texts in the native libraries name their source files. This init script keeps the
+// builder's home folder, and so their user name, out of the store build. See build-android.sh.
+
+allprojects { project ->
+    project.plugins.withId('com.android.application') {
+        project.android.defaultConfig.externalNativeBuild.cmake.cppFlags(
+                "-ffile-prefix-map=${System.getProperty('user.home')}=home")
+    }
+}
