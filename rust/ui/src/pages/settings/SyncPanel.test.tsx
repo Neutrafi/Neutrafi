@@ -14,6 +14,7 @@ describe('Settings › Sync, off', () => {
     const panel = await screen.findByTestId('settings-sync')
     expect(within(panel).getByRole('button', { name: 'Use your own server…' })).toBeInTheDocument()
     expect(panel).toHaveTextContent('The file is not encrypted')
+    expect(panel).toHaveTextContent('Shortcuts, app lists and ducking only go')
     expect(panel).not.toHaveTextContent(/Google|Apple|Move to another/)
   })
 
@@ -123,6 +124,17 @@ describe('Settings › Sync, on', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out.')
     await user.click(within(dialog).getByRole('button', { name: 'Sign out' }))
     expect(await button('Use your own server…')).toBeInTheDocument()
+  })
+
+  it('says that ducking syncs with the app settings', async () => {
+    const { user } = await openSyncSettings('settings-off')
+    const panel = await screen.findByTestId('settings-sync')
+    expect(panel).toHaveTextContent('shortcuts, app lists and ducking.')
+    await user.click(await screen.findByRole('switch', { name: 'Sync app settings' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Use the app settings of your account?',
+    })
+    expect(dialog).toHaveTextContent('Shortcuts, app lists and ducking change only')
   })
 
   it('says that a server that is away keeps this computer in its list', async () => {

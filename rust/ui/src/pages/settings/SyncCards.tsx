@@ -66,7 +66,7 @@ export function KindsCard({ state }: { state: SyncState }) {
           />
         }
       >
-        Appearance, reminders, volume display, shortcuts and app lists.
+        Appearance, reminders, volume display, shortcuts, app lists and ducking.
       </Row>
       <Problem>{error}</Problem>
       {asking && <AppSettingsDialog yourSound={yourSound} onClose={() => setAsking(false)} />}

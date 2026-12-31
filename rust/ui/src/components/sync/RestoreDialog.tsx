@@ -81,8 +81,8 @@ export function RestoreDialog({ preview }: { preview: BackupPreview }) {
       text: !preview.appSettings
         ? 'This file has none.'
         : preview.otherSystem
-          ? 'They replace appearance, reminders and volume display here. Shortcuts and app lists stay: the file comes from another system.'
-          : 'They replace appearance, reminders, volume display, shortcuts and app lists here.',
+          ? 'They replace appearance, reminders and volume display here. Shortcuts, app lists and ducking stay: the file comes from another system.'
+          : 'They replace appearance, reminders, volume display, shortcuts, app lists and ducking here.',
       checked: settings,
       set: setSettings,
       there: preview.appSettings,

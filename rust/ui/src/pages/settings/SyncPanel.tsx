@@ -87,7 +87,7 @@ const WHAT = [
   {
     stays: false,
     label: 'App settings',
-    text: 'Appearance, reminders and the volume display. Shortcuts and app lists only go to computers with the same system.',
+    text: 'Appearance, reminders and the volume display. Shortcuts, app lists and ducking only go to computers with the same system.',
   },
   {
     stays: true,

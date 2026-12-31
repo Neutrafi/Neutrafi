@@ -149,8 +149,8 @@ export function AppSettingsDialog({
       onClose={onClose}
     >
       <Text>
-        They replace appearance, reminders and volume display on this {word}. Shortcuts and app
-        lists change only if they come from a computer with the same system.
+        They replace appearance, reminders and volume display on this {word}. Shortcuts, app lists
+        and ducking change only if they come from a computer with the same system.
       </Text>
       <Text>After that, a change here goes to your other computers too.</Text>
     </Confirm>
