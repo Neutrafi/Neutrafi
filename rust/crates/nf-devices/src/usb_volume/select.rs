@@ -76,8 +76,8 @@ pub(super) const MODELS: &[Model] = &[
 ];
 
 /// Chooses the control for a device. Order: the family named by VID:PID
-/// (with its descriptor checks and probes); else the first playback-path
-/// Feature Unit with a master volume; else the first with volume on
+/// (with its descriptor checks and probes); else, but never for Audient, the
+/// first playback-path Feature Unit with a master volume; else the first with volume on
 /// channels 1 and 2. Probes are reads only. None means software volume.
 pub fn resolve(
     vendor_id: u16,
@@ -86,8 +86,14 @@ pub fn resolve(
     transport: &mut dyn Transport,
 ) -> Option<UsbVolumeControl> {
     let topology = parse_topology(descriptor);
-    family_control(vendor_id, product_id, &topology, transport)
-        .or_else(|| feature_unit_control(&topology, transport))
+    family_control(vendor_id, product_id, &topology, transport).or_else(|| {
+        // On iD models the search can land on Feature Unit 0x0c, which ignores
+        // the left channel of a pair, so the balance would shift.
+        if vendor_id == AUDIENT {
+            return None;
+        }
+        feature_unit_control(&topology, transport)
+    })
 }
 
 pub(super) fn family_control(

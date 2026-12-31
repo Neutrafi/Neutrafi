@@ -21,3 +21,18 @@ fn vendor_constants_match_their_usb_ids() {
     assert_eq!(FOCUSRITE, 0x1235);
     assert_eq!(PRESONUS, 0x194f);
 }
+
+/// Feature Unit 0x0c of the iD models ignores the left channel of a pair.
+#[test]
+fn an_audient_device_never_gets_the_generic_feature_unit() {
+    use crate::usb_volume::tests::{uac1_descriptor, MockTransport};
+    let answer = |_: &mut (), _: &crate::usb_volume::ControlRequest, data: &mut [u8]| {
+        data.fill(0);
+        Ok(data.len())
+    };
+    let mut other = MockTransport::new((), answer);
+    assert!(super::resolve(0x1234, 0x7777, &uac1_descriptor(), &mut other).is_some());
+    let mut audient = MockTransport::new((), answer);
+    assert!(super::resolve(super::AUDIENT, 0x7777, &uac1_descriptor(), &mut audient).is_none());
+    assert!(audient.requests.is_empty());
+}

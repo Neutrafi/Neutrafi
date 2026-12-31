@@ -167,28 +167,16 @@ fn audient_unconfirmed_models_need_a_get_cur_answer() {
     let control = resolve(0x2708, 0x0003, &blob, &mut answers);
     assert_eq!(uac_control(&control).entity, 0x36);
     assert_eq!(answers.requests[0].w_index, 0x3600);
-    // Node silent -> falls through to the generic per-channel FU 12.
-    let mut silent = MockTransport::new(Uac::default(), |state, request, data| {
-        if request.w_index == 0x3600 {
-            return Err(stall());
-        }
-        state.cur = Some(-512);
-        uac_handler(state, request, data)
-    });
-    let control = resolve(0x2708, 0x0003, &blob, &mut silent);
-    assert_eq!(uac_control(&control).entity, 12);
+    // Node silent -> nothing: no Audient gets the generic Feature Unit.
+    let mut silent = MockTransport::new(Uac::default(), |_, _, _| Err(stall()));
+    assert!(resolve(0x2708, 0x0003, &blob, &mut silent).is_none());
     // Confirmed models resolve without any transfer.
     let mut none = write_only();
     assert!(resolve(0x2708, 0x0008, &blob, &mut none).is_some());
     assert!(none.requests.is_empty());
     // Descriptor without entity 0x36 never gets the vendor node.
-    let control = resolve(
-        0x2708,
-        0x0008,
-        &uac1_descriptor(),
-        &mut uac(Some(0), Some((-10240, 0))),
-    );
-    assert_eq!(uac_control(&control).entity, 7);
+    let mut playable = uac(Some(0), Some((-10240, 0)));
+    assert!(resolve(0x2708, 0x0008, &uac1_descriptor(), &mut playable).is_none());
 }
 
 /// UAC2 AC interface with FU 0x0a (channels 1 and 2 volume, no master)
