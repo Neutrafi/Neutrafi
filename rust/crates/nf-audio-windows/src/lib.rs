@@ -15,6 +15,7 @@ pub mod backup;
 pub mod effect;
 pub mod error;
 pub mod fake;
+pub mod group;
 pub mod host;
 pub mod ids;
 pub mod measurement;

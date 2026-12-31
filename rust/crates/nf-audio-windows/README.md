@@ -1,7 +1,7 @@
 # nf-audio-windows
 
 The Windows side of Neutrafi's audio: the audio processing object (APO) effect
-setup, and the WASAPI backend for room measurement.
+setup, the WASAPI backend for room measurement, and output groups.
 
 ## Effect setup
 
@@ -11,6 +11,17 @@ composite effect lists that point at Neutrafi, and restores the backup on
 removal. Only an audio enhancements switch that was there before setup keeps the
 value it has then, because it is the user's and setup never writes it. The setup
 runs as an administrator and restarts the audio services.
+
+## Groups
+
+`src/group.rs` plays one sound on several outputs. `src/group/native.rs` records
+the apps with a process loopback that leaves out its own process tree and plays
+the recording on each further output. Microsoft documents that loopback from
+build 20348; groups are offered from 19041, where it is reported to work. The drift
+control, ramps and levels are pure and tested on every platform. The probe in
+`src/group/native/probe.rs` is ignored by default: it opens real streams at
+-60 dBFS and changes no setting. Run it with
+`cargo test -p nf-audio-windows probe -- --ignored --nocapture --test-threads=1`.
 
 ## Measurement
 
