@@ -17,7 +17,7 @@ fn unknown_or_missing_bus_maps_to_unknown_transport() {
     let table = [
         (r#"{"device.bus": "usb"}"#, Transport::Usb),
         (r#"{"device.bus": "bluetooth"}"#, Transport::Bluetooth),
-        (r#"{"device.bus": "pci"}"#, Transport::Pci),
+        (r#"{"device.bus": "pci"}"#, Transport::BuiltIn),
         (r#"{"device.bus": "firewire"}"#, Transport::Unknown),
         (r#"{"device.bus": 3}"#, Transport::Unknown),
         (r#"{}"#, Transport::Unknown),
@@ -26,6 +26,83 @@ fn unknown_or_missing_bus_maps_to_unknown_transport() {
         let json = format!(r#"{{"name": "alsa_output", "properties": {properties}}}"#);
         let sink: Sink = serde_json::from_str(&json).unwrap();
         assert_eq!(sink.transport(), expected, "{properties}");
+    }
+}
+
+#[test]
+fn only_the_computers_own_analogue_sound_is_built_in() {
+    // Name, active port and properties as `pactl -f json list sinks` has them.
+    let table = [
+        // Laptop speakers (UCM) and a desktop line out.
+        (
+            "alsa_output.pci-0000_00_1f.3.HiFi__Speaker__sink",
+            "[Out] Speaker",
+            r#"{"device.bus": "pci", "device.profile.name": "HiFi: Speaker: sink"}"#,
+            Transport::BuiltIn,
+        ),
+        (
+            "alsa_output.pci-0000_00_1f.3.analog-stereo",
+            "analog-output-lineout",
+            r#"{"device.bus": "pci", "device.form_factor": "internal"}"#,
+            Transport::BuiltIn,
+        ),
+        // Headphones in the jack of the same chip.
+        (
+            "alsa_output.pci-0000_00_1f.3.analog-stereo",
+            "analog-output-headphones",
+            r#"{"device.bus": "pci"}"#,
+            Transport::BuiltIn,
+        ),
+        // A laptop chip that is on no bus.
+        (
+            "alsa_output.platform-sound.analog-stereo",
+            "analog-output-speaker",
+            r#"{"device.form_factor": "internal"}"#,
+            Transport::BuiltIn,
+        ),
+        (
+            "alsa_output.pci-0000_03_00.1.hdmi-stereo",
+            "hdmi-output-0",
+            r#"{"device.bus": "pci", "device.profile.name": "hdmi-stereo"}"#,
+            Transport::Pci,
+        ),
+        // An older UCM sink name says nothing; its port does.
+        (
+            "alsa_output.pci-0000_00_1f.3.HiFi__hw_sofhdadsp_3__sink",
+            "[Out] HDMI1",
+            r#"{"device.bus": "pci"}"#,
+            Transport::Pci,
+        ),
+        (
+            "alsa_output.pci-0000_00_1f.3.iec958-stereo",
+            "iec958-stereo-output",
+            r#"{"device.bus": "pci", "device.form_factor": "internal"}"#,
+            Transport::Pci,
+        ),
+        (
+            "alsa_output.usb-DAC-00.analog-stereo",
+            "analog-output",
+            r#"{"device.bus": "usb"}"#,
+            Transport::Usb,
+        ),
+        (
+            "bluez_output.00_00_00_00_00_00.1",
+            "headphone-output",
+            r#"{"device.api": "bluez5"}"#,
+            Transport::Bluetooth,
+        ),
+        (
+            "null-sink",
+            "",
+            r#"{"factory.name": "support.null-audio-sink", "node.virtual": "true"}"#,
+            Transport::Virtual,
+        ),
+    ];
+    for (name, port, properties, expected) in table {
+        let json =
+            format!(r#"{{"name": "{name}", "active_port": "{port}", "properties": {properties}}}"#);
+        let sink: Sink = serde_json::from_str(&json).unwrap();
+        assert_eq!(sink.transport(), expected, "{name} {port}");
     }
 }
 

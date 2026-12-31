@@ -88,15 +88,39 @@ impl Sink {
         }
     }
 
+    /// The measurement backend in nf-audio-linux has the same rules for
+    /// inputs: keep them in step.
     pub(super) fn transport(&self) -> Transport {
-        match self
-            .properties
-            .get("device.bus")
-            .and_then(|bus| bus.as_str())
-        {
+        let text = |key| self.properties.get(key).and_then(|value| value.as_str());
+        // A digital connector of the sound chip or the graphics card is not
+        // the computer's speakers. A PCI sound card looks like the chip on the
+        // board in every property, so it counts as built in.
+        let digital = [
+            Some(self.name.as_str()),
+            self.active_port.as_deref(),
+            text("device.profile.name"),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::to_ascii_lowercase)
+        .any(|name| {
+            ["hdmi", "iec958", "spdif", "displayport"]
+                .iter()
+                .any(|kind| name.contains(kind))
+        });
+        if text("node.virtual") == Some("true") {
+            return Transport::Virtual;
+        }
+        match text("device.bus") {
             Some("usb") => Transport::Usb,
             Some("bluetooth") => Transport::Bluetooth,
-            Some("pci") => Transport::Pci,
+            Some("pci") if digital => Transport::Pci,
+            Some("pci") => Transport::BuiltIn,
+            None if text("device.api") == Some("bluez5") => Transport::Bluetooth,
+            // A sound chip that is not on a bus, as in some laptops.
+            None if text("device.form_factor") == Some("internal") && !digital => {
+                Transport::BuiltIn
+            }
             _ => Transport::Unknown,
         }
     }

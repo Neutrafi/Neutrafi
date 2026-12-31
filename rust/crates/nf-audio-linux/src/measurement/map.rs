@@ -22,6 +22,8 @@ pub(super) struct NodeProps {
     pub(super) api: Option<String>,
     /// `node.virtual`: a node that is not backed by hardware.
     pub(super) is_virtual: bool,
+    /// `device.form_factor`, for example `internal` or `webcam`.
+    pub(super) form_factor: Option<String>,
 }
 
 /// The channel count of a node: `audio.channels` when it is set, else the
@@ -73,18 +75,28 @@ pub(super) fn input_device(
     })
 }
 
-/// How the device reaches the machine. USB, Bluetooth and PCI buses map to
-/// their transport; a virtual node is `Virtual`; anything else is `Unknown`.
+/// How the device reaches the machine, by the same rules as the output list in
+/// nf-devices: keep them in step. A digital connector on the PCI bus is not the
+/// computer's own analogue sound.
 pub(super) fn transport(node: &NodeProps) -> TransportType {
     if node.is_virtual {
         return TransportType::Virtual;
     }
+    let name = node.name.to_ascii_lowercase();
+    let digital = ["hdmi", "iec958", "spdif", "displayport"]
+        .iter()
+        .any(|kind| name.contains(kind));
     match node.bus.as_deref() {
         Some("usb") => TransportType::Usb,
         Some("bluetooth") => TransportType::Bluetooth,
+        Some("pci") if digital => TransportType::Pci,
         Some("pci") => TransportType::BuiltIn,
         Some(_) => TransportType::Unknown,
         None if node.api.as_deref() == Some("bluez5") => TransportType::Bluetooth,
+        // A sound chip that is not on a bus, as in some laptops.
+        None if node.form_factor.as_deref() == Some("internal") && !digital => {
+            TransportType::BuiltIn
+        }
         None => TransportType::Unknown,
     }
 }

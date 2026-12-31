@@ -196,6 +196,7 @@ fn node_props(id: u32, props: &DictRef) -> NodeProps {
         bus: props.get("device.bus").map(str::to_owned),
         api: props.get("device.api").map(str::to_owned),
         is_virtual: props.get("node.virtual") == Some("true"),
+        form_factor: props.get("device.form_factor").map(str::to_owned),
     }
 }
 

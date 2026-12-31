@@ -95,7 +95,7 @@ fn sinks_map_to_output_devices() {
     assert!(internal.is_output() && !internal.is_input());
     assert_eq!(internal.output_channels, 2);
     assert_eq!(internal.nominal_sample_rate, 48_000.0);
-    assert_eq!(internal.transport, Transport::Pci);
+    assert_eq!(internal.transport, Transport::BuiltIn);
     assert!(!internal.is_default_output);
     let volume = internal.volume.as_ref().expect("volume");
     assert_eq!(volume.level, 0.5, "the loudest channel sets the level");

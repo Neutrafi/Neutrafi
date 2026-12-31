@@ -82,6 +82,50 @@ fn transport_follows_bus_and_api() {
 }
 
 #[test]
+fn a_digital_pci_node_is_not_built_in() {
+    let table = [
+        (
+            "alsa_output.pci-0000_00_1f.3.analog-stereo",
+            Some("pci"),
+            TransportType::BuiltIn,
+        ),
+        (
+            "alsa_output.pci-0000_03_00.1.hdmi-stereo",
+            Some("pci"),
+            TransportType::Pci,
+        ),
+        (
+            "alsa_output.pci-0000_00_1f.3.iec958-stereo",
+            Some("pci"),
+            TransportType::Pci,
+        ),
+        (
+            "alsa_output.pci-0000_00_1f.3.HiFi__HDMI1__sink",
+            Some("pci"),
+            TransportType::Pci,
+        ),
+        (
+            "alsa_input.platform-sound.analog-stereo",
+            None,
+            TransportType::BuiltIn,
+        ),
+        (
+            "alsa_output.platform-hdmi-sound.hdmi-stereo",
+            None,
+            TransportType::Unknown,
+        ),
+    ];
+    for (name, bus, expected) in table {
+        let node = NodeProps {
+            bus: bus.map(str::to_owned),
+            form_factor: Some("internal".to_owned()),
+            ..source(name)
+        };
+        assert_eq!(transport(&node), expected, "{name}");
+    }
+}
+
+#[test]
 fn channel_count_reads_channels_then_positions() {
     assert_eq!(channel_count(Some("6"), Some("[ FL FR ]")), 6);
     assert_eq!(channel_count(None, Some("[ FL FR ]")), 2);
