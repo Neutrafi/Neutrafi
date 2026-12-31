@@ -39,8 +39,9 @@ export const NO_SYSTEM_AUDIO_PROMPT_LINUX =
 /** Windows keeps microphone access in its Privacy settings; no prompt is shown per app. */
 export const WINDOWS_MIC_PRIVACY =
   'Windows microphone access is in Settings › Privacy & security › Microphone.'
-/** Shown on a platform where Neutrafi cannot leave the audio path. */
-export const BIT_PERFECT_UNAVAILABLE = 'Bit-perfect is not available on this system.'
+/** Shown on Windows, the one system where Neutrafi cannot leave the audio path. */
+export const BIT_PERFECT_UNAVAILABLE =
+  'Not available on Windows: Neutrafi’s effect stays in the audio path. With Neutrafi off it applies no filter and no EQ, its limiter still holds peaks below −0.3 dB, and Windows still mixes the sound.'
 
 export type PermissionPane = 'microphone' | 'systemAudio' | 'inputMonitoring' | 'accessibility'
 

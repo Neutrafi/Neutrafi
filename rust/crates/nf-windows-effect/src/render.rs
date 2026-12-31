@@ -140,6 +140,23 @@ mod tests {
         }
     }
 
+    /// What the app publishes for the playing output with Neutrafi off: the
+    /// chain still runs, so only its limiter is left.
+    #[test]
+    fn neutrafi_off_is_bit_identical_below_the_limiter_ceiling() {
+        let frames = 4_800;
+        let mut off = params(true, -6.0);
+        off.correction.enabled = false;
+        off.correction.preamp_db = -7.0;
+        let (chain, _publisher) = build_live_chain(&off, RATE).expect("build");
+        let mut render = Render::new(chain, f64::from(RATE), 2, frames);
+        let delay = render.chain.latency_samples() * 2;
+        let input = interleave(&sine(frames, 1_000.0, RATE, 0.9), 2);
+        let mut output = vec![9.0; input.len()];
+        render.block(Some(&input), &mut output, frames);
+        assert_eq!(output[delay..], input[..input.len() - delay]);
+    }
+
     #[test]
     fn silence_through_a_dry_chain_is_silence() {
         let (mut render, _publisher) = render_for(false, 0.0, 2, 64);

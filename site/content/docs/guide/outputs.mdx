@@ -109,7 +109,7 @@ With this setting on and Neutrafi switched off, the app leaves the audio path. I
 Neutrafi does not call this state Bit-perfect. It cannot read each app's sample rate yet, so it cannot tell that the path is bit-exact. The status word is Direct to device until that changes.
 
 <Callout type="info" title="Other platforms">
-<Ui>Bit-perfect when Neutrafi is off</Ui> works on macOS and Linux. On Windows it is disabled and says why.
+<Ui>Bit-perfect when Neutrafi is off</Ui> works on macOS and Linux. On Windows it is disabled: Neutrafi's effect stays in the Windows audio path. With Neutrafi off it applies no filter and no EQ, its limiter still holds peaks below −0.3 dB, and Windows still mixes the sound. A route that changes something still applies.
 </Callout>
 
 ## Linux: the Neutrafi output
