@@ -47,7 +47,7 @@ pub struct Options {
     /// Bytes of documents for each account [default: 10485760]
     #[arg(long, env = "MAX_BYTES", global = true)]
     max_bytes: Option<String>,
-    /// Documents for each account [default: 1000]
+    /// Documents for each account [default: 10000]
     #[arg(long, env = "MAX_DOCUMENTS", global = true)]
     max_documents: Option<String>,
     /// Computers for each account [default: 20]
