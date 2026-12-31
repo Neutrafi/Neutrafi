@@ -63,6 +63,10 @@ impl LiveTapHook for DesktopLiveTapHook {
             self.restore();
             return Err(MeasureError::StillCorrected);
         }
+        // A device at another rate than the sweep: macOS sets the device to the
+        // sweep's rate and puts it back. On Linux, PipeWire switches the device
+        // if its settings allow the rate, and resamples otherwise.
+        // On Windows, the shared-mode stream is resampled by Windows.
         self.use_rates(Some(RatesInUse::new()));
         if let Some(rate) = self.check_rate.filter(|_| cfg!(target_os = "macos")) {
             if let Err(error) = self.move_live_to(rate) {
