@@ -1,6 +1,6 @@
 ---
 title: Outputs
-description: Choose the output, give each output its own sound, read the signal path card, change the sample rate, buffer and bit depth, and use Bit-perfect when Neutrafi is off.
+description: Choose the output, give each output its own sound, read the signal path card, change the sample rate, buffer and bit depth, use the mixer of an audio interface, and use Bit-perfect when Neutrafi is off.
 ---
 
 The Outputs page chooses the device that plays your sound. The card at the top shows the output in use, from the app to the device. Below it, each connected output lists its own sound and its own controls. Sample rate and bit depth change the device for every app that uses it. On macOS the buffer is the one Neutrafi plays with, and it lasts until you quit Neutrafi. Neutrafi changes the sample rate and the bit depth on macOS, Windows and Linux. On Windows this works where Windows and the driver allow it, and the buffer is read-only.
@@ -288,6 +288,56 @@ The file holds one rule for each output you changed. A change edits only the rul
 Neutrafi does not change a file that you edited by hand. It says so and leaves the file as it is. Move your edits into a file of your own, or delete Neutrafi's file, and the changes work again.
 
 A change needs the `wireplumber.service` user service. If your session has none, Neutrafi says so and writes nothing. The rate applies to the device. PipeWire mixes at its own rate and converts to the device rate when the two differ.
+
+## The mixer of an audio interface
+
+<Ui>Mixer</Ui> is one more view beside Devices, Routes & Compare and Groups. It shows only while an interface with a mixer that Neutrafi can drive is connected. Today that is the Audient iD14 MkII on Linux and macOS. On Linux it needs the [udev rule](/docs/guide/install#usb-volume-on-linux). Windows has no Mixer view, because Neutrafi sends nothing over USB there; use the maker's app.
+
+<Clip name="mixer" caption="On Outputs, choose Mixer, set the level of a source, mute it, choose what the headphones play and press Restore last mix." />
+
+<Steps>
+
+<Step>
+
+**Open the mixer.** Open the <Ui>Outputs</Ui> tab and choose <Ui>Mixer</Ui>.
+
+</Step>
+
+<Step>
+
+**Choose a mix.** Choose <Ui>Speakers mix</Ui>, <Ui>Cue A</Ui> or <Ui>Cue B</Ui>. Each source has its own pan, level, mute (<Ui>M</Ui>) and solo (<Ui>S</Ui>) in each mix. <Ui>Mix level</Ui> sets the level of the whole mix.
+
+</Step>
+
+<Step>
+
+**Set a source.** Move its fader, or type a level in dB under it. A source that you set for the first time plays in the middle, and then its pan and <Ui>M</Ui> work. <Ui>S</Ui> works once every source of the mix has a level, so that Neutrafi can bring each one back.
+
+</Step>
+
+<Step>
+
+**Use Monitor.** The output levels are the same as on Devices. <Ui>Mute</Ui>, <Ui>Dim</Ui>, <Ui>Mono</Ui>, <Ui>Polarity</Ui>, <Ui>Alt</Ui> and <Ui>Talkback</Ui> switch the monitor section, <Ui>Dim level</Ui> says how far Dim turns down, and <Ui>Headphones mute</Ui> mutes the headphones. The interface links some switches, so another one can change with the one you press. <Ui>+10 dB</Ui> and <Ui>Phase</Ui> sit on the two microphone strips.
+
+</Step>
+
+<Step>
+
+**Choose what the headphones play.** <Ui>Headphones play</Ui> offers the three mixes and two pairs of computer channels. <Ui>Computer 3-4</Ui> is what the **Audient iD14 (Headphones)** output plays. Your choice wins: if Neutrafi plays on that output and you choose anything else, it says that the headphones do not play what goes to this output.
+
+</Step>
+
+</Steps>
+
+A question mark means unknown. The interface does not report most mixer values, and Neutrafi never guesses one: a fader that is unknown does not move with the arrow keys. What you set stays shown until you unplug the interface.
+
+Neutrafi writes only what you move. It sends nothing on its own, not when you connect the interface and not when the app starts. <Ui>Restore last mix</Ui> sends the last mix that Neutrafi set, when you press it. Talkback is never part of it.
+
+The word beside a control says how far it is verified: <Ui>Tested</Ui>, <Ui>Reported</Ui> or <Ui>Not tested</Ui>. [Supported interfaces](/docs/guide/supported-interfaces) explains the words and lists each function.
+
+<Callout type="info" title="The lights on the interface">
+Neutrafi talks to the interface beside the sound that is playing. The lights and buttons on the interface may not follow a switch that you press in Neutrafi.
+</Callout>
 
 ## Routes and Groups
 
