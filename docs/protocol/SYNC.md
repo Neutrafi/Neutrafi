@@ -269,6 +269,9 @@ are lost, and the way to change the key after a computer was stolen. Nothing on
 any computer is deleted. The computer that did it uploads its own data; every
 other computer finds a different `key_id` and must be let in again.
 
+A reset signs nobody out. Sign a stolen computer out first: with its token it
+cannot open the new documents, but it can overwrite or delete them.
+
 ---
 
 ## 6. HTTP interface
