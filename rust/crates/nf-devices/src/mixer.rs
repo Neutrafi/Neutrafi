@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 // macOS and Linux drive it; elsewhere the logic is test-only.
 #[cfg_attr(windows, allow(dead_code))]
 pub(crate) mod id14;
-#[cfg_attr(windows, allow(dead_code))]
 pub(crate) mod support;
+pub(crate) mod ucx2;
 
 pub use support::Support;
 
@@ -23,7 +23,7 @@ pub const OFF_DB: f32 = -128.0;
 
 /// Whether `id` is the iD14's. The others start with their own vendor and
 /// product and say where the unit is.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn is_id14(id: &str) -> bool {
     id == id14::UNIT_ID
 }

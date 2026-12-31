@@ -365,9 +365,8 @@ impl InterfaceMixers for MacOsBackend {
         mixer::apply(self, id, changes)
     }
 
-    fn wait(&self, _id: &str) -> Result<bool, DeviceError> {
-        // No unit here reports what is turned on it.
-        Ok(false)
+    fn wait(&self, id: &str) -> Result<bool, DeviceError> {
+        mixer::wait(id)
     }
 }
 

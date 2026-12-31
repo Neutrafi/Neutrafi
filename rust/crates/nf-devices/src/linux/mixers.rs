@@ -1,21 +1,26 @@
 //! The mixers inside audio interfaces on Linux: the iD14 over USB
-//! (`usb/mixer.rs`) and Focusrite through ALSA controls (`focusrite.rs`).
-//! Sound cards are found through the sound server's outputs, and only cards of
-//! these devices are opened.
+//! (`usb/mixer.rs`), Focusrite through ALSA controls (`focusrite.rs`) and the
+//! Fireface UCX II over MIDI (`mixer/ucx2.rs`). Sound cards are found through
+//! the sound server's outputs, and only cards of these devices are opened.
 
 use super::alsa::number;
 use super::focusrite::{self, Unit};
+use super::midi;
 use super::model::Sink;
 use super::pw_format::base_name;
 use super::usb::device::{self, Found};
 use super::LinuxBackend;
 use crate::mixer::{self, support, Change, InterfaceMixers, MixerState, MixerUnit, MonitorOutput};
 use crate::types::DeviceError;
+use std::time::Duration;
 
-/// The ALSA mixers' memory.
+/// The ALSA and MIDI mixers' memory.
 #[derive(Debug, Default)]
 pub(super) struct Mixers {
     pub(super) focusrite: focusrite::Watchers,
+    pub(super) ucx2: mixer::ucx2::Desks,
+    /// Replaced by tests.
+    pub(super) ask_again: Option<Duration>,
 }
 
 /// A card of one of these mixers, with the outputs that are on it.
@@ -45,6 +50,11 @@ impl Card<'_> {
             product_id: id.1,
             card: self.number,
         })
+    }
+
+    fn ucx2(&self) -> Option<MixerUnit> {
+        ((self.found.vendor_id, self.found.product_id) == mixer::ucx2::ID)
+            .then(|| mixer::ucx2::unit(&self.at()))
     }
 
     fn outputs(&self) -> Vec<MonitorOutput> {
@@ -81,25 +91,40 @@ impl LinuxBackend {
         cards
     }
 
-    /// The Focusrite unit with this id, and its card.
-    fn card_of<'a>(&self, sinks: &'a [Sink], id: &str) -> Result<(Card<'a>, Unit), DeviceError> {
+    /// The Focusrite unit or UCX II with this id.
+    fn card_of<'a>(&self, sinks: &'a [Sink], id: &str) -> Result<Card<'a>, DeviceError> {
         self.mixer_cards(sinks)
             .into_iter()
-            .find_map(|card| {
-                let unit = card.focusrite().filter(|unit| unit.id == id)?;
-                Some((card, unit))
+            .find(|card| {
+                card.focusrite().is_some_and(|unit| unit.id == id)
+                    || card.ucx2().is_some_and(|unit| unit.id == id)
             })
             .ok_or_else(|| DeviceError::NotFound(id.to_string()))
     }
 
-    /// Reads the Focusrite unit with this id, after `changes` when given.
+    /// Runs `op` on the Focusrite unit or the UCX II with this id.
     fn family(&self, id: &str, changes: Option<&[Change]>) -> Result<MixerState, DeviceError> {
         let sinks = self.sinks()?;
-        let (card, unit) = self.card_of(&sinks, id)?;
+        let card = self.card_of(&sinks, id)?;
         let sound = &*self.alsa.sound;
-        let mut state = match changes {
-            None => self.mixers.focusrite.state(sound, &unit)?,
-            Some(changes) => self.mixers.focusrite.apply(sound, &unit, changes)?,
+        let mut state = if let Some(unit) = card.focusrite() {
+            match changes {
+                None => self.mixers.focusrite.state(sound, &unit)?,
+                Some(changes) => self.mixers.focusrite.apply(sound, &unit, changes)?,
+            }
+        } else {
+            let mut link = midi::Link {
+                sound,
+                card: card.number,
+            };
+            let plug = card.found.identity();
+            match changes {
+                None => self.mixers.ucx2.state(id, plug, &mut link, "linux"),
+                Some(changes) => self
+                    .mixers
+                    .ucx2
+                    .apply(id, plug, &mut link, changes, "linux")?,
+            }
         };
         state.outputs = card.outputs();
         Ok(state)
@@ -115,6 +140,7 @@ impl InterfaceMixers for LinuxBackend {
                 id: unit.id,
                 name: unit.name,
             }));
+            units.extend(card.ucx2());
         }
         Ok(units)
     }
@@ -140,7 +166,14 @@ impl InterfaceMixers for LinuxBackend {
             return Ok(false);
         }
         let sinks = self.sinks()?;
-        let (_, unit) = self.card_of(&sinks, id)?;
-        self.mixers.focusrite.wait(&*self.alsa.sound, &unit)
+        let card = self.card_of(&sinks, id)?;
+        match card.focusrite() {
+            Some(unit) => self.mixers.focusrite.wait(&*self.alsa.sound, &unit),
+            None => {
+                let pause = self.mixers.ask_again;
+                std::thread::sleep(pause.unwrap_or(mixer::ucx2::ASK_AGAIN));
+                Ok(true)
+            }
+        }
     }
 }

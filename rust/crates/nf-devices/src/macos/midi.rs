@@ -5,11 +5,12 @@
 
 use crate::midi_volume::levels::{asked, line_out, may_ask, reported, store};
 use crate::midi_volume::{self as mv, MidiDevice, MidiEndpoint, Protocol, ANSWER_LIMIT};
+use crate::mixer::ucx2;
 use crate::types::{AudioDevice, DeviceError, DeviceVolume};
 pub use mv::levels::knows_level;
 use std::collections::HashMap;
 use std::ffi::{c_char, CStr};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -137,6 +138,10 @@ fn route(device: &AudioDevice) -> Result<Option<Route>, DeviceError> {
     if model.protocol == Protocol::SteinbergUr824 {
         return Err(DeviceError::Unsupported(mv::LINUX_ONLY.to_string()));
     }
+    route_to(location, model).map(Some)
+}
+
+fn route_to(location: u32, model: &'static MidiDevice) -> Result<Route, DeviceError> {
     let endpoints = endpoints()?;
     let (destination, source) =
         mv::select_endpoints(location, model, &endpoints).ok_or_else(|| {
@@ -145,11 +150,60 @@ fn route(device: &AudioDevice) -> Result<Option<Route>, DeviceError> {
                 model.name, model.hint
             ))
         })?;
-    Ok(Some(Route {
+    Ok(Route {
         model,
         destination: destination.unique_id,
         source: source.map(|source| source.unique_id),
-    }))
+    })
+}
+
+/// What the source that the mixer is asking has sent. One question at a time:
+/// `ucx2::Desks` holds its lock while it asks.
+static ANSWER: Mutex<Option<(i32, Vec<u8>)>> = Mutex::new(None);
+
+fn answer() -> std::sync::MutexGuard<'static, Option<(i32, Vec<u8>)>> {
+    ANSWER.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The register ports of the UCX II at one USB location, for its mixer.
+pub(super) struct Link(Result<Route, String>);
+
+/// No MIDI traffic.
+pub(super) fn link(location: u32) -> Link {
+    let (vendor, product) = ucx2::ID;
+    let route = mv::lookup(vendor, product)
+        .ok_or_else(|| ucx2::NO_PORT.to_string())
+        .and_then(|model| route_to(location, model).map_err(|error| error.to_string()));
+    Link(route)
+}
+
+impl ucx2::Link for Link {
+    fn ask(&mut self, question: &[u8]) -> Result<Vec<u8>, String> {
+        let route = self.0.as_ref().map_err(Clone::clone)?;
+        let source = route.source.ok_or_else(|| ucx2::NO_PORT.to_string())?;
+        // SAFETY: as in `listen`. Connecting again keeps one connection, and
+        // the volume's listener, when there is one, stays as it is.
+        let status = unsafe { nf_midi_listen(source, on_midi) };
+        if status != 0 {
+            return Err(error(route.model, "listen to", status).to_string());
+        }
+        *answer() = Some((source, Vec::new()));
+        let sent = send(route, question);
+        if sent.is_ok() {
+            thread::sleep(ucx2::DUMP_LIMIT);
+        }
+        let heard = answer().take();
+        sent.map_err(|error| error.to_string())?;
+        Ok(heard.map(|(_, bytes)| bytes).unwrap_or_default())
+    }
+
+    fn send(&mut self, messages: &[Vec<u8>]) -> Result<(), String> {
+        let route = self.0.as_ref().map_err(Clone::clone)?;
+        messages
+            .iter()
+            .try_for_each(|message| send(route, message))
+            .map_err(|error| error.to_string())
+    }
 }
 
 /// Asks the device for its level when it has a request for it.
@@ -233,6 +287,11 @@ extern "C" fn on_midi(source: i32, bytes: *const u8, length: usize) {
     // SAFETY: CoreMIDI's read proc passes `bytes` as one packet's data with `length` readable
     // bytes. The slice is used only inside this call. `bytes` was checked for null above.
     let bytes = unsafe { std::slice::from_raw_parts(bytes, length) };
+    if let Some((from, heard)) = answer().as_mut() {
+        if *from == source {
+            heard.extend_from_slice(bytes);
+        }
+    }
     let Ok(mut listeners) = LISTENERS.lock() else {
         return;
     };

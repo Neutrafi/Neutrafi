@@ -13,6 +13,7 @@ use crate::windows_volume::{also_turned_down, caveat, endpoint_path, with_midi};
 mod dac;
 mod format;
 mod midi;
+mod mixer;
 mod names;
 mod notifier;
 mod probe;
@@ -374,8 +375,7 @@ impl DeviceBackend for WindowsBackend {
     }
 
     fn mixers(&self) -> Option<&dyn InterfaceMixers> {
-        // Neutrafi cannot drive an interface's own mixer on Windows yet.
-        None
+        Some(self)
     }
 
     fn platform(&self) -> Platform {

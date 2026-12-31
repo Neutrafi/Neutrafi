@@ -161,7 +161,7 @@ def self_test():
                  ("c", "3", "https://example.invalid/c", root / "without", None)], sections, missing)
         assert sections == {"text a": ["a 1", "b 2"]}, sections
         assert missing == ["c 3 (https://example.invalid/c)"], missing
-    for name in [*TEXTS.values(), "rust.txt", "fmt.txt"]:
+    for name in [*TEXTS.values(), "rust.txt", "fmt.txt", "oscmix.txt"]:
         assert (TEXTS_DIR / name).is_file(), name
     print("licences self-test passed")
 
@@ -205,6 +205,8 @@ def main():
         title = f"Licences of Neutrafi Monitor Correction {version}"
     else:
         collect(npm_packages(RUST / "ui"), sections, missing)
+        # The UCX II's registers are taken from it: nf-devices, mixer/ucx2.rs.
+        sections.setdefault((TEXTS_DIR / "oscmix.txt").read_text(encoding="utf-8").strip(), []).append("oscmix")
         title = f"Licences of Neutrafi {version}"
 
     if missing:

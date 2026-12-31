@@ -1,13 +1,14 @@
-//! The iD14 MkII's mixer on macOS: requests on the default control pipe, one
-//! operation at a time together with the volume, and left alone after a
-//! failure. The protocol and what is known are in `crate::mixer::id14`.
+//! The mixers inside audio interfaces on macOS. The iD14 MkII takes requests
+//! on the default control pipe, one operation at a time together with the
+//! volume, and is left alone after a failure (`crate::mixer::id14`). The
+//! Fireface UCX II takes its registers over MIDI (`crate::mixer::ucx2`).
 
 use super::usb::{self, FfiUsbDevice, Live};
-use super::MacOsBackend;
+use super::{midi, MacOsBackend};
 use crate::mixer::id14::{self, Desk, Layout};
-use crate::mixer::{support, Change, MixerState, MixerUnit, MonitorOutput};
+use crate::mixer::{self, support, ucx2, Change, MixerState, MixerUnit, MonitorOutput};
 use crate::types::{DeviceError, Transport as AudioTransport};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// A unit that does not answer is left alone this long, twice as long after
@@ -26,6 +27,7 @@ struct Held {
 }
 
 static HELD: Mutex<Option<Held>> = Mutex::new(None);
+static DESKS: LazyLock<ucx2::Desks> = LazyLock::new(Default::default);
 
 fn lock() -> MutexGuard<'static, Option<Held>> {
     HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -89,17 +91,10 @@ fn operate(
     result
 }
 
-fn shown(
-    backend: &MacOsBackend,
-    held: &Held,
-    unit: &FfiUsbDevice,
-    layout: Layout,
-    notice: Option<String>,
-) -> Result<MixerState, DeviceError> {
-    let (vendor, product) = id14::ID;
-    let mut state = held.desk.state(layout, "macos");
-    state.notice = notice;
-    state.outputs = backend
+/// The unit's USB outputs.
+fn outputs(backend: &MacOsBackend, unit: &FfiUsbDevice) -> Result<Vec<MonitorOutput>, DeviceError> {
+    let support = support::of(unit.vendor_id, unit.product_id, "macos", "Output volume");
+    Ok(backend
         .hal_devices()?
         .into_iter()
         .filter(|device| {
@@ -109,23 +104,81 @@ fn shown(
         })
         .map(|device| MonitorOutput {
             id: device.uid,
-            support: support::of(vendor, product, "macos", "Output volume"),
+            support,
         })
-        .collect();
+        .collect())
+}
+
+fn shown(
+    backend: &MacOsBackend,
+    held: &Held,
+    unit: &FfiUsbDevice,
+    layout: Layout,
+    notice: Option<String>,
+) -> Result<MixerState, DeviceError> {
+    let mut state = held.desk.state(layout, "macos");
+    state.notice = notice;
+    state.outputs = outputs(backend, unit)?;
+    Ok(state)
+}
+
+/// The attached UCX II units. Sends nothing to them.
+fn ucx2_units() -> Result<Vec<(MixerUnit, FfiUsbDevice)>, DeviceError> {
+    Ok(usb::attached()?
+        .into_iter()
+        .filter(|device| (device.vendor_id, device.product_id) == ucx2::ID)
+        .map(|device| (ucx2::unit(&format!("{:08x}", device.location_id)), device))
+        .collect())
+}
+
+fn ucx2_of(id: &str) -> Result<FfiUsbDevice, DeviceError> {
+    ucx2_units()?
+        .into_iter()
+        .find(|(unit, _)| unit.id == id)
+        .map(|(_, device)| device)
+        .ok_or_else(|| DeviceError::NotFound(id.to_string()))
+}
+
+fn ucx2_run(
+    backend: &MacOsBackend,
+    id: &str,
+    changes: Option<&[Change]>,
+) -> Result<MixerState, DeviceError> {
+    let unit = ucx2_of(id)?;
+    let mut link = midi::link(unit.location_id);
+    let mut state = match changes {
+        None => DESKS.state(id, unit.entry_id, &mut link, "macos"),
+        Some(changes) => DESKS.apply(id, unit.entry_id, &mut link, changes, "macos")?,
+    };
+    state.outputs = outputs(backend, &unit)?;
     Ok(state)
 }
 
 pub(super) fn list() -> Result<Vec<MixerUnit>, DeviceError> {
-    Ok(unit()?
+    let mut units: Vec<MixerUnit> = unit()?
         .map(|_| MixerUnit {
             id: id14::UNIT_ID.to_string(),
             name: id14::NAME.to_string(),
         })
         .into_iter()
-        .collect())
+        .collect();
+    units.extend(ucx2_units()?.into_iter().map(|(unit, _)| unit));
+    Ok(units)
+}
+
+pub(super) fn wait(id: &str) -> Result<bool, DeviceError> {
+    if mixer::is_id14(id) {
+        return Ok(false);
+    }
+    ucx2_of(id)?;
+    std::thread::sleep(ucx2::ASK_AGAIN);
+    Ok(true)
 }
 
 pub(super) fn state(backend: &MacOsBackend, id: &str) -> Result<MixerState, DeviceError> {
+    if !mixer::is_id14(id) {
+        return ucx2_run(backend, id, None);
+    }
     let (unit, layout) = unit_of(id)?;
     let mut slot = lock();
     let held = held(&mut slot, &unit);
@@ -139,6 +192,9 @@ pub(super) fn apply(
     id: &str,
     changes: &[Change],
 ) -> Result<MixerState, DeviceError> {
+    if !mixer::is_id14(id) {
+        return ucx2_run(backend, id, Some(changes));
+    }
     let (unit, layout) = unit_of(id)?;
     let mut slot = lock();
     let held = held(&mut slot, &unit);

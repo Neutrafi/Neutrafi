@@ -1,8 +1,9 @@
-//! The Focusrite mixer through the Linux backend, on a made card.
+//! The Focusrite and UCX II mixers through the Linux backend, on a made card.
 //! No device node is opened.
 
 use super::alsa_tests::{control, Control, Rig};
 use crate::mixer::{remember, Change, ControlKind, InterfaceMixers, MixerState, OFF_DB};
+use std::time::Duration;
 
 /// A Scarlett 18i20 of the third generation, on the port `1-2`.
 const ID: &str = "1235:8215@1-2";
@@ -331,4 +332,38 @@ fn a_model_the_kernel_shows_nothing_of_says_why() {
     let state = InterfaceMixers::state(&rig.backend, "1235:821d@1-2").unwrap();
     assert!(state.sources.is_empty());
     assert!(state.notice.unwrap().contains("fcp-server"));
+}
+
+#[test]
+fn a_ucx_ii_is_asked_and_written_through_its_midi_port() {
+    let (vendor, product) = crate::mixer::ucx2::ID;
+    let mut rig = Rig::new(vendor, product, Vec::new());
+    let id = format!("{vendor:04x}:{product:04x}@1-2");
+    let units = InterfaceMixers::list(&rig.backend).unwrap();
+    assert_eq!(units[0].id, id);
+    let state = InterfaceMixers::state(&rig.backend, &id).unwrap();
+    // The made unit says nothing: everything is unknown.
+    assert!(state.notice.is_some());
+    assert_eq!(state.sources[0].cells[1].level_db, None);
+    assert_eq!(state.outputs.len(), 1);
+    {
+        let bus = rig.fake.0.lock().unwrap();
+        assert_eq!(bus.asked.len(), 1);
+        assert_eq!((bus.asked[0].0, bus.asked[0].1), (1, 1), "card 1, port 2");
+        assert_eq!(bus.midi, []);
+    }
+
+    let dim = Change::Switch {
+        control: "dim".to_string(),
+        on: true,
+    };
+    InterfaceMixers::apply(&rig.backend, &id, &[dim]).unwrap();
+    let sent = rig.fake.0.lock().unwrap().midi.clone();
+    assert_eq!(sent.len(), 1);
+    assert_eq!((sent[0].0, sent[0].1, sent[0].2.len()), (1, 1, 1));
+
+    let mixers = std::sync::Arc::get_mut(&mut rig.backend.mixers).unwrap();
+    mixers.ask_again = Some(Duration::ZERO);
+    assert!(InterfaceMixers::wait(&rig.backend, &id).unwrap());
+    assert_eq!(rig.writes(), [], "no ALSA control of the card is written");
 }

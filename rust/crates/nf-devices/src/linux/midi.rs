@@ -8,7 +8,62 @@ use super::alsa_sys::Sound;
 use crate::midi_volume::levels::{asked, line_out, may_ask};
 use crate::midi_volume::{self as mv, MidiDevice, Protocol, SysexAssembler, ANSWER_LIMIT};
 use crate::midi_volume::{ur824_answer, ur824_level, UR824_KNOB, UR824_LINE_OUT};
+use crate::mixer::ucx2;
 use std::io;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+/// One use of a MIDI port at a time: a second opener is refused, also from
+/// this program.
+static PORTS: Mutex<()> = Mutex::new(());
+
+fn ports() -> MutexGuard<'static, ()> {
+    PORTS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The register port of a UCX II, for the mixer.
+pub(super) struct Link<'a> {
+    pub(super) sound: &'a dyn Sound,
+    pub(super) card: u32,
+}
+
+impl ucx2::Link for Link<'_> {
+    fn ask(&mut self, question: &[u8]) -> Result<Vec<u8>, String> {
+        let _one = ports();
+        let mut answer = Vec::new();
+        let mut heard = |bytes: &[u8]| {
+            answer.extend_from_slice(bytes);
+            false
+        };
+        self.sound
+            .ask(
+                self.card,
+                ucx2::PORT,
+                question,
+                ucx2::DUMP_LIMIT,
+                &mut heard,
+            )
+            .map_err(|error| mixer_why(&error))?;
+        Ok(answer)
+    }
+
+    fn send(&mut self, messages: &[Vec<u8>]) -> Result<(), String> {
+        let _one = ports();
+        self.sound
+            .midi(self.card, ucx2::PORT, messages)
+            .map_err(|error| mixer_why(&error))
+    }
+}
+
+fn mixer_why(error: &io::Error) -> String {
+    match error.kind() {
+        io::ErrorKind::ResourceBusy => {
+            "Another program holds the interface's MIDI port. Close it, for example a DAW."
+        }
+        io::ErrorKind::PermissionDenied => "Linux does not let Neutrafi open the MIDI port.",
+        _ => ucx2::NO_PORT,
+    }
+    .to_string()
+}
 
 const BUSY: &str = "Another program holds this device's MIDI port, so the system volume works in its place. Close that program and try again.";
 const PERMISSION: &str =
@@ -34,6 +89,7 @@ pub(super) fn write(
 ) -> Result<(), &'static str> {
     let messages = mv::messages(model.protocol, level).ok_or(not_reached(model))?;
     let port = u32::try_from(model.port).unwrap_or(0);
+    let _one = ports();
     sound
         .midi(card, port, &messages)
         .map_err(|error| why(&error, model))
@@ -78,7 +134,10 @@ pub(super) fn ask(
         });
         knob.is_some() && answer.is_some()
     };
-    if let Err(error) = sound.ask(card, port, &question, ANSWER_LIMIT, &mut heard) {
+    let one = ports();
+    let answered = sound.ask(card, port, &question, ANSWER_LIMIT, &mut heard);
+    drop(one);
+    if let Err(error) = answered {
         tracing::debug!("Cannot ask {} for its level: {error}", model.name);
         return ur824.then(|| Err(why(&error, model)));
     }

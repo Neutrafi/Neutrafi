@@ -8,7 +8,7 @@
   {"id": "ducking", "feature": "Lower other apps during a call", "mac": true, "win": true, "linux": true},
   {"id": "outputGroups", "feature": "Output groups", "mac": true, "win": true, "linux": true},
   {"id": "bufferSize", "feature": "Set the buffer size", "mac": true, "win": "Windows sets the buffer size. Neutrafi cannot change it.", "linux": true},
-  {"id": "interfaceMixer", "feature": "An audio interface's own mixer", "mac": true, "win": "Neutrafi cannot drive an interface's own mixer on Windows yet.", "linux": true},
+  {"id": "interfaceMixer", "feature": "An audio interface's own mixer", "mac": true, "win": true, "linux": true},
   {"id": "volumeKeys", "feature": "Neutrafi’s own display for the keyboard volume keys", "mac": true, "win": true, "linux": "The keys change the system volume, and the desktop shows its own display."},
   {"id": "trayWindow", "feature": "Window under the tray icon", "mac": true, "win": true, "linux": true},
   {"id": "audioUnit", "feature": "Audio Unit plug-in", "mac": true, "win": "Audio Units exist on macOS only.", "linux": "Audio Units exist on macOS only."},

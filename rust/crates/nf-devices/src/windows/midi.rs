@@ -8,6 +8,7 @@
 use super::{property, wide};
 use crate::midi_volume::levels::{self, ask_again, line_out, reported, store};
 use crate::midi_volume::{self as mv, MidiDevice, Protocol, SysexAssembler, ANSWER_LIMIT};
+use crate::mixer::ucx2;
 use crate::types::{DeviceError, DeviceVolume};
 use crate::windows_volume::{pick_ports, table_device, usb_ids, Midi, Port};
 use std::collections::HashMap;
@@ -23,8 +24,10 @@ use windows::Win32::Devices::DeviceAndDriverInstallation::{
 };
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_ContainerId;
 use windows::Win32::Devices::Properties::{
-    DEVPKEY_Device_ContainerId, DEVPKEY_Device_InstanceId, DEVPROPTYPE,
+    DEVPKEY_Device_ContainerId, DEVPKEY_Device_InstanceId, DEVPKEY_Device_LastArrivalDate,
+    DEVPROPTYPE,
 };
+use windows::Win32::Foundation::FILETIME;
 use windows::Win32::Media::Audio::{
     midiInAddBuffer, midiInClose, midiInGetDevCapsW, midiInGetNumDevs, midiInMessage, midiInOpen,
     midiInPrepareHeader, midiInReset, midiInStart, midiInUnprepareHeader, midiOutClose,
@@ -220,16 +223,39 @@ fn usb_instance_ids() -> Vec<String> {
         .collect()
 }
 
-/// The container of the device node with this instance ID.
-pub(super) fn container_of(instance_id: &str) -> Option<u128> {
+fn node_of(instance_id: &str) -> Option<u32> {
     let id = wide(instance_id).ok()?;
     let mut node = 0;
     // SAFETY: `id` is NUL-terminated and alive for the call, `node` is a local.
     let found =
         unsafe { CM_Locate_DevNodeW(&mut node, PCWSTR(id.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) };
-    if found != CR_SUCCESS {
-        return None;
-    }
+    (found == CR_SUCCESS).then_some(node)
+}
+
+/// When the device was last plugged in, which differs after a replug.
+pub(super) fn arrived(instance_id: &str) -> Option<u64> {
+    let node = node_of(instance_id)?;
+    let mut time = FILETIME::default();
+    let mut kind = DEVPROPTYPE::default();
+    let mut size = size_of::<FILETIME>() as u32;
+    // SAFETY: the property is a FILETIME, and the buffer is one, of the size given.
+    let read = unsafe {
+        CM_Get_DevNode_PropertyW(
+            node,
+            &DEVPKEY_Device_LastArrivalDate,
+            &mut kind,
+            Some(std::ptr::from_mut(&mut time).cast()),
+            &mut size,
+            0,
+        )
+    };
+    (read == CR_SUCCESS)
+        .then(|| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime))
+}
+
+/// The container of the device node with this instance ID.
+pub(super) fn container_of(instance_id: &str) -> Option<u128> {
+    let node = node_of(instance_id)?;
     let mut container = GUID::zeroed();
     let mut kind = DEVPROPTYPE::default();
     let mut size = size_of::<GUID>() as u32;
@@ -435,10 +461,15 @@ extern "system" fn on_input(_: HMIDIIN, message: u32, instance: usize, header: u
     let _ = sender.send((header.dwUser, header.dwBytesRecorded as usize));
 }
 
-/// Sends `question` and returns the level of the main output in the answer, or
-/// `None` when none comes. Nothing is changed on the device.
-fn dump(route: &Route, question: &[u8], input: u32) -> Result<Option<f32>, u32> {
-    let _one = ports_lock();
+/// Sends `question` out and gives `heard` what comes in, until it returns true
+/// or `limit` is over. The caller holds [`PORTS`].
+fn exchange(
+    input: u32,
+    output: u32,
+    question: &[u8],
+    limit: Duration,
+    heard: &mut dyn FnMut(&[u8]) -> bool,
+) -> Result<(), u32> {
     let (sender, filled) = mpsc::channel::<(usize, usize)>();
     let mut port = HMIDIIN::default();
     // SAFETY: `on_input` has the MidiInProc signature, and `sender` outlives the port, which is
@@ -473,20 +504,18 @@ fn dump(route: &Route, question: &[u8], input: u32) -> Result<Option<f32>, u32> 
         }
         // SAFETY: `port` is open.
         check(unsafe { midiInStart(port) })?;
-        send(route.output, &[question])?;
-        let mut assembler = SysexAssembler::default();
-        let deadline = Instant::now() + ANSWER_LIMIT;
+        send(output, &[question])?;
+        let deadline = Instant::now() + limit;
         while let Ok((index, length)) =
             filled.recv_timeout(deadline.saturating_duration_since(Instant::now()))
         {
-            let bytes = &data[index][..length.min(BUFFER)];
-            if let Some(level) = line_out(route.model.protocol, &mut assembler, bytes) {
-                return Ok(Some(level));
+            if heard(&data[index][..length.min(BUFFER)]) {
+                break;
             }
             // SAFETY: the driver handed this prepared buffer back, and it was read.
             check(unsafe { midiInAddBuffer(port, &mut headers[index], size) })?;
         }
-        Ok(None)
+        Ok(())
     };
     let answer = answer();
     // SAFETY: a reset hands every buffer back; after that each is unprepared, and after the
@@ -499,4 +528,55 @@ fn dump(route: &Route, question: &[u8], input: u32) -> Result<Option<f32>, u32> 
         midiInClose(port);
     }
     answer
+}
+
+/// Sends `question` and returns the level of the main output in the answer, or
+/// `None` when none comes. Nothing is changed on the device.
+fn dump(route: &Route, question: &[u8], input: u32) -> Result<Option<f32>, u32> {
+    let _one = ports_lock();
+    let mut assembler = SysexAssembler::default();
+    let mut level = None;
+    let mut heard = |bytes: &[u8]| {
+        level = line_out(route.model.protocol, &mut assembler, bytes);
+        level.is_some()
+    };
+    exchange(input, route.output, question, ANSWER_LIMIT, &mut heard)?;
+    Ok(level)
+}
+
+/// The register ports of the UCX II in one container, for its mixer.
+pub(super) struct Link(Option<(&'static MidiDevice, u32, Option<u32>)>);
+
+/// No MIDI traffic.
+pub(super) fn link(container: u128) -> Link {
+    let (vendor, product) = ucx2::ID;
+    Link(mv::lookup(vendor, product).and_then(|model| {
+        let (output, input) = pick_ports(model, container, &ports())?;
+        Some((model, output, input))
+    }))
+}
+
+impl ucx2::Link for Link {
+    fn ask(&mut self, question: &[u8]) -> Result<Vec<u8>, String> {
+        let Some((model, output, Some(input))) = self.0 else {
+            return Err(ucx2::NO_PORT.to_string());
+        };
+        let _one = ports_lock();
+        let mut answer = Vec::new();
+        let mut heard = |bytes: &[u8]| {
+            answer.extend_from_slice(bytes);
+            false
+        };
+        exchange(input, output, question, ucx2::DUMP_LIMIT, &mut heard)
+            .map_err(|code| refused(model, code))?;
+        Ok(answer)
+    }
+
+    fn send(&mut self, messages: &[Vec<u8>]) -> Result<(), String> {
+        let Some((model, output, _)) = self.0 else {
+            return Err(ucx2::NO_PORT.to_string());
+        };
+        let _one = ports_lock();
+        send(output, messages).map_err(|code| refused(model, code))
+    }
 }
