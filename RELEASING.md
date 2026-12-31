@@ -35,12 +35,16 @@ A draft whose text starts with "Not ready to publish" holds unsigned files. A wr
 | `_macos_aarch64.dmg` (for people) and `.app.tar.gz` (for the updater) | macOS 14.2, Apple silicon | Developer ID, notarized, stapled |
 | `_macos_aarch64_plugin.zip` (CLAP, VST3, AU) | macOS 11, Apple silicon | Developer ID, notarized, each bundle stapled |
 | `_windows_x86_64.exe` | Windows 11, x86-64 | by hand |
+| `_windows_x86_64_plugins.zip` (CLAP, VST3) | Windows, x86-64 | none |
+| `_linux_x86_64_plugins.tar.gz` (CLAP, VST3) | glibc of Ubuntu 24.04 or newer, x86-64 | none |
 | `latest.json`, `*.sig` | | the updater key |
 | `SHA256SUMS` | | build provenance: `gh attestation verify <file> --repo Neutrafi/Neutrafi` |
 
 The systems above are what the build needs, not a list of tested ones: DEVICE_COMPATIBILITY.md says what was tested. Ubuntu 22.04 is left out because its PipeWire is too old for the live engine.
 
-The plug-ins go in a zip rather than an installer package: a `.pkg` needs a second certificate (Developer ID Installer), and a zip of stapled bundles keeps the notarization tickets.
+On Windows and Linux the VST3 loads the CLAP from the CLAP folders, so these archives hold both and the user copies both.
+
+The macOS plug-ins go in a zip rather than an installer package: a `.pkg` needs a second certificate (Developer ID Installer), and a zip of stapled bundles keeps the notarization tickets.
 
 The desktop app looks for a new version in `latest.json` on the newest published release and installs it only on a click. `tauri.release.conf.json` marks a build as one that may replace itself: the macOS app, the Windows installer version and the AppImage. Every other copy, the `.deb`, `.rpm` and AUR packages among them, opens the release page instead.
 
@@ -104,7 +108,7 @@ Still to set on GitHub:
 
 ## Plugin
 
-`rust/scripts/build-plugin.sh` builds the CLAP, VST3 and AUv2 bundles and signs them ad hoc, or with `APPLE_SIGNING_IDENTITY`. Before a release, run `auval` (`--auval`) and load the bundles in a host.
+`rust/scripts/build-plugin.sh` builds the CLAP and VST3, and on macOS the AUv2 bundles, which it signs ad hoc or with `APPLE_SIGNING_IDENTITY`. Before a release, run `auval` (`--auval`) and load the bundles in a host.
 
 ## Phone app
 

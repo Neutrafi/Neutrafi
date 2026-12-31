@@ -4,6 +4,9 @@
     release.py check [vX.Y.Z]   versions agree, and a tag has its CHANGELOG.md heading
     release.py collect --os linux|macos|windows --out DIR
                                 copy the bundles of a build to DIR under their release names
+    release.py plugins --os linux|windows --out DIR
+                                pack the CLAP, the VST3 and their licences into one archive
+                                (after `NF_LICENCES=1 build-plugin.sh`; macOS: macos-release.sh)
     release.py finalize DIR     add latest.json, SHA256SUMS, the release text and the PKGBUILD
 
 `collect --unsigned` leaves a marker, and the release text then says on top
@@ -26,6 +29,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DOWNLOADS = "https://github.com/Neutrafi/Neutrafi/releases/download"
 ARCH = {"linux": "x86_64", "macos": "aarch64", "windows": "x86_64"}
+PLUGIN = "Neutrafi Monitor Correction"
+# Archive type, and the VST3 binary inside its bundle.
+PLUGIN_ARCHIVES = {
+    "linux": ("gztar", f"Contents/x86_64-linux/{PLUGIN}.so"),
+    "windows": ("zip", f"Contents/x86_64-win/{PLUGIN}.vst3"),
+}
 # What each system releases: end of the bundler's file name, end of the release
 # name, whether a build has to make it.
 BUNDLES = {
@@ -86,6 +95,27 @@ def collect(system, out, unsigned, version, bundle_dir):
         if signature.is_file():
             shutil.copy2(signature, out / (stem + ending + ".sig"))
         print(f"{found[0].name} -> {stem + ending}")
+    if unsigned:
+        (out / f"{system}.unsigned").write_text("", encoding="utf-8")
+
+
+def plugins(system, out, unsigned, version, target_dir):
+    """The plug-in archive of Linux or Windows, from the build in `target_dir`."""
+    kind, binary = PLUGIN_ARCHIVES[system]
+    clap = target_dir / "bundled" / f"{PLUGIN}.clap"
+    vst3 = target_dir / "plugin-wrapper/bundled" / f"{PLUGIN}.vst3"
+    licences = target_dir / "plugin-wrapper/licences.txt"
+    for needed in (clap, vst3 / binary, licences):
+        if not needed.is_file():
+            raise SystemExit(f"missing {needed}: run `NF_LICENCES=1 rust/scripts/build-plugin.sh`")
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as temporary:
+        stage = Path(temporary)
+        shutil.copy2(clap, stage / clap.name)
+        shutil.copytree(vst3, stage / vst3.name)
+        shutil.copy2(licences, stage / licences.name)
+        name = f"Neutrafi_{version}_{system}_{ARCH[system]}_plugins"
+        print(Path(shutil.make_archive(str(out.resolve() / name), kind, stage)).name)
     if unsigned:
         (out / f"{system}.unsigned").write_text("", encoding="utf-8")
 
@@ -160,12 +190,33 @@ def self_test():
         assert (extra / "notes.md").read_text(encoding="utf-8").startswith("> **Not ready to publish: the Windows")
         assert "@SHA256@" not in (extra / "PKGBUILD").read_text(encoding="utf-8")
         assert release_text("n", [], True) == "n\n"
+        for system, (_, binary) in PLUGIN_ARCHIVES.items():
+            target = root / system
+            wanted = [f"{PLUGIN}.clap", f"{PLUGIN}.vst3/{binary}", "licences.txt"]
+            for name, folder in zip(wanted, ("bundled", "plugin-wrapper/bundled", "plugin-wrapper")):
+                (target / folder / name).parent.mkdir(parents=True, exist_ok=True)
+                (target / folder / name).write_text("x", encoding="utf-8")
+            packed = root / f"{system}-out"
+            plugins(system, packed, system == "windows", "0.2.0", target)
+            (archive,) = [f for f in packed.iterdir() if f.suffix != ".unsigned"]
+            ending = "zip" if system == "windows" else "tar.gz"
+            assert archive.name == f"Neutrafi_0.2.0_{system}_x86_64_plugins.{ending}", archive.name
+            assert (packed / "windows.unsigned").is_file() == (system == "windows")
+            shutil.unpack_archive(archive, root / f"{system}-unpacked")
+            assert all((root / f"{system}-unpacked" / name).is_file() for name in wanted)
+            # A build that stopped early leaves an empty bundle folder.
+            (target / "plugin-wrapper/bundled" / f"{PLUGIN}.vst3" / binary).unlink()
+            try:
+                plugins(system, packed, False, "0.2.0", target)
+                raise AssertionError("packed a VST3 without its binary")
+            except SystemExit:
+                pass
     print("release self-test passed")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["check", "collect", "finalize", "self-test"])
+    parser.add_argument("command", choices=["check", "collect", "plugins", "finalize", "self-test"])
     parser.add_argument("value", nargs="?", help="tag for check, folder for finalize")
     parser.add_argument("--os", choices=sorted(BUNDLES))
     parser.add_argument("--out", type=Path)
@@ -177,6 +228,10 @@ def main():
         self_test()
     elif args.command == "check":
         return check(args.value)
+    elif args.command == "plugins":
+        if args.os not in PLUGIN_ARCHIVES or not args.out:
+            parser.error("plugins needs --os linux|windows and --out")
+        plugins(args.os, args.out, args.unsigned, product_version(), ROOT / "rust/target")
     elif args.command == "collect":
         if not args.os or not args.out:
             parser.error("collect needs --os and --out")
