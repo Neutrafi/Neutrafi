@@ -62,7 +62,8 @@ export function PairingSheet({
   const booted = useRef(false)
   const [status, setStatus] = useState<RemoteSurveyStatus | null>(null)
   const [pairing, setPairing] = useState<RemotePairing | null>(null)
-  const windows = useHostPermissions()?.platform === 'windows'
+  const platform = useHostPermissions()?.platform
+  const windows = platform === 'windows'
   const [qr, setQr] = useState<{ uri: string; svg?: string; failed?: boolean } | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState(true)
@@ -425,6 +426,13 @@ export function PairingSheet({
                   <p className="text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
                     On Windows, the firewall may ask to allow Neutrafi on private networks. Remote
                     needs that access.
+                  </p>
+                )}
+                {platform === 'linux' && (
+                  <p className="text-[11px] leading-4 text-[var(--nf-color-text-secondary)]">
+                    If the phone cannot find or reach this computer, a firewall such as ufw or
+                    firewalld may block it. Allow TCP port {status?.remote.port ?? 47931} and mDNS,
+                    UDP port 5353.
                   </p>
                 )}
               </div>

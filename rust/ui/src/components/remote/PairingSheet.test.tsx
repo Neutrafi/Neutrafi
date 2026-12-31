@@ -22,6 +22,14 @@ describe('PairingSheet', () => {
     expect(screen.getByText(/Remote needs that access/)).toBeInTheDocument()
   })
 
+  it('on Linux names the ports a firewall has to allow', async () => {
+    window.history.replaceState({}, '', '/?platform=linux')
+    render(<PairingSheet variant="pair" onClose={() => {}} />)
+    expect(await screen.findByText(/a firewall such as ufw or firewalld/)).toHaveTextContent(
+      /TCP port \d+ and mDNS, UDP port 5353/,
+    )
+  })
+
   it('says where the phone app comes from', async () => {
     render(<PairingSheet variant="pair" onClose={() => {}} />)
     expect(

@@ -85,6 +85,37 @@ The Pair screen lists desktops it finds on the network. The QR code and manual a
 If pairing does not work, press <Ui>Share phone log</Ui> at the bottom of the Pair screen. It opens the phone's own log in the share sheet.
 </Callout>
 
+## Linux: let the phone through the firewall
+
+A firewall such as ufw or firewalld may stop the phone from finding or reaching the computer. Remote listens on TCP port 47931, and the phone finds it by mDNS on UDP port 5353.
+
+<Steps>
+
+<Step>
+
+**With ufw, allow both ports.**
+
+```bash
+sudo ufw allow 47931/tcp
+sudo ufw allow 5353/udp
+```
+
+</Step>
+
+<Step>
+
+**With firewalld, add the port and the mDNS service, then reload.**
+
+```bash
+sudo firewall-cmd --permanent --add-port=47931/tcp
+sudo firewall-cmd --permanent --add-service=mdns
+sudo firewall-cmd --reload
+```
+
+</Step>
+
+</Steps>
+
 ## Connect over Tailscale
 
 Away from your local network, the phone can reach the desktop over [Tailscale](https://tailscale.com). Pairing, the certificate pin and encryption are the same.
