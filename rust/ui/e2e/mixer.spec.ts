@@ -70,7 +70,7 @@ async function openLargeMixer(page: Page) {
   await page.goto('/?outputs=mixer-large')
   await page.getByRole('tab', { name: 'Outputs' }).click()
   await page.getByRole('button', { name: 'Mixer' }).click()
-  await expect(page.getByRole('group', { name: 'Mixer 1' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Mixer 1', exact: true })).toBeVisible()
 }
 
 async function expectUsable(page: Page, picture: string) {
@@ -98,8 +98,10 @@ for (const scheme of ['dark', 'light'] as const) {
     await expect(phantom).toHaveAttribute('aria-pressed', 'true')
 
     await page.getByRole('combobox', { name: 'Interface' }).selectOption({ index: 1 })
-    await expect(page.getByRole('group', { name: 'Mic/Line 1' })).toBeVisible()
-    await page.getByRole('combobox', { name: 'Mix' }).selectOption({ label: 'Phones 7/8' })
+    await expect(page.getByRole('group', { name: 'Mic/Line 1', exact: true })).toBeVisible()
+    await page
+      .getByRole('combobox', { name: 'Mix', exact: true })
+      .selectOption({ label: 'Phones 7/8' })
     await expectUsable(page, `mixer-ucx2-1280-${scheme}`)
 
     await page.setViewportSize({ width: 960, height: 560 })
