@@ -24,6 +24,7 @@ export function outputsScenario(search?: string): OutputsScenario {
     case 'headphone':
     case 'mixer':
     case 'quiet':
+    case 'mixer-large':
       return value
     default:
       return 'default'

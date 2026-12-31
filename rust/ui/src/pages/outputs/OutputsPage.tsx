@@ -62,8 +62,8 @@ export function OutputsPage({ profiles = [] }: { profiles?: ReadonlyArray<Profil
   const [view, setView] = useState<OutputsView>('devices')
   const [notice, setNotice] = useState<string | null>(null)
   const [mixers, setMixers] = useState<MixerUnit[]>([])
-  // One kind of interface has a mixer today.
-  const mixer = mixers.at(0)
+  const [mixerId, setMixerId] = useState<string | null>(null)
+  const mixer = mixers.find(({ id }) => id === mixerId) ?? mixers.at(0)
   const shownView = view === 'mixer' && !mixer ? 'devices' : view
   // Listing sends nothing to a device. Asked again when one comes or goes.
   const deviceIds = state?.devices.map(({ id }) => id).join()
@@ -250,7 +250,10 @@ export function OutputsPage({ profiles = [] }: { profiles?: ReadonlyArray<Profil
           )}
           {shownView === 'mixer' && mixer && (
             <MixerView
+              key={mixer.id}
               unit={mixer}
+              units={mixers}
+              onUnit={setMixerId}
               devices={state.devices}
               onNotice={setNotice}
               onReload={refresh}

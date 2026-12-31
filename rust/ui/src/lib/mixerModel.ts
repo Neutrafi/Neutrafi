@@ -5,18 +5,24 @@ export const OFF_DB = -128
 
 export const FADER_STEPS = 1000
 
-/** Where a fader stands for a level: fine near the top, wide near off. */
-export function faderPosition(db: number, max: number): number {
-  const travel = Math.max(0, Math.min(1, (max - db) / (max - OFF_DB)))
-  return Math.round((1 - Math.sqrt(travel)) * FADER_STEPS)
+/**
+ * How a fader spreads its travel. One that only lowers is fine near the top and
+ * wide near the bottom; one that adds gain, like a preamp, is even.
+ */
+const taper = (max: number) => (max > 0 ? 1 : 2)
+
+/** Where a fader from `min` to `max` stands for a level. */
+export function faderPosition(db: number, max: number, min = OFF_DB): number {
+  const travel = Math.max(0, Math.min(1, (max - db) / (max - min)))
+  return Math.round((1 - travel ** (1 / (min > OFF_DB ? taper(max) : 2))) * FADER_STEPS)
 }
 
 /** The level a fader position stands for, in half dB. */
-export function faderDb(position: number, max: number): number {
+export function faderDb(position: number, max: number, min = OFF_DB): number {
   const left = 1 - position / FADER_STEPS
-  const db = max - (max - OFF_DB) * left * left
+  const db = max - (max - min) * left ** (min > OFF_DB ? taper(max) : 2)
   // `|| 0` turns -0 into 0.
-  return Math.max(OFF_DB, Math.min(max, Math.round(db * 2) / 2)) || 0
+  return Math.max(min, Math.min(max, Math.round(db * 2) / 2)) || 0
 }
 
 /** "Off", or the number with at most one decimal and no unit. */
@@ -30,12 +36,11 @@ export function levelText(db: number | null): string {
 }
 
 /** A typed level inside its limits, or null for nonsense. */
-export function parseLevel(text: string, max: number): number | null {
+export function parseLevel(text: string, max: number, min = OFF_DB): number | null {
   const typed = text.trim().replace('−', '-').replace(',', '.')
-  if (typed.toLowerCase() === 'off') return OFF_DB
-  const value = Number(typed)
+  const value = typed.toLowerCase() === 'off' ? OFF_DB : Number(typed)
   if (typed === '' || !Number.isFinite(value)) return null
-  return Math.max(OFF_DB, Math.min(max, value))
+  return Math.max(min, Math.min(max, value))
 }
 
 export function panText(pan: number): string {
@@ -66,6 +71,7 @@ function changedCell(cell: Cell, change: Change): Cell {
         pan: cell.pan ?? 0.5,
         muted: cell.muted ?? false,
         soloed: cell.soloed ?? false,
+        absent: false,
       }
     case 'pan':
       return { ...cell, pan: change.pan }

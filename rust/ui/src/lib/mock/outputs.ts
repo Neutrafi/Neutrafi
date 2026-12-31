@@ -217,23 +217,30 @@ export function seed(platform: Platform, scenario: OutputsScenario): OutputsStat
   }
 
   // ?outputs=mixer: the two outputs of an iD14 MkII, which has a mixer.
-  if (scenario === 'mixer') {
+  // ?outputs=mixer-large: two interfaces with large mixers.
+  if (scenario === 'mixer' || scenario === 'mixer-large') {
     const output = (id: string, name: string, level: number): AudioDevice => ({
       ...set.devices[0],
       id,
       name,
       volumeLevel: level,
     })
+    const interfaces =
+      scenario === 'mixer'
+        ? [
+            output('out-id14-speakers', 'Audient iD14 (Speakers)', 0.58),
+            output('out-id14-phones', 'Audient iD14 (Headphones)', 0.72),
+          ]
+        : [
+            output('out-scarlett', 'Scarlett 18i20 USB', 0.8),
+            output('out-ucx2', 'Fireface UCX II', 0.64),
+          ]
     return {
       ...base,
-      devices: [
-        output('out-id14-speakers', 'Audient iD14 (Speakers)', 0.58),
-        output('out-id14-phones', 'Audient iD14 (Headphones)', 0.72),
-        ...set.devices,
-      ],
+      devices: [...interfaces, ...set.devices],
       routes: seedRoutes(false),
       groups: seedGroups(scenario),
-      activeOutputId: 'out-id14-speakers',
+      activeOutputId: interfaces[0].id,
       activeRouteId: null,
     }
   }

@@ -21,12 +21,18 @@ export interface Cell {
   pan: number | null
   muted: boolean | null
   soloed: boolean | null
+  /** The unit has no such path from this source to this mix. */
+  absent: boolean
 }
 
 export interface MixSource {
   name: string
   /** A stereo pair: its pan is a balance. */
   stereo: boolean
+  /** Whether the unit has these for a source at all. */
+  pan: boolean
+  mute: boolean
+  solo: boolean
   cells: Cell[]
 }
 
@@ -36,6 +42,10 @@ export type Control = {
   /** The source whose strip it sits on; null is the monitor section. */
   source: number | null
   support: Support
+  /** Turning it on can harm something, so it takes a second press. */
+  confirm: boolean
+  /** Controls with a section of their own, outside the strips and the monitor. */
+  group: string | null
 } & (
   | { kind: 'switch'; on: boolean | null }
   | { kind: 'level'; db: number | null; min: number; max: number }
@@ -45,7 +55,8 @@ export type Control = {
 export interface MixerState {
   id: string
   name: string
-  mixes: Array<{ name: string; levelDb: number | null }>
+  /** A mix without a level of its own has `hasLevel` false. */
+  mixes: Array<{ name: string; levelDb: number | null; hasLevel: boolean }>
   sources: MixSource[]
   controls: Control[]
   /** The sound outputs of the unit; their volume is the monitor level. */
@@ -54,6 +65,13 @@ export interface MixerState {
   mixLevelSupport: Support
   /** Why the unit cannot be reached now. */
   notice: string | null
+  /** The loudest a source and a mix go. */
+  sourceMaxDb: number
+  mixMaxDb: number
+  /** The unit keeps its mix itself and reports it, so none is saved here. */
+  keepsMix: boolean
+  /** What is turned on the unit can show up: see `waitMixer`. */
+  live: boolean
   canRestore: boolean
 }
 
@@ -80,3 +98,6 @@ export const applyMixer = (id: string, change: Change): Promise<MixerState> =>
 /** Sends the saved last mix. Only a button press calls this. */
 export const restoreMixer = (id: string): Promise<MixerState> =>
   call<MixerState>('mixer_restore', { id })
+
+/** For a `live` mixer: resolves once it may look different. True: read it again. */
+export const waitMixer = (id: string): Promise<boolean> => call<boolean>('mixer_wait', { id })

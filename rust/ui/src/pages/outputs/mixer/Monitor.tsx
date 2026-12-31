@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import type { Change, Control, MixerState } from '@/lib/mixerApi'
-import { FADER_STEPS, faderDb, faderPosition, levelText, OFF_DB } from '@/lib/mixerModel'
+import type { Change, MixerState } from '@/lib/mixerApi'
 import { setDeviceVolume, type AudioDevice } from '@/lib/outputsApi'
 import { useThrottled } from './useThrottled'
-import { cn, messageOf } from '@/lib/utils'
-import { LevelField, LevelSlider } from './LevelSlider'
+import { messageOf } from '@/lib/utils'
+import { ControlSet } from './Controls'
+import { LevelSlider } from './LevelSlider'
 import { SupportWord } from './SupportWord'
 
 /** The volume of one output of the unit, the same as on its row under Devices. */
@@ -70,41 +70,6 @@ function OutputLevel({
   )
 }
 
-function ControlLevel({
-  control,
-  onChange,
-}: {
-  control: Control & { kind: 'level' }
-  onChange: (change: Change) => void
-}) {
-  const { id, name, db, max } = control
-  const set = (next: number) => onChange({ type: 'controlLevel', control: id, db: next })
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2 text-[12px]">
-        <span>{name}</span>
-        <SupportWord support={control.support} />
-      </div>
-      <div className="mt-1 flex items-center gap-2">
-        <div className="flex h-5 flex-1 items-center">
-          <LevelSlider
-            label={name}
-            position={db === null ? null : faderPosition(db, max)}
-            steps={FADER_STEPS}
-            step={1}
-            bigStep={6}
-            text={levelText(db)}
-            onPosition={(position) => set(faderDb(position, max))}
-            onStep={(by) => set(Math.max(OFF_DB, Math.min(max, (db ?? 0) + by)))}
-          />
-        </div>
-        <LevelField label={`${name} in dB`} db={db} max={max} onCommit={set} />
-        <span className="nf-meta">dB</span>
-      </div>
-    </div>
-  )
-}
-
 export function Monitor({
   state,
   devices,
@@ -118,10 +83,7 @@ export function Monitor({
   onNotice: (message: string) => void
   onSettled: () => Promise<unknown>
 }) {
-  const monitor = state.controls.filter((control) => control.source === null)
-  const switches = monitor.filter((control) => control.kind === 'switch')
-  const levels = monitor.filter((control) => control.kind === 'level')
-  const choices = monitor.filter((control) => control.kind === 'choice')
+  const monitor = state.controls.filter((control) => control.source === null && !control.group)
   const outputs = state.outputs.flatMap(({ id, support }) => {
     const device = devices.find((entry) => entry.id === id)
     return device ? [{ device, support }] : []
@@ -144,67 +106,7 @@ export function Monitor({
           onSettled={onSettled}
         />
       ))}
-      {levels.map((control) => (
-        <ControlLevel key={control.id} control={control} onChange={onChange} />
-      ))}
-      {switches.length > 0 && (
-        <div className="grid grid-cols-3 gap-2">
-          {switches.map((control) => (
-            <div
-              key={control.id}
-              // A long name takes the whole row, so it stays inside its button.
-              className={cn(
-                'flex flex-col items-center gap-0.5',
-                control.name.length > 10 && 'col-span-3',
-              )}
-            >
-              <button
-                type="button"
-                aria-label={control.on === null ? `${control.name}, unknown` : control.name}
-                aria-pressed={control.on === true}
-                onClick={() => onChange({ type: 'switch', control: control.id, on: !control.on })}
-                className={cn(
-                  'nf-control min-h-8 w-full rounded-lg px-1 py-1 text-[12px] font-medium leading-4',
-                  control.on === true && 'nf-accent-fill',
-                  control.on === null &&
-                    'border border-dashed border-[var(--nf-color-text-tertiary)]',
-                )}
-              >
-                {control.name}
-                {control.on === null && ' ?'}
-              </button>
-              <SupportWord support={control.support} />
-            </div>
-          ))}
-        </div>
-      )}
-      {choices.map((control) => (
-        <label key={control.id} className="flex flex-col gap-1.5 text-[12px]">
-          <span className="flex items-baseline justify-between gap-2">
-            {control.name}
-            <SupportWord support={control.support} />
-          </span>
-          <select
-            className="nf-select"
-            aria-label={control.name}
-            value={control.option ?? ''}
-            onChange={(event) =>
-              onChange({ type: 'choice', control: control.id, option: Number(event.target.value) })
-            }
-          >
-            {control.option === null && (
-              <option value="" disabled>
-                Unknown
-              </option>
-            )}
-            {control.options.map((option, index) => (
-              <option key={option} value={index}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-      ))}
+      <ControlSet controls={monitor} onChange={onChange} />
     </section>
   )
 }

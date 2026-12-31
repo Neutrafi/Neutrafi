@@ -84,12 +84,14 @@ export function LevelField({
   label,
   db,
   max,
+  min,
   disabled = false,
   onCommit,
 }: {
   label: string
   db: number | null
   max: number
+  min?: number
   disabled?: boolean
   onCommit: (db: number) => void
 }) {
@@ -97,7 +99,7 @@ export function LevelField({
   const [draft, setDraft] = useState<string | null>(null)
   const commit = () => {
     if (draft === null) return
-    const next = parseLevel(draft, max)
+    const next = parseLevel(draft, max, min)
     setDraft(null)
     if (next !== null && next !== db) onCommit(next)
   }

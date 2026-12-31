@@ -20,6 +20,7 @@ export type OutputsScenario =
   | 'headphone'
   | 'mixer'
   | 'quiet'
+  | 'mixer-large'
 type Transport =
   | 'usb'
   | 'builtin'

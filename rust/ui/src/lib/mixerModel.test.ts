@@ -11,6 +11,17 @@ describe('mixer levels', () => {
     expect(parseLevel('-500', 6)).toBe(OFF_DB)
   })
 
+  it('spreads a fader that adds gain evenly, inside its own limits', () => {
+    expect(faderPosition(37.5, 75, 0)).toBe(500)
+    expect(faderDb(500, 75, 0)).toBe(37.5)
+    expect(faderDb(0, 75, 0)).toBe(0)
+    // An attenuator that does not go down to off stays fine near the top.
+    expect(faderDb(500, 0, -127)).toBe(-31.5)
+    expect(faderDb(0, 0, -127)).toBe(-127)
+    expect(parseLevel('off', 75, 0)).toBe(0)
+    expect(parseLevel('-300', 0, -127)).toBe(-127)
+  })
+
   it('says unknown and off in words, never a number for them', () => {
     expect(levelText(null)).toBe('Unknown')
     expect(levelText(OFF_DB)).toBe('Off')
