@@ -3204,6 +3204,7 @@ name = "nf-devices"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "libc",
  "nf-test-support",
  "proptest",
  "serde",

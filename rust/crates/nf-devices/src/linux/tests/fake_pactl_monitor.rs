@@ -89,6 +89,40 @@ fn monitor_emits_events_and_reconnects_after_the_reader_exits() {
     drop(monitor);
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_subscriber_ends_with_the_thread_that_started_it() {
+    let start = || {
+        let mut command = std::process::Command::new("sleep");
+        crate::linux::end_with_this_thread(command.arg("60"))
+            .spawn()
+            .unwrap()
+    };
+    let mut child = std::thread::spawn(start).join().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while child.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "the program outlived its thread");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_monitor_outlives_the_thread_that_asked_for_it() {
+    let dir = ScriptDir::new("caller");
+    let script = dir.script(
+        "subscribe.sh",
+        "sleep 0.5\nprintf \"Event 'new' on sink #57\\n\"\nexec sleep 5\n",
+    );
+    let pactl = FakePactl::new();
+    pactl.monitor_script(&script, true);
+    let backend = make_backend(&pactl);
+    let monitor = std::thread::spawn(move || backend.monitor().expect("monitor starts"))
+        .join()
+        .unwrap();
+    next_event(&monitor.receiver);
+    assert_eq!(pactl.subscribe_calls(), 1, "the first subscriber was lost");
+}
+
 fn monitor_error(pactl: &FakePactl) -> DeviceError {
     match make_backend(pactl).monitor() {
         Err(error) => error,

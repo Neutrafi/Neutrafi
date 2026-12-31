@@ -26,7 +26,7 @@ use crate::types::{
 };
 use std::fmt;
 use std::io::{self, BufRead, BufReader};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::{mpsc, Arc, Condvar, Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
@@ -125,11 +125,49 @@ impl PactlRunner for SystemPactl {
 }
 
 fn spawn_subscribe() -> io::Result<Child> {
-    pactl_command()
+    let mut command = pactl_command();
+    command
         .arg("subscribe")
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
+        .stderr(Stdio::null());
+    end_with_this_thread(&mut command).spawn()
+}
+
+/// Linux ends the program when the thread that starts it ends, so also when the
+/// app quits, restarts or crashes. `pactl subscribe` does not end when its pipe
+/// closes, and an AppImage stays mounted for as long as it runs.
+fn end_with_this_thread(command: &mut Command) -> &mut Command {
+    // The host tests also compile this module on macOS.
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::process::CommandExt;
+        // SAFETY: between `fork` and `exec` the closure makes one `prctl` call. It
+        // is async-signal-safe, takes no pointer and changes only the new process.
+        unsafe {
+            command.pre_exec(|| {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM as libc::c_ulong);
+                Ok(())
+            });
+        }
+    }
+    command
+}
+
+/// Starts the first `pactl subscribe`, puts it in `slot` and returns its lines.
+fn first_subscriber(
+    pactl: &dyn PactlRunner,
+    slot: &Mutex<Option<Child>>,
+) -> Result<BufReader<ChildStdout>, DeviceError> {
+    let mut child = pactl.subscribe().map_err(spawn_error)?;
+    let Some(stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(DeviceError::Io(
+            "could not start the `pactl subscribe` reader".to_string(),
+        ));
+    };
+    *lock_child(slot) = Some(child);
+    Ok(BufReader::new(stdout))
 }
 
 fn lock_child(slot: &Mutex<Option<Child>>) -> std::sync::MutexGuard<'_, Option<Child>> {
@@ -360,24 +398,25 @@ impl DeviceBackend for LinuxBackend {
 
     fn monitor(&self) -> Result<DeviceMonitor, DeviceError> {
         let pactl = Arc::clone(&self.pactl);
-        let mut first = pactl.subscribe().map_err(spawn_error)?;
-        let Some(first_stdout) = first.stdout.take() else {
-            let _ = first.kill();
-            let _ = first.wait();
-            return Err(DeviceError::Io(
-                "could not start the `pactl subscribe` reader".to_string(),
-            ));
-        };
+        let (started, first) = mpsc::channel();
         let (sender, receiver) = mpsc::channel();
         let (apps, apps_changed) = mpsc::channel();
         let stop = Arc::new((Mutex::new(false), Condvar::new()));
-        let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(Some(first)));
+        let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
         let thread_stop = Arc::clone(&stop);
         let thread_slot = Arc::clone(&child_slot);
         let reader = thread::Builder::new()
             .name("nf-devices-pactl".to_string())
             .spawn(move || {
-                let mut lines = Some(BufReader::new(first_stdout));
+                // Here and not in the caller: `pactl` ends with the thread that starts it.
+                let mut lines = match first_subscriber(&*pactl, &thread_slot) {
+                    Ok(lines) => Some(lines),
+                    Err(error) => {
+                        let _ = started.send(Err(error));
+                        return;
+                    }
+                };
+                let _ = started.send(Ok(()));
                 let mut delay = Duration::from_secs(1);
                 let mut disconnected = false;
                 loop {
@@ -450,6 +489,11 @@ impl DeviceBackend for LinuxBackend {
                     "could not start the `pactl subscribe` reader: {error}"
                 ))
             })?;
+        first.recv().unwrap_or_else(|_| {
+            Err(DeviceError::Io(
+                "the `pactl subscribe` reader ended at its start".to_string(),
+            ))
+        })?;
         Ok(DeviceMonitor::new(receiver, move || {
             {
                 let (flag, changed) = &*stop;

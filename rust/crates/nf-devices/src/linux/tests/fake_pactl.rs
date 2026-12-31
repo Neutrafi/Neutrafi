@@ -2,7 +2,7 @@
 //! checked and no `pactl`, sound server or audio device is touched.
 
 use super::format_env::{CommandRunner, FormatEnv};
-use super::{LinuxBackend, PactlRunner};
+use super::{end_with_this_thread, LinuxBackend, PactlRunner};
 use crate::service::DeviceBackend;
 use crate::types::{DeviceError, Transport};
 use serde_json::{json, Value};
@@ -136,7 +136,7 @@ impl PactlRunner for FakePactl {
                 if call == 1 && stay_first {
                     command.arg("stay");
                 }
-                command.spawn()
+                end_with_this_thread(&mut command).spawn()
             }
             SubscribeMode::NoStdout => Command::new("sh")
                 .args(["-c", "sleep 1"])
