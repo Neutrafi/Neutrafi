@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- On Linux, more outputs get their own volume instead of the sound server’s software volume, where the sound server drives none: a standard USB volume that PipeWire leaves alone, line outputs 1 and 2 of the Focusrite Scarlett 2nd and 3rd Gen and Clarett, the main outputs of the RME Babyface Pro FS in class-compliant mode, and over MIDI the RME ADI-2 interfaces, the Fireface UCX II and the Behringer Flow 8. Nothing is set above 0 dB, and Details says why when the system volume works instead. Not tried with a real device yet.
 - On Windows, RME ADI-2 interfaces, the Fireface UCX II and the Behringer Flow 8 get their own volume over MIDI, as on macOS, when Windows has no hardware volume for them. Not tried with a real device on Windows yet.
 - On Windows, Neutrafi changes the sample rate and the bit depth of an output, as on macOS and Linux, where Windows and the driver allow it. It offers only the formats the driver accepts, and puts the old format back if Windows does not take the new one. An output whose driver offers only one format, or that Windows refuses to change, is read-only and says why. The buffer stays read-only.
 - Outputs › Details of a USB device has Save device report…, a text file about what the device declares, without its serial number, to attach to a GitHub issue so that support for the device can be added. Nothing is sent by itself.

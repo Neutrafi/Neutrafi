@@ -154,7 +154,20 @@ Quitting Neutrafi removes the Neutrafi output, gives the default output back and
 
 The system volume, mute and the Neutrafi output's own slider set the volume of the real output. The volume is never applied twice. An output with no hardware volume control shows <Ui>System volume</Ui> in Outputs, and the signal path says the system mixer changes the samples.
 
-### The own volume of a USB interface
+### The own volume of a USB device
+
+Some USB devices have a volume of their own that the sound server does not drive. Neutrafi sets it for:
+
+- a device with a standard USB volume that the sound server leaves alone,
+- line outputs 1 and 2 of a Focusrite Scarlett 2nd or 3rd Gen or Clarett that has line volumes. On a model with a SW/HW switch, only while it is on SW; Neutrafi never switches it,
+- the main outputs of an RME Babyface Pro FS in class-compliant mode,
+- over MIDI, the RME ADI-2 Pro, ADI-2 DAC, ADI-2/4 Pro SE and Fireface UCX II, and the Behringer Flow 8.
+
+The Babyface and the MIDI devices do not report their level. It shows as 0 % until you set it once, and the volume keys do not step from it. Neutrafi never sets a device above 0 dB. Nobody has tried these on a real device with Neutrafi yet; see [supported interfaces](/docs/guide/supported-interfaces).
+
+When Neutrafi cannot tell which output a control belongs to, or what its numbers mean, the system volume works and <Ui>Details</Ui> says why. If another volume on the same card also turns the output down, <Ui>Details</Ui> names it.
+
+### The Audient iD14 MkII and iD24
 
 On an Audient iD14 MkII or iD24, Neutrafi sets the volume in the interface over USB, not the sound server's software volume. Other iD models cannot be set this way on Linux yet: they keep the sound server's volume, and <Ui>Details</Ui> says so. Mute still goes through the sound server. Linux needs a [udev rule](/docs/guide/install#usb-volume-on-linux) for this.
 
