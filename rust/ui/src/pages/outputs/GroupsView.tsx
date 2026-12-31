@@ -160,8 +160,6 @@ export function GroupsView({
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<OutputGroup | null>(null)
   const [busy, setBusy] = useState(false)
-  // Whether a group has one sound for all its outputs; else each output keeps its own.
-  const oneSound = state.capabilities?.groupSound ?? state.platform === 'mac'
 
   const run = async (action: () => Promise<OutputsState>, notice?: string) => {
     try {
@@ -184,8 +182,7 @@ export function GroupsView({
                 Experimental
               </span>
               <p className="nf-meta">
-                {oneSound ? 'One sound for all its outputs' : 'Each output plays its own sound'} ·
-                devices must share a sample rate
+                Each output plays its own sound · devices must share a sample rate
               </p>
             </>
           )}
@@ -225,8 +222,7 @@ export function GroupsView({
             <GroupCard
               key={group.id}
               group={group}
-              sound={oneSound ? sound(group.id) : undefined}
-              destinationSound={oneSound ? undefined : sound}
+              destinationSound={sound}
               routes={state.routes}
               disabled={!supported}
               onTogglePlaying={() => void run(() => setGroupPlaying(group.id, !group.playing))}
@@ -265,11 +261,7 @@ export function GroupsView({
       {deleting && (
         <AccessibleDialog
           title={`Delete “${deleting.name}”?`}
-          description={`${
-            oneSound
-              ? 'The group and its own sound settings are removed. Its routes and devices stay.'
-              : 'The group is removed. Its routes, its devices and their sound stay.'
-          } If the group is playing, the sound goes back to the output in use.`}
+          description="The group is removed. Its routes, its devices and their sound stay. If the group is playing, the sound goes back to the output in use."
           eyebrow="Groups"
           onClose={() => setDeleting(null)}
           testId="delete-group-dialog"

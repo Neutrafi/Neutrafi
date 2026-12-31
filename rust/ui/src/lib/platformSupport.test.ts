@@ -33,7 +33,6 @@ async function claims(platform: Platform): Promise<Record<string, boolean[]>> {
     ducking: [apps.ducking!],
     // `groupsNote` is not a claim: it shows only where an old Windows says no.
     outputGroups: [outputs.groups],
-    groupSound: [outputs.groupSound],
     overloads: [counts.overloads !== null],
     underruns: [counts.underruns !== null],
     lateBlocks: [counts.lateBlocks !== null],

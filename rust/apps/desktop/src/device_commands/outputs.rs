@@ -152,7 +152,6 @@ pub(super) fn build_outputs_state(
         groups: super::groups::groups_supported(),
         // Experimental.
         group_playback: super::groups::groups_supported(),
-        group_sound: super::GROUP_SOUND,
         notifications: cfg!(target_os = "macos"),
     };
 
@@ -225,14 +224,12 @@ where
     if let Ok(Some(uid)) = service().backend().default_output_uid() {
         follow_output_in_use(&mut settings, &uid);
     }
-    let mut deleted: Vec<String> = settings.groups.iter().map(|g| g.id.clone()).collect();
     if let Err(error) = change(service(), &mut settings) {
         drop(_guard);
         // The live chain can have the routes of a change that is not saved.
         load_routes(app);
         return Err(error);
     }
-    deleted.retain(|id| settings.groups.iter().all(|group| group.id != *id));
     reconcile_group_playback(app, service(), &mut settings);
     let state = build_outputs_state(service(), &mut settings, &outputs_config)?;
     settings.save(&path)?;
@@ -247,20 +244,11 @@ where
     );
     crate::correction_commands::load_output_in_use(app, state.active_output_id.clone());
     if let Ok(mut control) = app.state::<AppState>().correction.lock() {
-        // A new group can get the id of a deleted one, and it starts flat.
-        for id in &deleted {
-            control.forget_output(id);
-        }
         let devices = state
             .devices
             .iter()
             .filter(|device| device.kind == "output");
-        let groups = state.groups.iter();
-        control.name_outputs(
-            devices
-                .map(|device| (device.id.as_str(), device.name.as_str()))
-                .chain(groups.map(|group| (group.id.as_str(), group.name.as_str()))),
-        );
+        control.name_outputs(devices.map(|device| (device.id.as_str(), device.name.as_str())));
     }
     Ok(state)
 }

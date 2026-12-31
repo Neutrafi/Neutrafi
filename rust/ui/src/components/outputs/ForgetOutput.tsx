@@ -88,10 +88,7 @@ export function ForgetOutput({
               <li>It plays now, so you hear the change at once. It can get louder.</li>
             )}
             {unsaved && <li>Its EQ is not saved in your library and will be lost.</li>}
-            <li>
-              Your saved Profiles and EQs stay
-              {output.kind === 'group' ? ', and so do the group and its outputs.' : '.'}
-            </li>
+            <li>Your saved Profiles and EQs stay.</li>
           </ul>
         </AccessibleDialog>
       )}

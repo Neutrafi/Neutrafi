@@ -1,5 +1,5 @@
-//! Realtime render for group playback: the IOProc body that runs the shared
-//! processor once per block and writes each destination's channel pair.
+//! Realtime render for group playback: the IOProc body that runs the processor
+//! of each destination on the same input and writes it to its channel pair.
 
 use super::layout::Mapping;
 use super::{gain_target, AudioBuffer, AudioBufferList, MAX_FRAMES};
@@ -11,42 +11,121 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
+/// The most frames by which one destination is held back to line up with a
+/// processor that adds more delay.
+// shortcut: a longer difference is cut here. Raise it when a correction can
+// add more than a few hundred frames.
+pub(super) const ALIGN_FRAMES: usize = 256;
+
+/// What one destination plays.
+struct Sound {
+    processor: Box<dyn StereoProcessor>,
+    /// Its processor panicked: it gets the tap uncorrected since then.
+    faulted: bool,
+    /// The trim and mute gain the last block ended with.
+    gain: f32,
+    block: Vec<f32>,
+    /// The frames the last block came out later than it went in.
+    latency: usize,
+    /// The last blocks, to play this one later.
+    line: Vec<f32>,
+    position: usize,
+}
+
+impl Sound {
+    fn new(mut processor: Box<dyn StereoProcessor>, gain: f32, sample_rate: f64) -> Self {
+        processor.prepare(sample_rate, MAX_FRAMES);
+        Self {
+            processor,
+            faulted: false,
+            gain,
+            block: vec![0.0; MAX_FRAMES * 2],
+            latency: 0,
+            line: vec![0.0; ALIGN_FRAMES * 2],
+            position: 0,
+        }
+    }
+
+    /// Fill `block` from `input`. A panic here makes this destination pass the
+    /// input through from then on, at the software volume.
+    fn process(&mut self, input: &[f32], frames: usize, panicked: &AtomicBool) {
+        let block = &mut self.block[..input.len()];
+        if !self.faulted {
+            let processor = &mut self.processor;
+            let finished = catch_unwind(AssertUnwindSafe(|| {
+                block.fill(0.0);
+                processor.process(input, block, frames);
+                processor.latency()
+            }));
+            if let Ok(latency) = finished {
+                self.latency = latency;
+                return;
+            }
+            dropouts::note_panic();
+            panicked.store(true, Ordering::Relaxed);
+            self.faulted = true;
+        }
+        let volume = self.processor.volume();
+        for (out, sample) in self.block.iter_mut().zip(input) {
+            *out = sample * volume;
+        }
+        self.latency = 0;
+    }
+
+    /// Play `block` later by `by` frames. It runs with no delay too, so the
+    /// line holds the right sound when a delay begins.
+    fn delay(&mut self, frames: usize, by: usize) {
+        let by = by.min(ALIGN_FRAMES - 1);
+        for frame in self.block[..frames * 2].as_chunks_mut::<2>().0 {
+            let read = (self.position + ALIGN_FRAMES - by) % ALIGN_FRAMES;
+            for (side, sample) in frame.iter_mut().enumerate() {
+                self.line[self.position * 2 + side] = *sample;
+                *sample = self.line[read * 2 + side];
+            }
+            self.position = (self.position + 1) % ALIGN_FRAMES;
+        }
+    }
+}
+
 /// Realtime state owned by the IOProc. `render` never allocates, locks or
 /// makes a system call.
 pub(crate) struct GroupRenderer {
-    processor: Box<dyn StereoProcessor>,
+    /// One for each destination of the mapping.
+    sounds: Vec<Sound>,
     mapping: Mapping,
     gains: Arc<[AtomicU32]>,
-    current: Vec<f32>,
     input: Vec<f32>,
-    output: Vec<f32>,
     fault: Arc<AtomicBool>,
-    /// Set when `render` panicked. Output then passes through uncorrected.
+    /// `render` itself panicked. Output then passes through uncorrected.
+    broken: bool,
+    /// Set when some destination plays uncorrected after a panic.
     pub(super) panicked: Arc<AtomicBool>,
 }
 
 impl GroupRenderer {
     pub(super) fn new(
         mapping: Mapping,
-        mut processor: Box<dyn StereoProcessor>,
+        processors: Vec<Box<dyn StereoProcessor>>,
         gains: Arc<[AtomicU32]>,
         fault: Arc<AtomicBool>,
         panicked: Arc<AtomicBool>,
         sample_rate: f64,
     ) -> Self {
-        processor.prepare(sample_rate, MAX_FRAMES);
-        let current = gains
-            .iter()
-            .map(|gain| gain_target(gain.load(Ordering::Relaxed)))
+        let sounds = processors
+            .into_iter()
+            .zip(gains.iter())
+            .map(|(processor, gain)| {
+                let gain = gain_target(gain.load(Ordering::Relaxed));
+                Sound::new(processor, gain, sample_rate)
+            })
             .collect();
         Self {
-            processor,
+            sounds,
             mapping,
             gains,
-            current,
             input: vec![0.0; MAX_FRAMES * 2],
-            output: vec![0.0; MAX_FRAMES * 2],
             fault,
+            broken: false,
             panicked,
         }
     }
@@ -76,9 +155,9 @@ impl GroupRenderer {
         Some(frames)
     }
 
-    /// Silence every output, process the tap once, then write it to each
-    /// destination with its gain ramped linearly across the block. An
-    /// unexpected layout leaves silence and raises the fault flag.
+    /// Silence every output, process the tap for each destination, line the
+    /// destinations up and write each with its gain ramped linearly across the
+    /// block. An unexpected layout leaves silence and raises the fault flag.
     pub(crate) fn render(&mut self, inputs: &[AudioBuffer], outputs: &[AudioBuffer]) {
         silence(outputs);
         let Some(frames) = self.frames(inputs, outputs) else {
@@ -100,13 +179,21 @@ impl GroupRenderer {
             std::slice::from_raw_parts(inputs[self.mapping.tap].data.cast::<f32>(), count)
         };
         self.input[..count].copy_from_slice(tap);
-        self.output[..count].fill(0.0);
-        self.processor
-            .process(&self.input[..count], &mut self.output[..count], frames);
+        let mut latest = 0;
+        for sound in &mut self.sounds {
+            sound.process(&self.input[..count], frames, &self.panicked);
+            latest = latest.max(sound.latency);
+        }
 
-        for (index, slots) in self.mapping.destinations.iter().enumerate() {
+        for (index, (sound, slots)) in self
+            .sounds
+            .iter_mut()
+            .zip(&self.mapping.destinations)
+            .enumerate()
+        {
+            sound.delay(frames, latest - sound.latency);
             let target = gain_target(self.gains[index].load(Ordering::Relaxed));
-            let start = self.current[index];
+            let start = sound.gain;
             let step = (target - start) / frames as f32;
             for (side, slot) in slots.iter().enumerate() {
                 let data = outputs[slot.buffer].data.cast::<f32>();
@@ -120,11 +207,11 @@ impl GroupRenderer {
                     // capacity; `slot.channel < slot.stride`.
                     unsafe {
                         *data.add(frame * slot.stride + slot.channel) =
-                            self.output[frame * 2 + side] * gain;
+                            sound.block[frame * 2 + side] * gain;
                     }
                 }
             }
-            self.current[index] = target;
+            sound.gain = target;
         }
     }
 
@@ -141,11 +228,11 @@ impl GroupRenderer {
             })
     }
 
-    /// `render` behind a panic guard. After a panic, or once panicked, each
+    /// `render` behind a panic guard. After a panic outside the processors each
     /// destination gets the tap unprocessed, at the software volume and at its
     /// trim and mute gain.
     pub(super) fn render_guarded(&mut self, inputs: &[AudioBuffer], outputs: &[AudioBuffer]) {
-        let finished = !self.panicked.load(Ordering::Relaxed)
+        let finished = !self.broken
             && catch_unwind(AssertUnwindSafe(|| {
                 let _audio = AudioCallbackGuard::enter();
                 #[cfg(test)]
@@ -154,8 +241,11 @@ impl GroupRenderer {
             }))
             .is_ok();
         if !finished {
-            dropouts::note_panic();
-            self.panicked.store(true, Ordering::Relaxed);
+            if !self.broken {
+                dropouts::note_panic();
+                self.broken = true;
+                self.panicked.store(true, Ordering::Relaxed);
+            }
             self.pass_through(inputs, outputs);
         }
     }
@@ -171,9 +261,14 @@ impl GroupRenderer {
         let tap = unsafe {
             std::slice::from_raw_parts(inputs[self.mapping.tap].data.cast::<f32>(), frames * 2)
         };
-        let volume = self.processor.volume();
-        for (index, slots) in self.mapping.destinations.iter().enumerate() {
-            let gain = gain_target(self.gains[index].load(Ordering::Relaxed)) * volume;
+        for (index, (sound, slots)) in self
+            .sounds
+            .iter()
+            .zip(&self.mapping.destinations)
+            .enumerate()
+        {
+            let gain =
+                gain_target(self.gains[index].load(Ordering::Relaxed)) * sound.processor.volume();
             for (side, slot) in slots.iter().enumerate() {
                 let data = outputs[slot.buffer].data.cast::<f32>();
                 for frame in 0..frames {

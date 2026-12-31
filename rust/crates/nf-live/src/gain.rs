@@ -5,6 +5,7 @@ use super::{Arc, AtomicBool, AtomicU32, Consumer, EmulationPacket, EqEngine, Ord
 /// The gain follows the level through a one-pole smoother with a 10 ms time
 /// constant, so a drag never zippers. Mute ramps to silence through the same
 /// smoother, so it never clicks.
+#[derive(Clone)]
 pub struct SoftwareVolume {
     pub(super) level: Arc<AtomicU32>,
     pub(super) muted: Arc<AtomicBool>,

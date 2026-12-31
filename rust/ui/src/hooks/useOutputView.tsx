@@ -13,7 +13,6 @@ import {
   activeOutput,
   getOutputsState,
   selectOutput,
-  setGroupPlaying,
   subscribeDeviceChanges,
   type OutputsState,
 } from '@/lib/outputsApi'
@@ -132,10 +131,10 @@ export function useOutputViewState(): OutputView {
   const value = useMemo(() => {
     const listed = state && sounds ? outputEntries(state, sounds) : []
     const playing = listed.find((entry) => entry.playing) ?? null
-    // An output that starts to play is followed; a deleted group is gone.
+    // An output that starts to play is followed.
     const current = picked && listed.find(({ id }) => id === picked.id)
     // An unplugged output with a sound of its own is listed, so this one has none.
-    const kept = picked && !current && picked.kind === 'device'
+    const kept = picked && !current
     const other: OutputEntry | null = current?.playing
       ? null
       : (current ??
@@ -146,7 +145,6 @@ export function useOutputViewState(): OutputView {
     const unlisted: OutputEntry | null = sounds && {
       id: sounds.playing ?? '',
       name: sound.name || 'No output',
-      kind: 'device',
       connected: false,
       playing: true,
       sound,
@@ -173,12 +171,11 @@ export function useOutputViewState(): OutputView {
 
   const listen = useCallback(
     async (id: string) => {
-      const entry = outputs.find((candidate) => candidate.id === id)
-      setState(await (entry?.kind === 'group' ? setGroupPlaying(id, true) : selectOutput(id)))
+      setState(await selectOutput(id))
       setPicked(null)
       await refreshSounds()
     },
-    [outputs, refreshSounds],
+    [refreshSounds],
   )
 
   return useMemo(

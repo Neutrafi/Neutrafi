@@ -74,7 +74,7 @@ export function DevicesView({
   }))
   const outputs = devices.filter((device) => device.kind === 'output')
   const usedBefore = view.outputs.filter(
-    ({ id, kind }) => kind === 'device' && !state.devices.some((device) => device.id === id),
+    ({ id }) => !state.devices.some((device) => device.id === id),
   )
   const group = playingGroup(state)
   const active = group

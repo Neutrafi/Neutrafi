@@ -73,11 +73,9 @@ export async function setGroupPlaying(groupId: string, playing: boolean): Promis
     )
   }
   for (const entry of state.groups) entry.playing = playing && entry === group
-  // Without a sound of its own, the group plays first on its first destination.
-  if (playing) {
-    const [first] = group.destinations
-    playOn(state.capabilities?.groupSound ? groupId : findRoute(state, first.routeId).deviceId)
-  } else if (state.activeOutputId) playOn(state.activeOutputId)
+  // The group plays first on its first destination.
+  if (playing) playOn(findRoute(state, group.destinations[0].routeId).deviceId)
+  else if (state.activeOutputId) playOn(state.activeOutputId)
   return clone(state)
 }
 

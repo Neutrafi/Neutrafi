@@ -194,7 +194,6 @@ export function seed(platform: Platform, scenario: OutputsScenario): OutputsStat
       mute: true,
       groups: true,
       groupPlayback: true,
-      groupSound: platform === 'mac',
       notifications: true,
     },
   }

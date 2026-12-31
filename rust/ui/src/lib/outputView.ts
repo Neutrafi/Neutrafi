@@ -6,14 +6,13 @@ import { targetPresetId } from './profiles'
 
 /** One output the window can show, whether it plays, waits or is unplugged. */
 export interface OutputEntry {
-  /** Device uid or group id. Empty while the app knows no output. */
+  /** Device uid. Empty while the app knows no output. */
   id: string
   /** Outputs that share a name are numbered. */
   name: string
-  kind: 'device' | 'group'
   connected: boolean
   playing: boolean
-  /** The playing group that this output is part of, where each output keeps its own sound. */
+  /** The playing group that this output is part of. */
   group?: string
   sound: OutputSound
 }
@@ -46,27 +45,21 @@ function numberSharedNames(entries: OutputEntry[]): OutputEntry[] {
   })
 }
 
-/** Connected outputs in system order, then groups with a sound, then the unplugged ones by name. */
+/** Connected outputs in system order, then the unplugged ones by name. */
 export function outputEntries(
   state: OutputsState,
   { playing, sounds }: OutputSounds,
 ): OutputEntry[] {
-  // Where a group has no sound of its own, its outputs are heard, each with its own.
-  const together = state.capabilities?.groupSound === false ? playingGroup(state) : null
+  // The outputs of a playing group are all heard, each with its own sound.
+  const together = playingGroup(state)
   const grouped = new Set(
     together?.destinations.map(
       ({ routeId }) => state.routes.find((route) => route.id === routeId)?.deviceId,
     ),
   )
-  const entry = (
-    id: string,
-    name: string,
-    kind: OutputEntry['kind'],
-    connected: boolean,
-  ): OutputEntry => ({
+  const entry = (id: string, name: string, connected: boolean): OutputEntry => ({
     id,
     name,
-    kind,
     connected,
     playing: id === playing,
     group: grouped.has(id) ? together?.name : undefined,
@@ -74,19 +67,14 @@ export function outputEntries(
   })
   const devices = state.devices
     .filter((device) => device.kind === 'output')
-    .map((device) => entry(device.id, device.name, 'device', device.connected))
-  const groups =
-    state.capabilities?.groupPlayback === false || state.capabilities?.groupSound === false
-      ? []
-      : state.groups.map((group) => entry(group.id, group.name, 'group', !group.error))
-  const listed = new Set([...devices, ...groups].map(({ id }) => id))
+    .map((device) => entry(device.id, device.name, device.connected))
+  const listed = new Set(devices.map(({ id }) => id))
   const gone = Object.entries(sounds)
     .filter(([id]) => id !== '' && !listed.has(id))
-    .map(([id, sound]) => entry(id, sound.name || 'Unknown output', 'device', false))
+    .map(([id, sound]) => entry(id, sound.name || 'Unknown output', false))
     .toSorted((left, right) => left.name.localeCompare(right.name))
   return numberSharedNames([
     ...devices.filter(({ connected }) => connected),
-    ...groups,
     ...devices.filter(({ connected }) => !connected),
     ...gone,
   ])

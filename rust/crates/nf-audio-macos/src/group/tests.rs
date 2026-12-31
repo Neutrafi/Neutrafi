@@ -232,7 +232,8 @@ fn a_group_plays_with_the_buffer_chosen_for_its_first_output() {
     let _turn = turn();
     mac().output.buffer_frames = 128;
     let destinations = vec![destination("speakers", 1, 2), destination("box", 1, 2)];
-    let group = GroupSession::start(destinations, Box::new(Halve)).expect("the double starts");
+    let playing = destinations.into_iter().map(|d| (d, halve()));
+    let group = GroupSession::start(playing.collect()).expect("the double starts");
     assert_eq!(group.info().buffer_frames, 128, "at the start");
     mac().output.buffer_frames = 1024;
     group.follow_buffer();
@@ -240,6 +241,10 @@ fn a_group_plays_with_the_buffer_chosen_for_its_first_output() {
 }
 
 struct Halve;
+
+fn halve() -> Box<dyn StereoProcessor> {
+    Box::new(Halve)
+}
 
 impl StereoProcessor for Halve {
     fn process(&mut self, input: &[f32], output: &mut [f32], frames: usize) {
@@ -283,11 +288,11 @@ impl Buffers {
 }
 
 fn renderer(gains: &[f32]) -> (GroupRenderer, Arc<[AtomicU32]>, Arc<AtomicBool>) {
-    renderer_with(Box::new(Halve), gains)
+    renderer_with(vec![halve(), halve()], gains)
 }
 
 fn renderer_with(
-    processor: Box<dyn StereoProcessor>,
+    processors: Vec<Box<dyn StereoProcessor>>,
     gains: &[f32],
 ) -> (GroupRenderer, Arc<[AtomicU32]>, Arc<AtomicBool>) {
     let (destinations, devices, layout) = two_device_layout();
@@ -299,7 +304,7 @@ fn renderer_with(
     let fault = Arc::new(AtomicBool::new(false));
     let renderer = GroupRenderer::new(
         mapping,
-        processor,
+        processors,
         Arc::clone(&gains),
         Arc::clone(&fault),
         Arc::new(AtomicBool::new(false)),
@@ -459,4 +464,132 @@ fn a_panic_passes_the_tap_through_unprocessed_at_the_volume_and_flags_it() {
     // Later blocks keep passing through.
     renderer.render_guarded(&inputs, &outputs);
     assert_eq!(output.storage[0][0], 0.2 * 0.25);
+}
+
+/// Scales the input by `gain`, `delay` frames late. Its volume stays at unity,
+/// so what passed through differs from what was processed.
+struct Scale {
+    gain: f32,
+    delay: usize,
+    held: Vec<f32>,
+}
+
+fn scale(gain: f32, delay: usize) -> Box<dyn StereoProcessor> {
+    Box::new(Scale {
+        gain,
+        delay,
+        held: vec![0.0; delay * 2],
+    })
+}
+
+impl StereoProcessor for Scale {
+    fn process(&mut self, input: &[f32], output: &mut [f32], frames: usize) {
+        for (out, sample) in output[..frames * 2].iter_mut().zip(input) {
+            *out = sample * self.gain;
+            if self.delay > 0 {
+                self.held.push(*out);
+                *out = self.held.remove(0);
+            }
+        }
+    }
+
+    fn latency(&self) -> usize {
+        self.delay
+    }
+}
+
+/// Panics in every block, as a processor with a bug would.
+struct Broken;
+
+impl StereoProcessor for Broken {
+    fn process(&mut self, _input: &[f32], output: &mut [f32], _frames: usize) {
+        output[0] = 1.0;
+        panic!("a broken processor");
+    }
+
+    fn volume(&self) -> f32 {
+        0.5
+    }
+}
+
+/// The left and right of both destinations in one frame of a block.
+fn pairs(output: &Buffers, frame: usize) -> [[f32; 2]; 2] {
+    let (first, second) = (&output.storage[0], &output.storage[1]);
+    [
+        [first[frame * 2], first[frame * 2 + 1]],
+        // Channels 4 and 3 of the second device.
+        [second[frame * 4 + 3], second[frame * 4 + 2]],
+    ]
+}
+
+#[test]
+fn each_destination_plays_the_tap_through_its_own_processor() {
+    let (mut renderer, _, _) = renderer_with(vec![scale(0.5, 0), scale(0.25, 0)], &[1.0, 1.0]);
+    let mut input = tap_input();
+    let mut output = Buffers::new(&[2, 4], FRAMES, 9.0);
+    let (inputs, outputs) = (input.list(), output.list());
+    renderer.render(&inputs, &outputs);
+    assert_eq!(pairs(&output, 0), [[0.1, -0.2], [0.05, -0.1]]);
+}
+
+#[test]
+fn a_panic_of_one_processor_leaves_the_other_destination_corrected() {
+    let (mut renderer, _, fault) =
+        renderer_with(vec![Box::new(Broken), scale(0.25, 0)], &[1.0, 1.0]);
+    let mut input = tap_input();
+    let mut output = Buffers::new(&[2, 4], FRAMES, 9.0);
+    let (inputs, outputs) = (input.list(), output.list());
+    for _ in 0..2 {
+        renderer.render_guarded(&inputs, &outputs);
+        // The broken one has the tap at its volume, the other its sound.
+        assert_eq!(pairs(&output, 0), [[0.1, -0.2], [0.05, -0.1]]);
+    }
+    assert!(renderer.panicked.load(Ordering::Relaxed));
+    assert!(!fault.load(Ordering::Relaxed));
+}
+
+#[test]
+fn a_processor_that_adds_delay_is_waited_for() {
+    let (mut renderer, _, _) = renderer_with(vec![scale(1.0, 2), scale(1.0, 0)], &[1.0, 1.0]);
+    let mut input = tap_input();
+    let mut output = Buffers::new(&[2, 4], FRAMES, 9.0);
+    let (inputs, outputs) = (input.list(), output.list());
+    renderer.render(&inputs, &outputs);
+    for frame in 0..FRAMES {
+        let [first, second] = pairs(&output, frame);
+        assert_eq!(first, second, "frame {frame}");
+    }
+    assert_eq!(pairs(&output, 1)[1], [0.0, 0.0], "held back");
+    assert_eq!(pairs(&output, 2)[1], [0.2, -0.4]);
+}
+
+#[test]
+fn two_routes_on_one_device_keep_their_own_sound() {
+    let destinations = vec![destination("box", 1, 2), destination("box", 3, 4)];
+    let devices = vec![("box".to_string(), facts(4, 0, 48_000.0))];
+    let layout = AggregateLayout {
+        sample_rate: 48_000.0,
+        buffer_frames: 512,
+        tap: stream(2, 48_000.0),
+        outputs: vec![stream(4, 48_000.0)],
+        inputs: vec![stream(2, 48_000.0)],
+    };
+    let mapping = plan_layout(&destinations, &devices, 48_000.0, &layout).expect("mapping");
+    let gains: Arc<[AtomicU32]> = [1.0_f32, 1.0]
+        .iter()
+        .map(|gain| AtomicU32::new(gain.to_bits()))
+        .collect();
+    let mut renderer = GroupRenderer::new(
+        mapping,
+        vec![scale(0.5, 0), scale(0.25, 0)],
+        gains,
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+        48_000.0,
+    );
+    let mut input = Buffers::new(&[2], FRAMES, 0.4);
+    let mut output = Buffers::new(&[4], FRAMES, 9.0);
+    let (inputs, outputs) = (input.list(), output.list());
+    renderer.render(&inputs, &outputs);
+    assert_eq!(output.storage[0][..4], [0.2, 0.2, 0.1, 0.1]);
 }

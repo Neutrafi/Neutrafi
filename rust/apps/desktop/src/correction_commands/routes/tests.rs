@@ -106,3 +106,17 @@ fn a_check_sweep_keeps_only_the_channels_of_the_route() {
     control.set_checking(false);
     assert_eq!(control.live_params().route, rear());
 }
+
+#[test]
+fn a_group_plays_the_route_of_its_first_destination_until_it_ends() {
+    let mut control = playing(SPEAKERS);
+    control.set_routes(routes(&[(SPEAKERS, rear())]), Some(SPEAKERS));
+    let plain = Route::default();
+    control.set_group_route(Some(plain));
+    assert_eq!(control.live_params().route, plain);
+    // A change of the output's own route waits for the end of the group.
+    control.set_routes(routes(&[(SPEAKERS, rear())]), Some(SPEAKERS));
+    assert_eq!(control.live_params().route, plain);
+    control.clear_session();
+    assert_eq!(control.live_params().route, rear());
+}

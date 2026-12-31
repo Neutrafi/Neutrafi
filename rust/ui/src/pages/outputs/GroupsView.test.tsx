@@ -81,7 +81,6 @@ function state(): OutputsState {
       mute: true,
       groups: true,
       groupPlayback: true,
-      groupSound: true,
       notifications: true,
     },
   }
@@ -130,26 +129,14 @@ describe('GroupsView on Windows', () => {
 describe('GroupsView sound of a group', () => {
   const sound = (id: string) => <span>sound of {id}</span>
 
-  it('is one for the group, or one for each of its outputs', () => {
-    const one = state()
-    const { unmount } = render(
-      <GroupsView state={one} sound={sound} onState={vi.fn()} onNotice={vi.fn()} />,
-    )
-    expect(screen.getByText(`sound of ${one.groups[0].id}`)).toBeInTheDocument()
-    expect(screen.getByText(/One sound for all its outputs/)).toBeInTheDocument()
-    unmount()
-
-    const each: OutputsState = {
-      ...one,
-      platform: 'linux',
-      capabilities: { ...one.capabilities!, groupSound: false },
-    }
-    render(<GroupsView state={each} sound={sound} onState={vi.fn()} onNotice={vi.fn()} />)
-    expect(screen.queryByText(`sound of ${one.groups[0].id}`)).not.toBeInTheDocument()
-    for (const { routeId } of one.groups[0].destinations) {
-      const device = one.routes.find((route) => route.id === routeId)!.deviceId
+  it('is one for each of its outputs', () => {
+    const shown = state()
+    render(<GroupsView state={shown} sound={sound} onState={vi.fn()} onNotice={vi.fn()} />)
+    for (const { routeId } of shown.groups[0].destinations) {
+      const device = shown.routes.find((route) => route.id === routeId)!.deviceId
       expect(screen.getByText(`sound of ${device}`)).toBeInTheDocument()
     }
+    expect(screen.queryByText(`sound of ${shown.groups[0].id}`)).not.toBeInTheDocument()
     expect(screen.getByText(/Each output plays its own sound/)).toBeInTheDocument()
   })
 })

@@ -40,9 +40,18 @@ impl CorrectionControl {
         self.play_route();
     }
 
+    /// Play the route of a group's first destination, which can be another one
+    /// than its output uses alone, or with `None` that of the output again.
+    pub fn set_group_route(&mut self, route: Option<Route>) {
+        self.group_route = route;
+        self.play_route();
+    }
+
     /// Hand the route of the output that plays to the live chain.
     pub(super) fn play_route(&self) {
-        let mut route = self.route_of(&self.output);
+        let mut route = self
+            .group_route
+            .unwrap_or_else(|| self.route_of(&self.output));
         if self.checking {
             route = Route {
                 channels: route.channels,

@@ -90,6 +90,8 @@ pub struct CorrectionControl {
     pub(super) routes: BTreeMap<String, nf_live::Route>,
     /// The route that plays, read by the live chain once per block.
     pub(super) route: Arc<nf_live::SharedRoute>,
+    /// Takes its place while a group on an engine of its own plays, see `routes.rs`.
+    pub(super) group_route: Option<nf_live::Route>,
     /// A sweep checks the Correction now, see `routes.rs`.
     pub(super) checking: bool,
 }
@@ -142,6 +144,7 @@ impl Default for CorrectionControl {
             night_volume: 1.0,
             routes: BTreeMap::new(),
             route: Arc::default(),
+            group_route: None,
             checking: false,
         }
     }
@@ -207,14 +210,17 @@ impl CorrectionControl {
     /// Whether the software volume or mute lowers the sound now. It cannot while
     /// the output has a control of its own for it.
     pub fn software_volume_lowers(&self) -> bool {
+        self.software_volume_stage().target() < 1.0
+    }
+
+    /// The software volume and mute for one more chain, which follows them.
+    pub fn software_volume_stage(&self) -> nf_live::SoftwareVolume {
         nf_live::SoftwareVolume::new(
             Arc::clone(&self.software_volume),
             Arc::clone(&self.software_muted),
             Arc::clone(&self.hardware_volume),
             Arc::clone(&self.hardware_mute),
         )
-        .target()
-            < 1.0
     }
 
     /// Record which controls the active output owns, so the live chain applies
@@ -497,13 +503,13 @@ impl CorrectionControl {
     /// Says that `output`, or every output with `None`, sounds different now. On
     /// Windows each output has a chain of its own, which then gets its new
     /// [`live_params_of`](Self::live_params_of), and so has each further
-    /// destination of a group on Linux. The chain of the output that plays on
-    /// macOS and Linux gets its changes directly.
+    /// destination of a group on macOS and Linux. The chain of the output that
+    /// plays there gets its changes directly.
     #[cfg_attr(not(any(target_os = "windows", test)), allow(unused_variables))]
     pub(super) fn sound_changed(&self, output: Option<&str>) {
         #[cfg(any(target_os = "windows", test))]
         crate::windows_audio::sound_changed(output);
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         crate::device_commands::group_sound_changed();
     }
 
@@ -517,7 +523,12 @@ impl CorrectionControl {
             1.0
         };
         let after = nf_correction::night_strength(self.night_volume);
-        if self.played().night_amount <= 0.0 || (after - before).abs() < 1e-6 {
+        let stepped = (after - before).abs() >= 1e-6;
+        // Another output of a group can have Night where this one has none.
+        if stepped && cfg!(target_os = "macos") {
+            self.sound_changed(None);
+        }
+        if self.played().night_amount <= 0.0 || !stepped {
             return false;
         }
         self.sync_live_rate();
@@ -669,6 +680,7 @@ impl CorrectionControl {
     /// override ends with the session.
     // Live sessions call this; the unit tests drive it on every platform.
     pub fn clear_session(&mut self) {
+        self.set_group_route(None);
         self.producer = None;
         self.eq_producer = None;
         self.emulation.detach();

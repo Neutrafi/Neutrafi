@@ -30,9 +30,6 @@ pub(crate) const GROUPS_SUPPORTED: bool = cfg!(any(
     target_os = "linux",
     target_os = "windows"
 ));
-/// One private aggregate drives every destination on macOS, so a group has a
-/// sound of its own. On Linux and Windows each plays the sound of its output.
-pub(crate) const GROUP_SOUND: bool = cfg!(target_os = "macos");
 
 mod app_commands;
 mod app_levels;
@@ -41,6 +38,8 @@ mod format_commands;
 mod group_engine;
 #[cfg(target_os = "linux")]
 mod group_linux;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod group_sounds;
 #[cfg(any(target_os = "windows", test))]
 mod group_windows;
 mod groups;
@@ -145,14 +144,14 @@ use group_engine::reconcile_group_playback;
 use group_engine::start_group_engine;
 pub(crate) use group_engine::stop_group;
 pub(crate) use group_engine::stop_group_on_exit;
+pub(crate) use group_engine::{group_engine_output, running_group_id};
 #[cfg(target_os = "macos")]
 pub(crate) use group_engine::{group_sound, restart_group, running_group};
-pub(crate) use group_engine::{group_with_one_sound, running_group_id};
 use group_engine::{leave_group, stop_group_engine};
 #[cfg(target_os = "linux")]
-pub(crate) use group_linux::{
-    destinations_at as group_destinations, first_destination, sound_changed as group_sound_changed,
-};
+pub(crate) use group_linux::{destinations_at as group_destinations, first_destination};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) use group_sounds::sound_changed as group_sound_changed;
 #[cfg(target_os = "windows")]
 pub(crate) use group_windows::sound_of as group_sound_of;
 pub use groups::__cmd__outputs_create_group;
@@ -178,6 +177,7 @@ use groups::group_change;
 use groups::group_targets;
 #[cfg(test)]
 use groups::group_trim;
+pub(crate) use groups::is_group_id;
 #[cfg(any(target_os = "linux", target_os = "windows", test))]
 use groups::kept_destinations;
 #[cfg(test)]

@@ -67,7 +67,7 @@ pub(crate) fn follow_output(app: &AppHandle) {
     if stale.is_none() && !needs_audio(app) {
         return;
     }
-    let group_plays = crate::device_commands::group_with_one_sound().is_some();
+    let group_plays = crate::device_commands::group_engine_output().is_some();
     let waiting = retry_after().clone();
     if !must_restart(stale, group_plays, waiting, default_output) {
         return;
@@ -406,7 +406,7 @@ async fn start_live(
     state: &State<'_, AppState>,
 ) -> Result<AudioStatus, CommandError> {
     let _one_at_a_time = crate::audio_start::one_at_a_time().lock().await;
-    if crate::device_commands::group_with_one_sound().is_some() {
+    if crate::device_commands::group_engine_output().is_some() {
         return live_audio_status(state.inner());
     }
     let stale = state

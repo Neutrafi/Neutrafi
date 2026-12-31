@@ -31,15 +31,19 @@ describe('the sound of each output in the preview', () => {
     off()
   })
 
-  it('gives a group its own sound and returns to the output before it', async () => {
+  it('plays a group on its first output and returns to the output before it', async () => {
     await api.setSettings({ ...defaultSettings(), preampDb: -6 })
+    await selectOutput('out-builtin')
     await setGroupPlaying('group-studio', true)
     expect(await api.getState()).toMatchObject({
-      output: 'group-studio',
-      settings: { preampDb: 0 },
+      output: 'out-main',
+      settings: { preampDb: -6 },
     })
     await setGroupPlaying('group-studio', false)
-    expect(await api.getState()).toMatchObject({ output: 'out-main', settings: { preampDb: -6 } })
+    expect(await api.getState()).toMatchObject({
+      output: 'out-builtin',
+      settings: { preampDb: 0 },
+    })
   })
 
   it('changes an output that does not play without touching the one that does', async () => {

@@ -1,12 +1,14 @@
-//! Experimental group playback: one processed stereo signal on several outputs.
+//! Experimental group playback: one stereo signal on several outputs, each
+//! with its own processor.
 //!
 //! One private aggregate holds every destination device plus a global process
 //! tap. The first destination's device is the clock master; Core Audio drift
-//! compensates the other devices and the tap. A single IOProc runs the shared
-//! [`StereoProcessor`] once per block and writes the result into each
-//! destination's channel pair, so there is no second independently clocked
-//! callback. Per-destination trim and mute are atomics the IOProc reads every
-//! block; they only attenuate.
+//! compensates the other devices and the tap. A single IOProc runs the
+//! [`StereoProcessor`] of each destination on the same input and writes the
+//! result into its channel pair, so there is no second independently clocked
+//! callback. A processor that adds more delay than another is waited for.
+//! Per-destination trim and mute are atomics the IOProc reads every block; they
+//! only attenuate.
 //!
 //! Everything that can be decided without Core Audio (device checks, channel
 //! mapping, gains, the render itself) is plain Rust here and unit tested with
@@ -18,8 +20,8 @@
 //! without that device); starting a group from the UI still needs two.
 //!
 //! Limits: devices must already share a sample rate (nothing here changes a
-//! rate or the default output), there is no delay alignment between devices,
-//! and drift compensation resamples the non-master devices.
+//! rate or the default output), the delay of the devices themselves is not
+//! aligned, and drift compensation resamples the non-master devices.
 
 use crate::mute::MuteGuard;
 use crate::shim::{
@@ -137,17 +139,17 @@ pub struct GroupSession {
 
 impl GroupSession {
     /// Validate the destinations, build the aggregate and start the IOProc.
-    /// Refuses while the single-output live session runs. On any failure the
-    /// tap and aggregate are destroyed and nothing else has changed.
+    /// Each destination plays through its own processor. Refuses while the
+    /// single-output live session runs. On any failure the tap and aggregate
+    /// are destroyed and nothing else has changed.
     pub fn start(
-        destinations: Vec<GroupDestination>,
-        processor: Box<dyn StereoProcessor>,
+        destinations: Vec<(GroupDestination, Box<dyn StereoProcessor>)>,
     ) -> Result<Self, GroupError> {
         if ACTIVE.swap(true, Ordering::SeqCst) {
             return Err(GroupError::EngineBusy);
         }
         GROUP_ACTIVE.store(true, Ordering::SeqCst);
-        let started = Self::start_engine(destinations, processor);
+        let started = Self::start_engine(destinations);
         if started.is_err() {
             // SAFETY: nf_group_stop takes no pointers and does nothing when no group is running, so
             // it is safe after a failed start_engine.
@@ -159,9 +161,9 @@ impl GroupSession {
     }
 
     fn start_engine(
-        destinations: Vec<GroupDestination>,
-        processor: Box<dyn StereoProcessor>,
+        destinations: Vec<(GroupDestination, Box<dyn StereoProcessor>)>,
     ) -> Result<Self, GroupError> {
+        let (destinations, processors): (Vec<_>, Vec<_>) = destinations.into_iter().unzip();
         let uids = unique_devices(&destinations);
         let mut names = Vec::with_capacity(uids.len());
         let mut probed = Vec::with_capacity(uids.len());
@@ -233,7 +235,7 @@ impl GroupSession {
         let tap = mapping.tap as u32;
         let mut renderer = Box::new(GroupRenderer::new(
             mapping,
-            processor,
+            processors,
             Arc::clone(&gains),
             Arc::clone(&fault),
             Arc::clone(&panicked),
@@ -308,8 +310,8 @@ impl GroupSession {
         self.fault.load(Ordering::Relaxed)
     }
 
-    /// True once processing panicked. Destinations have carried the tap
-    /// uncorrected since then; start the group again to correct.
+    /// True once processing panicked. The destinations it hit have carried the
+    /// tap uncorrected since then; start the group again to correct.
     pub fn panicked(&self) -> bool {
         self.panicked.load(Ordering::Relaxed)
     }

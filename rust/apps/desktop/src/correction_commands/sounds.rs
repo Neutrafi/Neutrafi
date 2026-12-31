@@ -1,7 +1,7 @@
 //! What each output plays: its correction, its target and its EQ. The app has
-//! one main switch, and one output that plays at a time (or a group, which
-//! counts as an output). Everything here is keyed by the device uid, or by the
-//! group id.
+//! one main switch, and one output that plays at a time, or the outputs of a
+//! group. Everything here is keyed by the device uid. A `sound.json` of an
+//! earlier version can also hold one for a group id, which is kept and unused.
 
 use super::{
     CorrectionControl, CorrectionSettings, CorrectionSnapshot, CorrectionSource, GlobalEq, Ordering,
@@ -134,6 +134,14 @@ impl CorrectionControl {
         if !self.output.is_empty() || !self.sound.is_new() {
             sounds.insert(self.output.clone(), self.sound.clone());
         }
+        sounds
+    }
+
+    /// The outputs the app lists. An earlier version gave a group as a whole a
+    /// sound of its own, which stays saved and is not an output.
+    pub fn listed_sounds(&self) -> BTreeMap<String, OutputSound> {
+        let mut sounds = self.sounds();
+        sounds.retain(|output, _| !crate::device_commands::is_group_id(output));
         sounds
     }
 
@@ -271,6 +279,8 @@ impl CorrectionControl {
             .others
             .iter_mut()
             .chain(std::iter::once((&self.output, &mut self.sound)))
+            // The unused sound of a group is not a place to name.
+            .filter(|(output, _)| !crate::device_commands::is_group_id(output))
         {
             if sound.correction.as_deref() == Some(id) {
                 sound.correction = None;
@@ -348,8 +358,7 @@ impl CorrectionControl {
     }
 
     /// Forget what was set for `output`: from now on it plays like a new one,
-    /// at once if it plays now. Also for a deleted group, whose id a new one
-    /// can get.
+    /// at once if it plays now.
     pub fn forget_output(&mut self, output: &str) {
         if output == self.output {
             self.sound = OutputSound {
@@ -444,26 +453,39 @@ impl CorrectionControl {
         if output == self.output {
             return self.live_params();
         }
-        self.params_of(output, self.route_of(output))
+        self.params_of(output, self.route_of(output), 1.0)
     }
 
-    /// What a destination of a group plays on Linux and Windows, where the first
-    /// one is the output that plays: the sound of its output with the route of
-    /// the destination. A bypass that is held is one for the whole group.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    /// What a destination of a group plays, where the first one is the output
+    /// that plays: the sound of its output with the route of the destination. A
+    /// bypass that is held is one for the whole group.
     pub fn destination_params(&self, output: &str, route: nf_live::Route) -> nf_live::LiveParams {
+        // A group on macOS has one software volume, so Night follows it on every
+        // output. On Linux and Windows each further one has its own volume.
+        let night_volume = if cfg!(target_os = "macos") {
+            self.night_volume
+        } else {
+            1.0
+        };
         let mut params = if output == self.output {
             self.live_params()
         } else {
-            self.params_of(output, route)
+            self.params_of(output, route, night_volume)
         };
         params.route = route;
+        // Also a flat one goes through its chain, so all of them are as late.
+        params.process = true;
         params.bypassed = self.is_bypassed();
         params.compare = self.compare.load(Ordering::Relaxed);
         params
     }
 
-    fn params_of(&self, output: &str, route: nf_live::Route) -> nf_live::LiveParams {
+    fn params_of(
+        &self,
+        output: &str,
+        route: nf_live::Route,
+        night_volume: f32,
+    ) -> nf_live::LiveParams {
         let sound = self.sound_of(output);
         let design = self.design_of(&sound).unwrap_or_else(|error| {
             tracing::warn!("The correction of {output} cannot be used: {error}");
@@ -473,7 +495,7 @@ impl CorrectionControl {
             version: nf_live::LIVE_PARAMS_VERSION,
             // Nothing to play: the sound passes untouched, also by the limiter.
             process: !route.is_plain() || (self.is_enabled() && !sound.is_new()),
-            night: nf_live::night_bands_for(&design.settings, design.night_amount, 1.0),
+            night: nf_live::night_bands_for(&design.settings, design.night_amount, night_volume),
             target: target_layer(design.settings.source, &sound.target),
             correction: CorrectionSettings {
                 enabled: self.is_enabled(),

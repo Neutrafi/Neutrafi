@@ -38,7 +38,6 @@ fn reported() -> BTreeMap<&'static str, bool> {
         ("exclusions", apps.exclusions),
         ("ducking", apps.ducking),
         ("outputGroups", crate::device_commands::GROUPS_SUPPORTED),
-        ("groupSound", crate::device_commands::GROUP_SOUND),
         ("bufferSize", !fixed_buffer),
         ("interfaceMixer", backend.mixers().is_some()),
         ("volumeKeys", crate::media_keys::SUPPORTED),

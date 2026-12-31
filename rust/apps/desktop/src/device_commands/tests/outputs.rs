@@ -67,7 +67,6 @@ fn outputs_state_seeds_a_route_and_reports_capabilities() {
     ));
     assert_eq!(state.capabilities.groups, groups_play);
     assert_eq!(state.capabilities.group_playback, groups_play);
-    assert_eq!(state.capabilities.group_sound, cfg!(target_os = "macos"));
 }
 
 #[test]

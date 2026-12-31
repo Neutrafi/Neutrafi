@@ -207,7 +207,6 @@ describe('ListenStep', () => {
       const outputs = ['speakers', 'headphones'].map((entry): OutputEntry => ({
         id: entry,
         name: entry === 'speakers' ? 'Speakers' : 'Headphones',
-        kind: 'device',
         connected: true,
         playing: entry === id,
         sound: newSound(),

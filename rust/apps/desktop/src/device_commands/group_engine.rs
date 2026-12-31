@@ -1,12 +1,15 @@
 //! Group playback engine and reconciliation after device changes.
 
+#[cfg(target_os = "macos")]
+use super::group_sounds::{GroupSounds, Leveled};
 #[allow(clippy::wildcard_imports)]
 use super::*;
 #[cfg(target_os = "macos")]
-use nf_audio_macos::GroupSession;
+use nf_audio_macos::{GroupSession, StereoProcessor};
 #[cfg(target_os = "macos")]
 use std::{
     sync::atomic::{AtomicU64, Ordering},
+    sync::Arc,
     time::Instant,
 };
 
@@ -19,7 +22,7 @@ use super::group_windows as own_engine;
 pub(super) struct GroupPlayback {
     group_id: String,
     session: GroupSession,
-    targets: Vec<GroupTarget>,
+    sounds: GroupSounds,
     /// System audio ran on the single output before the group took over.
     resume_live: bool,
     /// When this engine began to play in place of one that faulted.
@@ -54,12 +57,33 @@ pub(crate) fn running_group_id() -> Option<String> {
     }
 }
 
-/// The running group that is one output with one sound, played by an engine of
-/// its own: on macOS. On Linux each destination plays the sound of its output,
-/// and the first one is the output of the system.
-pub(crate) fn group_with_one_sound() -> Option<String> {
-    running_group_id().filter(|_| cfg!(target_os = "macos"))
+/// The first output of a group that plays on an engine of its own, as on macOS.
+/// Its sound is the one the app plays and edits as the output in use, whatever
+/// the default output of the system is. `None` on Linux, where the first one is
+/// the default output.
+pub(crate) fn group_engine_output() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let playback = group_playback();
+        let first = playback.as_ref()?.sounds.targets.first()?;
+        Some(first.device_uid.clone())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
+    }
 }
+
+/// Give every output of the running group what it sounds like now.
+#[cfg(target_os = "macos")]
+pub(super) fn publish_sounds() {
+    if let Some(playback) = group_playback().as_mut() {
+        playback.sounds.publish();
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub(super) use super::group_linux::publish_sounds;
 
 /// The format of the running group and whether its correction panicked.
 #[cfg(target_os = "macos")]
@@ -92,6 +116,7 @@ pub(crate) fn running_group(app: &AppHandle) -> Option<(String, String, f64)> {
 #[cfg(target_os = "macos")]
 pub(crate) fn stop_group(app: &AppHandle) {
     if take_group_engine(app, |group| group.session.stop()).is_some() {
+        load_default_output(app);
         group_changed(app);
         // The card of the group shows that it stopped.
         let _ = app.emit(DEVICE_EVENT, ());
@@ -106,7 +131,7 @@ pub(crate) fn restart_group(app: &AppHandle) -> Option<Result<(), CommandError>>
     let (group_id, targets) = {
         let playback = group_playback();
         let playback = playback.as_ref()?;
-        (playback.group_id.clone(), playback.targets.clone())
+        (playback.group_id.clone(), playback.sounds.targets.clone())
     };
     Some(start_group_engine(app, &group_id, targets))
 }
@@ -118,9 +143,9 @@ pub(super) fn group_changed(app: &AppHandle) {
     crate::bit_perfect::sync(app);
 }
 
-/// Take over the engine and play `targets` as one processed mix. A running
-/// group or single-output session is stopped first and, if the group cannot
-/// start, system audio is restored as it was.
+/// Take over the engine and play `targets`, each with the sound of its output.
+/// A running group or single-output session is stopped first and, if the group
+/// cannot start, system audio is restored as it was.
 #[cfg(target_os = "macos")]
 pub(super) fn start_group_engine(
     app: &AppHandle,
@@ -137,8 +162,11 @@ pub(super) fn start_group_engine(
             "A measurement is running. Play the group when it ends.",
         ));
     }
+    let first = targets
+        .first()
+        .ok_or_else(|| CommandError::internal("a group without destinations"))?;
     // Every target shares this rate; `resolve_group` refused a mismatch.
-    let sample_rate = targets.first().map_or(0.0, |target| target.sample_rate);
+    let sample_rate = first.sample_rate.round() as u32;
     let state = app.state::<AppState>();
     // Until the group plays, or system audio again, no app is heard past the
     // level. Only one of the two engines runs, so only one of them is given.
@@ -169,34 +197,53 @@ pub(super) fn start_group_engine(
         .and_then(|mut control| {
             // A group mixes to several devices, so its level is the software volume.
             control.set_hardware_controls(false, false);
-            // A group is an output with a sound of its own.
-            if control.play_on(group_id) {
+            // The engine's own chain plays the first destination, with its route.
+            if control.play_on(&first.device_uid) {
                 crate::correction_commands::announce_later(app);
             }
+            control.set_group_route(Some(first.route));
+            let volume = control.software_volume_stage();
             control
-                .prepare_session(sample_rate.round() as u32)
+                .prepare_session(sample_rate)
+                .map(|runtime| (runtime, volume))
                 .map_err(CommandError::internal)
         });
-    // Only here is the control free again: starting system audio needs it.
-    let runtime = match runtime {
-        Ok(runtime) => runtime,
-        Err(error) => {
-            drop(starting);
-            drop(one_at_a_time);
-            return Err(fail(error));
+    // The other chains take the control's lock, so it is free here.
+    let mut sounds = GroupSounds::new(targets, Arc::clone(&state.correction));
+    let destinations = runtime.and_then(|(runtime, volume)| {
+        let first: Box<dyn StereoProcessor> = Box::new(crate::LiveEqProcessor::new(runtime));
+        let mut processors = vec![first];
+        for (target, chain) in sounds.chains(sample_rate) {
+            let chain = chain.map_err(|error| {
+                CommandError::new(
+                    "outputs.group_start_failed",
+                    format!(
+                        "The group could not start: {} cannot play: {error}.",
+                        target.device_uid
+                    ),
+                )
+            })?;
+            // Every destination follows the one software volume of the group.
+            processors.push(Box::new(Leveled::new(chain, volume.clone())));
         }
-    };
-    let destinations = targets
-        .iter()
-        .map(|target| GroupDestination {
-            device_uid: target.device_uid.clone(),
-            left_channel: target.left_channel,
-            right_channel: target.right_channel,
-            trim_db: target.trim_db,
-            muted: target.muted,
-        })
-        .collect();
-    match GroupSession::start(destinations, Box::new(crate::LiveEqProcessor::new(runtime))) {
+        Ok(sounds
+            .targets
+            .iter()
+            .map(|target| GroupDestination {
+                device_uid: target.device_uid.clone(),
+                left_channel: target.left_channel,
+                right_channel: target.right_channel,
+                trim_db: target.trim_db,
+                muted: target.muted,
+            })
+            .zip(processors)
+            .collect::<Vec<_>>())
+    });
+    // Only now may system audio start again: it needs the control.
+    let started = destinations.and_then(|destinations| {
+        GroupSession::start(destinations).map_err(|error| group_start_error(&error))
+    });
+    match started {
         Ok(session) => {
             if let Ok(mut control) = state.correction.lock() {
                 control.refresh_after_start();
@@ -204,10 +251,12 @@ pub(super) fn start_group_engine(
             *group_playback() = Some(GroupPlayback {
                 group_id: group_id.to_string(),
                 session,
-                targets,
+                sounds,
                 resume_live,
                 repaired: None,
             });
+            // What was edited while the group started.
+            publish_sounds();
             drop(starting);
             watch_running_group(app);
             // Every window and the phone now see the group's software path.
@@ -221,9 +270,18 @@ pub(super) fn start_group_engine(
             }
             drop(starting);
             drop(one_at_a_time);
-            Err(fail(group_start_error(&error)))
+            Err(fail(error))
         }
     }
+}
+
+/// The group is gone: the default output's own sound is the one in use again.
+#[cfg(target_os = "macos")]
+fn load_default_output(app: &AppHandle) {
+    crate::correction_commands::load_output_in_use(
+        app,
+        crate::correction_commands::default_output(),
+    );
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -318,6 +376,8 @@ pub(super) fn stop_group_engine(app: &AppHandle) {
         };
         if let Some(_muted) = taken_over {
             restore_live(app);
+        } else {
+            load_default_output(app);
         }
         // The default output's own controls apply again.
         crate::volume_control::emit_current(app, None);
@@ -359,10 +419,25 @@ fn restore_live(app: &AppHandle) {
     }
 }
 
-/// Keep saved `playing` flags truthful and apply trims live. A playing group
-/// follows [`group_change`]: a destination that went away is dropped while the
-/// rest keep playing, and the group stops (handing back to system audio) only
-/// when nothing can play. The card shows why.
+/// A mode, a trim or a balance of a route changes live, without a rebuild.
+#[cfg(target_os = "macos")]
+fn follow_routes(app: &AppHandle, settings: &DeviceSettings, sounds: &mut GroupSounds) {
+    for target in &mut sounds.targets {
+        if let Some(route) = route_with_id(&settings.routes, &target.route_id) {
+            target.route = routes_in_use::live_route(route);
+        }
+    }
+    let first = sounds.targets.first().map(|target| target.route);
+    if let Ok(mut control) = app.state::<AppState>().correction.lock() {
+        control.set_group_route(first);
+    }
+    sounds.publish();
+}
+
+/// Keep saved `playing` flags truthful and apply trims and routes live. A
+/// playing group follows [`group_change`]: a destination that went away is
+/// dropped while the rest keep playing, and the group stops (handing back to
+/// system audio) only when nothing can play. The card shows why.
 pub(super) fn reconcile_group_playback(
     app: &AppHandle,
     service: &DeviceService,
@@ -378,7 +453,7 @@ pub(super) fn reconcile_group_playback(
                 settings,
                 &devices,
                 &playback.group_id,
-                &playback.targets,
+                &playback.sounds.targets,
                 fault,
             );
             Some((playback.group_id.clone(), fault, change))
@@ -424,12 +499,13 @@ pub(super) fn reconcile_group_playback(
                 group.notice = Some(crate::FAULT_NOTICE.to_string());
             }
         }
-        if let Some(playback) = group_playback().as_ref() {
+        if let Some(playback) = group_playback().as_mut() {
+            follow_routes(app, settings, &mut playback.sounds);
             let group = settings
                 .groups
                 .iter()
                 .find(|group| group.id == playback.group_id);
-            for (index, target) in playback.targets.iter().enumerate() {
+            for (index, target) in playback.sounds.targets.iter().enumerate() {
                 if let Some(destination) = group.and_then(|group| {
                     group
                         .destinations

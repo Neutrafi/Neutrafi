@@ -7,7 +7,6 @@
   {"id": "exclusions", "feature": "Leave single apps out", "mac": true, "win": "The Windows effect hears one mix, so it cannot tell apps apart.", "linux": true},
   {"id": "ducking", "feature": "Lower other apps during a call", "mac": true, "win": true, "linux": true},
   {"id": "outputGroups", "feature": "Output groups", "mac": true, "win": true, "linux": true},
-  {"id": "groupSound", "feature": "One sound for a whole output group", "mac": true, "win": "Each output of a group plays its own sound.", "linux": "Each output of a group plays its own sound."},
   {"id": "bufferSize", "feature": "Set the buffer size", "mac": true, "win": "Windows sets the buffer size. Neutrafi cannot change it.", "linux": true},
   {"id": "interfaceMixer", "feature": "An audio interface's own mixer", "mac": true, "win": "Neutrafi cannot drive an interface's own mixer on Windows yet.", "linux": true},
   {"id": "volumeKeys", "feature": "Neutrafi’s own display for the keyboard volume keys", "mac": true, "win": true, "linux": "The keys change the system volume, and the desktop shows its own display."},

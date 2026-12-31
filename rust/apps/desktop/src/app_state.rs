@@ -64,7 +64,6 @@ impl LiveEqProcessor {
     }
 
     /// For a chain that was built from plain params.
-    #[cfg(target_os = "linux")]
     pub(super) fn from_chain(chain: nf_live::LiveChain) -> Self {
         Self(chain)
     }
@@ -84,7 +83,6 @@ impl StereoProcessor for LiveEqProcessor {
         self.0.channels()
     }
 
-    #[cfg(target_os = "linux")]
     fn latency(&self) -> usize {
         self.0.latency_samples()
     }

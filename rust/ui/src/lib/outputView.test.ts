@@ -30,21 +30,20 @@ describe('the outputs the window can show', () => {
     expect(names(devices.toReversed())).toEqual(names(devices))
   })
 
-  it('lists connected outputs, then groups, then the unplugged ones, and no inputs', () => {
+  it('lists connected outputs, then the unplugged ones, and no groups or inputs', () => {
     const input = { ...device('mic', 'Microphone'), kind: 'input' } as AudioDevice
     const entries = outputEntries(
       state([device('lost', 'Lost', false), input, device('main', 'Main')], {
         groups: [{ id: 'pair', name: 'Pair' }] as OutputsState['groups'],
       }),
-      { playing: 'pair', sounds: { old: sound({ name: 'Old DAC' }), '': sound() } },
+      { playing: 'main', sounds: { old: sound({ name: 'Old DAC' }), '': sound() } },
     )
     expect(entries.map(({ id, connected, playing }) => [id, connected, playing])).toEqual([
-      ['main', true, false],
-      ['pair', true, true],
+      ['main', true, true],
       ['lost', false, false],
       ['old', false, false],
     ])
-    expect(entries[3].name).toBe('Old DAC')
+    expect(entries[2].name).toBe('Old DAC')
   })
 
   it('never shows the id of an output whose name is unknown', () => {
@@ -53,47 +52,27 @@ describe('the outputs the window can show', () => {
     expect(entries.map(({ name }) => name)).toEqual(['Unknown output (1)', 'Unknown output (2)'])
   })
 
-  it('hides groups where they cannot play', () => {
+  it('marks the outputs of a playing group', () => {
+    const devices = [device('main', 'Main'), device('near', 'Near'), device('spare', 'Spare')]
     const entries = outputEntries(
-      state([device('main', 'Main')], {
-        groups: [{ id: 'pair', name: 'Pair' }] as OutputsState['groups'],
-        capabilities: { groupPlayback: false } as OutputsState['capabilities'],
-      }),
+      state(devices, {
+        routes: devices.map(({ id }) => ({ id: `to-${id}`, deviceId: id })),
+        groups: [
+          {
+            id: 'pair',
+            name: 'Pair',
+            playing: true,
+            destinations: [{ routeId: 'to-main' }, { routeId: 'to-near' }],
+          },
+        ],
+      } as unknown as Partial<OutputsState>),
       { playing: 'main', sounds: {} },
     )
-    expect(entries.map(({ id }) => id)).toEqual(['main'])
-  })
 
-  it('marks the outputs of a playing group where each has its own sound', () => {
-    const devices = [device('main', 'Main'), device('near', 'Near'), device('spare', 'Spare')]
-    const entries = (groupSound: boolean) =>
-      outputEntries(
-        state(devices, {
-          routes: devices.map(({ id }) => ({ id: `to-${id}`, deviceId: id })),
-          groups: [
-            {
-              id: 'pair',
-              name: 'Pair',
-              playing: true,
-              destinations: [{ routeId: 'to-main' }, { routeId: 'to-near' }],
-            },
-          ],
-          capabilities: { groupPlayback: true, groupSound },
-        } as unknown as Partial<OutputsState>),
-        { playing: 'main', sounds: {} },
-      ).map(({ id, group }) => [id, group])
-
-    expect(entries(false)).toEqual([
+    expect(entries.map(({ id, group }) => [id, group])).toEqual([
       ['main', 'Pair'],
       ['near', 'Pair'],
       ['spare', undefined],
-    ])
-    // A group with a sound of its own is the output, so it is listed instead.
-    expect(entries(true)).toEqual([
-      ['main', undefined],
-      ['near', undefined],
-      ['spare', undefined],
-      ['pair', undefined],
     ])
   })
 

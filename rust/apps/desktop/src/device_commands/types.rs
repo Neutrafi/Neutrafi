@@ -86,8 +86,6 @@ pub struct OutputCapabilities {
     pub(super) mute: bool,
     pub(super) groups: bool,
     pub(super) group_playback: bool,
-    /// A group is one output with a correction, target and EQ of its own.
-    pub(super) group_sound: bool,
     pub(super) notifications: bool,
 }
 

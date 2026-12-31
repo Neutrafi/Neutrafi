@@ -6,6 +6,8 @@ use nf_eq::EqEngine;
 use nf_profile::{HeadphoneCorrection, HeadphoneCorrectionKind};
 use std::path::PathBuf;
 
+mod groups;
+
 const SPEAKERS: &str = "usb-speakers";
 const HEADPHONES: &str = "bt-headphones";
 
@@ -217,23 +219,6 @@ fn the_chain_is_told_when_the_sound_is_another_outputs() {
     assert!(told());
     control.play_on(HEADPHONES);
     assert!(!told());
-}
-
-#[test]
-fn a_group_has_its_own_sound_beside_its_members() {
-    let mut rig = Rig::new("group");
-    let control = &mut rig.control;
-    control.set_eq_of(SPEAKERS, eq(-6.0));
-    control.play_on("group-both");
-    assert_eq!(control.eq(), &GlobalEq::default());
-    control.set_eq(eq(4.0));
-    control.play_on(SPEAKERS);
-    assert_eq!(control.eq(), &eq(-6.0));
-    assert_eq!(control.sound_of("group-both").eq, eq(4.0));
-
-    // A deleted group leaves nothing for a new one with the same id.
-    control.forget_output("group-both");
-    assert_eq!(control.sound_of("group-both"), OutputSound::default());
 }
 
 #[test]
@@ -668,26 +653,4 @@ fn the_suggested_preamp_covers_the_real_peak_of_every_layer() {
     // The same advice for an output that only waits.
     control.play_on(HEADPHONES);
     assert_eq!(control.suggested_preamp_db(SPEAKERS), corrected);
-}
-
-#[test]
-fn a_destination_plays_its_output_on_its_own_route_and_one_bypass() {
-    let mut rig = Rig::new("destination");
-    let control = &mut rig.control;
-    control.set_eq_of(SPEAKERS, eq(-6.0));
-    control.set_eq_of(HEADPHONES, eq(2.0));
-    control.set_enabled(true).expect("on");
-    let route = nf_live::Route {
-        channels: [2, 3],
-        ..nf_live::Route::default()
-    };
-
-    let other = control.destination_params(HEADPHONES, route);
-    assert_eq!((other.route, other.bypassed), (route, false));
-    assert_eq!(other.eq, eq(2.0));
-    control.set_bypass(true);
-    assert!(control.destination_params(HEADPHONES, route).bypassed);
-    // The same output as the first one, on other channels.
-    let same = control.destination_params(SPEAKERS, route);
-    assert_eq!((same.route, same.eq), (route, eq(-6.0)));
 }

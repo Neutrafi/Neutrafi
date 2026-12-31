@@ -202,7 +202,6 @@ describe('the Speakers side: with two measured outputs', () => {
     const monitors: OutputEntry = {
       id: 'monitors',
       name: 'Monitors',
-      kind: 'device',
       connected: true,
       playing: false,
       sound: { ...newSound(), correction: 'room-desk' },

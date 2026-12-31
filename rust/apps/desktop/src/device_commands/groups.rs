@@ -134,6 +134,14 @@ pub async fn outputs_set_group_destination_trim(
     .await
 }
 
+const GROUP_ID_PREFIX: &str = "group";
+
+/// Whether `id` is one that a group got, not a device uid.
+pub(crate) fn is_group_id(id: &str) -> bool {
+    id.strip_prefix(GROUP_ID_PREFIX)
+        .is_some_and(|rest| rest.starts_with('-'))
+}
+
 pub(super) fn groups_unsupported() -> CommandError {
     CommandError::new(
         "outputs.groups_unsupported",
@@ -243,7 +251,7 @@ pub async fn outputs_create_group(
             return Err(error);
         }
         let id = unique_id(
-            "group",
+            GROUP_ID_PREFIX,
             &name,
             settings.groups.iter().map(|group| group.id.clone()),
         );
@@ -370,8 +378,7 @@ pub(super) struct GroupTarget {
     pub(super) sample_rate: f64,
     pub(super) trim_db: f64,
     pub(super) muted: bool,
-    /// The whole route, which Linux and Windows play with the sound of its output.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    /// The whole route, which the chain of the destination plays.
     pub(super) route: nf_live::Route,
 }
 

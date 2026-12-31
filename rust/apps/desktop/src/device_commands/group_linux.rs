@@ -1,21 +1,16 @@
 //! The running group on Linux. The first destination plays as any output does:
 //! it is the output of the system, with its own sound. The engine plays each
-//! further one through a chain of its own, which gets what that output sounds
-//! like and follows its changes.
+//! further one through a chain of its own (`group_sounds`), at the trim and
+//! mute of its destination.
 
+use super::group_sounds::{GroupSounds, Leveled};
 #[allow(clippy::wildcard_imports)]
 use super::*;
-use crate::app_state::LiveEqProcessor;
 use crate::correction_commands::CorrectionControl;
 use nf_audio_linux::{Destination, StereoProcessor};
-use nf_live::{build_live_chain, LiveChainPublisher, LiveParams, SoftwareVolume};
+use nf_live::SoftwareVolume;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, LazyLock, MutexGuard, OnceLock, PoisonError};
-use std::time::Duration;
-
-/// Several changes in a row become one.
-const SETTLE: Duration = Duration::from_millis(30);
+use std::sync::{Arc, LazyLock, MutexGuard, PoisonError};
 
 /// The trim and the mute of one destination, which change while it plays.
 #[derive(Clone)]
@@ -38,76 +33,31 @@ impl Gain {
         self.level.store(level.to_bits(), Ordering::Relaxed);
         self.muted.store(muted, Ordering::Relaxed);
     }
+
+    fn stage(&self) -> SoftwareVolume {
+        let none = || Arc::new(AtomicBool::new(false));
+        SoftwareVolume::new(
+            Arc::clone(&self.level),
+            Arc::clone(&self.muted),
+            none(),
+            none(),
+        )
+    }
 }
 
 /// The gain of the first destination. Unity while no group plays.
 static FIRST: LazyLock<Gain> = LazyLock::new(Gain::unity);
 
-/// A processor with the trim and mute of its destination behind it.
-pub(crate) struct Trimmed<P> {
-    inner: P,
-    gain: SoftwareVolume,
-}
-
-impl<P: StereoProcessor> Trimmed<P> {
-    fn new(inner: P, gain: &Gain) -> Self {
-        let none = || Arc::new(AtomicBool::new(false));
-        Self {
-            inner,
-            gain: SoftwareVolume::new(
-                Arc::clone(&gain.level),
-                Arc::clone(&gain.muted),
-                none(),
-                none(),
-            ),
-        }
-    }
-}
-
 /// The processor of the output of the system, which a group can trim.
-pub(crate) fn first_destination<P: StereoProcessor>(processor: P) -> Trimmed<P> {
-    Trimmed::new(processor, &FIRST)
-}
-
-impl<P: StereoProcessor> StereoProcessor for Trimmed<P> {
-    fn prepare(&mut self, sample_rate: f64, max_frames: usize) {
-        self.inner.prepare(sample_rate, max_frames);
-        self.gain.prepare(sample_rate);
-    }
-
-    fn process(&mut self, input: &[f32], output: &mut [f32], frames: usize) {
-        self.inner.process(input, output, frames);
-        self.gain.apply(&mut output[..frames * 2]);
-    }
-
-    fn channels(&self) -> [u16; 2] {
-        self.inner.channels()
-    }
-
-    fn latency(&self) -> usize {
-        self.inner.latency()
-    }
-
-    fn volume(&self) -> f32 {
-        self.inner.volume() * self.gain.target()
-    }
-}
-
-/// The chain of one destination as the engine has it.
-struct Chain {
-    route_id: String,
-    publisher: LiveChainPublisher,
-    plays: LiveParams,
+pub(crate) fn first_destination<P: StereoProcessor>(processor: P) -> Leveled<P> {
+    Leveled::new(processor, FIRST.stage())
 }
 
 struct Running {
     group_id: String,
-    /// Every destination, the one the group plays on first at the front.
-    targets: Vec<GroupTarget>,
-    /// One for each of `targets`, by route.
+    sounds: GroupSounds,
+    /// One for each destination, by route.
     gains: BTreeMap<String, Gain>,
-    chains: Vec<Chain>,
-    control: Arc<Mutex<CorrectionControl>>,
     /// System audio was stopped before the group, and stops with it.
     stops_audio: bool,
     /// The first destination was not there at the last look.
@@ -124,11 +74,10 @@ pub(super) fn group_id() -> Option<String> {
     running().as_ref().map(|group| group.group_id.clone())
 }
 
-fn sound_of(control: &Mutex<CorrectionControl>, target: &GroupTarget) -> LiveParams {
-    control
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .destination_params(&target.device_uid, target.route)
+pub(super) fn publish_sounds() {
+    if let Some(group) = running().as_mut() {
+        group.sounds.publish();
+    }
 }
 
 impl Running {
@@ -140,10 +89,8 @@ impl Running {
     ) -> Self {
         let mut group = Self {
             group_id: group_id.to_string(),
-            targets: Vec::new(),
+            sounds: GroupSounds::new(Vec::new(), control),
             gains: BTreeMap::new(),
-            chains: Vec::new(),
-            control,
             stops_audio,
             first_gone: false,
         };
@@ -170,61 +117,36 @@ impl Running {
                 (target.route_id.clone(), gain)
             })
             .collect();
-        self.targets = targets;
+        self.sounds.targets = targets;
     }
 
     /// The destinations for the engine, at its `rate`, and the output the group
     /// plays on first.
     fn destinations(&mut self, rate: u32) -> (String, Vec<Destination>) {
-        self.chains.clear();
-        let mut destinations = Vec::new();
-        for target in self.targets.iter().skip(1) {
-            let plays = sound_of(&self.control, target);
-            let (chain, publisher) = match build_live_chain(&plays, rate) {
-                Ok(built) => built,
-                Err(error) => {
-                    tracing::error!("group playback: {} cannot play: {error}", target.device_uid);
-                    continue;
-                }
-            };
-            let gain = self.gains.get(&target.route_id).cloned();
-            let processor = Trimmed::new(
-                LiveEqProcessor::from_chain(chain),
-                &gain.unwrap_or_else(Gain::unity),
-            );
-            destinations.push(Destination {
-                output: target.device_uid.clone(),
-                processor: Box::new(processor),
-            });
-            self.chains.push(Chain {
-                route_id: target.route_id.clone(),
-                publisher,
-                plays,
-            });
-        }
-        let first = self.targets.first().map(|target| target.device_uid.clone());
+        let destinations = self
+            .sounds
+            .chains(rate)
+            .into_iter()
+            .filter_map(|(target, chain)| {
+                let chain = chain
+                    .map_err(|error| {
+                        tracing::error!(
+                            "group playback: {} cannot play: {error}",
+                            target.device_uid
+                        );
+                    })
+                    .ok()?;
+                let gain = self.gains.get(&target.route_id).cloned();
+                let gain = gain.unwrap_or_else(Gain::unity);
+                Some(Destination {
+                    output: target.device_uid,
+                    processor: Box::new(Leveled::new(chain, gain.stage())),
+                })
+            })
+            .collect();
+        let first = self.sounds.targets.first();
+        let first = first.map(|target| target.device_uid.clone());
         (first.unwrap_or_default(), destinations)
-    }
-
-    /// Gives each chain what its output sounds like now, when that changed.
-    fn publish(&mut self) {
-        for chain in &mut self.chains {
-            let target = self.targets.iter().find(|t| t.route_id == chain.route_id);
-            let Some(target) = target else {
-                continue;
-            };
-            let plays = sound_of(&self.control, target);
-            if plays == chain.plays {
-                continue;
-            }
-            match chain.publisher.publish(&plays) {
-                Ok(()) => chain.plays = plays,
-                Err(error) => tracing::error!(
-                    "group playback: {} keeps its old sound: {error}",
-                    target.device_uid
-                ),
-            }
-        }
     }
 }
 
@@ -235,26 +157,6 @@ pub(crate) fn destinations_at(rate: u32) -> (String, Vec<Destination>) {
         .as_mut()
         .map(|group| group.destinations(rate))
         .unwrap_or_default()
-}
-
-/// The sound of some output changed. It can be called while the correction is
-/// locked, so another thread takes it from there.
-pub(crate) fn sound_changed() {
-    static CHANGES: OnceLock<Sender<()>> = OnceLock::new();
-    let changes = CHANGES.get_or_init(|| {
-        let (sender, changes) = mpsc::channel();
-        std::thread::spawn(move || {
-            while changes.recv().is_ok() {
-                std::thread::sleep(SETTLE);
-                while changes.try_recv().is_ok() {}
-                if let Some(group) = running().as_mut() {
-                    group.publish();
-                }
-            }
-        });
-        sender
-    });
-    let _ = changes.send(());
 }
 
 /// The rate of the live session, while one runs.
@@ -358,7 +260,7 @@ pub(super) fn follow(
 ) -> Option<(String, Option<String>)> {
     let (group_id, before) = running()
         .as_ref()
-        .map(|group| (group.group_id.clone(), group.targets.clone()))?;
+        .map(|group| (group.group_id.clone(), group.sounds.targets.clone()))?;
     // Unreadable devices say nothing about loss; keep playing.
     let devices = service.backend().list_devices().ok()?;
     let (targets, mut notice) = match kept_destinations(settings, &devices, &group_id, &before) {
@@ -386,7 +288,7 @@ pub(super) fn follow(
         group.first_gone = !there;
         group.take(targets);
         if !rewired {
-            group.publish();
+            group.sounds.publish();
         }
         back
     };

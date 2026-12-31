@@ -8,7 +8,6 @@ import type { OutputGroup, OutputRoute } from '@/lib/outputsApi'
 
 export function GroupCard({
   group,
-  sound,
   destinationSound,
   routes,
   disabled,
@@ -18,10 +17,8 @@ export function GroupCard({
   onDelete,
 }: {
   group: OutputGroup
-  /** The correction, target and EQ of this group, where it has its own. */
-  sound?: ReactNode
-  /** Else those of one output, by device id. */
-  destinationSound?: (deviceId: string) => ReactNode
+  /** The correction, target and EQ of one output, by device id. */
+  destinationSound: (deviceId: string) => ReactNode
   routes: OutputRoute[]
   disabled: boolean
   onTogglePlaying: () => void
@@ -51,7 +48,6 @@ export function GroupCard({
             {group.destinations.length} destinations ·{' '}
             {blocked ? 'different sample rates' : `${(group.sampleRate / 1000).toFixed(1)} kHz`}
           </p>
-          {sound}
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -146,7 +142,7 @@ export function GroupCard({
                   <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
               </Button>
-              {route && destinationSound && (
+              {route && (
                 <div className="col-span-full pl-[26px]">{destinationSound(route.deviceId)}</div>
               )}
             </li>

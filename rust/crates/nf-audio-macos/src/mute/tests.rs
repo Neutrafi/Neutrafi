@@ -1,6 +1,6 @@
 use super::*;
 use crate::shim::double::{calls_after, mac, session, turn, Through, PLAYER, RECORDER};
-use crate::{set_excluded_bundles, GroupDestination, GroupSession};
+use crate::{set_excluded_bundles, GroupDestination, GroupSession, StereoProcessor};
 
 #[test]
 fn a_rebuild_mutes_the_apps_from_before_the_old_tap_stops_until_the_new_one_runs() {
@@ -66,7 +66,11 @@ fn a_group_hands_over_silence_too() {
             trim_db: 0.0,
             muted: false,
         });
-        GroupSession::start(destinations.to_vec(), Box::new(Through)).expect("the double starts")
+        let through = |destination: &GroupDestination| {
+            let processor: Box<dyn StereoProcessor> = Box::new(Through);
+            (destination.clone(), processor)
+        };
+        GroupSession::start(destinations.iter().map(through).collect()).expect("the double starts")
     };
     let muted = group().stop_muted();
     let new = group();
