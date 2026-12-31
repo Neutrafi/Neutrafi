@@ -111,6 +111,29 @@ fn a_second_computer_is_let_in_after_a_yes_on_both() {
 }
 
 #[test]
+fn a_server_that_is_gone_after_the_preview_brings_nothing_yet() {
+    let mut server = Server::start();
+    server.account("mira");
+    let mac = Computer::new("MacBook Air");
+    mac.save("a", "Treble", "one");
+    mac.sign_in(&server, "mira");
+    assert!(mac.is_up_to_date());
+    let pc = Computer::new("Studio PC");
+    pc.sign_in(&server, "mira");
+    let key = mac.recovery_key();
+    pc.ask(move |worker| worker.use_recovery_key(&key))
+        .expect("the key");
+    pc.wait("the preview", |state| {
+        matches!(state.phase, SyncPhase::FirstContact { .. })
+    });
+    server.stop();
+    // The answer is taken, so the page needs the state to know what came.
+    pc.ask(|worker| worker.first_contact(false)).expect("meet");
+    assert!(matches!(pc.status(), SyncStatus::ServerUnreachable { .. }));
+    assert_eq!(pc.state().here.eqs, 0);
+}
+
+#[test]
 fn a_no_on_either_side_ends_the_request() {
     let server = Server::start();
     let (mac, pc, _) = comparing(&server);

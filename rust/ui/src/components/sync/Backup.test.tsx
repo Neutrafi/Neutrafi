@@ -1,5 +1,6 @@
 import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { patchMockSync } from '@/lib/mock'
 import { openWizard, resetOnboarding } from '@/onboarding/onboardingStore'
 import { openApp, openSyncSettings, resetSync } from '@/test/sync'
 
@@ -166,6 +167,44 @@ describe('first launch', () => {
     await user.keyboard('{Escape}')
     const wizard = screen.getByTestId('onboarding-wizard')
     expect(within(wizard).getByText('Your sound is here')).toBeInTheDocument()
+  })
+
+  it('claims only what is here when the server stops answering after the preview', async () => {
+    act(() => openWizard())
+    const { user, commands } = openApp('first-contact')
+    const start = await screen.findByRole('button', { name: 'Start sync' })
+    const answer = commands.hold('sync_first_contact')
+    await user.click(start)
+    const away = { kind: 'server_unreachable', syncedAtMs: null } as const
+    act(() => patchMockSync({ phase: { kind: 'on', status: away } }))
+    await act(async () => answer())
+    const wizard = screen.getByTestId('onboarding-wizard')
+    expect(within(wizard).getByText('Your sound is not here yet')).toBeInTheDocument()
+    expect(wizard).toHaveTextContent(
+      'Nothing came along yet. It comes when the server answers again.',
+    )
+    expect(wizard).toHaveTextContent('Step 1 of 5')
+    const up = { kind: 'up_to_date', syncedAtMs: Date.now() } as const
+    act(() => patchMockSync({ phase: { kind: 'on', status: up } }))
+    expect(within(wizard).getByText('Your sound is here')).toBeInTheDocument()
+    expect(wizard).toHaveTextContent('Step 1 of 4')
+  })
+
+  it('says which part came before the server stopped answering', async () => {
+    act(() => openWizard())
+    const { user, commands } = openApp('first-contact')
+    const start = await screen.findByRole('button', { name: 'Start sync' })
+    const answer = commands.hold('sync_first_contact')
+    await user.click(start)
+    const away = { kind: 'offline', waiting: 0, syncedAtMs: null } as const
+    const here = { profiles: 3, eqs: 0, microphones: 0 }
+    act(() => patchMockSync({ phase: { kind: 'on', status: away }, here }))
+    await act(async () => answer())
+    const wizard = screen.getByTestId('onboarding-wizard')
+    expect(within(wizard).getByText('Part of your sound is here')).toBeInTheDocument()
+    expect(wizard).toHaveTextContent(
+      '2 profiles came along. The rest comes when the server answers again.',
+    )
   })
 
   it('says that an empty account brought nothing, and still asks for the correction', async () => {

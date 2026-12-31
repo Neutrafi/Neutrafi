@@ -22,6 +22,8 @@ export interface OnboardingState {
   volumeKeysAsked: boolean
   /** What sync or a backup file brought to this computer during setup. */
   brought: Holding | null
+  /** What the account holds, while a part of it is still only on the server. */
+  coming: Holding | null
 }
 
 const KEY = 'neutrafi.onboarding.v1'
@@ -32,6 +34,7 @@ const INITIAL: OnboardingState = {
   permissionsSeen: false,
   volumeKeysAsked: false,
   brought: null,
+  coming: null,
 }
 
 let state: OnboardingState = { ...INITIAL, ...readPref<Partial<OnboardingState>>(KEY, {}) }
@@ -77,8 +80,8 @@ export function openWizard(): void {
 }
 
 /** Setup does not ask again for what came along. After setup nobody needs to know. */
-export function soundCameAlong(brought: Holding): void {
-  if (wizardOpen) updateOnboarding({ brought })
+export function soundCameAlong(brought: Holding, coming: Holding | null = null): void {
+  if (wizardOpen) updateOnboarding({ brought, coming })
 }
 
 /** Close the wizard. Finishing and skipping both count as "seen once". */

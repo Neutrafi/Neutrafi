@@ -1,33 +1,48 @@
+import { useEffect } from 'react'
 import { Problem, Text, useAction, WaitButton } from '@/components/sync/SyncParts'
 import { openBackup, openSyncDialog, putOffStep } from '@/components/sync/syncUi'
 import { Button } from '@/components/ui/button'
 import { useSync } from '@/hooks/useSync'
 import { holdingLines, isEmpty, listNames } from '@/lib/sync'
-import { useOnboarding } from './onboardingStore'
+import { soundCameAlong, useOnboarding } from './onboardingStore'
 
 /** Step 1 of setup, for a person who comes from another computer. */
 export function AlreadyUse() {
   const { state } = useSync()
-  const { brought } = useOnboarding().state
+  const { brought, coming } = useOnboarding().state
   const backup = useAction()
   const phase = state?.phase.kind
   const came = brought !== null && !isEmpty(brought)
   const unfinished = phase === 'locked' || phase === 'first_contact'
+  const waits = coming !== null && phase === 'on'
+  const synced = state?.phase.kind === 'on' && state.phase.status.kind === 'up_to_date'
+  useEffect(() => {
+    if (coming && synced) soundCameAlong(coming)
+  }, [coming, synced])
+  const lines = brought ? holdingLines(brought).filter((line) => !line.startsWith('0 ')) : []
 
-  const title = came
-    ? 'Your sound is here'
-    : unfinished
-      ? 'Sync is not finished'
-      : phase === 'on'
-        ? 'Sync is on'
-        : 'Already use Neutrafi on another computer?'
-  const text = came
-    ? `${listNames(holdingLines(brought))} came along. Setup does not ask for them again.`
-    : unfinished
-      ? 'You are signed in, but nothing came along yet.'
-      : phase === 'on'
-        ? 'Nothing came along, because the account was empty. What you set up here goes there.'
-        : 'Sign in, or open a backup file, and your sound comes along.'
+  const title = waits
+    ? came
+      ? 'Part of your sound is here'
+      : 'Your sound is not here yet'
+    : came
+      ? 'Your sound is here'
+      : unfinished
+        ? 'Sync is not finished'
+        : phase === 'on'
+          ? 'Sync is on'
+          : 'Already use Neutrafi on another computer?'
+  const text = waits
+    ? came
+      ? `${listNames(lines)} came along. The rest comes when the server answers again.`
+      : 'Nothing came along yet. It comes when the server answers again.'
+    : came
+      ? `${listNames(holdingLines(brought))} came along. Setup does not ask for them again.`
+      : unfinished
+        ? 'You are signed in, but nothing came along yet.'
+        : phase === 'on'
+          ? 'Nothing came along, because the account was empty. What you set up here goes there.'
+          : 'Sign in, or open a backup file, and your sound comes along.'
   return (
     <section
       aria-label="Another computer"

@@ -10,10 +10,12 @@ import {
   syncFirstContact,
   syncOutputOffers,
   syncSignOut,
+  syncState,
   syncTakeOutputSounds,
   type Holding,
   type OutputOffer,
   type SyncPhase,
+  type SyncState,
 } from '@/lib/syncApi'
 import { soundCameAlong } from '@/onboarding/onboardingStore'
 import { Name, Problem, Text, useAction, WaitButton } from './SyncParts'
@@ -36,6 +38,26 @@ function Side({ title, holding }: { title: string; holding: Holding }) {
   )
 }
 
+type Preview = Extract<SyncPhase, { kind: 'first_contact' }>['preview']
+
+/**
+ * What of the account is here after the first sync, and the whole of it while the
+ * server stopped answering before the rest came.
+ */
+function cameAlong({ account, here }: Preview, now: SyncState): [Holding, Holding | null] {
+  const status = now.phase.kind === 'on' ? now.phase.status.kind : ''
+  const away = ['offline', 'server_unreachable', 'syncing'].includes(status)
+  const more = (kind: keyof Holding) =>
+    Math.max(0, Math.min(account[kind], now.here[kind] - here[kind]))
+  const came = {
+    profiles: more('profiles'),
+    eqs: more('eqs'),
+    microphones: more('microphones'),
+  }
+  const all = (Object.keys(came) as (keyof Holding)[]).every((kind) => came[kind] === account[kind])
+  return away && !all ? [came, account] : [account, null]
+}
+
 /** The account and this computer meet for the first time. Both keep what they have. */
 export function BringDialog({ phase }: { phase: Extract<SyncPhase, { kind: 'first_contact' }> }) {
   const word = computerWord(useHostPermissions()?.platform)
@@ -50,7 +72,7 @@ export function BringDialog({ phase }: { phase: Extract<SyncPhase, { kind: 'firs
     holdStep(phase)
     await start.run(async () => {
       await syncFirstContact(take)
-      soundCameAlong(account)
+      soundCameAlong(...cameAlong(phase.preview, await syncState()))
       // Without this list the person still finds the sounds in Outputs.
       const offers = await syncOutputOffers().catch(() => [])
       if (offers.length > 0) openSyncDialog({ kind: 'outputs', offers })
