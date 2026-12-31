@@ -67,4 +67,5 @@ Before a first test on a real DAC, turn its volume down with its own buttons and
   - The headphone route (entity 0x33 selector 0x06, outputs 4 and 5) reads back 0x02 and 0x03 after Neutrafi wrote it. USB channels 3/4 do not reach the speakers mix.
   - A group of both outputs plays with a sound of its own on each, also while one runs at 48 kHz and the other at 96 kHz. With high tones lowered on the speakers only, the loopback carries them 20 dB lower and the headphones' output stays flat.
   - No gap in the loopback through Neutrafi: 23 s without a jump in the phase of the tones, 10 s of them as a group, on a PC under full load.
+  - The volume keys of KDE Plasma, the system's volume and Neutrafi's own sliders move the level of the output in use and leave the other one alone, and the system shows the interface's real level: from the start, after a switch of the output, after off and on, and in a group.
 - Not verified on this hardware yet, since the loopback does not carry it: what the headphones play, both sides of the headphones' level, solo, the cue mixes and Talkback.
