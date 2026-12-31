@@ -84,6 +84,8 @@ impl Transport {
             _ if display => Self::Unknown,
             "HDAUDIO" | "INTELAUDIO" => Self::BuiltIn,
             "USB" => Self::Usb,
+            // A driver without hardware, such as a virtual cable or mixer.
+            "ROOT" => Self::Virtual,
             // BTHENUM for classic Bluetooth, BTHLEDEVICE and BTHLEENUM for LE.
             _ if bus.starts_with("BTH") => Self::Bluetooth,
             _ => Self::Unknown,
@@ -419,7 +421,7 @@ mod tests {
         assert_eq!(of("USB"), Transport::Usb);
         assert_eq!(of("BTHENUM"), Transport::Bluetooth);
         assert_eq!(of("BTHLEDEVICE"), Transport::Bluetooth);
-        assert_eq!(of("ROOT"), Transport::Unknown);
+        assert_eq!(of("ROOT"), Transport::Virtual);
         assert_eq!(of(""), Transport::Unknown);
         // A monitor hangs off the same HD Audio bus as the speakers.
         assert_eq!(
