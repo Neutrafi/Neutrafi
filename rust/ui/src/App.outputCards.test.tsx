@@ -38,7 +38,8 @@ describe('the sound of each output on the Outputs page', () => {
       'CorrectionNo correctionTargetMore bassEQFlat',
     )
     await user.click(screen.getByRole('button', { name: `Edit sound of ${HDMI}` }))
-    expect(await screen.findByTestId('eq-workspace')).toBeInTheDocument()
+    // The page is built again when the settings of that output arrive.
+    await waitFor(() => expect(screen.getByTestId('eq-workspace')).toBeInTheDocument())
     expect(screen.getByTestId('viewed-output-notice')).toHaveTextContent(`You are editing ${HDMI}`)
     expect((await outputSounds()).playing).toBe('out-main')
   })
