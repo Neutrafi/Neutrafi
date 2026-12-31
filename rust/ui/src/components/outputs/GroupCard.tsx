@@ -9,6 +9,7 @@ import type { OutputGroup, OutputRoute } from '@/lib/outputsApi'
 export function GroupCard({
   group,
   sound,
+  destinationSound,
   routes,
   disabled,
   onTogglePlaying,
@@ -17,8 +18,10 @@ export function GroupCard({
   onDelete,
 }: {
   group: OutputGroup
-  /** The correction, target and EQ of this group. */
+  /** The correction, target and EQ of this group, where it has its own. */
   sound?: ReactNode
+  /** Else those of one output, by device id. */
+  destinationSound?: (deviceId: string) => ReactNode
   routes: OutputRoute[]
   disabled: boolean
   onTogglePlaying: () => void
@@ -143,6 +146,9 @@ export function GroupCard({
                   <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
               </Button>
+              {route && destinationSound && (
+                <div className="col-span-full pl-[26px]">{destinationSound(route.deviceId)}</div>
+              )}
             </li>
           )
         })}

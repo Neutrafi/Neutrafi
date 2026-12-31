@@ -44,7 +44,7 @@ export function ProfileChip({
   SoundName,
 }: ProfileChipProps) {
   const { outputs, shown: output } = useOutputView()
-  const playing = output?.playing && output.connected
+  const playing = (output?.playing || Boolean(output?.group)) && output?.connected
   const [open, setOpen] = useState(false)
   const [managing, setManaging] = useState(false)
   const [request, setRequest] = useState<ProfileRequest | null>(null)

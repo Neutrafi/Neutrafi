@@ -1,6 +1,6 @@
 import type { EqLibraryEntry, OutputSound, OutputSounds, ProfileSummary } from '../types'
 import { defaultSettings, heardBands, sameEq } from './eq'
-import type { OutputsState } from './outputsApi'
+import { playingGroup, type OutputsState } from './outputsApi'
 import { presetById } from './target'
 import { targetPresetId } from './profiles'
 
@@ -13,6 +13,8 @@ export interface OutputEntry {
   kind: 'device' | 'group'
   connected: boolean
   playing: boolean
+  /** The playing group that this output is part of, where each output keeps its own sound. */
+  group?: string
   sound: OutputSound
 }
 
@@ -44,11 +46,18 @@ function numberSharedNames(entries: OutputEntry[]): OutputEntry[] {
   })
 }
 
-/** Connected outputs in system order, then groups, then the unplugged ones by name. */
+/** Connected outputs in system order, then groups with a sound, then the unplugged ones by name. */
 export function outputEntries(
   state: OutputsState,
   { playing, sounds }: OutputSounds,
 ): OutputEntry[] {
+  // Where a group has no sound of its own, its outputs are heard, each with its own.
+  const together = state.capabilities?.groupSound === false ? playingGroup(state) : null
+  const grouped = new Set(
+    together?.destinations.map(
+      ({ routeId }) => state.routes.find((route) => route.id === routeId)?.deviceId,
+    ),
+  )
   const entry = (
     id: string,
     name: string,
@@ -60,13 +69,14 @@ export function outputEntries(
     kind,
     connected,
     playing: id === playing,
+    group: grouped.has(id) ? together?.name : undefined,
     sound: sounds[id] ?? newSound(),
   })
   const devices = state.devices
     .filter((device) => device.kind === 'output')
     .map((device) => entry(device.id, device.name, 'device', device.connected))
   const groups =
-    state.capabilities?.groupPlayback === false
+    state.capabilities?.groupPlayback === false || state.capabilities?.groupSound === false
       ? []
       : state.groups.map((group) => entry(group.id, group.name, 'group', !group.error))
   const listed = new Set([...devices, ...groups].map(({ id }) => id))

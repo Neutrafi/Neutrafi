@@ -15,11 +15,15 @@ export function ViewedOutputNotice() {
       <Eye aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <strong className="font-semibold text-foreground">You are editing {shown.name}.</strong>{' '}
-        {playing ? `Sound plays on ${playing.name}.` : 'No output plays now.'}
+        {shown.group
+          ? `It plays in the group ${shown.group}.`
+          : playing
+            ? `Sound plays on ${playing.name}.`
+            : 'No output plays now.'}
         {!shown.connected && ` ${shown.name} is not connected.`}
         {error && ` ${error}`}
       </span>
-      {shown.connected && (
+      {shown.connected && !shown.group && (
         <button
           type="button"
           onClick={() => {

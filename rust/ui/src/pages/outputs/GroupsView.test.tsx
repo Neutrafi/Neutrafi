@@ -81,6 +81,7 @@ function state(): OutputsState {
       mute: true,
       groups: true,
       groupPlayback: true,
+      groupSound: true,
       notifications: true,
     },
   }
@@ -99,17 +100,44 @@ describe('GroupsView sample rate mismatch', () => {
 
 describe('GroupsView where groups do not exist', () => {
   it('says so once and offers nothing that cannot work', () => {
-    const linux: OutputsState = {
+    const windows: OutputsState = {
       ...state(),
-      platform: 'linux',
+      platform: 'win',
       groups: [],
       capabilities: { ...state().capabilities!, groups: false, groupPlayback: false },
     }
-    render(<GroupsView state={linux} sound={() => null} onState={vi.fn()} onNotice={vi.fn()} />)
+    render(<GroupsView state={windows} sound={() => null} onState={vi.fn()} onNotice={vi.fn()} />)
     const notes = screen.getAllByRole('note')
     expect(notes).toHaveLength(1)
-    expect(notes[0]).toHaveTextContent('Groups work on macOS only.')
+    expect(notes[0]).toHaveTextContent('Groups work on macOS and Linux only.')
     expect(screen.queryByRole('button', { name: 'New group' })).not.toBeInTheDocument()
     expect(screen.queryByText('No groups')).not.toBeInTheDocument()
+  })
+})
+
+describe('GroupsView sound of a group', () => {
+  const sound = (id: string) => <span>sound of {id}</span>
+
+  it('is one for the group, or one for each of its outputs', () => {
+    const one = state()
+    const { unmount } = render(
+      <GroupsView state={one} sound={sound} onState={vi.fn()} onNotice={vi.fn()} />,
+    )
+    expect(screen.getByText(`sound of ${one.groups[0].id}`)).toBeInTheDocument()
+    expect(screen.getByText(/One sound for all its outputs/)).toBeInTheDocument()
+    unmount()
+
+    const each: OutputsState = {
+      ...one,
+      platform: 'linux',
+      capabilities: { ...one.capabilities!, groupSound: false },
+    }
+    render(<GroupsView state={each} sound={sound} onState={vi.fn()} onNotice={vi.fn()} />)
+    expect(screen.queryByText(`sound of ${one.groups[0].id}`)).not.toBeInTheDocument()
+    for (const { routeId } of one.groups[0].destinations) {
+      const device = one.routes.find((route) => route.id === routeId)!.deviceId
+      expect(screen.getByText(`sound of ${device}`)).toBeInTheDocument()
+    }
+    expect(screen.getByText(/Each output plays its own sound/)).toBeInTheDocument()
   })
 })

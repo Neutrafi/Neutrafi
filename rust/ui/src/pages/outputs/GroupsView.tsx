@@ -58,7 +58,7 @@ function CreateGroupDialog({
     <AccessibleDialog
       title="New group"
       description="Groups play the same mix on several outputs. Devices must already share a sample rate."
-      eyebrow="Experimental · macOS only"
+      eyebrow="Experimental"
       onClose={onClose}
       testId="new-group-dialog"
       closeLabel="Close new group"
@@ -160,6 +160,8 @@ export function GroupsView({
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<OutputGroup | null>(null)
   const [busy, setBusy] = useState(false)
+  // Whether a group has one sound for all its outputs; else each output keeps its own.
+  const oneSound = state.capabilities?.groupSound ?? state.platform === 'mac'
 
   const run = async (action: () => Promise<OutputsState>, notice?: string) => {
     try {
@@ -181,7 +183,10 @@ export function GroupsView({
                 <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
                 Experimental
               </span>
-              <p className="nf-meta">macOS only · devices must share a sample rate</p>
+              <p className="nf-meta">
+                {oneSound ? 'One sound for all its outputs' : 'Each output plays its own sound'} ·
+                devices must share a sample rate
+              </p>
             </>
           )}
         </div>
@@ -220,7 +225,8 @@ export function GroupsView({
             <GroupCard
               key={group.id}
               group={group}
-              sound={sound(group.id)}
+              sound={oneSound ? sound(group.id) : undefined}
+              destinationSound={oneSound ? undefined : sound}
               routes={state.routes}
               disabled={!supported}
               onTogglePlaying={() => void run(() => setGroupPlaying(group.id, !group.playing))}
@@ -257,7 +263,11 @@ export function GroupsView({
       {deleting && (
         <AccessibleDialog
           title={`Delete “${deleting.name}”?`}
-          description="The group and its own sound settings are removed. Its routes and devices stay. If the group is playing, the sound goes back to the output in use."
+          description={`${
+            oneSound
+              ? 'The group and its own sound settings are removed. Its routes and devices stay.'
+              : 'The group is removed. Its routes, its devices and their sound stay.'
+          } If the group is playing, the sound goes back to the output in use.`}
           eyebrow="Groups"
           onClose={() => setDeleting(null)}
           testId="delete-group-dialog"

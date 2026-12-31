@@ -64,6 +64,39 @@ describe('the outputs the window can show', () => {
     expect(entries.map(({ id }) => id)).toEqual(['main'])
   })
 
+  it('marks the outputs of a playing group where each has its own sound', () => {
+    const devices = [device('main', 'Main'), device('near', 'Near'), device('spare', 'Spare')]
+    const entries = (groupSound: boolean) =>
+      outputEntries(
+        state(devices, {
+          routes: devices.map(({ id }) => ({ id: `to-${id}`, deviceId: id })),
+          groups: [
+            {
+              id: 'pair',
+              name: 'Pair',
+              playing: true,
+              destinations: [{ routeId: 'to-main' }, { routeId: 'to-near' }],
+            },
+          ],
+          capabilities: { groupPlayback: true, groupSound },
+        } as unknown as Partial<OutputsState>),
+        { playing: 'main', sounds: {} },
+      ).map(({ id, group }) => [id, group])
+
+    expect(entries(false)).toEqual([
+      ['main', 'Pair'],
+      ['near', 'Pair'],
+      ['spare', undefined],
+    ])
+    // A group with a sound of its own is the output, so it is listed instead.
+    expect(entries(true)).toEqual([
+      ['main', undefined],
+      ['near', undefined],
+      ['spare', undefined],
+      ['pair', undefined],
+    ])
+  })
+
   it('keeps every one of 100 stored outputs, and gives a new output a flat sound', () => {
     const sounds = Object.fromEntries(
       Array.from({ length: 100 }, (_, index) => [`dac-${index}`, sound({ name: `DAC ${index}` })]),

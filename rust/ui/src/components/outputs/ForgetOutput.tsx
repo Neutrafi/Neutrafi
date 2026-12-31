@@ -84,7 +84,7 @@ export function ForgetOutput({
           }
         >
           <ul className="flex list-disc flex-col gap-1 pl-4 text-[12.5px] leading-5">
-            {output.playing && (
+            {(output.playing || output.group) && (
               <li>It plays now, so you hear the change at once. It can get louder.</li>
             )}
             {unsaved && <li>Its EQ is not saved in your library and will be lost.</li>}

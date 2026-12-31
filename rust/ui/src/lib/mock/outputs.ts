@@ -192,8 +192,9 @@ export function seed(platform: Platform, scenario: OutputsScenario): OutputsStat
       sampleRateChange: true,
       volume: true,
       mute: true,
-      groups: platform === 'mac',
-      groupPlayback: platform === 'mac',
+      groups: platform !== 'win',
+      groupPlayback: platform !== 'win',
+      groupSound: platform === 'mac',
       notifications: true,
     },
   }

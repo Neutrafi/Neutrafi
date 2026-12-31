@@ -92,9 +92,9 @@ export function formatReadOnlyNote(platform: Platform, field: 'buffer' | 'bitDep
   return 'This device does not let Neutrafi change it.'
 }
 
-/** Multi-device aggregates are macOS-only and experimental. */
+/** Playing on several outputs at once. Windows cannot do it yet. */
 export function supportsGroups(platform: Platform): boolean {
-  return platform === 'mac'
+  return platform !== 'win'
 }
 
 /** One plain sentence on how this platform applies per-app levels. */
@@ -124,11 +124,7 @@ export function duckingNote(platform: Platform): string {
 }
 
 export function groupsNote(platform: Platform): string | null {
-  if (platform === 'mac') return null
-  if (platform === 'win') {
-    return 'Groups work on macOS only.'
-  }
-  return 'Groups work on macOS only.'
+  return platform === 'win' ? 'Groups work on macOS and Linux only.' : null
 }
 
 export function sampleRateNote(platform: Platform): string {

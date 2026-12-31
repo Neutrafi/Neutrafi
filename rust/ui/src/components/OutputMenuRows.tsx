@@ -65,9 +65,9 @@ export function OutputMenuRows({
                   </span>
                 </span>
               </button>
-              {output.playing || !output.connected ? (
+              {output.playing || output.group || !output.connected ? (
                 <span className="shrink-0 px-2 text-[11px] text-[var(--nf-color-text-secondary)]">
-                  {output.playing ? 'Playing' : 'Not connected'}
+                  {output.connected ? 'Playing' : 'Not connected'}
                 </span>
               ) : (
                 <button

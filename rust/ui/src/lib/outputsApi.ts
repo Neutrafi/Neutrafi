@@ -129,6 +129,8 @@ interface OutputsCapabilities {
   mute: boolean
   groups: boolean
   groupPlayback: boolean
+  /** A group is one output with a correction, target and EQ of its own. */
+  groupSound: boolean
   notifications: boolean
 }
 
