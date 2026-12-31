@@ -300,6 +300,8 @@ impl DeviceBackend for LinuxBackend {
             .map(|sink| {
                 // A device that does not answer keeps the sound server's view.
                 let own = self.usb.read(&sink);
+                let name = self.usb.shown_name(&sink);
+                let route_problem = self.usb.route_problem(&sink);
                 let format = formats.get(pw_format::base_name(&sink.name));
                 let rates = format
                     .map(|format| format.rates.clone())
@@ -314,6 +316,15 @@ impl DeviceBackend for LinuxBackend {
                     }
                     Ok(Answer::Blocked(reason)) => device.volume_reason = Some(reason.to_string()),
                     Ok(Answer::None) | Err(_) => {}
+                }
+                if let Some(name) = name {
+                    device.name = name.to_string();
+                }
+                if let Some(problem) = route_problem {
+                    device.volume_reason = Some(match device.volume_reason.take() {
+                        Some(reason) => format!("{problem} {reason}"),
+                        None => problem,
+                    });
                 }
                 device
             })
@@ -358,6 +369,27 @@ impl DeviceBackend for LinuxBackend {
             Answer::Level(volume) => Some(volume),
             Answer::None | Answer::Blocked(_) => sink.device_volume(),
         })
+    }
+
+    fn output_starts(&self, uid: &str) -> Result<(), DeviceError> {
+        // A group and Neutrafi's own sink are not outputs of a USB device.
+        match self
+            .sinks()?
+            .iter()
+            .find(|sink| pw_format::base_name(&sink.name) == uid)
+        {
+            Some(sink) => self
+                .usb
+                .output_starts(sink)
+                .map_err(|reason| DeviceError::Io(reason.to_string())),
+            None => Ok(()),
+        }
+    }
+
+    fn release_outputs(&self) -> Result<(), DeviceError> {
+        self.usb
+            .release()
+            .map_err(|reason| DeviceError::Io(reason.to_string()))
     }
 
     fn volume_known(&self, uid: &str, volume: &DeviceVolume) -> bool {

@@ -24,6 +24,8 @@ pub use level::{db_to_level, decode, encode, level_to_db, Scale};
 // Linux drives listed families only (linux/usb.rs).
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use select::resolve;
+#[cfg_attr(not(target_os = "linux"), allow(unused_imports))]
+pub use select::AUDIENT_SCALE;
 pub use select::{family_control, in_families, Family};
 pub use sessions::Sessions;
 

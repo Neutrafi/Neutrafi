@@ -1,5 +1,6 @@
 //! Read-only USB volume probe (macOS and Linux). Prints the matched USB
-//! outputs and the selected control's GET_CUR value. Never sends SET_CUR.
+//! outputs and the selected control's GET_CUR value, and for an iD14 MkII on
+//! Linux the headphones' level and route too. Never sends SET_CUR.
 //! Run: `cargo run -p nf-devices --example usb_volume_probe`
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]

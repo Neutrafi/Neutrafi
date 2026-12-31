@@ -70,6 +70,18 @@ pub trait DeviceBackend: Send + Sync {
         true
     }
 
+    /// Neutrafi starts to play on `uid`: give the output what it needs to be
+    /// heard on its own. Blocking.
+    fn output_starts(&self, _uid: &str) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    /// Neutrafi gives the outputs back: undo what
+    /// [`output_starts`](Self::output_starts) changed. Blocking.
+    fn release_outputs(&self) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
     fn get_mute(&self, uid: &str) -> Result<Option<DeviceMute>, DeviceError>;
 
     fn set_mute(&self, uid: &str, muted: bool) -> Result<DeviceMute, DeviceError>;

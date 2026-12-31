@@ -40,7 +40,7 @@ pub(super) struct Model {
 
 pub(super) const AUDIENT: u16 = 0x2708;
 /// The iD monitor node takes 1/256 dB, -128..0 dB.
-pub(super) const AUDIENT_SCALE: Scale = Scale::Decibel {
+pub const AUDIENT_SCALE: Scale = Scale::Decibel {
     min: i16::MIN,
     max: 0,
 };

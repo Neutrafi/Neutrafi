@@ -3,6 +3,7 @@
 //! because a unit under load can stop answering until it is replugged.
 
 pub(super) mod device;
+mod id14;
 mod usbfs;
 
 use super::model::{parse_sample_spec, Sink};
@@ -10,6 +11,7 @@ use super::pw_format::base_name;
 use crate::types::{DeviceError, DeviceVolume, Transport as AudioTransport};
 use crate::usb_volume::{self as uv, Family, Sessions, UsbVolumeControl};
 use device::{Blocked, Clock, Found, SystemClock, Usb, Usbfs};
+use id14::Level;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -51,12 +53,23 @@ struct Device {
     /// The sample rate each of its sinks had when it was last used.
     rates: BTreeMap<String, f64>,
     quiet_until: Option<Instant>,
-    last: Option<(Instant, Outcome)>,
+    last: BTreeMap<Level, (Instant, Outcome)>,
+    /// The headphone route Neutrafi changed, until it has put it back.
+    routed: Option<Routed>,
+    /// Why the headphones could not get their own signal.
+    route_failed: Option<&'static str>,
     /// Failed operations and silences since the last one that worked.
     failures: u32,
     silences: u32,
     silent_until: Option<Instant>,
     logged: BTreeSet<&'static str>,
+}
+
+#[derive(Clone, Debug)]
+struct Routed {
+    /// The card's `sysfs.path`, to find the device again.
+    path: String,
+    had: [u8; 2],
 }
 
 impl Device {
@@ -89,7 +102,12 @@ impl Device {
                 self.silent_until = Some(now + (FIRST_SILENCE * longer).min(LONGEST_SILENCE));
                 outcome = Ok(Answer::Blocked(Blocked::NotAnswering.reason()));
             }
-        } else if matches!(outcome, Ok(Answer::Level(_))) {
+        } else if match &outcome {
+            Ok(Answer::Level(_)) => true,
+            // The unit answered, only with no level.
+            Ok(Answer::Blocked(reason)) => *reason == id14::NO_LEVEL,
+            _ => false,
+        } {
             self.failures = 0;
             self.silences = 0;
         }
@@ -98,7 +116,6 @@ impl Device {
                 tracing::warn!("Cannot use the USB volume of an output: {reason}");
             }
         }
-        self.last = Some((now, outcome.clone()));
         outcome
     }
 }
@@ -159,6 +176,15 @@ impl UsbVolumes {
         device::find(&self.sysfs_root, path)
     }
 
+    /// The device and the level of `sink`, when Neutrafi drives one over USB.
+    fn level_of(&self, sink: &Sink) -> Result<(Found, String, Level), Answer> {
+        let (found, key) = self.driven(sink)?;
+        match id14::level_of(&found, sink) {
+            Some(level) => Ok((found, key, level)),
+            None => Err(Answer::Blocked(id14::OTHER_PROFILE)),
+        }
+    }
+
     /// The device of `sink`, when Neutrafi drives it over USB. The error is
     /// the answer for an output that it does not drive: nothing for most, a
     /// reason for an iD model whose own volume macOS does set.
@@ -199,7 +225,7 @@ impl UsbVolumes {
 
     /// The level of the output's own control.
     pub(super) fn read(&self, sink: &Sink) -> Outcome {
-        let (found, key) = match self.driven(sink) {
+        let (found, key, level) = match self.level_of(sink) {
             Ok(driven) => driven,
             Err(answer) => return Ok(answer),
         };
@@ -210,20 +236,23 @@ impl UsbVolumes {
         if device.silent(now) {
             return Ok(Answer::Blocked(Blocked::NotAnswering.reason()));
         }
-        if let Some((at, last)) = &device.last {
+        if let Some((at, last)) = device.last.get(&level) {
             if device.quiet(now).is_some() || now.saturating_duration_since(*at) < READ_GAP {
                 return last.clone();
             }
         } else if device.quiet(now).is_some() {
             return Ok(Answer::None);
         }
-        let (outcome, timed_out) = self.transfer(&found, &key, None);
-        device.record(outcome, timed_out, self.clock.now())
+        let (outcome, timed_out) = self.transfer(&found, &key, level, None);
+        let now = self.clock.now();
+        let outcome = device.record(outcome, timed_out, now);
+        device.last.insert(level, (now, outcome.clone()));
+        outcome
     }
 
     /// Writes a level, after the quiet time when there is one.
-    pub(super) fn write(&self, sink: &Sink, level: f32) -> Outcome {
-        let (found, key) = match self.driven(sink) {
+    pub(super) fn write(&self, sink: &Sink, to: f32) -> Outcome {
+        let (found, key, level) = match self.level_of(sink) {
             Ok(driven) => driven,
             Err(answer) => return Ok(answer),
         };
@@ -240,9 +269,120 @@ impl UsbVolumes {
                 self.clock.sleep(left);
                 continue;
             }
-            let (outcome, timed_out) = self.transfer(&found, &key, Some(level));
-            return device.record(outcome, timed_out, self.clock.now());
+            let (outcome, timed_out) = self.transfer(&found, &key, level, Some(to));
+            let now = self.clock.now();
+            let outcome = device.record(outcome, timed_out, now);
+            device.last.insert(level, (now, outcome.clone()));
+            return outcome;
         }
+    }
+
+    /// Neutrafi starts to play on `sink`: the headphones of the iD14 get their
+    /// own signal. What they had is remembered from before the first change.
+    pub(super) fn output_starts(&self, sink: &Sink) -> Result<(), &'static str> {
+        let Ok((found, key, Level::Headphones)) = self.level_of(sink) else {
+            return Ok(());
+        };
+        let path = sink
+            .properties
+            .get("sysfs.path")
+            .and_then(|path| path.as_str());
+        let path = path.unwrap_or_default().to_string();
+        let unit = &found;
+        let result = self.change_route(unit, &key, Some(sink), |device, transport| {
+            let had = match &device.routed {
+                Some(routed) => routed.had,
+                None => id14::sources(unit, transport)?,
+            };
+            device.routed = Some(Routed { path, had });
+            id14::route(transport)
+        });
+        if let Some(device) = self.lock().get_mut(&key) {
+            device.route_failed = result.err();
+        }
+        result
+    }
+
+    /// Puts back every headphone route that Neutrafi changed.
+    pub(super) fn release(&self) -> Result<(), &'static str> {
+        let routed: Vec<(String, String)> = self
+            .lock()
+            .iter()
+            .filter_map(|(key, device)| Some((key.clone(), device.routed.as_ref()?.path.clone())))
+            .collect();
+        let mut result = Ok(());
+        for (key, path) in routed {
+            // An unplugged unit has forgotten the route by itself, and so
+            // has one that was plugged in again: its entry starts empty.
+            let Some(found) = device::find(&self.sysfs_root, &path) else {
+                continue;
+            };
+            result = result.and(self.change_route(&found, &key, None, |device, transport| {
+                if let Some(routed) = &device.routed {
+                    id14::restore(transport, routed.had)?;
+                    device.routed = None;
+                }
+                Ok(())
+            }));
+        }
+        result
+    }
+
+    /// One change of the route, after the quiet time when there is one.
+    fn change_route(
+        &self,
+        found: &Found,
+        key: &str,
+        sink: Option<&Sink>,
+        change: impl FnOnce(&mut Device, &mut Usbfs<'_>) -> Result<(), DeviceError>,
+    ) -> Result<(), &'static str> {
+        loop {
+            let mut devices = self.lock();
+            let now = self.clock.now();
+            let device = Self::entry(&mut devices, key, found);
+            if let Some(sink) = sink {
+                device.note_rate(sink, now);
+            }
+            if device.silent(now) {
+                return Err(Blocked::NotAnswering.reason());
+            }
+            if let Some(left) = device.quiet(now) {
+                drop(devices);
+                self.clock.sleep(left);
+                continue;
+            }
+            let mut transport = self.transport(found);
+            let outcome = match change(device, &mut transport) {
+                Ok(()) => Answer::None,
+                Err(_) => Answer::Blocked(
+                    transport
+                        .blocked
+                        .map_or(id14::NO_ROUTE, |blocked| blocked.reason()),
+                ),
+            };
+            return match device.record(Ok(outcome), transport.timed_out, self.clock.now()) {
+                Ok(Answer::Blocked(reason)) => Err(reason),
+                _ => Ok(()),
+            };
+        }
+    }
+
+    /// What Details says about the headphones' own signal on this output.
+    pub(super) fn route_problem(&self, sink: &Sink) -> Option<String> {
+        let Ok((_, key, Level::Headphones)) = self.level_of(sink) else {
+            return None;
+        };
+        let cause = self.lock().get(&key)?.route_failed?;
+        Some(if cause == id14::NO_ROUTE {
+            cause.to_string()
+        } else {
+            format!("{} {cause}", id14::NO_ROUTE)
+        })
+    }
+
+    /// The name Neutrafi gives the output instead of the sound server's.
+    pub(super) fn shown_name(&self, sink: &Sink) -> Option<&'static str> {
+        id14::shown_name(&self.attached(sink)?, sink)
     }
 
     /// Whether the level of the output `uid` is one the device holds.
@@ -259,8 +399,24 @@ impl UsbVolumes {
 
     /// Reads the level, or writes `level`, in one claim of the interface.
     /// The second value is set when a transfer failed, see [`Usbfs::timed_out`].
-    fn transfer(&self, found: &Found, key: &str, level: Option<f32>) -> (Outcome, Option<bool>) {
+    fn transfer(
+        &self,
+        found: &Found,
+        key: &str,
+        which: Level,
+        level: Option<f32>,
+    ) -> (Outcome, Option<bool>) {
         let mut transport = self.transport(found);
+        if which == Level::Headphones {
+            let held = id14::headphones(found, &mut transport, level);
+            let outcome = match (held, transport.blocked) {
+                (_, Some(blocked)) => Ok(Answer::Blocked(blocked.reason())),
+                (Ok(Some(volume)), None) => Ok(Answer::Level(volume)),
+                (Ok(None), None) => Ok(Answer::Blocked(id14::NO_LEVEL)),
+                (Err(error), None) => Err(error),
+            };
+            return (outcome, transport.timed_out);
+        }
         let resolve = |transport: &mut Usbfs<'_>| resolve(found, transport);
         let identity = found.identity();
         let result = match level {
@@ -291,6 +447,7 @@ impl UsbVolumes {
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(super) fn report(&self, sinks: &[Sink]) -> String {
         let mut out = String::new();
+        let mut shown = BTreeSet::new();
         for sink in sinks
             .iter()
             .filter(|sink| sink.transport() == AudioTransport::Usb)
@@ -310,6 +467,9 @@ impl UsbVolumes {
                 found.number,
                 found.spare_interface()
             );
+            if !shown.insert(found.folder.clone()) {
+                continue;
+            }
             if self.driven(sink).is_err() {
                 let _ = writeln!(out, "  control: none that Neutrafi drives over USB");
                 continue;
@@ -340,6 +500,7 @@ impl UsbVolumes {
                     Err(error) => format!("  control error: {error}"),
                 }
             );
+            out.push_str(&id14::report(&found, &mut self.transport(&found)));
         }
         out
     }
