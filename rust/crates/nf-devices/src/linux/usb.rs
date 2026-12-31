@@ -23,10 +23,10 @@ use std::time::{Duration, Instant};
 /// Of the audio interfaces only these go over usbfs here, by exact model: the
 /// iD14 MkII and the iD24. Other iD models may refuse requests on the spare
 /// interface, and the first iD14 is reported to lock up from them. The kernel's
-/// driver holds the controls of other devices and offers them as ALSA controls,
-/// which Neutrafi will use in a later change. DACs with their maker's own
-/// volume (`uv::maker_control`) are driven too, over usbfs or hidraw, since
-/// the kernel does not know it. The udev rule in `packaging/linux` names the same models.
+/// driver holds the controls of other devices: `alsa.rs` sets those. DACs with
+/// their maker's own volume (`uv::maker_control`) are driven too, over usbfs or
+/// hidraw, since the kernel does not know it. The udev rule in
+/// `packaging/linux` names the same models.
 const DRIVEN: &[(u16, u16)] = &[(0x2708, 0x0008), (0x2708, 0x000d)];
 
 /// Reads closer together than this get the last answer.
