@@ -16,7 +16,7 @@ import {
   type OutputGroup,
   type OutputsState,
 } from '@/lib/outputsApi'
-import { groupsNote, supportsGroups } from '@/lib/platform'
+import { groupsNote } from '@/lib/platform'
 import { messageOf } from '@/lib/utils'
 
 function CreateGroupDialog({
@@ -156,7 +156,7 @@ export function GroupsView({
   onState: (state: OutputsState) => void
   onNotice: (message: string) => void
 }) {
-  const supported = supportsGroups(state.platform) && (state.capabilities?.groups ?? true)
+  const supported = state.capabilities?.groups ?? true
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<OutputGroup | null>(null)
   const [busy, setBusy] = useState(false)
@@ -246,6 +246,8 @@ export function GroupsView({
         <PlatformNote className="mt-3" tone="warning" title="Experimental">
           Playing for hours is not tested yet. All devices of a group must use the same sample rate.
           Stop the group before you change it.
+          {state.platform === 'win' &&
+            ' Apps play to the first output and the others get a copy a moment later, so an app that you send to another output is heard on the others too.'}
         </PlatformNote>
       )}
 

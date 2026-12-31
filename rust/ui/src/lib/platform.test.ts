@@ -10,7 +10,6 @@ import {
   resolvePreviewFrame,
   sampleRateNote,
   supportsExclusions,
-  supportsGroups,
 } from './platform'
 
 describe('parsePlatform', () => {
@@ -54,7 +53,6 @@ describe('platform gating', () => {
   it('enables each feature only where the system can do it', () => {
     for (const platform of ['mac', 'win', 'linux'] as const) {
       expect(supportsExclusions(platform)).toBe(platform !== 'win')
-      expect(supportsGroups(platform)).toBe(platform !== 'win')
     }
   })
 
@@ -67,12 +65,12 @@ describe('platform gating', () => {
     expect(perAppNote('linux')).toMatch(/whole system/)
   })
 
-  it('explains why exclusions and groups are unavailable', () => {
+  it('explains why exclusions and groups can be unavailable', () => {
     expect(exclusionsNote('mac')).toBeNull()
     expect(exclusionsNote('win')).toMatch(/on Windows/)
     expect(exclusionsNote('linux')).toBeNull()
     expect(groupsNote('mac')).toBeNull()
-    expect(groupsNote('win')).toMatch(/macOS and Linux only/)
+    expect(groupsNote('win')).toMatch(/version 2004/)
     expect(groupsNote('linux')).toBeNull()
   })
 

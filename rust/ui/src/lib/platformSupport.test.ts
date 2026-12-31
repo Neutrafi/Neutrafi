@@ -6,11 +6,9 @@ import { mockDiagnostics } from './mock/mockDiagnostics'
 import { getOutputsState, resetOutputsMock } from './mock/outputsState'
 import {
   exclusionsNote,
-  groupsNote,
   PLATFORMS,
   setHostPlatform,
   supportsExclusions,
-  supportsGroups,
   type Platform,
 } from './platform'
 import type { AppsState } from './appsApi'
@@ -33,7 +31,8 @@ async function claims(platform: Platform): Promise<Record<string, boolean[]>> {
     appBoost: [apps.maxLevel! > 100],
     exclusions: [supportsExclusions(platform), exclusionsNote(platform) === null, apps.exclusions],
     ducking: [apps.ducking!],
-    outputGroups: [supportsGroups(platform), groupsNote(platform) === null, outputs.groups],
+    // `groupsNote` is not a claim: it shows only where an old Windows says no.
+    outputGroups: [outputs.groups],
     groupSound: [outputs.groupSound],
     overloads: [counts.overloads !== null],
     underruns: [counts.underruns !== null],

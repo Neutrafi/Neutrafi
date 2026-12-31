@@ -1,4 +1,4 @@
-import { groupsNote, supportsGroups } from '../platform'
+import { groupsNote } from '../platform'
 import type { OutputsState } from '../outputsApi'
 import { clone, ensureStore } from './outputsState'
 import { OutputsApiError, findRoute, newId, outputDevice, takeRoute } from './outputsRoutes'
@@ -83,7 +83,7 @@ export async function setGroupPlaying(groupId: string, playing: boolean): Promis
 
 export async function createGroup(name: string, routeIds: string[]): Promise<OutputsState> {
   const state = ensureStore()
-  if (!supportsGroups(state.platform)) {
+  if (state.capabilities?.groups === false) {
     throw new OutputsApiError(
       'outputs.groups_unsupported',
       groupsNote(state.platform) ?? 'Groups are not supported on this platform.',

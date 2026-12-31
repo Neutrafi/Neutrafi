@@ -109,9 +109,21 @@ describe('GroupsView where groups do not exist', () => {
     render(<GroupsView state={windows} sound={() => null} onState={vi.fn()} onNotice={vi.fn()} />)
     const notes = screen.getAllByRole('note')
     expect(notes).toHaveLength(1)
-    expect(notes[0]).toHaveTextContent('Groups work on macOS and Linux only.')
+    expect(notes[0]).toHaveTextContent(
+      'Groups need Windows 10 version 2004 (build 19041) or newer.',
+    )
     expect(screen.queryByRole('button', { name: 'New group' })).not.toBeInTheDocument()
     expect(screen.queryByText('No groups')).not.toBeInTheDocument()
+  })
+})
+
+describe('GroupsView on Windows', () => {
+  it('says that sound for other outputs is heard on the group too', () => {
+    const windows: OutputsState = { ...state(), platform: 'win' }
+    render(<GroupsView state={windows} sound={() => null} onState={vi.fn()} onNotice={vi.fn()} />)
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'an app that you send to another output is heard on the others too',
+    )
   })
 })
 

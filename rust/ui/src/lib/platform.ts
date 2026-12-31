@@ -92,11 +92,6 @@ export function formatReadOnlyNote(platform: Platform, field: 'buffer' | 'bitDep
   return 'This device does not let Neutrafi change it.'
 }
 
-/** Playing on several outputs at once. Windows cannot do it yet. */
-export function supportsGroups(platform: Platform): boolean {
-  return platform !== 'win'
-}
-
 /** One plain sentence on how this platform applies per-app levels. */
 export function perAppCaptureSummary(platform: Platform): string {
   if (platform === 'mac') return 'Per-app levels are applied by a Core Audio tap.'
@@ -123,8 +118,9 @@ export function duckingNote(platform: Platform): string {
     : 'Neutrafi can lower other apps on macOS 14.4 or newer only.'
 }
 
+/** Why a system cannot play on several outputs at once. The desktop says whether it can. */
 export function groupsNote(platform: Platform): string | null {
-  return platform === 'win' ? 'Groups work on macOS and Linux only.' : null
+  return platform === 'win' ? 'Groups need Windows 10 version 2004 (build 19041) or newer.' : null
 }
 
 export function sampleRateNote(platform: Platform): string {

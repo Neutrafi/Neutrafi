@@ -231,14 +231,9 @@ describe('outputs mock', () => {
     expect(removed.groups).toEqual([])
   })
 
-  it('creates groups on macOS with a shared clock, and none on Windows', async () => {
+  it('creates groups only with a shared clock', async () => {
     const created = await createGroup('Studio pair 2', ['route-main', 'route-near'])
     expect(created.groups.at(-1)).toMatchObject({ name: 'Studio pair 2', sampleRate: 48_000 })
-
-    resetOutputsMock('win', 'default')
-    await expect(createGroup('Nope', ['route-main', 'route-near'])).rejects.toThrow(
-      /macOS and Linux only/,
-    )
 
     resetOutputsMock('mac', 'default')
     const withBuiltin = await selectOutput('out-builtin')
