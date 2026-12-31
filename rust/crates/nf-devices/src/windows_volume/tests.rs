@@ -65,7 +65,10 @@ fn ids_come_from_the_usb_device_and_not_from_an_interface_of_it() {
 #[test]
 fn the_computer_and_an_empty_container_match_nothing() {
     let ucx2 = lookup(0x2a39, 0x3fd9).unwrap();
-    for container in [0, COMPUTER] {
+    // As Windows writes it.
+    let computer = "00000000-0000-0000-FFFF-FFFFFFFFFFFF".replace('-', "");
+    let computer = u128::from_str_radix(&computer, 16).unwrap();
+    for container in [0, computer] {
         assert!(!external(container));
         assert!(table_device(container, &[(container, ucx2)]).is_none());
     }

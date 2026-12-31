@@ -60,7 +60,7 @@ pub fn with_midi(windows: DeviceVolume, midi: Midi) -> (DeviceVolume, Option<Str
 
 /// Windows lowers the sound too, and Neutrafi moves only the device's own. It
 /// is not raised here: speakers could get loud at once.
-fn also_turned_down(windows: f32) -> Option<String> {
+pub fn also_turned_down(windows: f32) -> Option<String> {
     let percent = (windows * 100.0).round();
     (percent < 100.0).then(|| {
         format!(
@@ -71,7 +71,7 @@ fn also_turned_down(windows: f32) -> Option<String> {
 }
 
 /// The container that Windows gives to what is built into the computer.
-const COMPUTER: u128 = 0x0000_0000_0000_0000_ffff_ffff_ffff;
+const COMPUTER: u128 = 0x0000_0000_0000_0000_ffff_ffff_ffff_ffff;
 
 /// Whether a container ID names one device that was plugged in.
 pub fn external(container: u128) -> bool {
