@@ -10,8 +10,8 @@ export async function requestSystemMic(): Promise<boolean> {
     title: 'Microphone for room measurement',
     message:
       'Neutrafi Remote uses the phone microphone while you join a room measurement, for spots and live locating.',
-    buttonPositive: 'Allow',
-    buttonNegative: 'Not now',
+    // No second button: React Native asks the system whichever one is tapped.
+    buttonPositive: 'Continue',
   })
   return result === PermissionsAndroid.RESULTS.GRANTED
 }
