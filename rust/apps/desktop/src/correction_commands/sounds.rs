@@ -444,12 +444,31 @@ impl CorrectionControl {
         if output == self.output {
             return self.live_params();
         }
+        self.params_of(output, self.route_of(output))
+    }
+
+    /// What a destination of a group plays on Linux, where the first one is the
+    /// output that plays: the sound of its output with the route of the
+    /// destination. A bypass that is held is one for the whole group.
+    #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+    pub fn destination_params(&self, output: &str, route: nf_live::Route) -> nf_live::LiveParams {
+        let mut params = if output == self.output {
+            self.live_params()
+        } else {
+            self.params_of(output, route)
+        };
+        params.route = route;
+        params.bypassed = self.is_bypassed();
+        params.compare = self.compare.load(Ordering::Relaxed);
+        params
+    }
+
+    fn params_of(&self, output: &str, route: nf_live::Route) -> nf_live::LiveParams {
         let sound = self.sound_of(output);
         let design = self.design_of(&sound).unwrap_or_else(|error| {
             tracing::warn!("The correction of {output} cannot be used: {error}");
             Design::default()
         });
-        let route = self.route_of(output);
         nf_live::LiveParams {
             version: nf_live::LIVE_PARAMS_VERSION,
             // Nothing to play: the sound passes untouched, also by the limiter.

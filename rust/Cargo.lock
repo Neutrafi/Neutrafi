@@ -3135,7 +3135,10 @@ dependencies = [
 name = "nf-audio-linux"
 version = "0.1.0"
 dependencies = [
+ "nf-correction",
  "nf-devices",
+ "nf-eq",
+ "nf-live",
  "nf-measure",
  "nf-test-support",
  "pipewire",

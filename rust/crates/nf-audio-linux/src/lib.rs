@@ -21,7 +21,7 @@ mod streams;
 mod volume;
 
 pub use dropouts::{dropout_snapshot, DropoutCounts};
-pub use engine::OutputCallback;
+pub use engine::{Destination, OutputCallback};
 pub use measurement::live::waits_for_output;
 pub use meter::{app_peaks, Listener};
 pub use rt::in_audio_callback;
@@ -34,6 +34,9 @@ pub use volume::SinkVolume;
 pub const SINK_NODE_NAME: &str = "neutrafi";
 /// The stream that feeds the real output.
 pub const OUTPUT_NODE_NAME: &str = "neutrafi-output";
+/// The stream that feeds a further output of a group. Its own name: the one above
+/// says which output is in use.
+pub const GROUP_NODE_NAME: &str = "neutrafi-group";
 
 /// Realtime stereo processor. `process` runs on PipeWire's data thread: it must
 /// not allocate, lock, log, print or panic.

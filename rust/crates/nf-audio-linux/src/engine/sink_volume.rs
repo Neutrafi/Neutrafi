@@ -29,6 +29,11 @@ impl Link {
         }
     }
 
+    /// Whether the sink is muted now.
+    pub fn muted(&self) -> bool {
+        self.level.known().is_some_and(|volume| volume.mute)
+    }
+
     /// Ignores the sink's reports until the new stream has its volume back.
     pub fn begin_settle(&mut self) {
         self.settling = true;

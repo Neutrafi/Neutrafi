@@ -149,9 +149,12 @@ pub(super) fn build_outputs_state(
         mute: devices
             .iter()
             .any(|device| device.mute.as_ref().is_some_and(|mute| mute.writable)),
-        groups: cfg!(target_os = "macos"),
-        // Experimental: one private aggregate drives every destination.
-        group_playback: cfg!(target_os = "macos"),
+        groups: cfg!(any(target_os = "macos", target_os = "linux")),
+        // Experimental.
+        group_playback: cfg!(any(target_os = "macos", target_os = "linux")),
+        // One private aggregate drives every destination on macOS. On Linux
+        // each one plays the sound of its output.
+        group_sound: cfg!(target_os = "macos"),
         notifications: cfg!(target_os = "macos"),
     };
 

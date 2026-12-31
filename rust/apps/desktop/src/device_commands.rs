@@ -28,6 +28,8 @@ mod app_levels;
 mod apps_state;
 mod format_commands;
 mod group_engine;
+#[cfg(target_os = "linux")]
+mod group_linux;
 mod groups;
 pub mod mixer;
 mod output_commands;
@@ -127,15 +129,18 @@ pub use format_commands::outputs_set_bit_depth;
 pub use format_commands::outputs_set_buffer_frames;
 use group_engine::reconcile_after_device_change;
 use group_engine::reconcile_group_playback;
-pub(crate) use group_engine::running_group_id;
-#[cfg(target_os = "macos")]
 use group_engine::start_group_engine;
-#[cfg(not(target_os = "macos"))]
-use group_engine::start_group_engine;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) use group_engine::stop_group;
 pub(crate) use group_engine::stop_group_on_exit;
 #[cfg(target_os = "macos")]
-pub(crate) use group_engine::{group_sound, restart_group, running_group, stop_group};
+pub(crate) use group_engine::{group_sound, restart_group, running_group};
+pub(crate) use group_engine::{group_with_one_sound, running_group_id};
 use group_engine::{leave_group, stop_group_engine};
+#[cfg(target_os = "linux")]
+pub(crate) use group_linux::{
+    destinations_at as group_destinations, first_destination, sound_changed as group_sound_changed,
+};
 pub use groups::__cmd__outputs_create_group;
 pub use groups::__cmd__outputs_delete_group;
 pub use groups::__cmd__outputs_set_compare_pair;
@@ -159,6 +164,8 @@ use groups::group_change;
 use groups::group_targets;
 #[cfg(test)]
 use groups::group_trim;
+#[cfg(any(target_os = "linux", test))]
+use groups::kept_destinations;
 #[cfg(test)]
 use groups::normalize_compare_pair;
 pub use groups::outputs_create_group;

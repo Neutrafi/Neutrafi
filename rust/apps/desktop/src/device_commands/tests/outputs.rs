@@ -60,7 +60,10 @@ fn outputs_state_seeds_a_route_and_reports_capabilities() {
         Some(state.routes[0].id.as_str())
     );
     assert!(state.capabilities.default_output);
-    assert_eq!(state.capabilities.group_playback, cfg!(target_os = "macos"));
+    let groups_play = cfg!(any(target_os = "macos", target_os = "linux"));
+    assert_eq!(state.capabilities.groups, groups_play);
+    assert_eq!(state.capabilities.group_playback, groups_play);
+    assert_eq!(state.capabilities.group_sound, cfg!(target_os = "macos"));
 }
 
 #[test]

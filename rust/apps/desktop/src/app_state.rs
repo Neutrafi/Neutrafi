@@ -62,6 +62,12 @@ impl LiveEqProcessor {
     pub(super) fn new(runtime: correction_commands::CorrectionRuntime) -> Self {
         Self(nf_live::LiveChain::new(runtime))
     }
+
+    /// For a chain that was built from plain params.
+    #[cfg(target_os = "linux")]
+    pub(super) fn from_chain(chain: nf_live::LiveChain) -> Self {
+        Self(chain)
+    }
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]

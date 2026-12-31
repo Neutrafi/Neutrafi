@@ -132,7 +132,7 @@ fn announce_sound(app: &AppHandle) {
     crate::profile_commands::notify_profile_activated(app);
 }
 
-/// The system's default output, which plays unless a group does.
+/// The system's default output. It plays unless a group with one sound does.
 pub(crate) fn default_output() -> Option<String> {
     crate::device_commands::service()
         .backend()
@@ -151,7 +151,7 @@ pub(crate) fn load_output_in_use(app: &AppHandle, output: Option<String>) {
     {
         return;
     }
-    if let Some(output) = crate::device_commands::running_group_id().or(output) {
+    if let Some(output) = crate::device_commands::group_with_one_sound().or(output) {
         output_starts(app, &output);
     }
 }
@@ -168,7 +168,7 @@ pub(crate) fn output_starts(app: &AppHandle, output: &str) {
 /// The route the sound has now, or would have if live audio ran. Asks the system
 /// for its output, so call it off the main thread.
 pub(crate) fn route_in_use(app: &AppHandle) -> nf_live::Route {
-    crate::device_commands::running_group_id()
+    crate::device_commands::group_with_one_sound()
         .or_else(default_output)
         .and_then(|output| with_control(app, |control| control.route_of(&output)).ok())
         .unwrap_or_default()

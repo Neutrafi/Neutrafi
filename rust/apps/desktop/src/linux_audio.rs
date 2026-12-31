@@ -283,6 +283,9 @@ pub(crate) fn start_session(
     *bridge() = VolumeBridge::new(initial.clone());
     let callback_app = app.clone();
     let output_app = app.clone();
+    let destination_app = app.clone();
+    // Those of a group that plays, such as after a sound server restart.
+    let destinations = device_commands::group_destinations(runtime.stage.sample_rate());
     let options = SessionOptions {
         restore_file: restore_file(app)?,
         initial_volume: initial,
@@ -295,8 +298,13 @@ pub(crate) fn start_session(
             prepare_output(&output_app, output.to_string());
         })),
         excluded_apps: excluded_apps(app),
+        destinations,
+        on_destination: Some(Box::new(move |output| {
+            prepare_output(&destination_app, output.to_string());
+        })),
     };
-    match LinuxAudioSession::start(Box::new(LiveEqProcessor::new(runtime)), options) {
+    let processor = device_commands::first_destination(LiveEqProcessor::new(runtime));
+    match LinuxAudioSession::start(Box::new(processor), options) {
         Ok(session) => {
             // One that changed while the session started.
             nf_audio_linux::set_excluded_apps(excluded_apps(app));

@@ -4,7 +4,7 @@
 
 use crate::conn::Conn;
 use crate::engine::apps::target_on;
-use crate::engine::{self, Command, OutputCallback, Setup};
+use crate::engine::{self, Command, Destination, OutputCallback, Setup};
 use crate::graph::{base_name, choose_target, FALLBACK_QUANTUM, FALLBACK_RATE};
 use crate::measurement::live;
 use crate::rt::Shared;
@@ -70,6 +70,12 @@ pub struct SessionOptions {
     /// The apps that keep their original sound, as the Apps list identifies
     /// them. See [`set_excluded_apps`].
     pub excluded_apps: Vec<String>,
+    /// The output a group plays on first, and its further outputs, see
+    /// [`LinuxAudioSession::set_destinations`].
+    pub destinations: (String, Vec<Destination>),
+    /// Gets the node name of each further output before it starts to play, on the
+    /// engine's thread.
+    pub on_destination: Option<OutputCallback>,
 }
 
 /// A running live session. Dropping it, or calling [`stop`](Self::stop),
@@ -150,6 +156,8 @@ impl LinuxAudioSession {
             on_output: options.on_output,
             initial_volume: options.initial_volume,
             excluded_apps: options.excluded_apps,
+            destinations: options.destinations,
+            on_destination: options.on_destination,
         };
         let thread = std::thread::Builder::new()
             .name("neutrafi-pipewire".into())
@@ -187,6 +195,18 @@ impl LinuxAudioSession {
         }
     }
 
+    /// Plays what the apps play also on the outputs of `destinations`, each
+    /// through its own processor, built for [`info`](Self::info)'s rate. It
+    /// replaces the destinations before, which fade out; an empty list ends the
+    /// group. `first` is the output the group plays on first: when the sound moves
+    /// from there to one of the others, that one is silent, so nothing plays
+    /// twice. A destination whose output is not there waits for it.
+    pub fn set_destinations(&self, first: &str, destinations: Vec<Destination>) {
+        if let Some(commands) = &self.commands {
+            let _ = commands.send(Command::Group(first.to_owned(), destinations));
+        }
+    }
+
     /// The live values: the target, the rate, and the last block's frames.
     pub fn info(&self) -> LiveInfo {
         let mut info = self
@@ -202,9 +222,11 @@ impl LinuxAudioSession {
         self.running.load(Ordering::Acquire)
     }
 
-    /// True once the processor panicked and audio passes through.
+    /// True once a processor panicked and audio passes through: that of the
+    /// first output, or of a destination of a group.
     pub fn faulted(&self) -> bool {
-        self.shared.faulted.load(Ordering::Relaxed)
+        let first = self.shared.faulted.load(Ordering::Relaxed);
+        first || self.shared.group_faulted.load(Ordering::Relaxed)
     }
 
     /// Stops the session and restores the default output.

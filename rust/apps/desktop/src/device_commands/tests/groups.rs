@@ -396,3 +396,39 @@ fn the_ab_switch_goes_to_the_other_route_and_needs_two() {
         assert_eq!(other_of_compare_pair(&settings).unwrap(), target);
     }
 }
+
+#[test]
+fn on_linux_a_lost_destination_stays_for_the_engine_to_wait_on() {
+    let settings = group_settings(vec![
+        route("main", "dev-a", 1, 2),
+        route("near", "box", 3, 4),
+    ]);
+    let devices = vec![sample_output("dev-a", "A"), interface("box", 4)];
+    let running = group_targets(&settings, &devices, "group-a").expect("targets");
+    assert_eq!(
+        kept_destinations(&settings, &devices, "group-a", &running),
+        Ok((running.clone(), None))
+    );
+
+    // Unplugged, its trim still follows the card.
+    let mut trimmed = settings.clone();
+    trimmed.groups[0].destinations[1].trim_db = -12.0;
+    let (kept, notice) =
+        kept_destinations(&trimmed, &devices[..1], "group-a", &running).expect("kept");
+    assert_eq!(kept.len(), 2);
+    assert_eq!(kept[1].trim_db, -12.0);
+    let notice = notice.expect("notice names the lost destination");
+    assert!(notice.contains("near cannot play"), "{notice}");
+    assert!(notice.ends_with("Playing on the remaining outputs."));
+
+    // Nothing left: stop with the reason.
+    let reason = kept_destinations(&settings, &[], "group-a", &running).unwrap_err();
+    assert!(reason.contains("main cannot play"), "{reason}");
+    assert!(reason.ends_with("The group stopped."));
+
+    // A route that changed is taken over at once.
+    let mut rewired = settings.clone();
+    rewired.routes[1].mode = "mono".to_string();
+    let (kept, _) = kept_destinations(&rewired, &devices, "group-a", &running).expect("kept");
+    assert_eq!(kept[1].route.mode, nf_live::RouteMode::Mono);
+}

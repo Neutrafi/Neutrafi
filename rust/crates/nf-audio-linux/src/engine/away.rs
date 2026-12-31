@@ -177,7 +177,13 @@ impl State {
             return self.stop_by;
         }
         let hold = self.away.as_ref().and_then(|away| away.hold_until);
-        let next = [hold, self.relink_at, self.routes_at, self.switch_deadline()];
+        let next = [
+            hold,
+            self.relink_at,
+            self.routes_at,
+            self.switch_deadline(),
+            self.destinations.deadline(),
+        ];
         next.into_iter().flatten().min()
     }
 

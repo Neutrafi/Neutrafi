@@ -10,7 +10,7 @@ use crate::graph::{base_name, check_target};
 use crate::rt::{Fade, Render};
 use crate::streams::{
     connect_with_format, playback_channels, playback_flags, playback_listener, playback_props,
-    target_props,
+    set_target,
 };
 use crate::{LinuxAudioError, OUTPUT_NODE_NAME};
 use pipewire::main_loop::MainLoopRc;
@@ -26,15 +26,15 @@ use std::time::{Duration, Instant};
 /// How often a lost playback stream connects again, and how long it waits for
 /// that. Together they are longer than the 2 s after a Bluetooth output left,
 /// in which the WirePlumber of Ubuntu 24.04 destroys every such stream.
-const RELINKS: u32 = 6;
-const RELINK_AFTER: Duration = Duration::from_millis(500);
+pub(super) const RELINKS: u32 = 6;
+pub(super) const RELINK_AFTER: Duration = Duration::from_millis(500);
 /// How long the next output may take to connect while the old one still plays.
 const CONNECT_TIME: Duration = Duration::from_secs(1);
 /// How long the fade may take. The longest block lasts 170 ms at 48 kHz.
-const FADE_TIME: Duration = Duration::from_millis(400);
+pub(super) const FADE_TIME: Duration = Duration::from_millis(400);
 /// How often the engine looks if the fade is done. Shorter than a block, so the
 /// next block already goes to the new output.
-const FADE_CHECK: Duration = Duration::from_millis(1);
+pub(super) const FADE_CHECK: Duration = Duration::from_millis(1);
 
 /// A playback stream and the channels it has. They change only while the stream
 /// is disconnected.
@@ -295,17 +295,8 @@ impl State {
             .outputs
             .get(index)
             .ok_or_else(|| LinuxAudioError::PipeWire("no playback stream".into()))?;
-        let props = target_props(&full);
+        set_target(&output.stream, &full)?;
         let raw = output.stream.as_raw_ptr();
-        // SAFETY: the stream is alive and owned by this thread, and the
-        // dictionary is valid for the duration of the call.
-        let updated =
-            unsafe { pipewire::sys::pw_stream_update_properties(raw, props.dict().as_raw()) };
-        if updated < 0 {
-            return Err(LinuxAudioError::PipeWire(format!(
-                "target update failed: {updated}"
-            )));
-        }
         // The stream is not connected here, so no callback reads the old count.
         output.channels.store(channels, Ordering::Release);
         connect_with_format(

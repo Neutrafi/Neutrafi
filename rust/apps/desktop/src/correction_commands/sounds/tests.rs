@@ -669,3 +669,25 @@ fn the_suggested_preamp_covers_the_real_peak_of_every_layer() {
     control.play_on(HEADPHONES);
     assert_eq!(control.suggested_preamp_db(SPEAKERS), corrected);
 }
+
+#[test]
+fn a_destination_plays_its_output_on_its_own_route_and_one_bypass() {
+    let mut rig = Rig::new("destination");
+    let control = &mut rig.control;
+    control.set_eq_of(SPEAKERS, eq(-6.0));
+    control.set_eq_of(HEADPHONES, eq(2.0));
+    control.set_enabled(true).expect("on");
+    let route = nf_live::Route {
+        channels: [2, 3],
+        ..nf_live::Route::default()
+    };
+
+    let other = control.destination_params(HEADPHONES, route);
+    assert_eq!((other.route, other.bypassed), (route, false));
+    assert_eq!(other.eq, eq(2.0));
+    control.set_bypass(true);
+    assert!(control.destination_params(HEADPHONES, route).bypassed);
+    // The same output as the first one, on other channels.
+    let same = control.destination_params(SPEAKERS, route);
+    assert_eq!((same.route, same.eq), (route, eq(-6.0)));
+}

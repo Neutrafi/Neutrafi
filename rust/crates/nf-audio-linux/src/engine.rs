@@ -7,10 +7,13 @@
 
 pub mod apps;
 mod away;
+mod destinations;
 mod exclude;
 mod playback;
 mod recover;
 mod sink_volume;
+
+pub use destinations::Destination;
 
 use crate::conn::{Change, Conn, Defaults};
 use crate::graph::{base_name, check_target, choose_target, Graph, FALLBACK_RATE};
@@ -49,6 +52,8 @@ pub enum Command {
     PlayOn(String),
     /// The apps that keep their original sound.
     Exclude(Vec<String>),
+    /// The further outputs of a group, and the output that the group plays on first.
+    Group(String, Vec<Destination>),
 }
 
 /// Gets the node name of an output, without a duplicate suffix such as `.2`,
@@ -66,6 +71,9 @@ pub struct Setup {
     pub on_output: Option<OutputCallback>,
     pub initial_volume: Option<SinkVolume>,
     pub excluded_apps: Vec<String>,
+    /// As in [`Command::Group`].
+    pub destinations: (String, Vec<Destination>),
+    pub on_destination: Option<OutputCallback>,
 }
 
 /// Start progress, written by the stream and timer callbacks.
@@ -139,6 +147,8 @@ struct State {
     outputs: Vec<playback::Output>,
     /// The move to another output that is under way.
     switch: Option<playback::Switch>,
+    /// The further outputs of a group.
+    destinations: destinations::Destinations,
     sync: Option<CoreListener>,
     recover_sync: Option<CoreListener>,
 }
@@ -203,6 +213,7 @@ pub fn run(
             Command::SetVolume(volume) => state.borrow().set_volume(volume),
             Command::PlayOn(name) => state.borrow_mut().play_on(name),
             Command::Exclude(apps) => state.borrow_mut().set_excluded(apps),
+            Command::Group(first, next) => state.borrow_mut().set_destinations(first, next),
         })
     };
     run_until(&conn, &state, &stopped);
@@ -242,6 +253,8 @@ fn await_streaming(conn: &Conn, state: &Rc<RefCell<State>>) {
 /// the engine has to act by itself.
 fn run_until(conn: &Conn, state: &Rc<RefCell<State>>, stopped: &Cell<bool>) {
     while !stopped.get() {
+        // Whatever just happened can change which destinations may play.
+        state.borrow_mut().sync_destinations();
         let next = state.borrow().next_deadline();
         conn.ml
             .loop_()
@@ -397,6 +410,7 @@ impl State {
             capture: None,
             outputs: Vec::new(),
             switch: None,
+            destinations: destinations::Destinations::new(setup.on_destination, setup.destinations),
             sync: None,
             recover_sync: None,
         }
@@ -496,6 +510,7 @@ impl State {
     fn finish_start(&mut self) -> Result<(), LinuxAudioError> {
         self.mirror_volume();
         self.live = true;
+        self.start_destinations();
         // Before the default changes, so that no excluded app goes through Neutrafi.
         self.follow_excluded();
         let neutrafi = self.graph.borrow().full_name(SINK_NODE_NAME);
@@ -550,6 +565,7 @@ impl State {
         self.live = false;
         self.running.store(false, Ordering::Release);
         self.disconnect_playback();
+        self.destinations.stop();
         if let Some(capture) = &self.capture {
             let _ = capture.disconnect();
         }

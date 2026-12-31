@@ -107,7 +107,7 @@ impl Active {
             ..Self::default()
         };
         // One device's own volume cannot set a whole group's level.
-        if crate::device_commands::running_group_id().is_some() {
+        if crate::device_commands::group_with_one_sound().is_some() {
             return software;
         }
         let uid = match backend.default_output_uid() {

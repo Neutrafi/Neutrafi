@@ -8,7 +8,7 @@ use crate::graph::{self, base_name, Graph, Meta, Removed, SinkEntry, Target};
 use crate::measurement::channel_count;
 use crate::routes;
 use crate::volume::read_props;
-use crate::{LinuxAudioError, OUTPUT_NODE_NAME};
+use crate::{LinuxAudioError, GROUP_NODE_NAME, OUTPUT_NODE_NAME};
 use pipewire::context::ContextRc;
 use pipewire::core::{CoreRc, PW_ID_CORE};
 use pipewire::device::{Device, DeviceChangeMask, DeviceListener};
@@ -346,7 +346,8 @@ fn on_node(shared: &Shared, global: &GlobalObject<&DictRef>, props: &DictRef) {
             );
         }
         Some("Stream/Output/Audio")
-            if base_name(props.get("node.name").unwrap_or_default()) != OUTPUT_NODE_NAME =>
+            if ![OUTPUT_NODE_NAME, GROUP_NODE_NAME]
+                .contains(&base_name(props.get("node.name").unwrap_or_default())) =>
         {
             let name = props.get("node.name").unwrap_or_default();
             {

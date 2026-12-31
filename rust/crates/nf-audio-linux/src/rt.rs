@@ -59,6 +59,8 @@ pub struct Shared {
     /// Set when the processor panicked. Audio then passes through, at the
     /// software volume.
     pub faulted: AtomicBool,
+    /// The same, for the processor of any destination of a group.
+    pub group_faulted: AtomicBool,
     /// Frames in the last playback block: the graph quantum once audio flows.
     pub buffer_frames: AtomicU32,
     /// The capture stream. Set before the capture stream connects and cleared
@@ -87,6 +89,7 @@ impl Shared {
     pub fn new() -> Self {
         Self {
             faulted: AtomicBool::new(false),
+            group_faulted: AtomicBool::new(false),
             buffer_frames: AtomicU32::new(0),
             capture: AtomicPtr::new(ptr::null_mut()),
             playback: AtomicPtr::new(ptr::null_mut()),

@@ -134,6 +134,13 @@ pub async fn outputs_set_group_destination_trim(
     .await
 }
 
+pub(super) fn groups_unsupported() -> CommandError {
+    CommandError::new(
+        "outputs.groups_unsupported",
+        "Multi-device output groups work on macOS and Linux only.",
+    )
+}
+
 #[tauri::command]
 pub async fn outputs_set_group_playing(
     app: AppHandle,
@@ -141,6 +148,7 @@ pub async fn outputs_set_group_playing(
     playing: bool,
 ) -> Result<OutputsState, CommandError> {
     let engine_app = app.clone();
+    let first = routes_first(&app);
     output_command(app, move |service, settings| {
         let group = settings
             .groups
@@ -162,6 +170,10 @@ pub async fn outputs_set_group_playing(
         }
         let devices = service.backend().list_devices()?;
         let targets = group_targets(settings, &devices, &group_id)?;
+        // On Linux the first destination is the output of the system.
+        if let Some(target) = targets.first().filter(|_| cfg!(target_os = "linux")) {
+            apply_route_id(service, settings, &target.route_id, &first)?;
+        }
         start_group_engine(&engine_app, &group_id, targets)
     })
     .await
@@ -174,11 +186,8 @@ pub async fn outputs_create_group(
     route_ids: Vec<String>,
 ) -> Result<OutputsState, CommandError> {
     output_command(app, move |service, settings| {
-        if !cfg!(target_os = "macos") {
-            return Err(CommandError::new(
-                "outputs.groups_unsupported",
-                "Multi-device output groups are macOS-only.",
-            ));
+        if cfg!(target_os = "windows") {
+            return Err(groups_unsupported());
         }
         let name = name.trim().to_string();
         if name.is_empty() {
@@ -313,6 +322,9 @@ pub(super) struct GroupTarget {
     pub(super) sample_rate: f64,
     pub(super) trim_db: f64,
     pub(super) muted: bool,
+    /// The whole route, which Linux plays with a chain of its own.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub(super) route: nf_live::Route,
 }
 
 /// What the engine can play of a saved group right now. Destinations whose
@@ -371,6 +383,7 @@ pub(super) fn resolve_group(
             sample_rate: device.nominal_sample_rate,
             trim_db: group_trim(destination.trim_db),
             muted: destination.muted,
+            route: routes_in_use::live_route(route),
         });
     }
     let rates: Vec<f64> = targets.iter().map(|target| target.sample_rate).collect();
@@ -457,6 +470,49 @@ pub(super) fn watch_group(
         }
         std::thread::sleep(pause);
     }
+}
+
+/// What a running group on Linux plays after its outputs or routes changed, in
+/// the saved order, and what its card says. The engine waits for an output that
+/// went away, so its destination stays. An error says why the group stops.
+#[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
+pub(super) fn kept_destinations(
+    settings: &DeviceSettings,
+    devices: &[AudioDevice],
+    group_id: &str,
+    running: &[GroupTarget],
+) -> Result<(Vec<GroupTarget>, Option<String>), String> {
+    let stopped = |reason: &str| format!("{reason} The group stopped.");
+    let (targets, unavailable) =
+        resolve_group(settings, devices, group_id).map_err(|error| stopped(&error.message))?;
+    let reasons: Vec<&str> = unavailable
+        .iter()
+        .map(|error| error.message.as_str())
+        .collect();
+    if targets.is_empty() {
+        let reason = reasons.first().copied();
+        return Err(stopped(reason.unwrap_or("No destination can play.")));
+    }
+    let notice = (!reasons.is_empty())
+        .then(|| format!("{} Playing on the remaining outputs.", reasons.join(" ")));
+    let saved = settings.groups.iter().find(|group| group.id == group_id);
+    let kept = saved
+        .into_iter()
+        .flat_map(|group| &group.destinations)
+        .filter_map(|destination| {
+            let same = |target: &&GroupTarget| target.route_id == destination.route_id;
+            let now = targets.iter().find(same);
+            now.cloned().or_else(|| {
+                let before = running.iter().find(same)?;
+                Some(GroupTarget {
+                    trim_db: group_trim(destination.trim_db),
+                    muted: destination.muted,
+                    ..before.clone()
+                })
+            })
+        })
+        .collect();
+    Ok((kept, notice))
 }
 
 /// Follow the saved group: drop destinations that went away and keep the

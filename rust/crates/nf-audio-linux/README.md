@@ -263,6 +263,30 @@ session manager plays such a stream on the default, which is Neutrafi.
   ("no target node available"), so the classifier and the move decision are
   unit tested only. Verify on an IEC958 device before relying on it.
 
+## Groups
+
+The first output of a group is the output of the session, as without a group.
+Each further destination (`set_destinations`) is one more stream pair beside
+it: a capture of the monitor of the `neutrafi` sink (`stream.capture.sink`)
+and a `neutrafi-group` playback stream to its output, with its own `Render`
+and `StereoProcessor`. PipeWire adapts the two clocks.
+
+- The monitor carries what the applications play into the sink, before any
+  processing of the first output, so each destination is processed once.
+- The sink's volume does not reach the monitor, so each destination keeps its
+  own level. Its mute does not either, so the engine silences the
+  destinations while the sink is muted.
+- A pair never targets the `neutrafi` sink and never follows the default, so
+  it cannot feed itself. Each pair has a node group of its own.
+- A pair whose output is gone waits and connects again when it is back. A pair
+  whose output the first stream moved onto stays silent, so nothing plays
+  twice.
+- A replaced pair fades out before it goes, and a new one fades in.
+- `neutrafi-group` streams are never moved as application streams, and the
+  name keeps them apart from `neutrafi-output`, which names the output in use.
+
+`tests/group.rs` measures each destination on the private graph.
+
 ## WirePlumber restart
 
 The engine survives a WirePlumber restart, which publishes a new `default`

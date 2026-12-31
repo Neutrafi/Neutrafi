@@ -85,7 +85,7 @@ mod command_error;
 #[cfg(target_os = "macos")]
 pub(crate) use app_state::LiveEqProcessor;
 pub(crate) use command_error::CommandError;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) use command_error::FAULT_NOTICE;
 mod eq_commands;
 pub(crate) use eq_commands::{

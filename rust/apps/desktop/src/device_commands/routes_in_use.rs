@@ -4,7 +4,7 @@
 use super::{route_of_output, AudioDevice, BTreeMap, DeviceSettings, OutputsState, StoredRoute};
 use nf_live::{Route, RouteMode};
 
-fn live_route(route: &StoredRoute) -> Route {
+pub(super) fn live_route(route: &StoredRoute) -> Route {
     let channel = |saved: u32| u16::try_from(saved.saturating_sub(1)).unwrap_or(u16::MAX);
     Route {
         channels: [channel(route.left_channel), channel(route.right_channel)],

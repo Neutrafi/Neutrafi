@@ -39,10 +39,21 @@ pub(crate) fn running_group_id() -> Option<String> {
             .as_ref()
             .map(|playback| playback.group_id.clone())
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    {
+        super::group_linux::group_id()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         None
     }
+}
+
+/// The running group that is one output with one sound, played by an engine of
+/// its own: on macOS. On Linux each destination plays the sound of its output,
+/// and the first one is the output of the system.
+pub(crate) fn group_with_one_sound() -> Option<String> {
+    running_group_id().filter(|_| cfg!(target_os = "macos"))
 }
 
 /// The format of the running group and whether its correction panicked.
@@ -97,8 +108,8 @@ pub(crate) fn restart_group(app: &AppHandle) -> Option<Result<(), CommandError>>
 
 /// A group started or stopped: the windows, the tray and the rule that keeps
 /// Neutrafi out of the audio path follow.
-#[cfg(target_os = "macos")]
-fn group_changed(app: &AppHandle) {
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(super) fn group_changed(app: &AppHandle) {
     crate::tray::audio_changed(app);
     crate::bit_perfect::sync(app);
 }
@@ -211,16 +222,16 @@ pub(super) fn start_group_engine(
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub(super) use super::group_linux::start as start_group_engine;
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub(super) fn start_group_engine(
     _app: &AppHandle,
     _group_id: &str,
     _targets: Vec<GroupTarget>,
 ) -> Result<(), CommandError> {
-    Err(CommandError::new(
-        "outputs.groups_unsupported",
-        "Multi-device output groups are macOS-only.",
-    ))
+    Err(super::groups::groups_unsupported())
 }
 
 #[cfg(target_os = "macos")]
@@ -277,6 +288,16 @@ fn take_group_engine<T>(app: &AppHandle, stop: impl FnOnce(&GroupPlayback) -> T)
     Some(stopped)
 }
 
+/// As on macOS. The session that played it ends with the same stop.
+#[cfg(target_os = "linux")]
+pub(crate) fn stop_group(app: &AppHandle) {
+    if super::group_linux::clear() {
+        group_changed(app);
+        // The card of the group shows that it stopped.
+        let _ = app.emit(DEVICE_EVENT, ());
+    }
+}
+
 /// Stop the running group and hand back to system audio if it took over.
 pub(super) fn stop_group_engine(app: &AppHandle) {
     #[cfg(target_os = "macos")]
@@ -298,7 +319,9 @@ pub(super) fn stop_group_engine(app: &AppHandle) {
         crate::volume_control::emit_current(app, None);
         group_changed(app);
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    super::group_linux::stop(app);
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let _ = app;
 }
 
@@ -313,6 +336,9 @@ pub(super) fn leave_group(app: &AppHandle) {
 pub(crate) fn stop_group_on_exit(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     let _ = take_group_engine(app, |group| group.session.stop());
+    // The engine ends with the session, which the quit stops.
+    #[cfg(target_os = "linux")]
+    super::group_linux::clear();
     #[cfg(not(target_os = "macos"))]
     let _ = app;
 }
@@ -412,7 +438,17 @@ pub(super) fn reconcile_group_playback(
             }
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    if let Some((group_id, notice)) = super::group_linux::follow(app, service, settings) {
+        if let Some(group) = settings
+            .groups
+            .iter_mut()
+            .find(|group| group.id == group_id)
+        {
+            group.notice = notice;
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let _ = (app, service);
     let running = running_group_id();
     for group in &mut settings.groups {

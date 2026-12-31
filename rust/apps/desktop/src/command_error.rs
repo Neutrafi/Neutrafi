@@ -2,7 +2,7 @@ use super::{ImportError, Serialize, StoreError};
 
 /// Shown on a card when its audio callback hit an internal error. The Neutrafi
 /// card in the UI carries the same sentence.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) const FAULT_NOTICE: &str = "Neutrafi stopped after an internal error. You hear the original sound. Restart Neutrafi to try again.";
 
 /// Structured command error. The UI shows `message` and, for import failures,

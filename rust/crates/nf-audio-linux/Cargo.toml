@@ -15,6 +15,10 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# The group tests play real chains, to change the EQ of one output.
+nf-correction.workspace = true
+nf-eq.workspace = true
+nf-live.workspace = true
 nf-test-support.workspace = true
 
 [lints]

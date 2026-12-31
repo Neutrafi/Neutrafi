@@ -496,12 +496,15 @@ impl CorrectionControl {
 
     /// Says that `output`, or every output with `None`, sounds different now. On
     /// Windows each output has a chain of its own, which then gets its new
-    /// [`live_params_of`](Self::live_params_of). The other engines have one
-    /// chain, and changes reach it directly.
+    /// [`live_params_of`](Self::live_params_of), and so has each further
+    /// destination of a group on Linux. The chain of the output that plays on
+    /// macOS and Linux gets its changes directly.
     #[cfg_attr(not(any(target_os = "windows", test)), allow(unused_variables))]
     pub(super) fn sound_changed(&self, output: Option<&str>) {
         #[cfg(any(target_os = "windows", test))]
         crate::windows_audio::sound_changed(output);
+        #[cfg(target_os = "linux")]
+        crate::device_commands::group_sound_changed();
     }
 
     /// Follow the listening volume for the Night add-on. Rebuilds and publishes

@@ -4,7 +4,7 @@
 
 use crate::rt::{stream_ref, CallbackGuard, Render, Shared, SAMPLE_BYTES};
 use crate::volume::{props_pod, SinkVolume};
-use crate::{LinuxAudioError, OUTPUT_NODE_NAME, SINK_NODE_NAME};
+use crate::{LinuxAudioError, GROUP_NODE_NAME, OUTPUT_NODE_NAME, SINK_NODE_NAME};
 use pipewire::buffer::Buffer;
 use pipewire::keys;
 use pipewire::properties::{properties, PropertiesBox};
@@ -64,6 +64,44 @@ pub fn playback_props(target: &str) -> PropertiesBox {
     }
 }
 
+/// The group of one further output. Not the group of the sink: the session
+/// manager refuses to link a stream to a sink of its own link group.
+fn destination_group(index: usize) -> String {
+    format!("{GROUP_NODE_NAME}-{}-{index}", std::process::id())
+}
+
+/// The capture of a further output: what the apps play into the Neutrafi sink,
+/// from its monitor. It never goes to the default or to another sink, which
+/// could be a loop. `Internal`, so a desktop does not show a recording.
+pub fn monitor_props(index: usize) -> PropertiesBox {
+    let group = destination_group(index);
+    properties! {
+        *keys::MEDIA_TYPE => "Audio",
+        *keys::MEDIA_CLASS => "Stream/Input/Audio/Internal",
+        *keys::NODE_GROUP => group.as_str(),
+        *keys::NODE_LINK_GROUP => group.as_str(),
+        *keys::NODE_NAME => "neutrafi-group-monitor",
+        *keys::NODE_DESCRIPTION => "Neutrafi group",
+        *keys::STREAM_CAPTURE_SINK => "true",
+        *keys::TARGET_OBJECT => SINK_NODE_NAME,
+        *keys::NODE_DONT_RECONNECT => "true",
+        "node.dont-fallback" => "true",
+        "state.restore-props" => "false",
+        "state.restore-target" => "false",
+    }
+}
+
+/// The playback of a further output, as [`playback_props`].
+pub fn destination_props(index: usize, target: &str) -> PropertiesBox {
+    let group = destination_group(index);
+    let mut props = playback_props(target);
+    props.insert(*keys::NODE_NAME, GROUP_NODE_NAME);
+    props.insert(*keys::NODE_DESCRIPTION, "Neutrafi group output");
+    props.insert(*keys::NODE_GROUP, group.as_str());
+    props.insert(*keys::NODE_LINK_GROUP, group.as_str());
+    props
+}
+
 /// The target property alone, for `pw_stream_update_properties`.
 pub fn target_props(target: &str) -> PropertiesBox {
     properties! { *keys::TARGET_OBJECT => target }
@@ -82,6 +120,22 @@ pub fn capture_flags() -> StreamFlags {
 
 pub fn playback_flags() -> StreamFlags {
     base_flags() | StreamFlags::TRIGGER
+}
+
+/// Points a disconnected stream at the node `target`.
+pub fn set_target(stream: &StreamRc, target: &str) -> Result<(), LinuxAudioError> {
+    let props = target_props(target);
+    // SAFETY: the stream is alive and owned by this thread, and the dictionary
+    // is valid for the duration of the call.
+    let updated = unsafe {
+        pipewire::sys::pw_stream_update_properties(stream.as_raw_ptr(), props.dict().as_raw())
+    };
+    if updated < 0 {
+        return Err(LinuxAudioError::PipeWire(format!(
+            "target update failed: {updated}"
+        )));
+    }
+    Ok(())
 }
 
 /// The channels of the playback stream for a device with `channels`: the same,
