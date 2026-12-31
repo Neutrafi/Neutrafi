@@ -303,6 +303,9 @@ fn private_env(runtime: &Path, state: &Path, config: &Path) -> Vec<(&'static str
             "DBUS_SESSION_BUS_ADDRESS",
             format!("unix:path={}", runtime.join("bus").display()),
         ),
+        // Without it the private bus starts gvfsd, whose mount in the runtime
+        // folder outlives the test, so the folder cannot be removed.
+        ("GIO_USE_VFS", "local".to_owned()),
     ]
 }
 
