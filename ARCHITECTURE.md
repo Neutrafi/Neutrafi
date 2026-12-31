@@ -1,6 +1,6 @@
 # Architecture
 
-Neutrafi is a Rust workspace (`rust/`) with a Tauri desktop shell, a React UI, a DAW plugin and a separate phone companion (`mobile/`). Product signal path: Apps → Correction → EQ → Safety (stereo-linked peak limiter and clip) → Output.
+Neutrafi is a Rust workspace (`rust/`) with a Tauri desktop shell, a React UI, a DAW plugin, a sync server and a separate phone companion (`mobile/`). Product signal path: Apps → Correction → EQ → Safety (stereo-linked peak limiter and clip) → Output.
 
 ```text
 React UI (rust/ui)  ⇄  Tauri commands (rust/apps/desktop)
@@ -16,6 +16,7 @@ React UI (rust/ui)  ⇄  Tauri commands (rust/apps/desktop)
    nf-audio-windows · nf-windows-effect                (Windows effect setup and the APO DLL that runs Correction)
    nf-remote-server ⇄ nf-remote-proto ⇄ mobile/        (phone companion, local network)
    nf-plugin → plugin-wrapper (VST3, AUv2)             (DAW monitor correction)
+   nf-sync ⇄ rust/apps/sync-server                     (sync between computers, through an own server)
 ```
 
 ## Crates
@@ -46,6 +47,8 @@ Updates (`rust/apps/desktop/src/updates.rs`) start in Rust, so no window may ins
 ## Sync
 
 `rust/apps/desktop/src/sync/` is the client of `docs/protocol/SYNC.md`. It gives `nf-sync` its two traits: the requests to the server and the files of this computer. One thread, `nf-sync`, runs only while the computer is signed in and owns the token, the key, the engine and the rhythm; without a sign-in there is no thread and no request. The page, the CLI and the events of the app only send it messages, and what a person asks for interrupts a running sync, which starts again afterwards. `Control` holds the one `SyncState` that every window shows, and emits `sync:changed` only when something in it changed. The token, the key and the state of the engine lie in the folder `sync` of the app data directory, which only this user can read. Every server answer has a limit in size and time, and an answer of the server never decides about the key: only the recovery key, or a number that a person compared on two computers, does.
+
+The server is `rust/apps/sync-server`, the program `neutrafi-sync`. It keeps accounts, computers and documents that it cannot read in one SQLite file, speaks plain HTTP and runs behind a proxy that does HTTPS. It has the version of the workspace. It is built from source or with its Dockerfile, and no release carries it.
 
 ## Phone companion
 

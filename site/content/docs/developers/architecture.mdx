@@ -1,9 +1,9 @@
 ---
 title: Architecture
-description: Read the Neutrafi crate map, signal path and desktop, phone and plugin designs.
+description: Read the Neutrafi crate map, signal path and desktop, sync, phone and plugin designs.
 ---
 
-Neutrafi is a Rust workspace (`rust/`) with a Tauri desktop shell, a React UI, a DAW plugin and a separate phone companion (`mobile/`). Product signal path: Apps → Correction → EQ → Safety → Output.
+Neutrafi is a Rust workspace (`rust/`) with a Tauri desktop shell, a React UI, a DAW plugin, a sync server and a separate phone companion (`mobile/`). Product signal path: Apps → Correction → EQ → Safety → Output.
 
 ```text
 React UI (rust/ui)  ⇄  Tauri commands (rust/apps/desktop)
@@ -19,6 +19,7 @@ React UI (rust/ui)  ⇄  Tauri commands (rust/apps/desktop)
    nf-audio-windows · nf-windows-effect                (Windows effect setup, measurement and the effect itself)
    nf-remote-server ⇄ nf-remote-proto ⇄ mobile/        (phone companion, local network)
    nf-plugin → plugin-wrapper (VST3, AUv2)             (DAW monitor correction)
+   nf-sync ⇄ rust/apps/sync-server                     (sync between computers, through an own server)
 ```
 
 ## Crates
@@ -38,6 +39,10 @@ Each crate has a one-line purpose in [rust/README.md](https://github.com/Neutraf
 ## Desktop shell
 
 Tauri commands return `{ code, message, line? }` errors. Profiles persist under the app data directory (`profiles/<id>.json`). `sound.json` keeps the main switch, named Neutrafi, and the sound of each output: a Profile id or none, a target and an EQ. `active.json` tells the plugin the Profile and the Target of the playing output. The UI also runs in a browser against an in-memory mock, which is how the Playwright E2E tests run.
+
+## Sync
+
+`nf-sync` holds the message types, encryption, merge engine and backup file of sync, without networking or file access. The desktop app supplies both, and keeps the token and the key in the folder `sync` of the app data folder. The server, `rust/apps/sync-server`, stores documents that it cannot read in one SQLite file. It speaks plain HTTP and runs behind a proxy that does HTTPS. Specification: [docs/protocol/SYNC.md](https://github.com/Neutrafi/Neutrafi/blob/main/docs/protocol/SYNC.md).
 
 ## Phone companion
 
