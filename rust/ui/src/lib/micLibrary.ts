@@ -175,9 +175,9 @@ export function removeMic(id: string): MicLibrary {
   saveMicLibrary(next)
   if (isTauri && old.mics.some((mic) => mic.id === id)) {
     saveInBrowser({ ...old, mics: old.mics.filter((mic) => mic.id !== id) })
-  } else {
-    inOrder(() => call('mics_delete', { id }))
   }
+  // Also then: a move that failed halfway leaves the file in both places.
+  inOrder(() => call('mics_delete', { id }))
   return next
 }
 

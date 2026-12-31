@@ -324,9 +324,14 @@ impl MicStore {
         Ok(write_atomic(&self.path(&mic.id)?, &mic.to_text()?)?)
     }
 
+    /// The web view may still list a file of the old library: one that was
+    /// never written, or was written under its safe id.
     pub fn delete(&self, id: &str) -> Result<(), MicStoreError> {
         let _one = self.lock();
-        self.remove(id)
+        match self.remove(&safe_id(id)) {
+            Err(MicStoreError::NotFound) => Ok(()),
+            done => done,
+        }
     }
 
     /// Delete a file and take it out of the choices. Without the default file,

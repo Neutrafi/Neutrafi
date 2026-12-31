@@ -103,7 +103,25 @@ describe('the microphone files of the desktop app', () => {
     lib.removeMic('b')
     expect(seen().ids).toEqual(['a'])
     expect(JSON.parse(localStorage.getItem(MICS) ?? '{}')).toMatchObject({ mics: [] })
-    expect(commands()).not.toContain('mics_delete')
+    await vi.waitFor(() => expect(commands()).toContain('mics_delete'))
+  })
+
+  it('deletes the written file too after a move that failed halfway', async () => {
+    app.call.mockImplementation(async (command, args) => {
+      if (command !== 'mics_import') return answer(command, args)
+      // The files are written, the choices are not.
+      disk.mics = structuredClone((args?.old as typeof disk).mics)
+      throw new Error('disk full')
+    })
+    localStorage.setItem(MICS, JSON.stringify({ mics: [mic('a'), mic('b')], defaultId: 'a' }))
+    lib.startMicLibrary()
+    await vi.waitFor(() => expect(lib.loadMicLibrary().unreadable).toBeDefined())
+
+    lib.removeMic('b')
+    await vi.waitFor(() => expect(disk.mics.map((item) => item.id)).toEqual(['a']))
+    app.changed()
+    await vi.waitFor(() => expect(commands().at(-1)).toBe('mics_list'))
+    expect(seen().ids).toEqual(['a'])
   })
 
   it('keeps the whole old list when the app does not answer', async () => {

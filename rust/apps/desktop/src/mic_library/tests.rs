@@ -73,7 +73,8 @@ fn a_deleted_file_leaves_the_choices_and_the_oldest_becomes_the_default() {
     assert_eq!(ids(&list), ["a", "b"]);
     assert_eq!(list.default_id.as_deref(), Some("a"));
     assert_eq!(list.by_input.len(), 1);
-    assert!(matches!(store.delete("c"), Err(MicStoreError::NotFound)));
+    // Deleted already: the web view may ask for a file that only its list has.
+    store.delete("c").unwrap();
 
     store.move_choices("b", "a").unwrap();
     assert_eq!(store.list().unwrap().by_input["scarlett"], "a");
@@ -206,4 +207,25 @@ fn what_cannot_be_moved_stays_with_the_web_view() {
     assert!(import(&blocked, &old_library()).is_empty());
     let list = blocked.list().unwrap();
     assert_eq!(list.default_id.as_ref(), Some(&list.mics[1].id));
+}
+
+#[test]
+fn a_move_that_failed_halfway_leaves_files_that_can_be_deleted() {
+    let (temp, store) = store();
+    // The files can be written, the choices cannot: their folder is a file.
+    fs::write(temp.path.join("blocked"), "a file").unwrap();
+    let halfway = MicStore {
+        choices: temp.path.join("blocked/choices.json"),
+        ..store.clone()
+    };
+    let old = old_library();
+    let moved = halfway.import(serde_json::from_value(old.clone()).unwrap());
+    assert!(moved.is_err());
+    assert_eq!(store.texts().unwrap().len(), 2);
+
+    // The web view still has the old ids.
+    for mic in old["mics"].as_array().unwrap() {
+        store.delete(mic["id"].as_str().unwrap()).unwrap();
+    }
+    assert!(store.texts().unwrap().is_empty());
 }
