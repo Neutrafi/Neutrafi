@@ -678,6 +678,11 @@ mod usb_tests;
 
 #[cfg(test)]
 #[cfg(unix)]
+#[path = "linux/tests/fake_card.rs"]
+mod fake_card;
+
+#[cfg(test)]
+#[cfg(unix)]
 #[path = "linux/tests/alsa.rs"]
 mod alsa_tests;
 

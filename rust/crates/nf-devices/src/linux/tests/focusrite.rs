@@ -1,7 +1,8 @@
 //! The Focusrite and UCX II mixers through the Linux backend, on a made card.
 //! No device node is opened.
 
-use super::alsa_tests::{control, Control, Rig};
+use super::alsa_tests::Rig;
+use super::fake_card::{control, Control};
 use crate::mixer::{remember, Change, ControlKind, InterfaceMixers, MixerState, OFF_DB};
 use std::time::Duration;
 

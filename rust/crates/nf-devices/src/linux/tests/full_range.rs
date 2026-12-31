@@ -5,6 +5,7 @@
 use super::*;
 use crate::linux::PactlRunner;
 use crate::types::DeviceError;
+use std::sync::Mutex;
 
 /// -64..0 dB in steps of 1 dB.
 fn at_db(db: i64) -> i64 {
