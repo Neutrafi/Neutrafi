@@ -158,7 +158,7 @@ export function SettingsScreen() {
 
       <Card style={{ gap: 12 }}>
         <SectionTitle>Appearance</SectionTitle>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
           {ACCENT_NAMES.map((name) => {
             const selected = name === accentName
             const color = ACCENTS[name][theme.mode][0]

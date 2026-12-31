@@ -245,23 +245,25 @@ export function HomeScreen() {
   return (
     <Screen>
       <View style={{ gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Title style={{ flex: 1 }}>Home</Title>
-          <StatusBadge
-            label={connection === 'connected' ? 'Connected' : 'Offline'}
-            tone={connection === 'connected' ? 'live' : 'neutral'}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Pair or manage desktop"
-            onPress={openPair}
-            style={[
-              glass(theme.glass.control, 22),
-              { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-            ]}
-          >
-            <GearIcon color={theme.color.inkSecondary} />
-          </Pressable>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Title style={{ flexGrow: 1 }}>Home</Title>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <StatusBadge
+              label={connection === 'connected' ? 'Connected' : 'Offline'}
+              tone={connection === 'connected' ? 'live' : 'neutral'}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Pair or manage desktop"
+              onPress={openPair}
+              style={[
+                glass(theme.glass.control, 22),
+                { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+              ]}
+            >
+              <GearIcon color={theme.color.inkSecondary} />
+            </Pressable>
+          </View>
         </View>
         <Meta numberOfLines={oneLine}>
           {desktopLabel} · {snapshot.output?.name ?? 'No output'} ·{' '}
