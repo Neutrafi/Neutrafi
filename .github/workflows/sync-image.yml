@@ -1,0 +1,147 @@
+name: Sync server image
+
+# Publishing a release pushes the image of the sync server to GitHub's
+# registry. A run by hand is a dry run: it only keeps the images as workflow
+# artifacts. A tag or a draft release starts nothing. RELEASING.md has more.
+#
+# No caches: a release must not take over what another run left behind.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/neutrafi/neutrafi-sync
+
+jobs:
+  image:
+    name: build and test (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 -I rust/scripts/release.py check ${TAG:+"$TAG"}
+          version=$(python3 -I -c 'import tomllib; print(tomllib.load(open("rust/Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - name: Install cargo-about
+        run: cargo install cargo-about --version 0.9.3 --locked --features cli
+      - name: Collect the licence texts
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          python3 -I rust/scripts/licences.py --server --target "$TARGET" --out rust/apps/sync-server/licences/licences.txt
+          cp LICENSE rust/apps/sync-server/licences/
+      - name: Build
+        run: |
+          # No attestation inside the image: the push must be one manifest.
+          docker build --pull --provenance=false \
+            --file rust/apps/sync-server/Dockerfile \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$IMAGE:latest" rust
+      - name: Test
+        shell: bash
+        env:
+          DOMAIN: sync.example.test
+        run: |
+          # compose.yaml starts it, so the test has the same hardening as a server.
+          compose() { docker compose --file rust/apps/sync-server/compose.yaml "$@"; }
+          trap 'compose logs sync' ERR
+          compose up --detach --wait --wait-timeout 90 --no-build --pull never sync
+          address=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps --quiet sync)")
+          curl -fsS "http://$address:8080/.well-known/neutrafi-sync" |
+            jq -e --arg version "$VERSION" '.server_version == $version'
+          [ "$(compose exec -T sync neutrafi-sync --version)" = "neutrafi-sync $VERSION" ]
+          [ "$(compose exec -T sync id -u)" != 0 ]
+          compose exec -T sync neutrafi-sync invite tester | grep -F "https://$DOMAIN/invite/"
+          compose exec -T sync neutrafi-sync backup /data/backup.db
+          compose exec -T sync test -s /data/backup.db
+          compose exec -T sync test -s /usr/share/doc/neutrafi-sync/LICENSE
+          compose exec -T sync test -s /usr/share/doc/neutrafi-sync/licences.txt
+          compose down --volumes
+      - name: Save the image
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker tag "$IMAGE:latest" "$IMAGE:$VERSION-$ARCH"
+          docker save "$IMAGE:$VERSION-$ARCH" | gzip > "neutrafi-sync-$ARCH.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.arch }}
+          path: neutrafi-sync-${{ matrix.arch }}.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  # Runs only when both images passed, and pushes the files that were tested.
+  publish:
+    name: push the image
+    if: github.event_name == 'release'
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write # the image
+      id-token: write # signs the provenance
+      attestations: write # stores the provenance
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - name: Push
+        id: push
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          version=${TAG#v}
+          # Each architecture goes to the version tag in turn, and then one
+          # manifest of both takes the tag. So the registry gets no other tags.
+          images=()
+          for arch in amd64 arm64; do
+            docker load --input "neutrafi-sync-$arch.tar.gz"
+            docker tag "$IMAGE:$version-$arch" "$IMAGE:$version"
+            docker push "$IMAGE:$version"
+            images+=("$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$version")")
+          done
+          # compose.yaml uses `latest`, so a prerelease does not take it.
+          tags=(--tag "$IMAGE:$version")
+          if [ "$PRERELEASE" != true ]; then
+            tags+=(--tag "$IMAGE:latest")
+          fi
+          docker buildx imagetools create "${tags[@]}" "${images[@]}"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$version" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
