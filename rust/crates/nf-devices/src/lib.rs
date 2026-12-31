@@ -17,8 +17,8 @@ mod service;
 // Only the Windows backend uses it; elsewhere the pure logic is test-only.
 #[cfg_attr(not(windows), allow(dead_code))]
 mod shared_format;
-// Only the macOS backend drives USB controls; elsewhere the pure logic is test-only.
 mod types;
+// macOS drives every family, Linux only some; the rest is test-only there.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod usb_volume;
 
@@ -26,9 +26,12 @@ mod usb_volume;
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::usb_probe_report;
-// Pure `pactl` plumbing: built everywhere so the parsers are tested on any host.
+// `pactl` plumbing and the usbfs transport: built everywhere so the parsers and
+// the logic are tested on any host.
 #[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
 mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::usb_probe_report;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]

@@ -14,7 +14,7 @@ use super::FU_VOLUME_SELECTOR;
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Family {
+pub enum Family {
     /// Audient iD monitor node (entity 0x36, selector 0x12). Unconfirmed
     /// models must answer GET_CUR at resolve time.
     AudientId {
@@ -96,7 +96,21 @@ pub fn resolve(
     })
 }
 
-pub(super) fn family_control(
+/// Whether VID:PID names a device of one of `families`. Only the kind of
+/// family counts, not whether a model is confirmed.
+pub fn in_families(vendor_id: u16, product_id: u16, families: &[Family]) -> bool {
+    MODELS.iter().any(|model| {
+        model.vendor_id == vendor_id
+            && model.product_id == product_id
+            && families.iter().any(|family| {
+                std::mem::discriminant(family) == std::mem::discriminant(&model.family)
+            })
+    })
+}
+
+/// The control of the family that VID:PID names, without the Feature Unit
+/// fallback of [`resolve`].
+pub fn family_control(
     vendor_id: u16,
     product_id: u16,
     topology: &Topology,

@@ -5,6 +5,10 @@
 //! library. Every call runs with `LC_ALL=C` because `pactl` localises its
 //! text output and older versions format JSON numbers with the locale.
 //! Parsing is pure so the host tests cover it with fixture JSON.
+//!
+//! An output with its own USB control that Neutrafi drives (`usb.rs`) takes
+//! its level from that control, not from the sound server. Mute stays with
+//! `pactl`.
 
 use crate::duck::{DuckMixer, Ducker};
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
@@ -15,6 +19,9 @@ mod format_write;
 mod model;
 mod owner;
 mod pw_format;
+mod usb;
+
+use usb::{Answer, UsbVolumes};
 
 pub use model::app_identifier;
 
@@ -211,6 +218,7 @@ pub struct LinuxBackend {
     format: FormatEnv,
     pactl: Arc<dyn PactlRunner>,
     ducker: Arc<Mutex<Ducker>>,
+    usb: Arc<UsbVolumes>,
 }
 
 impl Default for LinuxBackend {
@@ -220,6 +228,7 @@ impl Default for LinuxBackend {
             format: FormatEnv::default(),
             pactl: Arc::new(SystemPactl),
             ducker: Arc::default(),
+            usb: UsbVolumes::system(),
         }
     }
 }
@@ -277,6 +286,8 @@ impl DeviceBackend for LinuxBackend {
         Ok(sinks
             .into_iter()
             .map(|sink| {
+                // A device that does not answer keeps the sound server's view.
+                let own = self.usb.read(&sink);
                 let format = formats.get(pw_format::base_name(&sink.name));
                 let rates = format
                     .map(|format| format.rates.clone())
@@ -284,6 +295,11 @@ impl DeviceBackend for LinuxBackend {
                 let mut device = sink.into_device(default.as_deref());
                 device.available_sample_rates = rates;
                 device.sample_rate_reason = format_write::rate_reason(format);
+                match own {
+                    Ok(Answer::Level(volume)) => device.volume = Some(volume),
+                    Ok(Answer::Blocked(reason)) => device.volume_reason = Some(reason.to_string()),
+                    Ok(Answer::None) | Err(_) => {}
+                }
                 device
             })
             .collect())
@@ -322,7 +338,15 @@ impl DeviceBackend for LinuxBackend {
     }
 
     fn get_volume(&self, uid: &str) -> Result<Option<DeviceVolume>, DeviceError> {
-        Ok(self.sink(uid)?.device_volume())
+        let sink = self.sink(uid)?;
+        Ok(match self.usb.read(&sink)? {
+            Answer::Level(volume) => Some(volume),
+            Answer::None | Answer::Blocked(_) => sink.device_volume(),
+        })
+    }
+
+    fn volume_known(&self, uid: &str, volume: &DeviceVolume) -> bool {
+        volume.path != "usb" || self.usb.knows_level(uid)
     }
 
     fn set_volume(&self, uid: &str, level: f32) -> Result<DeviceVolume, DeviceError> {
@@ -332,6 +356,10 @@ impl DeviceBackend for LinuxBackend {
             )));
         }
         let sink = self.sink(uid)?;
+        // The sink's own volume stays as it is: the device would scale twice.
+        if let Answer::Level(volume) = self.usb.write(&sink, level)? {
+            return Ok(volume);
+        }
         let values: Vec<String> = scaled_volumes(&sink.channel_volumes(), level)
             .iter()
             .map(u32::to_string)
@@ -339,7 +367,8 @@ impl DeviceBackend for LinuxBackend {
         let mut args = vec!["set-sink-volume", sink.name.as_str()];
         args.extend(values.iter().map(String::as_str));
         self.pactl.run(&args)?;
-        self.get_volume(uid)?
+        self.sink(uid)?
+            .device_volume()
             .ok_or_else(|| DeviceError::no_volume(sink.display_name()))
     }
 
@@ -577,6 +606,14 @@ impl AppMixer for LinuxBackend {
     }
 }
 
+/// Diagnostic: the USB outputs, the device behind each one and its control.
+/// Reads levels only.
+#[cfg(target_os = "linux")]
+pub fn usb_probe_report() -> Result<String, DeviceError> {
+    let backend = LinuxBackend::default();
+    Ok(backend.usb.report(&backend.sinks()?))
+}
+
 #[cfg(test)]
 #[path = "linux/tests/fake_pactl.rs"]
 mod fake_pactl;
@@ -593,6 +630,12 @@ mod fake_pactl_monitor;
 
 #[cfg(test)]
 mod tests;
+
+// These tests make sysfs folders whose names hold `:`, which Windows refuses.
+#[cfg(test)]
+#[cfg(unix)]
+#[path = "linux/tests/usb.rs"]
+mod usb_tests;
 
 #[cfg(test)]
 #[path = "linux/tests/neutrafi.rs"]

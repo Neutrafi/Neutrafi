@@ -225,6 +225,7 @@ impl FfiDeviceInfo {
             nominal_sample_rate: self.nominal_sample_rate,
             available_sample_rates,
             sample_rate_reason: None,
+            volume_reason: None,
             is_default_output: self.is_default_output != 0,
             is_default_input: self.is_default_input != 0,
             alive: self.alive != 0,

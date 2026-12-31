@@ -1,7 +1,8 @@
 //! USB hardware volume: descriptor parsing, per-family control selection,
 //! request layout, level mapping and the sessions that read and write a
 //! device. Pure logic over a [`Transport`], so it builds and tests on every
-//! OS. The macOS transport lives in `macos/usb.rs`.
+//! OS. The transports live in `macos/usb.rs` and `linux/usb.rs`; each
+//! platform says which devices it drives this way.
 //!
 //! Safety: only controls returned by [`resolve`] are ever written. Reads
 //! (GET_CUR, GET RANGE, vendor GETs) may be used to probe; writes go only to
@@ -16,14 +17,14 @@ mod scarlett2;
 mod select;
 mod sessions;
 mod vendor;
-pub use control::{UacNode, UsbVolumeControl};
 pub use control::ControlSession;
+pub use control::{UacNode, UsbVolumeControl};
 pub use descriptor::{parse_range, parse_topology, Topology, Unit, UnitKind, VolumeRange};
 pub use level::{db_to_level, decode, encode, level_to_db, Scale};
+// Linux drives listed families only (linux/usb.rs).
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use select::resolve;
-// Used only by the macOS transport (macos/usb.rs).
-#[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
+pub use select::{family_control, in_families, Family};
 pub use sessions::Sessions;
 
 use crate::types::DeviceError;

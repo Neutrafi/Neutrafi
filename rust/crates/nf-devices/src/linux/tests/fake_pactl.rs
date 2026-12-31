@@ -59,6 +59,13 @@ impl FakePactl {
             .push_back(reply);
     }
 
+    /// Answers `key` with `body` from the next call on.
+    #[cfg(unix)]
+    pub(super) fn replace(&self, key: &str, body: impl Into<String>) {
+        self.state.lock().unwrap().replies.remove(key);
+        self.ok(key, body);
+    }
+
     pub(super) fn ok(&self, key: &str, body: impl Into<String>) {
         self.push(key, Ok(body.into()));
     }

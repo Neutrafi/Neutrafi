@@ -358,6 +358,7 @@ impl DeviceBackend for WindowsBackend {
                     nominal_sample_rate: rate,
                     available_sample_rates,
                     sample_rate_reason,
+                    volume_reason: None,
                     is_default_output: default.as_deref() == Some(uid.as_str()),
                     is_default_input: false,
                     alive: true,

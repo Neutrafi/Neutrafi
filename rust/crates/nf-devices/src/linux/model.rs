@@ -161,6 +161,7 @@ impl Sink {
             nominal_sample_rate: rate,
             available_sample_rates: Vec::new(),
             sample_rate_reason: None,
+            volume_reason: None,
             is_default_output: default
                 .is_some_and(|uid| uid == super::pw_format::base_name(&self.name)),
             is_default_input: false,

@@ -1,0 +1,392 @@
+//! The output's own USB volume on Linux, through usbfs. The protocols live in
+//! `crate::usb_volume`; this file picks the devices and keeps the requests rare,
+//! because a unit under load can stop answering until it is replugged.
+
+pub(super) mod device;
+mod usbfs;
+
+use super::model::{parse_sample_spec, Sink};
+use super::pw_format::base_name;
+use crate::types::{DeviceError, DeviceVolume, Transport as AudioTransport};
+use crate::usb_volume::{self as uv, Family, Sessions, UsbVolumeControl};
+use device::{Blocked, Clock, Found, SystemClock, Usb, Usbfs};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, Once, OnceLock};
+use std::time::{Duration, Instant};
+
+/// Only these go over usbfs here, by exact model: the iD14 MkII and the iD24.
+/// Other iD models may refuse requests on the spare interface, and the first
+/// iD14 is reported to lock up from them. The kernel's driver holds the controls
+/// of other devices and offers them as ALSA controls, which Neutrafi will use
+/// in a later change. The udev rule in `packaging/linux` names the same models.
+const DRIVEN: &[(u16, u16)] = &[(0x2708, 0x0008), (0x2708, 0x000d)];
+
+/// Reads closer together than this get the last answer.
+const READ_GAP: Duration = Duration::from_millis(200);
+/// A device that changes its sample rate is left alone for this long.
+const RATE_QUIET: Duration = Duration::from_secs(2);
+/// A device that does not answer is left alone for this long, twice as long
+/// after each further failure. Asking again and again only makes it worse.
+const FIRST_SILENCE: Duration = Duration::from_secs(30);
+const LONGEST_SILENCE: Duration = Duration::from_secs(300);
+
+/// What the output's own control says.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Answer {
+    /// The output has no control that Neutrafi drives over USB.
+    None,
+    Level(DeviceVolume),
+    /// It has one, but it cannot be used now, for the reason in the text.
+    Blocked(&'static str),
+}
+
+type Outcome = Result<Answer, DeviceError>;
+
+/// What is remembered about one plugged-in device.
+#[derive(Debug, Default)]
+struct Device {
+    identity: u64,
+    /// The sample rate each of its sinks had when it was last used.
+    rates: BTreeMap<String, f64>,
+    quiet_until: Option<Instant>,
+    last: Option<(Instant, Outcome)>,
+    /// Failed operations and silences since the last one that worked.
+    failures: u32,
+    silences: u32,
+    silent_until: Option<Instant>,
+    logged: BTreeSet<&'static str>,
+}
+
+impl Device {
+    fn note_rate(&mut self, sink: &Sink, now: Instant) {
+        let rate = parse_sample_spec(&sink.sample_specification).1;
+        let seen = self.rates.insert(base_name(&sink.name).to_string(), rate);
+        if seen.is_some_and(|seen| (seen - rate).abs() > 0.5) {
+            self.quiet_until = Some(now + RATE_QUIET);
+        }
+    }
+
+    /// How much of the quiet time is left.
+    fn quiet(&self, now: Instant) -> Option<Duration> {
+        let left = self.quiet_until?.checked_duration_since(now)?;
+        (!left.is_zero()).then_some(left)
+    }
+
+    fn silent(&self, now: Instant) -> bool {
+        self.silent_until.is_some_and(|until| now < until)
+    }
+
+    /// Keeps the outcome of an operation. A timeout, or a second failed
+    /// transfer in a row, starts a silence.
+    fn record(&mut self, mut outcome: Outcome, timed_out: Option<bool>, now: Instant) -> Outcome {
+        if let Some(timed_out) = timed_out {
+            self.failures += 1;
+            if timed_out || self.failures >= 2 || self.silences > 0 {
+                let longer = 1 << self.silences.min(8);
+                self.silences += 1;
+                self.silent_until = Some(now + (FIRST_SILENCE * longer).min(LONGEST_SILENCE));
+                outcome = Ok(Answer::Blocked(Blocked::NotAnswering.reason()));
+            }
+        } else if matches!(outcome, Ok(Answer::Level(_))) {
+            self.failures = 0;
+            self.silences = 0;
+        }
+        if let Ok(Answer::Blocked(reason)) = &outcome {
+            if self.logged.insert(reason) {
+                tracing::warn!("Cannot use the USB volume of an output: {reason}");
+            }
+        }
+        self.last = Some((now, outcome.clone()));
+        outcome
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct UsbVolumes {
+    pub(super) sysfs_root: PathBuf,
+    pub(super) dev_root: PathBuf,
+    pub(super) usb: Box<dyn Usb>,
+    pub(super) clock: Box<dyn Clock>,
+    sessions: Sessions,
+    /// Keyed by the device's sysfs folder, so all its sinks share one entry.
+    /// The lock is held during transfers, so they never meet.
+    devices: Mutex<BTreeMap<String, Device>>,
+}
+
+impl UsbVolumes {
+    pub(super) fn new(
+        sysfs_root: PathBuf,
+        dev_root: PathBuf,
+        usb: Box<dyn Usb>,
+        clock: Box<dyn Clock>,
+    ) -> Self {
+        Self {
+            sysfs_root,
+            dev_root,
+            usb,
+            clock,
+            sessions: Sessions::new(),
+            devices: Mutex::new(BTreeMap::new()),
+        }
+    }
+
+    /// The one of this process: every backend shares its sessions.
+    pub(super) fn system() -> Arc<Self> {
+        static SYSTEM: OnceLock<Arc<UsbVolumes>> = OnceLock::new();
+        Arc::clone(SYSTEM.get_or_init(|| {
+            Arc::new(Self::new(
+                PathBuf::from("/sys"),
+                PathBuf::from("/dev/bus/usb"),
+                Box::new(usbfs::SystemUsb),
+                Box::new(SystemClock),
+            ))
+        }))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Device>> {
+        self.devices
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn attached(&self, sink: &Sink) -> Option<Found> {
+        if sink.transport() != AudioTransport::Usb {
+            return None;
+        }
+        let path = sink.properties.get("sysfs.path")?.as_str()?;
+        device::find(&self.sysfs_root, path)
+    }
+
+    /// The device of `sink`, when Neutrafi drives it over USB. The error is
+    /// the answer for an output that it does not drive: nothing for most, a
+    /// reason for an iD model whose own volume macOS does set.
+    fn driven(&self, sink: &Sink) -> Result<(Found, String), Answer> {
+        let Some(found) = self.attached(sink) else {
+            return Err(Answer::None);
+        };
+        let id = (found.vendor_id, found.product_id);
+        if DRIVEN.contains(&id) {
+            let key = found.folder.to_string_lossy().into_owned();
+            return Ok((found, key));
+        }
+        let id_family = [Family::AudientId { confirmed: true }];
+        Err(if uv::in_families(id.0, id.1, &id_family) {
+            static LOGGED: Once = Once::new();
+            let reason = Blocked::Model.reason();
+            LOGGED.call_once(|| tracing::info!("{reason}"));
+            Answer::Blocked(reason)
+        } else {
+            Answer::None
+        })
+    }
+
+    fn entry<'a>(
+        devices: &'a mut BTreeMap<String, Device>,
+        key: &str,
+        found: &Found,
+    ) -> &'a mut Device {
+        let device = devices.entry(key.to_string()).or_default();
+        if device.identity != found.identity() {
+            *device = Device {
+                identity: found.identity(),
+                ..Device::default()
+            };
+        }
+        device
+    }
+
+    /// The level of the output's own control.
+    pub(super) fn read(&self, sink: &Sink) -> Outcome {
+        let (found, key) = match self.driven(sink) {
+            Ok(driven) => driven,
+            Err(answer) => return Ok(answer),
+        };
+        let mut devices = self.lock();
+        let now = self.clock.now();
+        let device = Self::entry(&mut devices, &key, &found);
+        device.note_rate(sink, now);
+        if device.silent(now) {
+            return Ok(Answer::Blocked(Blocked::NotAnswering.reason()));
+        }
+        if let Some((at, last)) = &device.last {
+            if device.quiet(now).is_some() || now.saturating_duration_since(*at) < READ_GAP {
+                return last.clone();
+            }
+        } else if device.quiet(now).is_some() {
+            return Ok(Answer::None);
+        }
+        let (outcome, timed_out) = self.transfer(&found, &key, None);
+        device.record(outcome, timed_out, self.clock.now())
+    }
+
+    /// Writes a level, after the quiet time when there is one.
+    pub(super) fn write(&self, sink: &Sink, level: f32) -> Outcome {
+        let (found, key) = match self.driven(sink) {
+            Ok(driven) => driven,
+            Err(answer) => return Ok(answer),
+        };
+        loop {
+            let mut devices = self.lock();
+            let now = self.clock.now();
+            let device = Self::entry(&mut devices, &key, &found);
+            device.note_rate(sink, now);
+            if device.silent(now) {
+                return Ok(Answer::Blocked(Blocked::NotAnswering.reason()));
+            }
+            if let Some(left) = device.quiet(now) {
+                drop(devices);
+                self.clock.sleep(left);
+                continue;
+            }
+            let (outcome, timed_out) = self.transfer(&found, &key, Some(level));
+            return device.record(outcome, timed_out, self.clock.now());
+        }
+    }
+
+    /// Whether the level of the output `uid` is one the device holds.
+    pub(super) fn knows_level(&self, uid: &str) -> bool {
+        self.lock()
+            .iter()
+            .find(|(_, device)| device.rates.contains_key(uid))
+            .is_none_or(|(key, _)| self.sessions.knows_level(key))
+    }
+
+    fn transport<'a>(&'a self, found: &'a Found) -> Usbfs<'a> {
+        Usbfs::new(found, &self.dev_root, &*self.usb, &*self.clock)
+    }
+
+    /// Reads the level, or writes `level`, in one claim of the interface.
+    /// The second value is set when a transfer failed, see [`Usbfs::timed_out`].
+    fn transfer(&self, found: &Found, key: &str, level: Option<f32>) -> (Outcome, Option<bool>) {
+        let mut transport = self.transport(found);
+        let resolve = |transport: &mut Usbfs<'_>| resolve(found, transport);
+        let identity = found.identity();
+        let result = match level {
+            None => self.sessions.volume(key, identity, &mut transport, resolve),
+            Some(level) => self
+                .sessions
+                .set_volume(key, identity, level, &mut transport, resolve)
+                .map(|held| {
+                    held.map(|level| DeviceVolume {
+                        level,
+                        writable: true,
+                        path: "usb".to_string(),
+                    })
+                }),
+        };
+        let outcome = match result {
+            Ok(Some(volume)) => Ok(Answer::Level(volume)),
+            Ok(None) => Ok(Answer::None),
+            Err(error) => match transport.blocked {
+                Some(blocked) => Ok(Answer::Blocked(blocked.reason())),
+                None => Err(error),
+            },
+        };
+        (outcome, transport.timed_out)
+    }
+
+    /// Diagnostic: what Neutrafi finds behind each USB output. Reads only.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub(super) fn report(&self, sinks: &[Sink]) -> String {
+        let mut out = String::new();
+        for sink in sinks
+            .iter()
+            .filter(|sink| sink.transport() == AudioTransport::Usb)
+        {
+            let uid = base_name(&sink.name);
+            let _ = writeln!(out, "output uid={uid} name={}", sink.display_name());
+            let Some(found) = self.attached(sink) else {
+                let _ = writeln!(out, "  matched device: none");
+                continue;
+            };
+            let _ = writeln!(
+                out,
+                "  matched vid=0x{:04x} pid=0x{:04x} bus={} device={}\n  spare interface={:?}",
+                found.vendor_id,
+                found.product_id,
+                found.bus,
+                found.number,
+                found.spare_interface()
+            );
+            if self.driven(sink).is_err() {
+                let _ = writeln!(out, "  control: none that Neutrafi drives over USB");
+                continue;
+            }
+            let _devices = self.lock();
+            let mut transport = self.transport(&found);
+            let report = self.sessions.with(
+                &found.folder.to_string_lossy(),
+                found.identity(),
+                &mut transport,
+                |transport| resolve(&found, transport),
+                |session, transport| {
+                    let level = session.level(transport)?;
+                    Ok(format!(
+                        "  control {:?}\n  writable={} level={:.4}%",
+                        session.control,
+                        session.writable(),
+                        level * 100.0
+                    ))
+                },
+            );
+            let _ = writeln!(
+                out,
+                "{}",
+                match report {
+                    Ok(Some(text)) => text,
+                    Ok(None) => "  control: none".to_string(),
+                    Err(error) => format!("  control error: {error}"),
+                }
+            );
+        }
+        out
+    }
+}
+
+fn resolve(
+    found: &Found,
+    transport: &mut Usbfs<'_>,
+) -> Result<Option<UsbVolumeControl>, DeviceError> {
+    let topology = uv::parse_topology(&found.configuration()?);
+    // No driven model is probed, so this sends nothing.
+    Ok(uv::family_control(
+        found.vendor_id,
+        found.product_id,
+        &topology,
+        transport,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Write access to a USB device also allows a firmware update, so the udev
+    /// rule names exactly the models that Linux drives over USB.
+    #[test]
+    fn the_udev_rule_lists_the_driven_models_and_nothing_else() {
+        let rules = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../packaging/linux/70-neutrafi.rules"
+        ))
+        .expect("the udev rule");
+        let attribute = |line: &str, name: &str| {
+            let (_, rest) = line.split_once(&format!("ATTR{{{name}}}==\""))?;
+            u16::from_str_radix(rest.split('"').next()?, 16).ok()
+        };
+        let listed: Vec<(u16, u16)> = rules
+            .lines()
+            .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+            .map(|line| {
+                assert!(line.ends_with("TAG+=\"uaccess\""), "{line}");
+                (
+                    attribute(line, "idVendor").expect("a vendor on every line"),
+                    attribute(line, "idProduct").expect("a product on every line"),
+                )
+            })
+            .collect();
+        assert_eq!(listed, DRIVEN);
+    }
+}
