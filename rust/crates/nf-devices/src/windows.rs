@@ -461,7 +461,11 @@ impl DeviceBackend for WindowsBackend {
     }
 
     fn volume_known(&self, uid: &str, volume: &DeviceVolume) -> bool {
-        volume.path != "midi" || levels::knows_level(uid)
+        match volume.path.as_str() {
+            "usb" => dac::knows_level(uid),
+            "midi" => levels::knows_level(uid),
+            _ => true,
+        }
     }
 
     fn set_volume(&self, uid: &str, level: f32) -> Result<DeviceVolume, DeviceError> {

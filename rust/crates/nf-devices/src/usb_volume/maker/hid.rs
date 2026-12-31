@@ -1,6 +1,7 @@
-//! DAC volume over HID reports: FiiO's frames, Fosi's DS3 and C1, and
-//! miniDSP. Byte layouts: Chronosauros/contour (Apache-2.0),
-//! DivitMittal/fiioctl (MIT) and mrene/minidsp-rs (Apache-2.0).
+//! Volume over HID reports: FiiO's frames, Fosi's DS3 and C1, miniDSP and
+//! the Topping E2x2. Byte layouts: Chronosauros/contour (Apache-2.0),
+//! DivitMittal/fiioctl (MIT), mrene/minidsp-rs (Apache-2.0) and, for the
+//! facts of the E2x2 only, the Linux kernel's `mixer_topping.c`.
 
 use super::super::{db_to_level, level_to_db, Transport};
 use super::{unreadable, Protocol};
@@ -28,6 +29,14 @@ const MINIDSP_MIN_DB: f64 = -127.0;
 /// The quietest value of the master volume, -127 dB. 0 is 0 dB.
 const MINIDSP_QUIETEST: u8 = 0xFE;
 
+/// The two halves of the E2x2's fader for outputs 1 and 2.
+const TOPPING_FADER: [u8; 2] = [0x31, 0x32];
+const TOPPING_VOLUME: u8 = 0x03;
+/// The fader's quietest step, -80 dB. Below it is off.
+const TOPPING_MIN_DB: f64 = -80.0;
+/// 0 dB of its linear gain.
+const TOPPING_UNITY: f64 = (1_u32 << 25) as f64;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hid {
     /// Higher is louder, 0..60, or up to the maximum the unit names.
@@ -43,6 +52,8 @@ pub enum Hid {
     Fosi { max: u8, settle_ms: u64 },
     /// Attenuation in 0.5 dB steps: 0 is full level.
     MiniDsp,
+    /// A fader in whole dB, -80..0 and off, that cannot be read.
+    ToppingE2x2,
 }
 
 const fn fiio(report: u8, length: usize, asks_maximum: bool, settle_ms: u64) -> Protocol {
@@ -68,6 +79,7 @@ pub(super) const C1: Protocol = Protocol::Hid(Hid::Fosi {
     settle_ms: 60,
 });
 pub(super) const MINIDSP: Protocol = Protocol::Hid(Hid::MiniDsp);
+pub(super) const TOPPING_E2X2: Protocol = Protocol::Hid(Hid::ToppingE2x2);
 
 /// CRC-8/MAXIM: reflected polynomial 0x31, start 0.
 fn crc8(bytes: &[u8]) -> u8 {
@@ -106,6 +118,39 @@ fn minidsp_frame(payload: &[u8]) -> [u8; 64] {
         .iter()
         .fold(0_u8, |sum, byte| sum.wrapping_add(*byte));
     frame
+}
+
+/// CRC-16/MODBUS.
+fn crc16(bytes: &[u8]) -> u16 {
+    bytes.iter().fold(0xFFFF, |crc, byte| {
+        (0..8).fold(crc ^ u16::from(*byte), |crc, _| {
+            (crc >> 1) ^ if crc & 1 == 1 { 0xA001 } else { 0 }
+        })
+    })
+}
+
+/// An E2x2 frame: `22 33 20 01 01`, target, property, the value, the checksum
+/// of bytes 2..11 and `66 77`.
+fn topping_frame(target: u8, value: u32) -> [u8; 15] {
+    let mut frame = [
+        0x22, 0x33, 0x20, 0x01, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0x66, 0x77,
+    ];
+    frame[5] = target;
+    frame[6] = TOPPING_VOLUME;
+    frame[7..11].copy_from_slice(&value.to_be_bytes());
+    let checksum = crc16(&frame[2..11]).to_be_bytes();
+    frame[11..13].copy_from_slice(&checksum);
+    frame
+}
+
+/// The linear gain for a level, and the level it stands for. 0 is off.
+fn topping_gain(level: f32) -> (u32, f32) {
+    if level <= 0.0 {
+        return (0, 0.0);
+    }
+    let db = level_to_db(level, TOPPING_MIN_DB).round().min(0.0);
+    let gain = (TOPPING_UNITY * 10f64.powf(db / 20.0)).round() as u32;
+    (gain, db_to_level(db, TOPPING_MIN_DB))
 }
 
 /// Sends a report and reads until `value` finds its answer.
@@ -199,6 +244,8 @@ impl Hid {
                 }
                 Ok(db_to_level(-f64::from(value) / 2.0, MINIDSP_MIN_DB))
             }
+            // Never asked: see `Protocol::readable`.
+            Self::ToppingE2x2 => Err(unreadable()),
         }
     }
 
@@ -233,6 +280,13 @@ impl Hid {
                 let value = (steps.round() as u8).min(MINIDSP_QUIETEST);
                 send(transport, 0, &minidsp_frame(&[0x42, value]))?;
                 Ok(db_to_level(-f64::from(value) / 2.0, MINIDSP_MIN_DB))
+            }
+            Self::ToppingE2x2 => {
+                let (gain, held) = topping_gain(level);
+                for target in TOPPING_FADER {
+                    send(transport, 0, &topping_frame(target, gain))?;
+                }
+                Ok(held)
             }
         }
     }

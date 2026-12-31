@@ -223,3 +223,63 @@ fn a_level_that_is_not_a_number_is_the_quietest_one() {
         }
     }
 }
+
+/// Keeps what an E2x2 is sent; it says nothing back.
+#[derive(Default)]
+struct Fader(Vec<(u8, Vec<u8>)>);
+
+impl Transport for Fader {
+    fn control(&mut self, _: ControlRequest, _: &mut [u8]) -> Result<usize, DeviceError> {
+        panic!("an E2x2 takes no control transfer");
+    }
+
+    fn sleep(&mut self, _: Duration) {}
+
+    fn hid_send(&mut self, report: u8, data: &[u8]) -> Result<(), DeviceError> {
+        self.0.push((report, data.to_vec()));
+        Ok(())
+    }
+}
+
+#[test]
+fn an_e2x2_is_unknown_until_it_is_set_and_gets_the_drivers_frames() {
+    let mut session = ControlSession::new(UsbVolumeControl::Maker(TOPPING_E2X2));
+    let mut fader = Fader::default();
+    assert_eq!(session.level(&mut fader).unwrap(), 0.0);
+    assert!(!session.knows_level());
+    assert!(fader.0.is_empty(), "there is nothing to ask");
+
+    let minus_10_db = db_to_level(-10.0, TOPPING_MIN_DB);
+    session.set_level(&mut fader, minus_10_db).unwrap();
+    assert!(session.knows_level());
+    assert_eq!(session.level(&mut fader).unwrap(), minus_10_db);
+    let frame = |target, last: [u8; 2]| {
+        let mut bytes = vec![
+            0x22, 0x33, 0x20, 0x01, 0x01, target, 0x03, 0x00, 0xA1, 0xE8, 0x9B,
+        ];
+        bytes.extend_from_slice(&last);
+        bytes.extend_from_slice(&[0x66, 0x77]);
+        (0, bytes)
+    };
+    assert_eq!(
+        fader.0,
+        [frame(0x31, [0x55, 0x5C]), frame(0x32, [0x66, 0x5C])]
+    );
+}
+
+#[test]
+fn an_e2x2_never_goes_above_0_db_and_is_off_at_0() {
+    assert_eq!(topping_gain(1.0).0, 1 << 25);
+    assert_eq!(topping_gain(2.0).0, 1 << 25);
+    assert_eq!(topping_gain(0.0), (0, 0.0));
+    assert_eq!(
+        topping_frame(0x31, 1 << 25),
+        [0x22, 0x33, 0x20, 0x01, 0x01, 0x31, 0x03, 0x02, 0, 0, 0, 0xA4, 0x03, 0x66, 0x77]
+    );
+    let mut last = 0;
+    for step in 0..=100 {
+        let gain = topping_gain(step as f32 / 100.0).0;
+        assert!(gain >= last && gain <= 1 << 25);
+        last = gain;
+    }
+}

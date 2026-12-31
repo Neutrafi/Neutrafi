@@ -124,7 +124,7 @@ install -Dm755 ../target/release/neutrafi ~/.local/bin/neutrafi
 
 ### USB volume on Linux
 
-To set the own volume of an Audient iD14 MkII or iD24, or of a [DAC with its maker's volume](/docs/guide/outputs#the-own-volume-of-a-usb-dac), or to use the [mixer](/docs/guide/outputs#the-mixer-of-an-audio-interface) of the iD14 MkII, Neutrafi needs permission to open the device. The `.deb`, `.rpm` and AUR packages install this rule. With the AppImage or a build from source, add it yourself.
+To set the own volume of an Audient iD14 MkII or iD24, of a [DAC with its maker's volume](/docs/guide/outputs#the-own-volume-of-a-usb-dac), or of a [Topping E2x2](/docs/guide/outputs#the-topping-e2x2) whose kernel has no driver for it, or to use the [mixer](/docs/guide/outputs#the-mixer-of-an-audio-interface) of the iD14 MkII, Neutrafi needs permission to open the device. The `.deb`, `.rpm` and AUR packages install this rule. With the AppImage or a build from source, add it yourself.
 
 <Steps>
 
@@ -168,6 +168,8 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="27c1", ATTRS{pr
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="27c1", ATTRS{product}=="Fosi Audio C1", TAG+="uaccess"
 # miniDSP 2x4HD
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2752", ATTRS{idProduct}=="0011", TAG+="uaccess"
+# Topping E2x2 OTG
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="8756", TAG+="uaccess"
 RULES
 sudo udevadm control --reload-rules
 ```

@@ -32,3 +32,5 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="27c1", ATTRS{pr
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="27c1", ATTRS{product}=="Fosi Audio C1", TAG+="uaccess"
 # miniDSP 2x4HD
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2752", ATTRS{idProduct}=="0011", TAG+="uaccess"
+# Topping E2x2 OTG
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="152a", ATTRS{idProduct}=="8756", TAG+="uaccess"

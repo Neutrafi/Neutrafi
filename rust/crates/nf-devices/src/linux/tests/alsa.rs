@@ -576,3 +576,32 @@ fn every_device_driven_by_its_id_is_in_the_support_matrix() {
         );
     }
 }
+
+/// A Topping E2x2 with `hid-topping` on its HID interface.
+pub(super) fn topping_driver(device: &Path) {
+    let driver = device.join("drivers/topping");
+    std::fs::create_dir_all(&driver).unwrap();
+    let interface = format!("{}:1.4", device.file_name().unwrap().to_string_lossy());
+    let hid = device.join(interface).join("0003:152A:8756.0001");
+    std::fs::create_dir_all(&hid).unwrap();
+    std::os::unix::fs::symlink(driver, hid.join("driver")).unwrap();
+}
+
+#[test]
+fn a_topping_e2x2_is_set_through_the_fader_of_its_driver() {
+    // -81..0 dB, the lowest step silent, as `mixer_topping.c` says.
+    let mut fader = control("Master Playback Volume", &[0], 81, (0, 0));
+    fader.tlv = Some(vec![1, 8, -8100_i32 as u32, 0x1_0064]);
+    let rig = Rig::new(0x152a, 0x8756, vec![fader]);
+    topping_driver(&rig.root.join(DEVICE));
+    let volume = rig.volume();
+    assert_eq!(volume.path, "usb");
+    assert!(
+        !rig.backend.volume_known(NAME, &volume),
+        "the driver only repeats what it was told"
+    );
+    assert_eq!(rig.writes(), []);
+    let taken = rig.set(1.0);
+    assert_eq!(rig.writes(), [("Master Playback Volume".into(), vec![81])]);
+    assert!(rig.backend.volume_known(NAME, &taken));
+}

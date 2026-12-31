@@ -185,7 +185,10 @@ impl UsbVolumeControl {
     /// True when the device answers a GET for the level. Readable controls
     /// are read before each write and read back after it.
     pub fn readback(&self) -> bool {
-        matches!(self, Self::Uac(_) | Self::Scarlett2(_) | Self::Maker(_))
+        match self {
+            Self::Maker(protocol) => protocol.readable(),
+            _ => matches!(self, Self::Uac(_) | Self::Scarlett2(_)),
+        }
     }
 
     pub fn writable(&self) -> bool {
@@ -207,8 +210,8 @@ impl UsbVolumeControl {
             Self::Scarlett2(device) => device
                 .read_db(transport)
                 .map(|db| Some(scarlett2::db_level(db))),
-            Self::Maker(protocol) => protocol.read(transport).map(Some),
-            Self::PreSonus | Self::Tascam | Self::Rme => Ok(None),
+            Self::Maker(protocol) if protocol.readable() => protocol.read(transport).map(Some),
+            Self::Maker(_) | Self::PreSonus | Self::Tascam | Self::Rme => Ok(None),
         }
     }
 

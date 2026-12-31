@@ -29,6 +29,8 @@ pub use level::{db_to_level, decode, encode, level_to_db, Scale};
 pub use maker::listed_control;
 #[cfg(test)]
 pub use maker::maker_ids;
+#[cfg_attr(not(target_os = "linux"), allow(unused_imports))]
+pub use maker::TOPPING_E2X2;
 pub use maker::{is_maker_model, maker_control, UNREADABLE};
 // Linux drives listed families only (linux/usb.rs).
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]

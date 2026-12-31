@@ -64,8 +64,12 @@ pub(super) struct FakeHid(pub(super) Arc<Mutex<Bus>>);
 
 impl HidHandle for FakeHid {
     fn send(&mut self, report: &[u8]) -> io::Result<()> {
-        assert_eq!((report[0], report.len()), (7, 64));
         let mut bus = self.0.lock().unwrap();
+        if report[0] == 0 {
+            bus.hid_sent.push(report.to_vec());
+            return Ok(());
+        }
+        assert_eq!((report[0], report.len()), (7, 64));
         if report[1..3] == [0xBB, 0x0B] {
             // Another report id, even one that looks like an answer, is not it.
             bus.hid_waiting
@@ -136,4 +140,39 @@ fn a_hid_dac_that_cannot_be_opened_keeps_the_sound_server_volume() {
         assert!(rig.reason().unwrap().contains(words));
         assert_eq!(rig.usb.0.lock().unwrap().register, 30);
     }
+}
+
+/// The rig with a Topping E2x2 and the hidraw node of its HID interface.
+fn e2x2() -> Rig {
+    let rig = melody(false);
+    let device = rig.device();
+    write(&device, "idVendor", "152a\n");
+    write(&device, "idProduct", "8756\n");
+    let hid = device.join("1-3.4:1.3/0003:152A:8756.0001");
+    write(&hid, "report_descriptor", [0x91, 0x02]);
+    let class = rig.root.join("sys/class/hidraw/hidraw0");
+    std::fs::create_dir_all(&class).unwrap();
+    std::os::unix::fs::symlink(&hid, class.join("device")).unwrap();
+    rig
+}
+
+#[test]
+fn a_topping_e2x2_without_its_driver_is_set_over_hidraw() {
+    let rig = e2x2();
+    let volume = rig.volume(SPEAKERS);
+    assert_eq!((volume.path.as_str(), volume.level), ("usb", 0.0));
+    assert!(!rig.backend.volume_known(SPEAKERS, &volume));
+    assert!(rig.usb.0.lock().unwrap().hid_opened.is_empty());
+    rig.later();
+    rig.backend.set_volume(SPEAKERS, 1.0).unwrap();
+    assert_eq!(rig.usb.0.lock().unwrap().hid_sent.len(), 2, "both sides");
+}
+
+#[test]
+fn a_topping_e2x2_with_its_driver_is_left_to_the_kernel_control() {
+    let rig = e2x2();
+    super::super::alsa_tests::topping_driver(&rig.device());
+    assert_eq!(rig.volume(SPEAKERS).path, "hardware");
+    let bus = rig.usb.0.lock().unwrap();
+    assert!(bus.hid_opened.is_empty() && bus.hid_sent.is_empty());
 }

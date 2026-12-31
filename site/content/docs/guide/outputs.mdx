@@ -161,6 +161,7 @@ Some USB devices have a volume of their own that the sound server does not drive
 - a device with a standard USB volume that the sound server leaves alone,
 - line outputs 1 and 2 of a Focusrite Scarlett 2nd or 3rd Gen or Clarett that has line volumes. On a model with a SW/HW switch, only while it is on SW; Neutrafi never switches it,
 - the main outputs of an RME Babyface Pro FS in class-compliant mode,
+- outputs 1 and 2 of a [Topping E2x2](#the-topping-e2x2),
 - over MIDI, the RME ADI-2 Pro, ADI-2 DAC, ADI-2/4 Pro SE and Fireface UCX II, and the Behringer Flow 8.
 
 An ADI-2 reports its level over MIDI, so it shows from the start and the next volume step starts where the knob on the device left it. While it does not answer, for example with MIDI control switched off, the level is unknown. The Babyface, the Fireface UCX II and the Flow 8 do not report theirs: it shows as 0 % until you set it once. The volume keys do not step from an unknown level. Neutrafi never sets a device above 0 dB. Nobody has tried these on a real device with Neutrafi yet; see [supported interfaces](/docs/guide/supported-interfaces).
@@ -190,6 +191,12 @@ On Windows, the Moondrop models and the FiiO KA5 stay on the system volume: thei
 None of them is tested on the real device. Before the first use, turn the DAC down with its own buttons.
 
 A DAC that also has a standard USB volume uses that one, as any other output does. Neutrafi reads the level before every change, and it writes nothing when it cannot read it or does not know the value. The system's volume for the output, if it has one, works in its place, and <Ui>Details</Ui> on the output's row says why. On Windows, the system volume also turns the sound down while it is below 100 %. The volume moves in the maker's own steps. A change can take about a second on a JA11. On Linux this needs the [udev rule](/docs/guide/install#usb-volume-on-linux).
+
+### The Topping E2x2
+
+Neutrafi sets the level of outputs 1 and 2 of a Topping E2x2 OTG on Linux, macOS and Windows. The interface does not report it, so it shows as 0 % until you set it once, and the volume keys do not step from an unknown level. When the system offers its own volume for the output, that one works instead.
+
+On Linux, Neutrafi uses the control of the kernel's Topping driver where the kernel has it. Otherwise it sends the level to the interface itself, which needs the [udev rule](/docs/guide/install#usb-volume-on-linux). Nobody has tried this on a real device yet.
 
 ### The two outputs of the iD14 MkII
 

@@ -53,6 +53,8 @@ struct Bus {
     /// The hidraw nodes opened, and the input reports waiting there.
     hid_opened: Vec<String>,
     hid_waiting: std::collections::VecDeque<Vec<u8>>,
+    /// Reports sent without a report number.
+    hid_sent: Vec<Vec<u8>>,
 }
 
 #[derive(Clone, Debug)]

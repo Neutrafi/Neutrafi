@@ -11,7 +11,7 @@ use super::midi;
 use super::model::Sink;
 use super::pw_format::base_name;
 use super::usb::device::{self, Blocked, Found};
-use super::usb::Answer;
+use super::usb::{kernel_sets, Answer};
 use super::LinuxBackend;
 use crate::midi_volume::{self as mv, levels, MidiDevice};
 use crate::types::{DeviceError, DeviceVolume, Transport};
@@ -154,6 +154,18 @@ fn part(card: &mut dyn Card, id: &ElemId) -> Result<Part, &'static str> {
         count: info.count,
         scale,
     })
+}
+
+/// The fader of outputs 1 and 2 as `hid-topping` adds it. What the control
+/// reads is what was last written to it: the device cannot be asked.
+fn topping(card: &mut dyn Card) -> Result<Vec<Part>, &'static str> {
+    let ids = card.controls().map_err(|error| words(&error))?;
+    let id = element(&ids, "Master Playback Volume", 0).ok_or(NO_CONTROL)?;
+    let part = part(card, id)?;
+    if !matches!(part.scale, Scale::Decibel { .. }) {
+        return Err(UNCLEAR);
+    }
+    Ok(vec![part])
 }
 
 /// Lines 1 and 2, only while software sets them.
@@ -341,7 +353,9 @@ impl AlsaVolumes {
                 && number(other, "alsa.device").unwrap_or(0) == pcm
         });
         let midi = mv::lookup(id.0, id.1);
-        let named = id.0 == FOCUSRITE && SCARLETT_LINES.contains(&id.1) || id == BABYFACE;
+        // Without its driver `usb.rs` sets the E2x2 over HID.
+        let e2x2 = kernel_sets(found);
+        let named = id.0 == FOCUSRITE && SCARLETT_LINES.contains(&id.1) || id == BABYFACE || e2x2;
         if shares && (midi.is_some() || named) {
             return Target::Blocked(SHARED);
         }
@@ -349,10 +363,12 @@ impl AlsaVolumes {
             return Target::Midi(card, model);
         }
         if named {
-            let readable = id != BABYFACE;
+            let readable = id != BABYFACE && !e2x2;
             let chosen = self.sound.card(card).map_err(|error| words(&error));
             let chosen = chosen.and_then(|mut card| {
-                let parts = if readable {
+                let parts = if e2x2 {
+                    topping(&mut *card)?
+                } else if readable {
                     scarlett(&mut *card)?
                 } else {
                     babyface(&mut *card)?

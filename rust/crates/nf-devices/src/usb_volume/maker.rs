@@ -1,8 +1,9 @@
 //! DACs whose volume is their maker's own control, not a USB Audio one. On
 //! several of them 0 is full level. So only values of the model's own scale are
 //! ever sent, and nothing is written unless the device first reported a value
-//! on that scale: no default, zeroed or missing value can become a level. None
-//! of these models is tested on the real device yet.
+//! on that scale: no default, zeroed or missing value can become a level. The
+//! exception is a model that cannot be read at all, whose level is unknown
+//! until it is set. None of these models is tested on the real device yet.
 
 mod hid;
 mod register;
@@ -55,6 +56,8 @@ const FIIO: u16 = 0x2972;
 const THESYCON: u16 = 0x152a;
 const XMOS: u16 = 0x20b1;
 const MINIDSP: u16 = 0x2752;
+/// Topping E2x2 OTG. A newer Linux kernel drives it itself, see `linux/usb.rs`.
+pub const TOPPING_E2X2: (u16, u16) = (THESYCON, 0x8756);
 
 const DS3_NAMES: &[&str] = &["Fosi Audio DS3"];
 const C1_NAMES: &[&str] = &["Fosi StepSense C1", "Fosi Audio C1"];
@@ -79,6 +82,7 @@ const MODELS: &[Model] = &[
     named(XMOS, 0x80d5, DS3_NAMES, hid::DS3),
     named(THESYCON, 0x27c1, C1_NAMES, hid::C1),
     row(MINIDSP, 0x0011, hid::MINIDSP), // miniDSP 2x4HD
+    row(TOPPING_E2X2.0, TOPPING_E2X2.1, hid::TOPPING_E2X2),
 ];
 
 fn model(vendor_id: u16, product_id: u16, product: &str) -> Option<Model> {
@@ -154,6 +158,11 @@ fn unreadable() -> DeviceError {
 }
 
 impl Protocol {
+    /// Whether the device tells its level. One that does not is only written.
+    pub(super) fn readable(self) -> bool {
+        !matches!(self, Self::Hid(hid::Hid::ToppingE2x2))
+    }
+
     /// The level the device holds, 0..1.
     pub(super) fn read(self, transport: &mut dyn Transport) -> Result<f32, DeviceError> {
         match self {

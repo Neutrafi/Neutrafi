@@ -29,6 +29,13 @@ use std::time::{Duration, Instant};
 /// `packaging/linux` names the same models.
 const DRIVEN: &[(u16, u16)] = &[(0x2708, 0x0008), (0x2708, 0x000d)];
 
+/// Whether the kernel's own driver for this device is loaded, which then sets
+/// it: `hid-topping` adds ALSA controls for the E2x2, and a report of ours
+/// would pass them by.
+pub(super) fn kernel_sets(found: &Found) -> bool {
+    (found.vendor_id, found.product_id) == uv::TOPPING_E2X2 && found.hid_driver("topping")
+}
+
 /// Reads closer together than this get the last answer.
 const READ_GAP: Duration = Duration::from_millis(200);
 /// A device that changes its sample rate is left alone for this long.
@@ -202,7 +209,8 @@ impl UsbVolumes {
             return Err(Answer::None);
         };
         let id = (found.vendor_id, found.product_id);
-        if DRIVEN.contains(&id) || uv::is_maker_model(id.0, id.1, &found.product) {
+        let maker = uv::is_maker_model(id.0, id.1, &found.product) && !kernel_sets(&found);
+        if DRIVEN.contains(&id) || maker {
             let key = found.folder.to_string_lossy().into_owned();
             return Ok((found, key));
         }

@@ -149,6 +149,19 @@ impl Found {
             .ok_or_else(missing)
     }
 
+    /// Whether the HID driver `name` holds an interface of this device.
+    pub(crate) fn hid_driver(&self, name: &str) -> bool {
+        let inside = |folder: PathBuf| {
+            let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+            entries.map(|entry| entry.path())
+        };
+        // The device, its interfaces, then their HID devices.
+        inside(self.folder.clone()).flat_map(inside).any(|hid| {
+            std::fs::read_link(hid.join("driver"))
+                .is_ok_and(|to| to.file_name().is_some_and(|driver| driver == name))
+        })
+    }
+
     /// The first vendor or firmware-update interface that no driver holds.
     /// Claiming one with a driver would stop the sound.
     pub(crate) fn spare_interface(&self) -> Option<u8> {

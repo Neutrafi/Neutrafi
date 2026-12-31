@@ -65,6 +65,12 @@ pub(super) fn volume(device: &IMMDevice, uid: &str) -> Result<Option<DeviceVolum
     SESSIONS.volume(uid, identity, &mut hid, |_| Ok(Some(control)))
 }
 
+/// Whether the level that [`volume`] read is one the device holds: one that
+/// cannot be read holds it only once it was set. Sends nothing.
+pub(super) fn knows_level(uid: &str) -> bool {
+    SESSIONS.knows_level(uid)
+}
+
 /// Writes the DAC's own level and returns it, or `None` when this output is not
 /// such a DAC.
 pub(super) fn set_volume(
