@@ -1,4 +1,6 @@
 use super::*;
+use crate::types::DeviceEvent;
+use std::sync::mpsc;
 
 #[test]
 fn ffi_structs_have_stable_plain_c_layout() {
