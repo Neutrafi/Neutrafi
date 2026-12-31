@@ -160,6 +160,8 @@ pub(super) async fn run(
         .and_then(|result| result.map_err(failed));
     if let Err(message) = installed {
         drop(turn);
+        #[cfg(not(target_os = "macos"))]
+        crate::ducking::resume();
         crate::tray::set_icon_visible(app, true);
         // A group that played stays stopped; the windows show it.
         crate::tray::audio_changed(app);

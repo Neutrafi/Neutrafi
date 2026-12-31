@@ -1,10 +1,12 @@
 //! The backend trait and the thin service facade the desktop shell uses.
 
+use crate::duck::{DuckMixer, Ducker};
 use crate::types::{
-    AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceMute, DeviceVolume, OutputFormat,
-    Platform, ProcessAudioCapability,
+    AudioDevice, AudioProcess, DeviceError, DeviceEvent, DeviceMute, DeviceVolume, Heard,
+    OutputFormat, Platform, ProcessAudioCapability,
 };
 use std::sync::mpsc::Receiver;
+use std::sync::Mutex;
 
 /// A live device-change subscription. Holding the monitor keeps the platform
 /// listeners alive; dropping it removes them.
@@ -129,6 +131,17 @@ pub trait AppMixer: Send + Sync {
 
     /// Mute one app in the system's own mixer.
     fn set_app_mute(&self, app: &str, muted: bool) -> Result<(), DeviceError>;
+
+    /// Auto-ducking through this mixer, and what it needs of the mixer. `None`
+    /// where the live engine ducks in its own mix, or nothing does.
+    fn ducking(&self) -> Option<(&Mutex<Ducker>, &dyn DuckMixer)> {
+        None
+    }
+
+    /// The app streams and their peaks for ducking, where the mixer has them.
+    fn duck_heard(&self) -> Result<Vec<Heard>, DeviceError> {
+        Ok(Vec::new())
+    }
 }
 
 /// Concrete service used by the Tauri command layer. Boxed so the platform

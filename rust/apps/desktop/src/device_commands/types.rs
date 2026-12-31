@@ -203,6 +203,8 @@ pub struct AppsState {
     /// Bit-perfect when Neutrafi is off: app controls are paused.
     pub(super) stepped_aside: bool,
     pub(super) ducking_enabled: bool,
+    /// Some app can count as a call app here, so ducking can happen.
+    pub(super) has_call_apps: bool,
     pub(super) duck_level: u32,
     pub(super) apps: Vec<UiAppLevel>,
     pub(super) hidden_apps: Vec<UiAppLevel>,

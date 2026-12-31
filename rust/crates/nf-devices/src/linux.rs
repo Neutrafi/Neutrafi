@@ -6,7 +6,9 @@
 //! text output and older versions format JSON numbers with the locale.
 //! Parsing is pure so the host tests cover it with fixture JSON.
 
+use crate::duck::{DuckMixer, Ducker};
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
+mod ducking;
 mod format_config;
 mod format_env;
 mod format_write;
@@ -208,6 +210,7 @@ pub struct LinuxBackend {
     mixer_seen: OnceLock<()>,
     format: FormatEnv,
     pactl: Arc<dyn PactlRunner>,
+    ducker: Arc<Mutex<Ducker>>,
 }
 
 impl Default for LinuxBackend {
@@ -216,6 +219,7 @@ impl Default for LinuxBackend {
             mixer_seen: OnceLock::new(),
             format: FormatEnv::default(),
             pactl: Arc::new(SystemPactl),
+            ducker: Arc::default(),
         }
     }
 }
@@ -367,11 +371,13 @@ impl DeviceBackend for LinuxBackend {
     }
 
     fn list_audio_processes(&self) -> Result<Vec<AudioProcess>, DeviceError> {
-        Ok(self
+        let mut processes: Vec<AudioProcess> = self
             .sink_inputs()?
             .into_iter()
             .filter_map(SinkInput::into_process)
-            .collect())
+            .collect();
+        self.show_own_levels(&mut processes);
+        Ok(processes)
     }
 
     fn process_capability(&self) -> ProcessAudioCapability {
@@ -392,6 +398,7 @@ impl DeviceBackend for LinuxBackend {
         ProcessAudioCapability {
             // The live engine pins an excluded app past Neutrafi.
             exclusions: true,
+            ducking: true,
             ..ProcessAudioCapability::system_mixer(APP_MAX_PERCENT, MIXER_DETAIL)
         }
     }
@@ -518,6 +525,10 @@ impl DeviceBackend for LinuxBackend {
 
 impl AppMixer for LinuxBackend {
     fn set_app_level(&self, app: &str, percent: u32) -> Result<(), DeviceError> {
+        // A lowered app keeps playing lowered; the level comes back after.
+        if self.set_lowered_level(app, percent.min(APP_MAX_PERCENT))? {
+            return Ok(());
+        }
         let inputs = self.app_inputs(app)?;
         let target = f64::from(percent.min(APP_MAX_PERCENT)) * VOLUME_NORM / 100.0;
         let mut succeeded = 0usize;
@@ -559,6 +570,10 @@ impl AppMixer for LinuxBackend {
         } else {
             Err(last_error.unwrap_or_else(|| DeviceError::AppNotFound(app.to_string())))
         }
+    }
+
+    fn ducking(&self) -> Option<(&Mutex<Ducker>, &dyn DuckMixer)> {
+        Some((&self.ducker, self))
     }
 }
 

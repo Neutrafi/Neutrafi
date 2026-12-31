@@ -52,7 +52,7 @@ fn per_app_audio_uses_the_windows_mixer() {
     assert!(capability.system_mixer && capability.list_processes);
     assert!(capability.per_app_volume && capability.per_app_mute);
     assert_eq!(capability.max_level, 100);
-    assert!(!capability.exclusions && !capability.ducking);
+    assert!(!capability.exclusions && capability.ducking);
 }
 
 #[test]

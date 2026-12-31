@@ -37,6 +37,7 @@ import {
   resolvePlatform,
   excludedAppsKeepLevel,
   supportsExclusions,
+  duckingNote,
 } from '@/lib/platform'
 import { messageOf } from '@/lib/utils'
 
@@ -228,7 +229,7 @@ export function AppsPage() {
           <section className="nf-card mt-5 p-5" aria-label="Ducking">
             {duckingUnsupported && (
               <PlatformNote title="Ducking is not available here" className="mb-4">
-                Neutrafi can lower other apps on macOS 14.4 or newer only.
+                {duckingNote(platform)}
               </PlatformNote>
             )}
             {state ? (

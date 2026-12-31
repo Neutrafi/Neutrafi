@@ -11,7 +11,8 @@ function appsActive(state: AppsState | null): boolean {
   const apps = state.apps.filter((app) => app.status !== 'excluded')
   const level = caps?.perAppVolume !== false && apps.some((app) => app.level < 100)
   const mute = caps?.perAppMute !== false && apps.some((app) => app.muted)
-  const ducking = caps?.ducking !== false && state.duckingEnabled && state.duckLevel < 100
+  const ducks = caps?.ducking !== false && state.hasCallApps !== false
+  const ducking = ducks && state.duckingEnabled && state.duckLevel < 100
   return level || mute || ducking
 }
 

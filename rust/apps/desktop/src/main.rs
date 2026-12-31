@@ -12,6 +12,8 @@ mod crash;
 mod device_commands;
 mod diagnostics_commands;
 mod dropout_counters;
+#[cfg(not(target_os = "macos"))]
+mod ducking;
 mod emulation_commands;
 mod eq_library_commands;
 mod eq_online;
@@ -234,6 +236,8 @@ fn run_gui(hidden: bool) {
                 );
             }
             device_commands::restore_software_volume(app.handle(), &app.state::<AppState>());
+            #[cfg(not(target_os = "macos"))]
+            ducking::start(app.handle());
             bit_perfect::sync(app.handle());
             remote_commands::start_on_launch(app.handle());
             app.manage(wired_tracking::WiredTracking::default());
@@ -544,6 +548,8 @@ fn run_gui(hidden: bool) {
 /// app: the default output and apps on Linux, the tap on macOS, the effect's
 /// lock on Windows.
 pub(crate) fn release_audio(app: &AppHandle) {
+    #[cfg(not(target_os = "macos"))]
+    ducking::release();
     stop_on_exit(app);
     device_commands::stop_group_on_exit(app);
     output_fallback::unmute_on_exit(app);

@@ -27,7 +27,8 @@ export function DuckingControls({
             Duck other apps
           </label>
           <p className="mt-0.5 text-[12px] text-[var(--nf-color-text-secondary)]">
-            When a call app such as Zoom or FaceTime talks, everything else is lowered.
+            When a call app such as Zoom or {state.platform === 'mac' ? 'FaceTime' : 'Teams'} talks,
+            everything else is lowered.
             {supported && ' Choose your call apps in the … menu of each app.'}
           </p>
         </div>

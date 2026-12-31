@@ -244,7 +244,7 @@ function mockCapabilities(platform: Platform): AppsCapabilities {
     listProcesses: true,
     exclusions: supportsExclusions(platform),
     exclusionsApplied: supportsExclusions(platform),
-    ducking: platform === 'mac',
+    ducking: true,
     activityMeter: true,
     systemMixer: platform !== 'mac',
     maxLevel: platform === 'mac' ? 200 : platform === 'linux' ? 150 : 100,

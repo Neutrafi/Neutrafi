@@ -2,7 +2,7 @@
 //! `pactl`: every written level, mute and failure path is checked.
 
 use super::fake_pactl::{make_backend, sink, stereo, FakePactl, INPUTS, SINKS};
-use crate::service::DeviceBackend;
+use crate::service::{AppMixer, DeviceBackend};
 use crate::types::DeviceError;
 use serde_json::json;
 use serde_json::Value;
@@ -405,4 +405,37 @@ fn listing_processes_reports_apps_and_malformed_output() {
     broken.ok(INPUTS, "not json");
     let error = make_backend(&broken).list_audio_processes().unwrap_err();
     assert!(error.to_string().contains("sink input list"), "{error}");
+}
+
+#[test]
+fn ducking_reads_and_writes_cubic_volumes_and_leaves_event_sounds_alone() {
+    let pactl = FakePactl::new();
+    let mut ding = app_input(12, "ding", stereo(65536, 65536));
+    ding["properties"]["media.role"] = json!("event");
+    let music = app_input(10, "music", stereo(65536, 32768));
+    pactl.ok(INPUTS, json!([music, ding]).to_string());
+    pactl.ok("set-sink-input-volume 10 32768 16384", "");
+    let backend = make_backend(&pactl);
+    let (_, system) = backend.ducking().expect("ducks");
+    let streams = system.streams().expect("streams");
+    assert_eq!(streams.len(), 1, "{streams:?}");
+    // Half on PulseAudio's cubic scale is an eighth in amplitude.
+    assert_eq!(streams[0].volume, [1.0, 0.125]);
+    system.set_volume("10", &[0.125, 0.015_625]).expect("write");
+    assert_eq!(pactl.count("set-sink-input-volume 10 32768 16384"), 1);
+}
+
+#[test]
+fn an_app_with_a_level_still_to_come_back_is_listed_with_that_level() {
+    let pactl = FakePactl::new();
+    let music = app_input(10, "music", stereo(32768, 32768));
+    pactl.ok(INPUTS, json!([music]).to_string());
+    let backend = make_backend(&pactl);
+    let file = std::env::temp_dir().join(format!("nf-duck-list-{}", std::process::id()));
+    std::fs::write(&file, r#"{"music":[1.0,1.0]}"#).expect("restore file");
+    let (ducker, _) = backend.ducking().expect("ducks");
+    ducker.lock().expect("ducker").open(file.clone());
+    let listed = backend.list_audio_processes().expect("apps");
+    assert_eq!(listed[0].level, Some(100));
+    let _ = std::fs::remove_file(file);
 }

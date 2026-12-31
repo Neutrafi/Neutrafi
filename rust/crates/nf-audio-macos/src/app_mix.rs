@@ -11,19 +11,14 @@
 //! first callback, through [`AppMixShared`]; levels, mute and ducking are
 //! live atomic publications that never rebuild the session.
 
+use nf_devices::{DUCK_ATTACK_SECONDS, DUCK_HOLD_SECONDS, DUCK_RELEASE_SECONDS, TALK_THRESHOLD};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// Upper bound on private app taps in one aggregate.
 pub const MAX_APP_TAPS: usize = 64;
 /// The summed taps stay bounded; the DSP chain is the ceiling for the mix.
 const MAX_MIX_MAGNITUDE: f32 = 4.0;
-/// Peak above which a talk app counts as speaking (about -34 dBFS).
-pub const TALK_THRESHOLD: f32 = 0.02;
 const GAIN_TAU_SECONDS: f32 = 0.010;
-const DUCK_ATTACK_SECONDS: f32 = 0.040;
-const DUCK_RELEASE_SECONDS: f32 = 0.400;
-/// Keeps the duck engaged across the short gaps between words.
-const DUCK_HOLD_SECONDS: f32 = 0.300;
 const SNAP: f32 = 1.0e-6;
 
 const UNPUBLISHED: u32 = 0;

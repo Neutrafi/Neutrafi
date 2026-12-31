@@ -493,12 +493,16 @@ impl DeviceBackend for WindowsBackend {
                 });
                 Ok(())
             })?;
+            sessions::show_own_levels(&mut processes);
             Ok(processes)
         })
     }
 
     fn process_capability(&self) -> ProcessAudioCapability {
-        ProcessAudioCapability::system_mixer(APP_MAX_LEVEL, MIXER_DETAIL)
+        ProcessAudioCapability {
+            ducking: true,
+            ..ProcessAudioCapability::system_mixer(APP_MAX_LEVEL, MIXER_DETAIL)
+        }
     }
 
     fn app_mixer(&self) -> Option<&dyn AppMixer> {

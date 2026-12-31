@@ -293,10 +293,13 @@ impl SinkInput {
         (f64::from(peak) * 100.0 / VOLUME_NORM).round() as u32
     }
 
+    /// A short notification or alert sound is not an app that plays.
+    pub(super) fn is_event(&self) -> bool {
+        matches!(self.text("media.role"), Some("event" | "Notification"))
+    }
+
     pub(super) fn into_process(self) -> Option<AudioProcess> {
-        // A short notification or alert sound is not an app that plays.
-        let event = matches!(self.text("media.role"), Some("event" | "Notification"));
-        if event || self.is_self() || self.is_engine_output() {
+        if self.is_event() || self.is_self() || self.is_engine_output() {
             return None;
         }
         let identifier = self.identifier()?;

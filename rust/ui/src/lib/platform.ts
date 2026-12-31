@@ -116,6 +116,13 @@ export function exclusionsNote(platform: Platform): string | null {
   return platform === 'win' ? 'Neutrafi cannot leave out single apps on Windows.' : null
 }
 
+/** Shown where the other apps cannot be lowered. Windows always can. */
+export function duckingNote(platform: Platform): string {
+  return platform === 'linux'
+    ? 'Lowering other apps needs PipeWire on Linux.'
+    : 'Neutrafi can lower other apps on macOS 14.4 or newer only.'
+}
+
 export function groupsNote(platform: Platform): string | null {
   if (platform === 'mac') return null
   if (platform === 'win') {

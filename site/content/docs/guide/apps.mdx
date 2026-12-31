@@ -19,7 +19,7 @@ Each platform applies app levels in its own way. The page tells you when a contr
 | How levels apply | Core Audio tap in Neutrafi | PipeWire or PulseAudio, through the system mixer | Windows audio session volume |
 | Activity bar | Apps with their own level, mute or ducking role | Every playing app, with PipeWire | Every playing app |
 | Exclusions | Available | Available with PipeWire | Not available on this platform |
-| Ducking | Available | Not available | Not available |
+| Ducking | Available | Available with PipeWire | Available |
 
 On macOS, app levels, mutes, ducking and exclusions need macOS 14.4 or newer. On Windows, the session volume also changes the app outside Neutrafi, so per-app levels are coarse. On Linux the system mixer applies a boost above 100 % itself, without Neutrafi's limiter.
 
@@ -133,4 +133,6 @@ Each row can show a thin activity bar. It rises with the app's sound. On macOS i
 
 ## Ducking
 
-<Ui>Duck other apps</Ui> lowers everything else while a call app talks. Zoom, FaceTime and Microsoft Teams count as call apps. To add another one, such as Slack or your browser, open the app's actions button and choose <Ui>Count as a call app</Ui>. <Ui>Stop counting as a call app</Ui> takes it out again. <Ui>Others hold at</Ui> sets how far the other apps are lowered. Ducking works on macOS 14.4 or newer only. Elsewhere the switch stays off and the page says why.
+<Ui>Duck other apps</Ui> lowers everything else while a call app talks. On macOS, Zoom, FaceTime and Microsoft Teams count as call apps. On Linux and Windows, choose your call app yourself: open its actions button and choose <Ui>Count as a call app</Ui>. The same button adds another one, such as Slack or your browser. <Ui>Stop counting as a call app</Ui> takes it out again. <Ui>Others hold at</Ui> sets how far the other apps are lowered. Excluded apps, call apps and the system's alert sounds are never lowered.
+
+On macOS, ducking needs macOS 14.4 or newer. On Linux and Windows, Neutrafi turns the other apps down in the system mixer, so you can see the change there. The Apps page keeps showing the level that you set, and a level that you set during a call is the one that comes back. Ducking stops while Neutrafi is switched off. If Neutrafi is stopped by force during a call, it puts the levels back at its next start. An app that is not playing then gets its level back when it next plays. On Linux, ducking needs PipeWire.

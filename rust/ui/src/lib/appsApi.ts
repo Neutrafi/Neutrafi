@@ -60,6 +60,8 @@ export interface AppsState {
   /** Bit-perfect when Neutrafi is off: Neutrafi is out of the audio path. Absent in older mocks. */
   steppedAside?: boolean
   duckingEnabled: boolean
+  /** Whether some app counts as a call app, so ducking can happen. Absent in older mocks. */
+  hasCallApps?: boolean
   duckLevel: number
   apps: AppLevel[]
   hiddenApps: AppLevel[]

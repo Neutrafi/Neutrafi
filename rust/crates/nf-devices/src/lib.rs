@@ -7,6 +7,7 @@
 //! the UI can state the limitation instead of pretending the control worked.
 
 mod coalesce;
+mod duck;
 mod fake;
 // Only the macOS backend sends MIDI; elsewhere the pure logic is test-only.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -34,6 +35,10 @@ mod windows;
 pub use windows::output_playing;
 
 pub use coalesce::{CoalesceSink, Coalescer};
+pub use duck::{
+    DuckMixer, DuckSettings, DuckStream, Ducker, DUCK_ATTACK_SECONDS, DUCK_HOLD_SECONDS,
+    DUCK_RELEASE_SECONDS, TALK_THRESHOLD,
+};
 pub use fake::{sample_output, sample_process, sample_process_with_object, FakeBackend};
 pub use linux::app_identifier as linux_app_identifier;
 pub use resolve::{
@@ -109,7 +114,8 @@ mod tests {
                 capability.exclusions,
                 cfg!(target_os = "linux") && capability.system_mixer
             );
-            assert!(!capability.ducking);
+            // Both lower the other apps through that mixer.
+            assert_eq!(capability.ducking, capability.system_mixer);
             if capability.system_mixer && cfg!(target_os = "linux") {
                 assert_eq!(capability.max_level, 150);
             }

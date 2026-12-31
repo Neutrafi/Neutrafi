@@ -145,6 +145,7 @@ fn backend_with_pactl(
             attempts: 1,
         },
         pactl: Arc::new(pactl.clone()),
+        ducker: Arc::default(),
     }
 }
 

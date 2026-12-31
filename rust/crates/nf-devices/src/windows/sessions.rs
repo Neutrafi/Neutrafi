@@ -1,11 +1,15 @@
 //! App audio sessions on the render endpoints: who plays, and each app's own
 //! level and mute in the Windows mixer.
 
-use super::names::{app_process, file_description, file_name, session_display_name, without_exe};
+use super::names::{
+    app_process, file_description, file_name, session_display_name, take_wide, without_exe,
+};
 use super::{os, render_device, with_enumerator, WindowsBackend, APP_MAX_LEVEL};
+use crate::duck::{DuckMixer, DuckStream, Ducker};
 use crate::service::AppMixer;
-use crate::types::DeviceError;
+use crate::types::{AudioProcess, DeviceError, Heard};
 use std::collections::BTreeMap;
+use std::sync::{LazyLock, Mutex, MutexGuard};
 use windows::core::Interface;
 use windows::Win32::Foundation::S_OK;
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
@@ -16,6 +20,10 @@ use windows::Win32::Media::Audio::{
 use windows::Win32::System::Com::CLSCTX_ALL;
 
 pub(super) struct SessionInfo {
+    /// The same session across reads of the mixer.
+    id: String,
+    /// The session volume as Windows has it, linear.
+    volume: f32,
     pub(super) identifier: String,
     display_name: Option<String>,
     path: String,
@@ -139,7 +147,14 @@ fn visit_sessions(
         let Ok(muted) = (unsafe { volume.GetMute() }) else {
             continue;
         };
+        // SAFETY: `control2` is live. GetSessionInstanceIdentifier returns an owned PWSTR,
+        // which take_wide takes over, or fails and allocates nothing.
+        let Ok(raw_id) = (unsafe { control2.GetSessionInstanceIdentifier() }) else {
+            continue;
+        };
         let info = SessionInfo {
+            id: take_wide(raw_id),
+            volume: master.clamp(0.0, 1.0),
             identifier: identifier.to_string(),
             // A web view names the page or itself, not the app.
             display_name: (app == pid)
@@ -168,6 +183,16 @@ pub fn output_playing(uid: &str) -> Result<bool, DeviceError> {
         })?;
         Ok(playing)
     })
+}
+
+/// A lowered app is listed with the level that the user gave it.
+pub(super) fn show_own_levels(processes: &mut [AudioProcess]) {
+    let ducker = lock_ducker();
+    for process in processes {
+        if let Some(own) = ducker.own_level(&process.bundle_id) {
+            process.level = Some((own * 100.0).round() as u32);
+        }
+    }
 }
 
 impl WindowsBackend {
@@ -220,6 +245,10 @@ impl AppMixer for WindowsBackend {
 
     fn set_app_level(&self, app: &str, percent: u32) -> Result<(), DeviceError> {
         let level = f32::from(percent.min(APP_MAX_LEVEL) as u16) / 100.0;
+        // A lowered app keeps playing lowered; the level comes back after.
+        if lock_ducker().set_level(self, app, level)? {
+            return Ok(());
+        }
         // SAFETY: `volume` is the live ISimpleAudioVolume that for_each_session passes for the
         // current session. `level` is in 0..=1 (percent is capped at APP_MAX_LEVEL above). The null
         // event-context GUID is allowed.
@@ -233,6 +262,70 @@ impl AppMixer for WindowsBackend {
         // takes a BOOL and a null event-context GUID.
         self.update_app(app, |volume| unsafe {
             volume.SetMute(muted, std::ptr::null())
+        })
+    }
+    fn ducking(&self) -> Option<(&Mutex<Ducker>, &dyn DuckMixer)> {
+        Some((&DUCKER, self))
+    }
+
+    fn duck_heard(&self) -> Result<Vec<Heard>, DeviceError> {
+        with_enumerator(|enumerator| {
+            let mut heard = Vec::new();
+            for_each_session(enumerator, |session, _| {
+                heard.push(Heard {
+                    id: session.id.clone(),
+                    app: session.identifier.clone(),
+                    peak: session.peak,
+                });
+                Ok(())
+            })?;
+            Ok(heard)
+        })
+    }
+}
+
+/// One for the whole app: each backend sets levels through the same mixer.
+static DUCKER: LazyLock<Mutex<Ducker>> = LazyLock::new(Mutex::default);
+
+fn lock_ducker() -> MutexGuard<'static, Ducker> {
+    DUCKER
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+impl DuckMixer for WindowsBackend {
+    fn streams(&self) -> Result<Vec<DuckStream>, DeviceError> {
+        with_enumerator(|enumerator| {
+            let mut streams = Vec::new();
+            // IsSystemSoundsSession already left out the event sounds.
+            for_each_session(enumerator, |session, _| {
+                streams.push(DuckStream {
+                    id: session.id.clone(),
+                    app: session.identifier.clone(),
+                    volume: vec![session.volume],
+                });
+                Ok(())
+            })?;
+            Ok(streams)
+        })
+    }
+
+    fn set_volume(&self, id: &str, volume: &[f32]) -> Result<(), DeviceError> {
+        let Some(level) = volume.first().map(|level| level.clamp(0.0, 1.0)) else {
+            return Ok(());
+        };
+        with_enumerator(|enumerator| {
+            let mut result = Ok(());
+            for_each_session(enumerator, |session, control| {
+                if session.id == id {
+                    // SAFETY: `control` is the live ISimpleAudioVolume of this session.
+                    // `level` is in 0..=1 and the null event-context GUID is allowed.
+                    result =
+                        unsafe { control.SetMasterVolume(level, std::ptr::null()) }.map_err(os);
+                }
+                Ok(())
+            })?;
+            result
         })
     }
 }

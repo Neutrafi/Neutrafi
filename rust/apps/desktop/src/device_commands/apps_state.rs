@@ -33,6 +33,11 @@ pub(super) fn build_apps_state(
 ) -> Result<AppsState, CommandError> {
     let backend = service.backend();
     let mut capability = backend.process_capability();
+    // On Linux the meter that hears a call app is a PipeWire stream.
+    #[cfg(target_os = "linux")]
+    {
+        capability.ducking &= activity_supported();
+    }
     let processes: Vec<AudioProcess> = if capability.list_processes {
         match backend.list_audio_processes() {
             Ok(processes) => processes,
@@ -234,6 +239,10 @@ pub(super) fn build_apps_state(
         // holds each stream's volume, so Neutrafi is not needed for them.
         stepped_aside: crate::bit_perfect::stepped_aside() && !cfg!(target_os = "linux"),
         ducking_enabled: apps_config.ducking,
+        #[cfg(target_os = "macos")]
+        has_call_apps: !apps_config.talk_apps.is_empty(),
+        #[cfg(not(target_os = "macos"))]
+        has_call_apps: !crate::ducking::call_apps(apps_config).is_empty(),
         duck_level: u32::from(apps_config.duck_level.min(100)),
         apps,
         hidden_apps,

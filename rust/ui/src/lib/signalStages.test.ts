@@ -84,6 +84,7 @@ describe('lit stages of the signal path', () => {
     expect(acts(appsState({ apps: [{ ...app, level: 60 }] }))).toBe(true)
     expect(acts(appsState({ apps: [{ ...app, muted: true }] }))).toBe(true)
     expect(acts(appsState({ duckingEnabled: true }))).toBe(true)
+    expect(acts(appsState({ duckingEnabled: true, hasCallApps: false }))).toBe(false)
     expect(acts(appsState({ duckingEnabled: true, duckLevel: 100 }))).toBe(false)
     // Excluded apps bypass the engine; levels the engine cannot apply do not count.
     expect(acts(appsState({ apps: [{ ...app, level: 60, status: 'excluded' }] }))).toBe(false)
