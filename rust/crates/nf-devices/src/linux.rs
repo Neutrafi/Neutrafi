@@ -19,11 +19,14 @@ mod format_write;
 mod model;
 mod owner;
 mod pw_format;
+mod report;
 mod usb;
 
 use usb::{Answer, UsbVolumes};
 
 pub use model::app_identifier;
+#[cfg_attr(any(target_os = "macos", windows), allow(unused_imports))]
+pub(crate) use report::report_facts;
 
 use format_env::{output_within, FormatEnv, ANSWER_LIMIT};
 use model::{

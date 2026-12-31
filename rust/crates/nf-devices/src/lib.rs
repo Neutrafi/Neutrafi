@@ -12,6 +12,7 @@ mod fake;
 // Only the macOS backend sends MIDI; elsewhere the pure logic is test-only.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod midi_volume;
+mod report;
 mod resolve;
 mod service;
 // Only the Windows backend uses it; elsewhere the pure logic is test-only.
@@ -44,6 +45,7 @@ pub use duck::{
 };
 pub use fake::{sample_output, sample_process, sample_process_with_object, FakeBackend};
 pub use linux::app_identifier as linux_app_identifier;
+pub use report::{device_report, DeviceReport, ReportHeader};
 pub use resolve::{
     resolve_exclusion_objects, resolve_exclusions, ExclusionResolution, ExclusionState,
 };

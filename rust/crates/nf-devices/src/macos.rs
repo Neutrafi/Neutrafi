@@ -16,6 +16,7 @@ mod format;
 mod midi;
 mod usb;
 pub use usb::probe_report as usb_probe_report;
+pub(crate) use usb::report::report_facts;
 
 const UID_MAX: usize = 256;
 const NAME_MAX: usize = 256;

@@ -9,6 +9,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/macos/shim_private.h");
     println!("cargo:rerun-if-changed=src/macos/usb.c");
     println!("cargo:rerun-if-changed=src/macos/midi.c");
+    println!("cargo:rerun-if-changed=src/macos/report.c");
     println!("cargo:rerun-if-changed=build.rs");
 
     if target_os != "macos" {
@@ -35,6 +36,10 @@ fn main() {
         .file("src/macos/midi.c")
         .flag("-Wno-deprecated-declarations")
         .compile("nf_midi");
+    // The controls Core Audio publishes, for the device report.
+    cc::Build::new()
+        .file("src/macos/report.c")
+        .compile("nf_report");
 
     link_clang_runtime();
     println!("cargo:rustc-link-lib=framework=CoreAudio");

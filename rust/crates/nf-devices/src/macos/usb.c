@@ -117,13 +117,11 @@ typedef struct {
     IOUSBDeviceInterface300 **dev;
 } NFUsbSession;
 
-/* Opens the device at `location_id` with a NON-seize USBDeviceOpen. */
-static int session_open(uint32_t location_id, NFUsbSession *session) {
-    session->plugin = NULL;
-    session->dev = NULL;
+/* The registry entry of the device at `location_id`, or IO_OBJECT_NULL. The caller releases it. */
+static io_service_t find_device(uint32_t location_id) {
     io_iterator_t iterator = device_iterator();
     if (iterator == IO_OBJECT_NULL) {
-        return NF_USB_NOT_FOUND;
+        return IO_OBJECT_NULL;
     }
     io_service_t matched = IO_OBJECT_NULL;
     io_service_t service;
@@ -137,6 +135,58 @@ static int session_open(uint32_t location_id, NFUsbSession *session) {
         }
     }
     IOObjectRelease(iterator);
+    return matched;
+}
+
+/* A string the registry already holds; empty when the key is not there. */
+static void read_string(io_service_t service, CFStringRef key, char *out, size_t capacity) {
+    if (out[0] != '\0') {
+        return;
+    }
+    CFTypeRef value = IORegistryEntryCreateCFProperty(service, key, kCFAllocatorDefault, 0);
+    if (value == NULL) {
+        return;
+    }
+    if (CFGetTypeID(value) != CFStringGetTypeID()
+            || !CFStringGetCString((CFStringRef)value, out, (CFIndex)capacity, kCFStringEncodingUTF8)) {
+        out[0] = '\0';
+    }
+    CFRelease(value);
+}
+
+/*
+ * Product, serial and bcdDevice from the registry. Sends nothing to the device.
+ * `product` and `serial` hold `capacity` bytes; `*release` stays 0 when unknown.
+ */
+int nf_usb_identity(uint32_t location_id, char *product, char *serial, size_t capacity,
+                    uint16_t *release) {
+    if (product == NULL || serial == NULL || capacity == 0 || release == NULL) {
+        return NF_USB_INVALID;
+    }
+    product[0] = '\0';
+    serial[0] = '\0';
+    *release = 0;
+    io_service_t service = find_device(location_id);
+    if (service == IO_OBJECT_NULL) {
+        return NF_USB_NOT_FOUND;
+    }
+    read_string(service, CFSTR("kUSBProductString"), product, capacity);
+    read_string(service, CFSTR("USB Product Name"), product, capacity);
+    read_string(service, CFSTR("kUSBSerialNumberString"), serial, capacity);
+    read_string(service, CFSTR("USB Serial Number"), serial, capacity);
+    uint32_t value = 0;
+    if (read_uint(service, "bcdDevice", &value)) {
+        *release = (uint16_t)value;
+    }
+    IOObjectRelease(service);
+    return NF_USB_OK;
+}
+
+/* Opens the device at `location_id` with a NON-seize USBDeviceOpen. */
+static int session_open(uint32_t location_id, NFUsbSession *session) {
+    session->plugin = NULL;
+    session->dev = NULL;
+    io_service_t matched = find_device(location_id);
     if (matched == IO_OBJECT_NULL) {
         return NF_USB_NOT_FOUND;
     }

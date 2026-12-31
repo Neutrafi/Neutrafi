@@ -8,12 +8,14 @@ use crate::usb_volume::{self as uv, ControlRequest, Sessions, Transport, UsbVolu
 use std::fmt::Write as _;
 use std::time::Duration;
 
+pub(super) mod report;
+
 const DEVICE_CAPACITY: usize = 128;
 const DESCRIPTOR_START: usize = 4096;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-struct FfiUsbDevice {
+pub(super) struct FfiUsbDevice {
     location_id: u32,
     vendor_id: u16,
     product_id: u16,

@@ -10,10 +10,12 @@ use crate::shared_format::Want;
 mod format;
 mod names;
 mod notifier;
+mod report;
 mod session_watch;
 mod sessions;
 
 use notifier::{Control, Notifier, VolumeCallback};
+pub(crate) use report::report_facts;
 use session_watch::SessionWatch;
 use sessions::for_each_session;
 pub use sessions::output_playing;

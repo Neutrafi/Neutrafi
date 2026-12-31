@@ -20,6 +20,8 @@ mod sessions;
 mod vendor;
 pub use control::ControlSession;
 pub use control::{UacNode, UsbVolumeControl};
+// The device report names each unit with it.
+pub(crate) use descriptor::parse_unit;
 pub use descriptor::{parse_range, parse_topology, Topology, Unit, UnitKind, VolumeRange};
 pub use level::{db_to_level, decode, encode, level_to_db, Scale};
 // Linux drives listed families only (linux/usb.rs).

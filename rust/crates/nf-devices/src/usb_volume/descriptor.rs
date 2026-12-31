@@ -124,7 +124,7 @@ pub fn parse_functions(bytes: &[u8]) -> Vec<Topology> {
     functions
 }
 
-pub(super) fn parse_unit(record: &[u8], is_uac2: bool) -> Option<Unit> {
+pub(crate) fn parse_unit(record: &[u8], is_uac2: bool) -> Option<Unit> {
     let length = record.len();
     let unit = |id: u8, kind: UnitKind, sources: Vec<u8>| Unit {
         id,
