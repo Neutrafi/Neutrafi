@@ -11,8 +11,9 @@ pub const STATE_VERSION: u32 = 1;
 /// Largest state file accepted. The file is far smaller; anything bigger was
 /// not written by the DLL.
 pub const MAX_STATE_BYTES: usize = 1024;
-/// Channel counts the effect corrects the front pair of. Any other count passes through.
-pub const CORRECTED_CHANNELS: RangeInclusive<u32> = 2..=8;
+/// Channel counts the effect corrects: a mono stream as both sides of a stereo
+/// pair, any other by its front pair. Other counts pass through.
+pub const CORRECTED_CHANNELS: RangeInclusive<u32> = 1..=8;
 /// Sample rates the effect can build its chain for. Any other rate passes through.
 pub const CORRECTED_RATES: RangeInclusive<u32> = 8_000..=384_000;
 /// Longest settings stamp the DLL writes, such as `12a3:18f2c0d1`.

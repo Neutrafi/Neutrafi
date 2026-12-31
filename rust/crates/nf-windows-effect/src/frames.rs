@@ -2,9 +2,9 @@
 //! plays. Platform-neutral and allocation-free.
 
 /// Copies channels 0 and 1 of each frame into `stage` as interleaved stereo.
-/// Frames are `channels` samples long; `channels` must be at least 2.
+/// Frames are `channels` samples long. A mono frame is both sides.
 pub fn gather_front_pair(input: &[f32], channels: usize, stage: &mut [f32]) {
-    if channels < 2 {
+    if channels == 0 {
         return;
     }
     for (frame, pair) in input
@@ -12,7 +12,7 @@ pub fn gather_front_pair(input: &[f32], channels: usize, stage: &mut [f32]) {
         .zip(stage.as_chunks_mut::<2>().0)
     {
         pair[0] = frame[0];
-        pair[1] = frame[1];
+        pair[1] = frame[1.min(channels - 1)];
     }
 }
 
@@ -20,7 +20,8 @@ pub fn gather_front_pair(input: &[f32], channels: usize, stage: &mut [f32]) {
 /// front pair, which the chain took, is silent when it is not `pair`. The
 /// channels after it keep what they hold, at a level that goes from `others[0]`
 /// to `others[1]` over the block. When the stream lacks one of the pair, the
-/// front pair plays instead of nothing.
+/// front pair plays instead of nothing. A mono stream gets the mean of both
+/// sides, as on Linux.
 pub fn scatter(
     stage: &[f32],
     pair: [u16; 2],
@@ -29,6 +30,9 @@ pub fn scatter(
     output: &mut [f32],
 ) {
     if channels < 2 {
+        for (sample, stereo) in output.iter_mut().zip(stage.as_chunks::<2>().0) {
+            *sample = 0.5 * (stereo[0] + stereo[1]);
+        }
         return;
     }
     let lost = pair.iter().any(|channel| usize::from(*channel) >= channels);
@@ -140,14 +144,20 @@ mod tests {
     }
 
     #[test]
-    fn mono_is_never_split() {
-        let block = [0.5, -0.5, 0.25];
-        let mut stage = [7.0; 3];
-        gather_front_pair(&block, 1, &mut stage);
-        assert_eq!(stage, [7.0; 3]);
-        let mut output = [1.0; 3];
-        scatter(&stage, [0, 1], [1.0; 2], 1, &mut output);
-        assert_eq!(output, [1.0; 3]);
+    fn mono_goes_in_as_both_sides_and_comes_out_as_their_mean() {
+        let mut stage = [7.0; 6];
+        gather_front_pair(&[0.5, -0.5, 0.25], 1, &mut stage);
+        assert_eq!(stage, [0.5, 0.5, -0.5, -0.5, 0.25, 0.25]);
+        let mut output = [9.0; 3];
+        // The route's channels and the others' level mean nothing on one channel.
+        scatter(
+            &[1.0, 0.0, 0.5, 0.25, -0.5, -0.5],
+            [2, 3],
+            [0.0; 2],
+            1,
+            &mut output,
+        );
+        assert_eq!(output, [0.5, 0.375, -0.5]);
     }
 
     #[test]

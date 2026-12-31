@@ -15,7 +15,7 @@ describe('NotHeardNotice', () => {
 
   it.each([
     ['not_set_up', 'Your EQ is not heard. Neutrafi is not set up on Speakers.', 'Set up'],
-    ['unsupported_format', 'Your EQ is not heard. This output plays 1 channel at 48 kHz.', null],
+    ['unsupported_format', 'Your EQ is not heard. This output plays 16 channels at 48 kHz.', null],
   ])(
     '%s on Windows: gives the real reason instead of a Start button',
     async (state, text, button) => {

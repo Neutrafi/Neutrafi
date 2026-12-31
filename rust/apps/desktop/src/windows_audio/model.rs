@@ -129,10 +129,9 @@ impl LiveState {
                 sample_rate,
                 channels,
             } => format!(
-                "This output plays {channels} {} at {} kHz. Neutrafi needs {} to {} channels and at most {} kHz, so sound passes through unchanged.",
+                "This output plays {channels} {} at {} kHz. Neutrafi needs at most {} channels and at most {} kHz, so sound passes through unchanged.",
                 if *channels == 1 { "channel" } else { "channels" },
                 f64::from(*sample_rate) / 1_000.0,
-                CORRECTED_CHANNELS.start(),
                 CORRECTED_CHANNELS.end(),
                 CORRECTED_RATES.end() / 1_000,
             ),
@@ -442,13 +441,13 @@ mod tests {
             })
         };
         // What the effect locked wins over the format read when the session started.
-        let mut mono = effect();
-        mono.channels = Some(1);
-        let state = state_of(&output(), Some(&mono), None);
+        let mut wide = effect();
+        wide.channels = Some(16);
+        let state = state_of(&output(), Some(&wide), None);
         assert_eq!(state.code(), "unsupported_format");
         assert_eq!(
             state.message(),
-            "This output plays 1 channel at 48 kHz. Neutrafi needs 2 to 8 channels and at most 384 kHz, so sound passes through unchanged."
+            "This output plays 16 channels at 48 kHz. Neutrafi needs at most 8 channels and at most 384 kHz, so sound passes through unchanged."
         );
         assert!(!state.is_running() && !state.is_faulted());
 
@@ -458,6 +457,11 @@ mod tests {
         let state = state_of(&fast, None, Some(false));
         assert_eq!(state.code(), "unsupported_format");
         assert!(state.message().contains("2 channels at 705.6 kHz"));
+        fast.channels = 1;
+        fast.sample_rate_hz = 48_000;
+        let mut mono = effect();
+        mono.channels = Some(1);
+        assert!(state_of(&fast, Some(&mono), None).is_live());
         let slowed = effect();
         assert!(state_of(&fast, Some(&slowed), None).is_live());
     }

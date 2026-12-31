@@ -276,7 +276,7 @@ where
 
     fn desired_state(&self, locked: bool, processing_allowed: bool) -> EffectState {
         let faulted = self.faulted();
-        let corrects = route(self.channels) == Route::FrontPair;
+        let corrects = route(self.channels) == Route::Corrected;
         let settings = if self.usable && self.good.is_some() {
             SettingsStatus::Accepted
         } else if self.refusal.is_some() {

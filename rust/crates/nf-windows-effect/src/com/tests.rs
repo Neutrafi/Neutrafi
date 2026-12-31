@@ -6,8 +6,8 @@
 
 use super::unknown::owner_of;
 use super::{
-    DllCanUnloadNow, DllGetClassObject, BUFFER_VALID, CLSID_ENDPOINT, CLSID_MODE, CLSID_STREAM,
-    IID_IAPO, S_OK,
+    DllCanUnloadNow, DllGetClassObject, BUFFER_SILENT, BUFFER_VALID, CLSID_ENDPOINT, CLSID_MODE,
+    CLSID_STREAM, IID_IAPO, S_OK,
 };
 use crate::fixtures::{params, TempDir};
 use crate::paths::data_dir;
@@ -105,7 +105,7 @@ impl IMMDeviceCollection_Impl for FakeCollection_Impl {
     }
 }
 
-/// A float32 stereo media type at 48 kHz.
+/// A float32 media type at 48 kHz.
 #[implement(IAudioMediaType)]
 struct FakeFormat {
     format: WAVEFORMATEX,
@@ -132,14 +132,14 @@ impl IAudioMediaType_Impl for FakeFormat_Impl {
     }
 }
 
-fn float_stereo() -> FakeFormat {
+fn float_format(channels: u16) -> FakeFormat {
     FakeFormat {
         format: WAVEFORMATEX {
             wFormatTag: 3,
-            nChannels: 2,
+            nChannels: channels,
             nSamplesPerSec: RATE,
-            nAvgBytesPerSec: RATE * 8,
-            nBlockAlign: 8,
+            nAvgBytesPerSec: RATE * 4 * u32::from(channels),
+            nBlockAlign: 4 * channels,
             wBitsPerSample: 32,
             cbSize: 0,
         },
@@ -221,6 +221,11 @@ struct Session {
 impl Session {
     /// Opens an object for `clsid`, initialised for the endpoint `device` and locked at 48 kHz stereo float.
     fn open(clsid: &GUID, device: &str) -> Self {
+        Self::open_with(clsid, device, 2)
+    }
+
+    /// `open` for a stream of `channels` channels.
+    fn open_with(clsid: &GUID, device: &str, channels: u16) -> Self {
         let apo: IAudioProcessingObject = factory_object(clsid)
             .cast()
             .expect("IAudioProcessingObject");
@@ -256,7 +261,7 @@ impl Session {
         let cfg: IAudioProcessingObjectConfiguration =
             apo.cast().expect("IAudioProcessingObjectConfiguration");
         let rt: IAudioProcessingObjectRT = apo.cast().expect("IAudioProcessingObjectRT");
-        let format: IAudioMediaType = float_stereo().into();
+        let format: IAudioMediaType = float_format(channels).into();
         let descriptor = || APO_CONNECTION_DESCRIPTOR {
             Type: APO_CONNECTION_BUFFER_TYPE_ALLOCATED,
             pBuffer: 0,
@@ -294,6 +299,23 @@ impl Session {
         // SAFETY: both buffers hold BLOCK stereo frames and live for the call; each array holds one pointer.
         unsafe { self.rt.APOProcess(1, ins.as_ptr(), 1, outs.as_mut_ptr()) };
         (input, output)
+    }
+
+    /// Processes a mono block in one buffer for both sides, as an engine may;
+    /// returns the output's flags.
+    fn mono_in_place(&mut self, buffer: &mut [f32], flags: i32) -> i32 {
+        let property = APO_CONNECTION_PROPERTY {
+            pBuffer: buffer.as_mut_ptr().addr(),
+            u32ValidFrameCount: buffer.len() as u32,
+            u32BufferFlags: APO_BUFFER_FLAGS(flags),
+            u32Signature: 0,
+        };
+        let (in_prop, mut out_prop) = (property, property);
+        let ins = [&raw const in_prop];
+        let mut outs = [&raw mut out_prop];
+        // SAFETY: the buffer holds the frames both properties name and lives for the call.
+        unsafe { self.rt.APOProcess(1, ins.as_ptr(), 1, outs.as_mut_ptr()) };
+        out_prop.u32BufferFlags.0
     }
 
     /// Processes blocks until `span` has passed; returns the last block.
@@ -422,6 +444,60 @@ fn the_dll_stays_loaded_until_the_last_worker_has_ended() {
         assert!(!state.locked, "the DLL may unload while its worker runs");
         released.join().expect("release");
     }
+}
+
+#[test]
+fn a_mono_output_is_corrected_in_place_and_keeps_the_silence_flags() {
+    let data = data();
+    write_settings(&data.settings, true, -6.0);
+    let lock = hold_lock(&data.lock);
+    let mut session = Session::open_with(&CLSID_ENDPOINT, &data.device, 1);
+    wait_state(&data.state, |state| {
+        state.processing && state.channels == Some(1)
+    });
+
+    let sine: Vec<f32> = stereo_sine(0, BLOCK).iter().step_by(2).copied().collect();
+    let mut buffer = sine.clone();
+    for _ in 0..200 {
+        buffer.copy_from_slice(&sine);
+        assert_eq!(
+            session.mono_in_place(&mut buffer, BUFFER_VALID),
+            BUFFER_VALID
+        );
+    }
+    let gain = level_db(&buffer) - level_db(&sine);
+    assert!((gain + 6.02).abs() < 0.1, "measured {gain:.3} dB");
+
+    // A silent block through the running chain counts as zeros, whatever the buffer holds.
+    for _ in 0..200 {
+        buffer.fill(0.5);
+        assert_eq!(
+            session.mono_in_place(&mut buffer, BUFFER_SILENT),
+            BUFFER_VALID
+        );
+    }
+    assert!(buffer.iter().all(|sample| sample.abs() < 1e-4));
+
+    // The app closed: the chain fades to a dry copy, and silence is only flagged.
+    drop(lock);
+    wait_state(&data.state, |state| !state.processing);
+    let deadline = Instant::now() + Duration::from_secs(1);
+    loop {
+        buffer.copy_from_slice(&sine);
+        session.mono_in_place(&mut buffer, BUFFER_VALID);
+        if bit_identical(&buffer, &sine) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "not dry 1 s after the app closed"
+        );
+        sleep(Duration::from_millis(10));
+    }
+    assert_eq!(
+        session.mono_in_place(&mut buffer, BUFFER_SILENT),
+        BUFFER_SILENT
+    );
 }
 
 #[test]

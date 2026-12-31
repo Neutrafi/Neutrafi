@@ -302,7 +302,7 @@ export function audioStatus(): AudioStatus {
           sampleRate: 48000,
           bufferFrames: 0,
           message:
-            'This output plays 1 channel at 48 kHz. Neutrafi needs 2 to 8 channels and at most 384 kHz, so sound passes through unchanged.',
+            'This output plays 16 channels at 48 kHz. Neutrafi needs at most 8 channels and at most 384 kHz, so sound passes through unchanged.',
           correctionFaulted: false,
           effectState: 'unsupported_format',
         }

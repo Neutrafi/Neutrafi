@@ -415,11 +415,11 @@ fn a_format_that_passes_through_is_not_reported_as_processing() {
     let fakes = Fakes::new();
     fakes.set_file(Ok(good()), 10);
     let mut test = supervisor(&fakes);
-    test.channels = 1;
+    test.channels = 9;
     test.tick(Instant::now());
     let state = fakes.last_state().expect("state");
     assert!(state.locked);
-    assert!(!state.processing, "mono passes through: {state:?}");
+    assert!(!state.processing, "9 channels pass through: {state:?}");
 }
 
 #[test]

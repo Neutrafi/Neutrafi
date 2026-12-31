@@ -16,8 +16,9 @@ pub struct Format {
 /// What the effect does with a block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Route {
-    /// Channels 0 and 1 go through the correction; any others pass through.
-    FrontPair,
+    /// Channels 0 and 1 go through the correction; any others pass through. A
+    /// mono stream goes in as both and comes out as their mean.
+    Corrected,
     /// The whole block passes through unchanged.
     PassThrough,
 }
@@ -35,11 +36,10 @@ pub fn accepts(opposite: Option<&Format>, requested: &Format) -> bool {
     float_frames && opposite.is_none_or(|other| other == requested)
 }
 
-/// Mono and more than 8 channels pass through. Two to eight channels correct
-/// the front pair.
+/// One to eight channels are corrected. More pass through.
 pub fn route(channels: u16) -> Route {
     if CORRECTED_CHANNELS.contains(&u32::from(channels)) {
-        Route::FrontPair
+        Route::Corrected
     } else {
         Route::PassThrough
     }
@@ -78,6 +78,11 @@ mod tests {
         integer.block_align = 4;
         assert!(!accepts(None, &integer));
 
+        // A mono output is no different: Windows converts, the effect does not.
+        integer.channels = 1;
+        integer.block_align = 2;
+        assert!(!accepts(None, &integer));
+
         let mut padded = float(2, 48_000);
         padded.bits = 24;
         padded.block_align = 8;
@@ -100,11 +105,11 @@ mod tests {
     }
 
     #[test]
-    fn corrects_the_front_pair_of_two_to_eight_channels_only() {
-        assert_eq!(route(1), Route::PassThrough);
-        assert_eq!(route(2), Route::FrontPair);
-        assert_eq!(route(3), Route::FrontPair);
-        assert_eq!(route(8), Route::FrontPair);
+    fn corrects_one_to_eight_channels_only() {
+        assert_eq!(route(0), Route::PassThrough);
+        assert_eq!(route(1), Route::Corrected);
+        assert_eq!(route(2), Route::Corrected);
+        assert_eq!(route(8), Route::Corrected);
         assert_eq!(route(9), Route::PassThrough);
         assert_eq!(route(16), Route::PassThrough);
     }

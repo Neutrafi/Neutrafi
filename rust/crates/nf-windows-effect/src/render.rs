@@ -243,15 +243,82 @@ mod tests {
     }
 
     #[test]
-    fn mono_and_more_than_eight_channels_pass_through_even_when_on() {
-        for channels in [1, 9] {
-            let frames = 1_024;
-            let (mut render, _publisher) = render_for(true, -12.0, channels, frames);
-            let input: Vec<f32> = (0..frames * channels).map(|i| i as f32 * 1e-3).collect();
-            let mut output = vec![0.0; input.len()];
-            render.block(Some(&input), &mut output, frames);
-            assert_eq!(output, input, "{channels} channels");
-        }
+    fn more_than_eight_channels_pass_through_even_when_on() {
+        let (frames, channels) = (1_024, 9);
+        let (mut render, _publisher) = render_for(true, -12.0, channels, frames);
+        let input: Vec<f32> = (0..frames * channels).map(|i| i as f32 * 1e-3).collect();
+        let mut output = vec![0.0; input.len()];
+        render.block(Some(&input), &mut output, frames);
+        assert_eq!(output, input);
+    }
+
+    /// The level a mono stream comes out at, against what went in, once settled.
+    fn mono_gain_db(params: &nf_live::LiveParams) -> f32 {
+        let frames = 9_600;
+        let (chain, _publisher) = build_live_chain(params, RATE).expect("build");
+        let mut render = Render::new(chain, f64::from(RATE), 1, frames);
+        let input = sine(frames, 1_000.0, RATE, 0.5);
+        let mut output = vec![0.0; frames];
+        render.block(Some(&input), &mut output, frames);
+        let tail = frames * 3 / 4;
+        20.0 * (rms(&output[tail..]) / rms(&input[tail..])).log10()
+    }
+
+    #[test]
+    fn mono_is_corrected_and_bypass_leaves_it_alone() {
+        let mut settings = params(true, -6.0);
+        let db = mono_gain_db(&settings);
+        assert!((db + 6.02).abs() < 0.05, "gain {db} dB");
+        settings.bypassed = true;
+        let db = mono_gain_db(&settings);
+        assert!(db.abs() < 0.05, "bypassed gain {db} dB");
+    }
+
+    /// Each side has its own Correction, and one speaker plays the mean: -6 dB
+    /// on the left alone leaves (0.501 + 1) / 2 at the filter's centre.
+    #[test]
+    fn mono_plays_the_mean_of_two_different_corrections() {
+        let mut left_cut = params(true, 0.0);
+        left_cut.correction.bands = vec![nf_eq::ParametricBand {
+            gain_db: -6.0,
+            channel: nf_eq::Channel::Left,
+            ..nf_eq::ParametricBand::default()
+        }];
+        let db = mono_gain_db(&left_cut);
+        assert!((db + 2.49).abs() < 0.05, "gain {db} dB");
+    }
+
+    #[test]
+    fn mono_keeps_the_limiter() {
+        let frames = 4_800;
+        let (mut render, _publisher) = render_for(true, 12.0, 1, frames);
+        let input = sine(frames, 1_000.0, RATE, 0.9);
+        let mut output = vec![0.0; frames];
+        render.block(Some(&input), &mut output, frames);
+        let ceiling = 10f32.powf(nf_live::DEFAULT_LIMITER_CEILING_DBFS / 20.0);
+        let peak = output.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
+        assert!(
+            peak > 0.9 * ceiling && peak <= ceiling + 1e-6,
+            "peak {peak}"
+        );
+    }
+
+    /// Neutrafi off and a silent block, on one channel.
+    #[test]
+    fn mono_off_is_bit_identical_and_silence_stays_silent() {
+        let frames = 4_800;
+        let mut off = params(true, -6.0);
+        off.correction.enabled = false;
+        off.correction.preamp_db = -7.0;
+        let (chain, _publisher) = build_live_chain(&off, RATE).expect("build");
+        let mut render = Render::new(chain, f64::from(RATE), 1, frames);
+        let delay = render.chain.latency_samples();
+        let input = sine(frames, 1_000.0, RATE, 0.9);
+        let mut output = vec![9.0; frames];
+        render.block(Some(&input), &mut output, frames);
+        assert_eq!(output[delay..], input[..frames - delay]);
+        render.block(None, &mut output, frames);
+        assert!(output[delay..].iter().all(|sample| *sample == 0.0));
     }
 
     #[test]
@@ -267,15 +334,17 @@ mod tests {
     #[test]
     fn steady_state_block_does_not_allocate() {
         let frames = 256;
-        let (mut render, _publisher) = render_for(true, -6.0, 2, frames);
-        let input = interleave(&sine(frames, 440.0, RATE, 0.3), 2);
-        let mut output = vec![0.0; input.len()];
-        render.block(Some(&input), &mut output, frames);
-        assert_no_alloc(|| {
-            render.fill_input(&input);
-            render.render(false, &mut output, frames);
-            render.render(true, &mut output, frames);
-        });
+        for channels in [1, 2] {
+            let (mut render, _publisher) = render_for(true, -6.0, channels, frames);
+            let input = interleave(&sine(frames, 440.0, RATE, 0.3), channels);
+            let mut output = vec![0.0; input.len()];
+            render.block(Some(&input), &mut output, frames);
+            assert_no_alloc(|| {
+                render.fill_input(&input);
+                render.render(false, &mut output, frames);
+                render.render(true, &mut output, frames);
+            });
+        }
     }
 
     #[test]

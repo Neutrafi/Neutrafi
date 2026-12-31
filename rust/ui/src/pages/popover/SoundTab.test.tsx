@@ -131,7 +131,7 @@ describe('Sound tab', () => {
     window.history.replaceState({}, '', '/?platform=win&mockEffect=unsupported_format')
     render(<PopoverPage />)
     expect(await screen.findByTestId('effect-message')).toHaveTextContent(
-      'Neutrafi needs 2 to 8 channels',
+      'Neutrafi needs at most 8 channels',
     )
     expect(screen.queryByTestId('audio-start')).not.toBeInTheDocument()
     window.history.replaceState({}, '', '/')

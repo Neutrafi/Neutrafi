@@ -98,7 +98,7 @@ describe('MainSwitchControls', () => {
     window.history.replaceState({}, '', '/?platform=win&mockEffect=unsupported_format')
     render(<Harness />)
     expect(await screen.findByTestId('effect-message')).toHaveTextContent(
-      'Neutrafi needs 2 to 8 channels',
+      'Neutrafi needs at most 8 channels',
     )
     expect(screen.getByTestId('switch-status')).toHaveTextContent('Not running')
     expect(screen.queryByTestId('audio-start')).not.toBeInTheDocument()
