@@ -382,8 +382,14 @@ fn every_control_takes_its_word_from_the_matrix() {
             );
         }
     }
-    let state = Desk::default().state(layout(), "linux");
-    assert_eq!(state.strip_support, support::Support::Reported);
+    // Measured on Linux, written from code only on macOS.
+    for (system, word) in [
+        ("linux", support::Support::Tested),
+        ("macos", support::Support::NotTested),
+    ] {
+        let state = Desk::default().state(layout(), system);
+        assert_eq!(state.strip_support, word, "{system}");
+    }
 }
 
 #[test]

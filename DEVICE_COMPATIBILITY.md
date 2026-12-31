@@ -58,4 +58,13 @@ Before a first test on a real DAC, turn its volume down with its own buttons and
   - Entity 0x33 selector 0x06 channels 4 and 5, the sources of the headphone outputs, read 0x05 and 0x06 before any write.
   - The sink `…HiFi__Headphones__sink` (USB channels 1/2) plays on the speakers and the headphones. The sink `…HiFi__Line__sink` ("Monitor Output 1-2", USB channels 3/4) plays on neither.
   - The change queue (entity 0x3e selector 0x06, 4 bytes) reports every step of the knob: `12 00 00 36` for the speakers, `02 04 00 0a` and `02 05 00 0a` for the headphones. It does not report writes from the computer.
-- Not verified on this hardware yet: the headphone route Neutrafi writes (entity 0x33 selector 0x06, outputs 4 and 5) and Neutrafi's reads and writes of the headphone level.
+- The same iD14 MkII, 2026-12-31, driven by the Neutrafi app. The sound was measured on the unit's loopback channels 11/12, which carry its own speakers mix, with five tones at -44.4 dBFS each:
+  - With no sound playing the mix is silent (-148 dBFS). A tone on USB channels 1/2 arrives at the level Neutrafi sends.
+  - A fader at -12 dB lowers both sides by 12.0 dB, the mute silences both, and the balance at the left end silences the right side only. The fader and the mute off bring the old level back.
+  - The level of the speakers mix (Feature Unit 0x0c selector 0x02 channels 1 and 2) lowers the right side only. Channel 1 takes the value and gives it back, but the left side stays at 0 dB, also when it is written alone. Channel 2 sets the right side as written, from -6 to -30 dB.
+  - The speakers' level and the headphones' level move independently and read back as written. Neither changes the loopback, which is taken before them.
+  - Mute, Dim, Mono, Polarity, Alt, the Dim level, the headphones' mute, the input boost and the input phase read back as written and return to the old value. Polarity also turns on Mono.
+  - The headphone route (entity 0x33 selector 0x06, outputs 4 and 5) reads back 0x02 and 0x03 after Neutrafi wrote it. USB channels 3/4 do not reach the speakers mix.
+  - A group of both outputs plays with a sound of its own on each, also while one runs at 48 kHz and the other at 96 kHz. With high tones lowered on the speakers only, the loopback carries them 20 dB lower and the headphones' output stays flat.
+  - No gap in the loopback through Neutrafi: 23 s without a jump in the phase of the tones, 10 s of them as a group, on a PC under full load.
+- Not verified on this hardware yet, since the loopback does not carry it: what the headphones play, both sides of the headphones' level, solo, the cue mixes and Talkback.
