@@ -11,7 +11,7 @@ Nobody outside the project has reviewed the encryption yet. Keep a [backup](#bac
 
 ## Before you start
 
-- A computer that is always on, with [Docker](https://docs.docker.com/engine/install/) and Git.
+- A computer that is always on, with [Docker](https://docs.docker.com/engine/install/). It can have an x86-64 or an ARM processor.
 - A domain name that leads to it, such as `sync.example.com`.
 - Ports 80 and 443 open to it. The certificate for HTTPS comes through them.
 
@@ -19,15 +19,18 @@ Neutrafi connects over HTTPS only. The one exception is a server on the same com
 
 ## Start the server
 
+Neutrafi publishes the image `ghcr.io/neutrafi/neutrafi-sync` with each release, from version 0.1.0 on. If that release is not out yet, [build the image yourself](#build-the-image-yourself).
+
 <Steps>
 
 <Step>
 
-**Get the files.**
+**Get the file.** Make a folder for the server and download `compose.yaml` into it.
 
 ```sh
-git clone https://github.com/Neutrafi/Neutrafi.git
-cd Neutrafi/rust/apps/sync-server
+mkdir neutrafi-sync
+cd neutrafi-sync
+curl -fsSLO https://raw.githubusercontent.com/Neutrafi/Neutrafi/main/rust/apps/sync-server/compose.yaml
 ```
 
 </Step>
@@ -45,7 +48,7 @@ SERVER_NAME="Mira's server"
 
 <Step>
 
-**Start it.** The first start builds the program, which takes a few minutes. Caddy, a web server that runs next to it, gets the certificate by itself.
+**Start it.** Docker downloads the server. Caddy, a web server that runs next to it, gets the certificate by itself.
 
 ```sh
 docker compose up -d
@@ -186,9 +189,23 @@ The server is then as it was when the copy was made: computers that you signed o
 Make a backup first. A newer server changes the database by itself, and an older one does not open it any more.
 
 ```sh
-git pull
+docker compose pull
+docker compose up -d
+```
+
+A release can add settings to `compose.yaml`. Download the file again to get them. Your `.env` stays.
+
+## Build the image yourself
+
+You need Git as well. Get the source, write `.env` into the folder as [above](#start-the-server), and build. The first build takes a few minutes.
+
+```sh
+git clone https://github.com/Neutrafi/Neutrafi.git
+cd Neutrafi/rust/apps/sync-server
 docker compose up -d --build
 ```
+
+To update such a server, make a backup, then run `git pull` and `docker compose up -d --build`.
 
 ## Without Docker
 
