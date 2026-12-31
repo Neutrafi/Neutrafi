@@ -171,3 +171,11 @@ fn the_tables_run_from_the_quietest_value_to_full_level() {
         assert_eq!(dac.state.register, 0, "full level is 0");
     }
 }
+
+#[test]
+fn a_model_without_a_descriptor_says_whether_hid_reaches_it() {
+    let over_hid = |vendor, product| listed_control(vendor, product, "").map(|(_, hid)| hid);
+    assert_eq!(over_hid(0x2972, 0x0104), Some(true));
+    assert_eq!(over_hid(0x2fc6, 0xf06a), Some(false));
+    assert_eq!(over_hid(0x2708, 0x0008), None);
+}

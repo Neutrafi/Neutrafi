@@ -8,7 +8,8 @@
 use crate::midi_volume::levels;
 use crate::service::{AppMixer, DeviceBackend, DeviceMonitor};
 use crate::shared_format::Want;
-use crate::windows_volume::{caveat, endpoint_path, with_midi};
+use crate::windows_volume::{also_turned_down, caveat, endpoint_path, with_midi};
+mod dac;
 mod format;
 mod midi;
 mod names;
@@ -312,8 +313,8 @@ fn limits(endpoint: &IAudioEndpointVolume) -> Option<String> {
 }
 
 /// The volume to show for an output and what to say about it: the device's own
-/// where Windows reaches it, else that of a MIDI device, else Windows software
-/// volume. `fresh` is a read of this one output and not a listing.
+/// where Windows reaches it, else that of a DAC over HID or of a MIDI device,
+/// else Windows software volume. `fresh` is a read of this one output and not a listing.
 fn shown_volume(
     device: &IMMDevice,
     uid: &str,
@@ -321,10 +322,14 @@ fn shown_volume(
     fresh: bool,
 ) -> windows::core::Result<(DeviceVolume, Option<String>)> {
     let volume = read_volume(endpoint)?;
-    Ok(if volume.path == "hardware" {
-        (volume, limits(endpoint))
-    } else {
-        with_midi(volume, midi::volume(device, uid, fresh))
+    if volume.path == "hardware" {
+        return Ok((volume, limits(endpoint)));
+    }
+    Ok(match dac::volume(device, uid) {
+        Ok(Some(own)) => (own, also_turned_down(volume.level)),
+        // A volume of its own that cannot be used: Details says why.
+        Err(DeviceError::Unsupported(reason)) => (volume, Some(reason)),
+        _ => with_midi(volume, midi::volume(device, uid, fresh)),
     })
 }
 
@@ -469,6 +474,12 @@ impl DeviceBackend for WindowsBackend {
             let device = render_device(enumerator, uid)?;
             let endpoint = endpoint_volume(&device).map_err(os)?;
             if read_volume(&endpoint).map_err(os)?.path == "system" {
+                match dac::set_volume(&device, uid, level) {
+                    Ok(Some(volume)) => return Ok(volume),
+                    // Without its own volume, the system's one works.
+                    Ok(None) | Err(DeviceError::Unsupported(_)) => {}
+                    Err(error) => return Err(error),
+                }
                 if let Some(volume) = midi::set_volume(&device, uid, level)? {
                     return Ok(volume);
                 }

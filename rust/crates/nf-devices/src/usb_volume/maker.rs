@@ -12,7 +12,7 @@ use super::{Transport, UnitKind, UsbVolumeControl};
 use crate::types::DeviceError;
 
 /// Why such a control is left alone when its level cannot be read.
-pub const UNREADABLE: &str = "This output has its own volume over USB, but its answer about the level could not be used, so Neutrafi leaves it alone. The system volume works in its place.";
+pub const UNREADABLE: &str = "This output has its own volume over USB, but its answer about the level could not be used, so Neutrafi does not change it. A volume that the system has for this output still works.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Protocol {
@@ -133,6 +133,20 @@ pub fn maker_control(
 ) -> Option<UsbVolumeControl> {
     let model = model(vendor_id, product_id, product)?;
     has_no_standard_volume(descriptor).then_some(UsbVolumeControl::Maker(model.protocol))
+}
+
+/// The control of a listed model, and whether HID reports reach it. For
+/// Windows, which reads no descriptor here: it asks only about an output
+/// without a hardware volume, so there is no standard one.
+#[cfg(any(windows, test))]
+pub fn listed_control(
+    vendor_id: u16,
+    product_id: u16,
+    product: &str,
+) -> Option<(UsbVolumeControl, bool)> {
+    let model = model(vendor_id, product_id, product)?;
+    let over_hid = matches!(model.protocol, Protocol::Hid(_));
+    Some((UsbVolumeControl::Maker(model.protocol), over_hid))
 }
 
 fn unreadable() -> DeviceError {

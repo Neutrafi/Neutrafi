@@ -23,12 +23,12 @@ These DACs have no standard USB volume, or may lack one, so Neutrafi sets the ma
 | Moondrop Dawn Pro, Dawn 4.4, Dawn 3.5 | 2FC6:F06A, F067, F068 | Vendor control transfer | macOS, Linux | [Tommy-Geenexus/usb-dongle-control](https://github.com/Tommy-Geenexus/usb-dongle-control), `core/dongle/moondrop/dawn/` (MIT); reply header from [RetR0-hex/moondrop-dawn-pro-gui](https://github.com/RetR0-hex/moondrop-dawn-pro-gui), `moondrop/protocol.py` (MIT) | Untested |
 | Moondrop Moonriver 2 Ti | 2FC6:F06B | Vendor control transfer | macOS, Linux | usb-dongle-control, `core/dongle/moondrop/moonriver2ti/` (MIT) | Untested |
 | FiiO KA5 | 2972:0055 | Vendor control transfer | macOS, Linux | usb-dongle-control, `core/dongle/fiio/ka5/` (MIT); reply header from [suprcharg3d/dongleCTRL](https://github.com/suprcharg3d/dongleCTRL), `FiioUsbCodecs.kt` (GPL-3.0, facts only) | Untested |
-| FiiO KA15 | 2972:0104, 0103 | HID report | macOS, Linux | [Chronosauros/contour](https://github.com/Chronosauros/contour), `devices/fiio-ka15.json` (Apache-2.0); [DivitMittal/fiioctl](https://github.com/DivitMittal/fiioctl), `fiioctl/proto.py` (MIT) | Untested |
-| FiiO JA11 | 2972:0102, 0101 | HID report | macOS, Linux | contour, `devices/fiio-ja11.json` (Apache-2.0); fiioctl (MIT) | Untested |
-| SnowSky Melody, SnowSky Tiny A, JadeAudio JIEZI | 2972:0126, 0127, 0147, 0146, 0151, 0150 | HID report | macOS, Linux | contour, `devices/snowsky-melody.json`, `snowsky-tiny-a.json`, `fiio-jiezi.json` (Apache-2.0) | Untested |
-| Fosi Audio DS3 | 152A:889B, 20B1:80D5 with that product name | HID report | macOS, Linux | contour, `devices/fosi-audio-ds3.json`, `FosiCodec.kt` (Apache-2.0) | Untested |
-| Fosi Audio C1 | 152A:27C1 with its product name | HID report | macOS, Linux | contour, `devices/fosi-audio-c1.json`, `FosiCodec.kt` (Apache-2.0) | Untested |
-| miniDSP 2x4HD | 2752:0011 | HID report | macOS, Linux | [mrene/minidsp-rs](https://github.com/mrene/minidsp-rs), `protocol/src/commands.rs`, `packet.rs` (Apache-2.0) | Untested |
+| FiiO KA15 | 2972:0104, 0103 | HID report | macOS, Windows, Linux | [Chronosauros/contour](https://github.com/Chronosauros/contour), `devices/fiio-ka15.json` (Apache-2.0); [DivitMittal/fiioctl](https://github.com/DivitMittal/fiioctl), `fiioctl/proto.py` (MIT) | Untested |
+| FiiO JA11 | 2972:0102, 0101 | HID report | macOS, Windows, Linux | contour, `devices/fiio-ja11.json` (Apache-2.0); fiioctl (MIT) | Untested |
+| SnowSky Melody, SnowSky Tiny A, JadeAudio JIEZI | 2972:0126, 0127, 0147, 0146, 0151, 0150 | HID report | macOS, Windows, Linux | contour, `devices/snowsky-melody.json`, `snowsky-tiny-a.json`, `fiio-jiezi.json` (Apache-2.0) | Untested |
+| Fosi Audio DS3 | 152A:889B, 20B1:80D5 with that product name | HID report | macOS, Windows, Linux | contour, `devices/fosi-audio-ds3.json`, `FosiCodec.kt` (Apache-2.0) | Untested |
+| Fosi Audio C1 | 152A:27C1 with its product name | HID report | macOS, Windows, Linux | contour, `devices/fosi-audio-c1.json`, `FosiCodec.kt` (Apache-2.0) | Untested |
+| miniDSP 2x4HD | 2752:0011 | HID report | macOS, Windows, Linux | [mrene/minidsp-rs](https://github.com/mrene/minidsp-rs), `protocol/src/commands.rs`, `packet.rs` (Apache-2.0) | Untested |
 
 The Topping DX5 II is not here: its source, [tcreswick/topping-dx5ii-linux](https://github.com/tcreswick/topping-dx5ii-linux), shows that it has a standard USB volume, which Neutrafi uses as on any other output.
 

@@ -179,14 +179,20 @@ pub(super) fn endpoint_container(device: &IMMDevice) -> Option<u128> {
 
 /// The devices of the table that are plugged in, each with its container.
 fn table_devices() -> Vec<(u128, &'static MidiDevice)> {
-    usb_instance_ids()
-        .iter()
-        .filter_map(|id| {
-            let (vendor, product) = usb_ids(id)?;
+    usb_devices()
+        .filter_map(|(vendor, product, id)| {
             let model = mv::lookup(vendor, product)?;
-            Some((container_of(id)?, model))
+            Some((container_of(&id)?, model))
         })
         .collect()
+}
+
+/// The USB devices that are plugged in: vendor, product and instance ID.
+pub(super) fn usb_devices() -> impl Iterator<Item = (u16, u16, String)> {
+    usb_instance_ids().into_iter().filter_map(|id| {
+        let (vendor, product) = usb_ids(&id)?;
+        Some((vendor, product, id))
+    })
 }
 
 fn usb_instance_ids() -> Vec<String> {

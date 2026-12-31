@@ -25,6 +25,8 @@ pub use control::{UacNode, UsbVolumeControl};
 pub(crate) use descriptor::parse_unit;
 pub use descriptor::{parse_range, parse_topology, Topology, Unit, UnitKind, VolumeRange};
 pub use level::{db_to_level, decode, encode, level_to_db, Scale};
+#[cfg(windows)]
+pub use maker::listed_control;
 #[cfg(test)]
 pub use maker::maker_ids;
 pub use maker::{is_maker_model, maker_control, UNREADABLE};

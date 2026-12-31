@@ -164,7 +164,7 @@ When Neutrafi cannot use this control, the sound server's volume works in its pl
 
 ### The own volume of a USB DAC
 
-Some DACs have a volume of their maker's own and not the standard USB volume. On macOS and Linux, Neutrafi sets that volume on these models:
+Some DACs have a volume of their maker's own and not the standard USB volume. Neutrafi sets that volume on these models:
 
 - Moondrop Dawn Pro, Dawn 4.4, Dawn 3.5 and Moonriver 2 Ti
 - FiiO KA5, KA15 and JA11
@@ -172,9 +172,11 @@ Some DACs have a volume of their maker's own and not the standard USB volume. On
 - Fosi Audio DS3 and C1
 - miniDSP 2x4HD
 
+On Windows, the Moondrop models and the FiiO KA5 stay on the system volume: their volume needs a USB command that Windows does not let apps send. The other models work on macOS, Windows and Linux.
+
 None of them is tested on the real device. Before the first use, turn the DAC down with its own buttons.
 
-A DAC that also has a standard USB volume uses that one, as any other output does. Neutrafi reads the level before every change, and it writes nothing when it cannot read it or does not know the value. The system volume then works in its place, and <Ui>Details</Ui> on the output's row says why. The volume moves in the maker's own steps. A change can take about a second on a JA11. On Linux this needs the [udev rule](/docs/guide/install#usb-volume-on-linux).
+A DAC that also has a standard USB volume uses that one, as any other output does. Neutrafi reads the level before every change, and it writes nothing when it cannot read it or does not know the value. The system's volume for the output, if it has one, works in its place, and <Ui>Details</Ui> on the output's row says why. On Windows, the system volume also turns the sound down while it is below 100 %. The volume moves in the maker's own steps. A change can take about a second on a JA11. On Linux this needs the [udev rule](/docs/guide/install#usb-volume-on-linux).
 
 ### The two outputs of the iD14 MkII
 
