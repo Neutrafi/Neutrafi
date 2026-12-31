@@ -1,0 +1,8 @@
+# Neutrafi: lets the person at this computer set the hardware volume of these
+# devices over USB. Install to /etc/udev/rules.d/ or /usr/lib/udev/rules.d/.
+# One line for each model: write access to a USB device also allows a firmware
+# update, so never list a whole vendor.
+#
+# Audient iD14 MkII and iD24
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2708", ATTR{idProduct}=="0008", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2708", ATTR{idProduct}=="000d", TAG+="uaccess"

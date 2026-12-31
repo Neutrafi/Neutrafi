@@ -11,14 +11,18 @@
           "pulseaudio-utils"
         ],
         "section": "sound",
+        "postInstallScript": "../../../packaging/linux/postinstall.sh",
         "files": {
+          "/usr/lib/udev/rules.d/70-neutrafi.rules": "../../../packaging/linux/70-neutrafi.rules",
           "/usr/share/applications/com.neutrafi.eq.desktop": "../../../packaging/linux/com.neutrafi.eq.desktop",
           "/usr/share/metainfo/com.neutrafi.eq.metainfo.xml": "../../../packaging/linux/com.neutrafi.eq.metainfo.xml"
         }
       },
       "rpm": {
         "depends": ["libpipewire-0.3.so.0()(64bit)", "pipewire", "pipewire-utils", "pulseaudio-utils"],
+        "postInstallScript": "../../../packaging/linux/postinstall.sh",
         "files": {
+          "/usr/lib/udev/rules.d/70-neutrafi.rules": "../../../packaging/linux/70-neutrafi.rules",
           "/usr/share/applications/com.neutrafi.eq.desktop": "../../../packaging/linux/com.neutrafi.eq.desktop",
           "/usr/share/metainfo/com.neutrafi.eq.metainfo.xml": "../../../packaging/linux/com.neutrafi.eq.metainfo.xml"
         }
