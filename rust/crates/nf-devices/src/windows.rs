@@ -13,6 +13,7 @@ mod notifier;
 mod report;
 mod session_watch;
 mod sessions;
+mod topology;
 
 use notifier::{Control, Notifier, VolumeCallback};
 pub(crate) use report::report_facts;

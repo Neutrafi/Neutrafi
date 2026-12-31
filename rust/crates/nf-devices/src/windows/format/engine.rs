@@ -3,18 +3,19 @@
 //! `IsFormatSupported` in exclusive mode says, and name them in the documented
 //! `KSPROPERTY_AUDIOENGINE_SUPPORTEDDEVICEFORMATS` of the engine node.
 
+use super::super::topology::walk;
 use super::super::{os, wide, with_enumerator};
 use super::{copy_wave, pair_of, SUBTYPE_FLOAT, SUBTYPE_PCM};
 use crate::shared_format::Pair;
 use crate::types::DeviceError;
-use windows::core::{Interface, GUID, PCWSTR};
-use windows::Win32::Media::Audio::{IConnector, IDeviceTopology, IMMDevice, IPart};
+use windows::core::{GUID, PCWSTR};
+use windows::Win32::Media::Audio::IMMDevice;
 use windows::Win32::Media::KernelStreaming::{
     IKsControl, KSPROPSETID_AudioEngine, KSIDENTIFIER, KSIDENTIFIER_0, KSIDENTIFIER_0_0,
     KSNODETYPE_AUDIO_ENGINE, KSPROPERTY_AUDIOENGINE_SUPPORTEDDEVICEFORMATS, KSPROPERTY_TYPE_GET,
     KSPROPERTY_TYPE_TOPOLOGY, KSP_NODE,
 };
-use windows::Win32::System::Com::{CoTaskMemFree, CLSCTX_ALL};
+use windows::Win32::System::Com::CLSCTX_ALL;
 
 /// The bytes of `KSDATAFORMAT`; the format itself follows.
 const HEADER: usize = 64;
@@ -41,44 +42,14 @@ pub(super) fn formats(device: &IMMDevice, channels: u16) -> Result<Option<Vec<Pa
     Ok((!list.is_empty()).then_some(list))
 }
 
-/// The filter and node ID of the audio engine, found by walking from the
-/// endpoint against the flow of the sound.
+/// The filter and node ID of the audio engine on the way from the endpoint.
 fn engine_node(device: &IMMDevice) -> windows::core::Result<Option<(String, u32)>> {
-    // SAFETY: every object is a live, owned COM interface of this topology. The device ID
-    // string is copied and then freed exactly once.
-    unsafe {
-        let topology: IDeviceTopology = device.Activate(CLSCTX_ALL, None)?;
-        let first: IPart = topology.GetConnector(0)?.GetConnectedTo()?.cast()?;
-        let mut todo = vec![first];
-        let mut seen = Vec::new();
-        while let Some(part) = todo.pop() {
-            let raw = part.GetTopologyObject()?.GetDeviceId()?;
-            let filter = String::from_utf16_lossy(raw.as_wide());
-            CoTaskMemFree(Some(raw.0 as *const _));
-            let id = part.GetLocalId()?;
-            if seen.contains(&(filter.clone(), id)) {
-                continue;
-            }
-            if part.GetSubType().ok() == Some(KSNODETYPE_AUDIO_ENGINE) {
-                // The low half of a subunit's local ID is its node ID.
-                return Ok(Some((filter, id & 0xFFFF)));
-            }
-            seen.push((filter, id));
-            // A connector leads into the next filter, everything else back along this one.
-            if let Ok(other) = part
-                .cast::<IConnector>()
-                .and_then(|connector| connector.GetConnectedTo())
-            {
-                todo.push(other.cast()?);
-            }
-            if let Ok(incoming) = part.EnumPartsIncoming() {
-                for index in 0..incoming.GetCount()? {
-                    todo.push(incoming.GetPart(index)?);
-                }
-            }
-        }
-        Ok(None)
-    }
+    walk(device, |filter, id, part| {
+        // SAFETY: `part` is a live part of the topology being walked.
+        let subtype = unsafe { part.GetSubType() }.ok();
+        // The low half of a subunit's local ID is its node ID.
+        (subtype == Some(KSNODETYPE_AUDIO_ENGINE)).then(|| (filter.to_string(), id & 0xFFFF))
+    })
 }
 
 /// The driver's list, as it sends it.
