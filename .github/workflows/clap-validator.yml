@@ -1,4 +1,4 @@
-name: CLAP validation
+name: Plug-in validation
 
 on:
   push:
@@ -10,6 +10,7 @@ on:
       - "rust/crates/nf-target/**"
       - "rust/plugin-wrapper/**"
       - "rust/xtask/**"
+      - "rust/scripts/build-plugin.sh"
       - "rust/bundler.toml"
       - "rust/Cargo.lock"
       - ".github/workflows/clap-validator.yml"
@@ -22,6 +23,7 @@ on:
       - "rust/crates/nf-target/**"
       - "rust/plugin-wrapper/**"
       - "rust/xtask/**"
+      - "rust/scripts/build-plugin.sh"
       - "rust/bundler.toml"
       - "rust/Cargo.lock"
       - ".github/workflows/clap-validator.yml"
@@ -30,21 +32,37 @@ on:
 permissions:
   contents: read
 
-env:
-  # Pinned free-audio/clap-validator release. The zip digest is checked
-  # before it is unpacked.
-  CLAP_VALIDATOR_ASSET: clap-validator-0.4.1-127-g152b982-ubuntu-22.04.zip
-  CLAP_VALIDATOR_SHA256: 49edadcfb407ea0dd946ce418300e853fbd2660fa4b0d00e4f19ff8eef24ad90
-
 jobs:
+  # The macOS VST3 and AU are still checked by hand (docs/TESTING.md).
   validate:
-    name: clap-validator / nf-plugin on Linux
-    runs-on: ubuntu-24.04
+    name: CLAP and VST3 / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Pinned free-audio/clap-validator 0.4.1 and Tracktion/pluginval
+          # 1.0.4 (GPL-3.0, run here only, never shipped). The zip digests
+          # are checked before they are unpacked.
+          - os: ubuntu-24.04
+            clap_validator: clap-validator-0.4.1-127-g152b982-ubuntu-22.04.zip
+            clap_validator_sha256: 49edadcfb407ea0dd946ce418300e853fbd2660fa4b0d00e4f19ff8eef24ad90
+            pluginval: pluginval_Linux.zip
+            pluginval_sha256: c01c49d8063965c4c2dea8324468336768f5c9139e0b1caebde14c2400b55352
+          - os: windows-latest
+            clap_validator: clap-validator-0.4.1-127-g152b982-windows.zip
+            clap_validator_sha256: d935c3af0a45c3911ea2e900f4aa5d6709dac82bb485f0c4ce28648ab2cd0c10
+            pluginval: pluginval_Windows.zip
+            pluginval_sha256: c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install Linux dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -65,19 +83,55 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - name: Build the CLAP bundle
-        # The same bundler the README documents: `cargo xtask bundle nf-plugin`.
+      - name: Build the CLAP and the VST3
+        # The same script the README documents.
+        run: rust/scripts/build-plugin.sh
+      - name: Build the VST3 with Clang too
+        if: runner.os == 'Linux'
         working-directory: rust
-        run: cargo run --locked -p xtask -- bundle nf-plugin --release
-      - name: Download clap-validator
+        env:
+          CC: clang
+          CXX: clang++
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/$CLAP_VALIDATOR_ASSET" \
+          cmake -S plugin-wrapper -B target/plugin-wrapper-clang -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build target/plugin-wrapper-clang --parallel
+      - name: Download the validators
+        env:
+          CLAP_VALIDATOR_ASSET: ${{ matrix.clap_validator }}
+          CLAP_VALIDATOR_SHA256: ${{ matrix.clap_validator_sha256 }}
+          PLUGINVAL_ASSET: ${{ matrix.pluginval }}
+          PLUGINVAL_SHA256: ${{ matrix.pluginval_sha256 }}
+        run: |
+          tools="$RUNNER_TEMP/validators"
+          mkdir -p "$tools"
+          cd "$tools"
+          curl -fsSL -o "$CLAP_VALIDATOR_ASSET" \
             "https://github.com/free-audio/clap-validator/releases/download/0.4.1/$CLAP_VALIDATOR_ASSET"
-          echo "$CLAP_VALIDATOR_SHA256  $RUNNER_TEMP/$CLAP_VALIDATOR_ASSET" | sha256sum --check --strict
-          mkdir -p "$RUNNER_TEMP/clap-validator"
-          unzip -q "$RUNNER_TEMP/$CLAP_VALIDATOR_ASSET" -d "$RUNNER_TEMP/clap-validator"
-          tar -xzf "$RUNNER_TEMP"/clap-validator/*.tar.gz -C "$RUNNER_TEMP/clap-validator"
-          echo "$RUNNER_TEMP/clap-validator" >> "$GITHUB_PATH"
-      - name: Validate the CLAP bundle
+          curl -fsSL -o "$PLUGINVAL_ASSET" \
+            "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/$PLUGINVAL_ASSET"
+          printf '%s  %s\n' "$CLAP_VALIDATOR_SHA256" "$CLAP_VALIDATOR_ASSET" \
+            "$PLUGINVAL_SHA256" "$PLUGINVAL_ASSET" | sha256sum --check --strict
+          unzip -q "$CLAP_VALIDATOR_ASSET"
+          unzip -q "$PLUGINVAL_ASSET"
+          # The Linux download holds a tar archive.
+          for packed in *.tar.gz; do
+            if [[ -e "$packed" ]]; then tar -xzf "$packed"; fi
+          done
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            tools="$(cygpath -u "$tools")"
+          fi
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Validate the CLAP
         working-directory: rust
         run: clap-validator validate "target/bundled/Neutrafi Monitor Correction.clap"
+      - name: Validate the VST3
+        working-directory: rust
+        # The VST3 finds its CLAP through CLAP_PATH, so nothing is installed.
+        run: |
+          clap="$PWD/target/bundled"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            clap="$(cygpath -w "$clap")"
+          fi
+          CLAP_PATH="$clap" pluginval --strictness-level 5 --skip-gui-tests \
+            --validate "$PWD/target/plugin-wrapper/bundled/Neutrafi Monitor Correction.vst3"

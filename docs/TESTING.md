@@ -104,14 +104,16 @@ end. Until it lands, the mocked level is the only browser-level check.
 
 ### Plug-in validation
 
-- **Scope:** host-compliance checks on the CLAP bundle built by the xtask
-  bundler, using a pinned `clap-validator` release with its SHA-256 checked.
-  Other formats (VST3 via pluginval, AU via auval) are checked by hand on
-  macOS, as [nf-plugin/README.md](../rust/crates/nf-plugin/README.md) describes.
-- **May touch:** the built `.clap` bundle in `rust/target/bundled/`.
+- **Scope:** host-compliance checks on the CLAP built by the xtask bundler
+  (`clap-validator`) and, on Linux and Windows, on the VST3 wrapper
+  (`pluginval`, strictness 5, without GUI tests), each a pinned release with
+  its SHA-256 checked. On macOS the VST3 (`pluginval`) and the AU (`auval`) are
+  checked by hand, as [nf-plugin/README.md](../rust/crates/nf-plugin/README.md)
+  describes.
+- **May touch:** the built plug-ins in `rust/target/`.
 - **Must not touch:** the user's plug-in folders or a DAW.
 - **Runs:** `clap-validator.yml`, on changes to `nf-plugin`, `plugin-wrapper`,
-  `xtask`, `bundler.toml` or `Cargo.lock`. The VST3 and AU checks are manual.
+  `xtask`, `build-plugin.sh`, `bundler.toml` or `Cargo.lock`.
 - **Pass/fail:** a validator failure fails the job.
 
 ### Hardware (manual, never in CI)
