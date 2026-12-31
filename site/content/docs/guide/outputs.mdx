@@ -3,7 +3,7 @@ title: Outputs
 description: Choose the output, give each output its own sound, read the signal path card, change the sample rate, buffer and bit depth, and use Bit-perfect when Neutrafi is off.
 ---
 
-The Outputs page chooses the device that plays your sound. The card at the top shows the output in use, from the app to the device. Below it, each connected output lists its own sound and its own controls. Sample rate and bit depth change the device for every app that uses it. On macOS the buffer is the one Neutrafi plays with, and it lasts until you quit Neutrafi. Neutrafi changes the sample rate and the bit depth on macOS, Windows and Linux. On Windows the buffer is read-only.
+The Outputs page chooses the device that plays your sound. The card at the top shows the output in use, from the app to the device. Below it, each connected output lists its own sound and its own controls. Sample rate and bit depth change the device for every app that uses it. On macOS the buffer is the one Neutrafi plays with, and it lasts until you quit Neutrafi. Neutrafi changes the sample rate and the bit depth on macOS, Windows and Linux. On Windows this works where Windows and the driver allow it, and the buffer is read-only.
 
 <Clip name="outputs-choose" caption="On Outputs, press Listen here on a device row to play the sound there. The page confirms the change above the list." />
 
@@ -151,7 +151,7 @@ The Format section sits under the signal path card for the output in use. Each o
 - On Linux, each of these also offers **Default**, last. It removes Neutrafi's setting for that value, and the system chooses again.
 - **Channels** is read-only. It shows Mono, Stereo or the number of channels.
 
-On Windows, a change sets the default format of the device, the one Sound settings calls Default Format. Neutrafi offers only the formats the driver accepts, at 44.1 to 384 kHz. Faster rates are not offered, because Neutrafi's effect cannot correct them. Windows stores the rate and the bit depth as one format. If the device cannot keep the other value, it takes the nearest one it offers, and the controls show what was set. If Windows does not take a format, Neutrafi puts the old one back and says so. If Windows cannot say which formats the driver accepts, the controls are read-only and give the reason.
+On Windows, a change sets the default format of the device, the one Sound settings calls Default Format. Neutrafi offers only the formats the driver accepts, at 44.1 to 384 kHz. Faster rates are not offered, because Neutrafi's effect cannot correct them. Windows stores the rate and the bit depth as one format. If the device cannot keep the other value, it takes the nearest one it offers, and the controls show what was set. If Windows does not take a format, Neutrafi puts the old one back and says so. The controls of that output then stay read-only until a device or driver changes, or Neutrafi restarts. Some drivers, for example of built-in speakers, offer Windows only one format. Their controls are read-only from the start and say so. If Windows cannot say which formats the driver accepts, the controls are read-only and give the reason.
 
 <Steps>
 
@@ -175,9 +175,9 @@ Sample rate, buffer and bit depth changes are disabled while a measurement runs.
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| Sample rate | Changed here, after the dialog | Changed here, after the dialog | Changed here, after the dialog |
+| Sample rate | Changed here, after the dialog | Changed here, after the dialog | Changed here, after the dialog, where the driver allows it |
 | Buffer | Changed here | Changed here, after the dialog | Read-only. Windows sets the size |
-| Bit depth | Changed here, after the dialog | Changed here, after the dialog | Changed here, after the dialog |
+| Bit depth | Changed here, after the dialog | Changed here, after the dialog | Changed here, after the dialog, where the driver allows it |
 
 On macOS a device can still refuse a control, and then the control says that this device does not let Neutrafi change it. On Linux, an output that is not an ALSA device, such as a Bluetooth headset, shows each control read-only with the reason, because PipeWire chooses its rate and format. Some audio interfaces show several outputs for one device. Those are read-only too.
 
