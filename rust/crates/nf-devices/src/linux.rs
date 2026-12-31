@@ -19,10 +19,12 @@ mod alsa_scale;
 mod alsa_sys;
 mod apps;
 mod ducking;
+mod focusrite;
 mod format_config;
 mod format_env;
 mod format_write;
 mod midi;
+mod mixers;
 mod model;
 mod owner;
 mod pw_format;
@@ -226,6 +228,7 @@ static LAST_OUTPUT: Mutex<Option<String>> = Mutex::new(None);
 #[derive(Clone, Debug)]
 pub struct LinuxBackend {
     mixer_seen: OnceLock<()>,
+    mixers: Arc<mixers::Mixers>,
     format: FormatEnv,
     pactl: Arc<dyn PactlRunner>,
     ducker: Arc<Mutex<Ducker>>,
@@ -237,6 +240,7 @@ impl Default for LinuxBackend {
     fn default() -> Self {
         Self {
             mixer_seen: OnceLock::new(),
+            mixers: Arc::default(),
             format: FormatEnv::default(),
             pactl: Arc::new(SystemPactl),
             ducker: Arc::default(),
@@ -676,6 +680,11 @@ mod usb_tests;
 #[cfg(unix)]
 #[path = "linux/tests/alsa.rs"]
 mod alsa_tests;
+
+#[cfg(test)]
+#[cfg(unix)]
+#[path = "linux/tests/focusrite.rs"]
+mod focusrite_tests;
 
 #[cfg(test)]
 #[path = "linux/tests/neutrafi.rs"]

@@ -29,7 +29,7 @@ pub(crate) struct ElemInfo {
 }
 
 /// The mixer controls of one open card.
-pub(crate) trait Card {
+pub(crate) trait Card: Send {
     fn controls(&mut self) -> io::Result<Vec<ElemId>>;
     fn info(&mut self, id: &ElemId) -> io::Result<ElemInfo>;
     /// The `count` numbers of an integer control.
@@ -39,6 +39,15 @@ pub(crate) trait Card {
     fn write(&mut self, id: &ElemId, values: &[i64]) -> io::Result<()>;
     /// The control's TLV, `None` when it has none.
     fn tlv(&mut self, id: &ElemId) -> io::Result<Option<Vec<u32>>>;
+    /// The names of the items of an enumerated control.
+    fn items(&mut self, _id: &ElemId) -> io::Result<Vec<String>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    /// Waits up to `limit` for any control of the card to change. The first
+    /// call starts listening, so a change from then on is not missed.
+    fn changed(&mut self, _limit: Duration) -> io::Result<bool> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
 }
 
 /// Opens sound device nodes. Tests replace it.
@@ -159,6 +168,9 @@ mod real {
     const ELEM_WRITE: u32 = ioc(3, b'U', 0x13, size_of::<CtlValue>());
     /// Its size is that of the two numbers before the data.
     const TLV_READ: u32 = ioc(3, b'U', 0x1a, 8);
+    const SUBSCRIBE_EVENTS: u32 = ioc(3, b'U', 0x16, size_of::<i32>());
+    /// `struct snd_ctl_event`.
+    const EVENT_BYTES: usize = 72;
     const PREFER_SUBDEVICE: u32 = ioc(1, b'U', 0x42, size_of::<i32>());
     const RAWMIDI_DRAIN: u32 = ioc(1, b'W', 0x31, size_of::<i32>());
 
@@ -194,7 +206,10 @@ mod real {
             .open(format!("/dev/snd/controlC{card}"))
     }
 
-    struct Node(File);
+    struct Node {
+        file: File,
+        subscribed: bool,
+    }
 
     impl Node {
         fn value(&mut self, id: &ElemId) -> io::Result<Box<CtlValue>> {
@@ -202,7 +217,7 @@ mod real {
             let mut value: Box<CtlValue> = Box::new(unsafe { std::mem::zeroed() });
             value.id = ctl_id(id);
             // SAFETY: `ELEM_READ` fills one `snd_ctl_elem_value`.
-            unsafe { ioctl(&self.0, ELEM_READ, &mut *value)? };
+            unsafe { ioctl(&self.file, ELEM_READ, &mut *value)? };
             Ok(value)
         }
     }
@@ -218,13 +233,13 @@ mod real {
                 reserved: [0; 50],
             };
             // SAFETY: with no space the kernel only counts.
-            unsafe { ioctl(&self.0, ELEM_LIST, &mut list)? };
+            unsafe { ioctl(&self.file, ELEM_LIST, &mut list)? };
             let empty = ctl_id(&ElemId::default());
             let mut ids = vec![empty; list.count as usize];
             list.space = list.count;
             list.pids = ids.as_mut_ptr();
             // SAFETY: `pids` has room for `space` entries and outlives the call.
-            unsafe { ioctl(&self.0, ELEM_LIST, &mut list)? };
+            unsafe { ioctl(&self.file, ELEM_LIST, &mut list)? };
             ids.truncate(list.used as usize);
             Ok(ids
                 .iter()
@@ -245,7 +260,7 @@ mod real {
             let mut info: CtlInfo = unsafe { std::mem::zeroed() };
             info.id = ctl_id(id);
             // SAFETY: `ELEM_INFO` fills one `snd_ctl_elem_info`.
-            unsafe { ioctl(&self.0, ELEM_INFO, &mut info)? };
+            unsafe { ioctl(&self.file, ELEM_INFO, &mut info)? };
             Ok(ElemInfo {
                 count: (info.count as usize).min(128),
                 writable: info.access & ACCESS_WRITE != 0,
@@ -275,11 +290,13 @@ mod real {
             // SAFETY: every field is a number or an array of numbers.
             let mut value: Box<CtlValue> = Box::new(unsafe { std::mem::zeroed() });
             value.id = ctl_id(id);
+            // An enumerated item is read from the low half of the first
+            // number: these processors are little-endian.
             for (slot, number) in value.value.0.iter_mut().zip(values) {
                 *slot = *number as libc::c_long;
             }
             // SAFETY: `ELEM_WRITE` reads one `snd_ctl_elem_value`.
-            unsafe { ioctl(&self.0, ELEM_WRITE, &mut *value) }
+            unsafe { ioctl(&self.file, ELEM_WRITE, &mut *value) }
         }
 
         fn tlv(&mut self, id: &ElemId) -> io::Result<Option<Vec<u32>>> {
@@ -289,13 +306,77 @@ mod real {
             buffer[1] = 64 * 4;
             // SAFETY: the kernel writes at most `buffer[1]` bytes after the
             // two numbers, which the buffer has room for.
-            match unsafe { ioctl(&self.0, TLV_READ, buffer.as_mut_ptr()) } {
+            match unsafe { ioctl(&self.file, TLV_READ, buffer.as_mut_ptr()) } {
                 Ok(()) => {
                     let words = 2 + (buffer[3] as usize).div_ceil(4);
                     Ok(Some(buffer[2..2 + words.min(64)].to_vec()))
                 }
                 Err(error) if error.raw_os_error() == Some(libc::ENXIO) => Ok(None),
                 Err(error) => Err(error),
+            }
+        }
+
+        fn items(&mut self, id: &ElemId) -> io::Result<Vec<String>> {
+            let mut names = Vec::new();
+            loop {
+                // SAFETY: every field is a number or an array of numbers.
+                let mut info: CtlInfo = unsafe { std::mem::zeroed() };
+                info.id = ctl_id(id);
+                // The union of an enumerated control: the number of items, the
+                // one asked for, its name, all 32-bit aligned.
+                let union = info.value.as_mut_ptr().cast::<u8>();
+                // SAFETY: the union is 128 bytes, and aligned for a `u32`.
+                unsafe { union.cast::<u32>().add(1).write(names.len() as u32) };
+                // SAFETY: `ELEM_INFO` fills one `snd_ctl_elem_info`.
+                unsafe { ioctl(&self.file, ELEM_INFO, &mut info)? };
+                let union = info.value.as_ptr().cast::<u8>();
+                // SAFETY: the count is the first `u32` of the union.
+                let count = unsafe { union.cast::<u32>().read() };
+                // SAFETY: the name is the 64 bytes after the two numbers.
+                let name = unsafe { std::slice::from_raw_parts(union.add(8), 64) };
+                let end = name.iter().position(|byte| *byte == 0).unwrap_or(64);
+                names.push(String::from_utf8_lossy(&name[..end]).into_owned());
+                if names.len() >= count as usize {
+                    return Ok(names);
+                }
+            }
+        }
+
+        fn changed(&mut self, limit: Duration) -> io::Result<bool> {
+            if !self.subscribed {
+                let mut on = 1_i32;
+                // SAFETY: the call reads one `int`.
+                unsafe { ioctl(&self.file, SUBSCRIBE_EVENTS, &mut on)? };
+                self.subscribed = true;
+            }
+            let mut wait = libc::pollfd {
+                fd: self.file.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            let mut millis = limit.as_millis() as i32;
+            let mut changed = false;
+            loop {
+                // SAFETY: one record, which outlives the call, and the count
+                // says so.
+                if unsafe { libc::poll(&mut wait, 1, millis) } < 0 {
+                    let error = io::Error::last_os_error();
+                    if error.kind() == io::ErrorKind::Interrupted {
+                        return Ok(changed);
+                    }
+                    return Err(error);
+                }
+                if wait.revents == 0 {
+                    return Ok(changed);
+                }
+                // An unplugged card answers the read with an error.
+                let mut events = [0_u8; EVENT_BYTES * 16];
+                if self.file.read(&mut events)? == 0 {
+                    return Err(io::ErrorKind::UnexpectedEof.into());
+                }
+                changed = true;
+                // Take what else is queued, without waiting.
+                millis = 0;
             }
         }
     }
@@ -320,7 +401,10 @@ mod real {
 
     impl Sound for SystemSound {
         fn card(&self, card: u32) -> io::Result<Box<dyn Card>> {
-            Ok(Box::new(Node(control_node(card)?)))
+            Ok(Box::new(Node {
+                file: control_node(card)?,
+                subscribed: false,
+            }))
         }
 
         fn midi(&self, card: u32, port: u32, messages: &[Vec<u8>]) -> io::Result<()> {
@@ -403,6 +487,7 @@ mod real {
                     0xc008_551a
                 ]
             );
+            assert_eq!(SUBSCRIBE_EVENTS, 0xc004_5516);
             assert_eq!(
                 [PREFER_SUBDEVICE, RAWMIDI_DRAIN],
                 [0x4004_5542, 0x4004_5731]

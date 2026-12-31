@@ -24,23 +24,26 @@ const CARD: &str = "/devices/pci0/usb1/1-2/1-2:1.0/sound/card1";
 const DEVICE: &str = "sys/devices/pci0/usb1/1-2";
 
 #[derive(Debug)]
-struct Control {
-    name: &'static str,
-    index: u32,
-    values: Vec<i64>,
-    item: u32,
-    max: i64,
-    writable: bool,
-    tlv: Option<Vec<u32>>,
+pub(super) struct Control {
+    pub(super) name: &'static str,
+    pub(super) index: u32,
+    pub(super) values: Vec<i64>,
+    pub(super) item: u32,
+    /// The items of an enumerated control.
+    pub(super) items: Vec<&'static str>,
+    pub(super) max: i64,
+    pub(super) writable: bool,
+    pub(super) tlv: Option<Vec<u32>>,
 }
 
 /// A control with a dB range, in 0.01 dB.
-fn control(name: &'static str, values: &[i64], max: i64, db: (i32, i32)) -> Control {
+pub(super) fn control(name: &'static str, values: &[i64], max: i64, db: (i32, i32)) -> Control {
     Control {
         name,
         index: 0,
         values: values.to_vec(),
         item: 0,
+        items: Vec::new(),
         max,
         writable: true,
         tlv: Some(vec![4, 8, db.0 as u32, db.1 as u32]),
@@ -48,16 +51,23 @@ fn control(name: &'static str, values: &[i64], max: i64, db: (i32, i32)) -> Cont
 }
 
 #[derive(Debug, Default)]
-struct Bus {
-    controls: Vec<Control>,
+pub(super) struct Bus {
+    pub(super) controls: Vec<Control>,
     opened: usize,
     writes: Vec<(String, Vec<i64>)>,
-    midi: Vec<(u32, u32, Vec<Vec<u8>>)>,
+    pub(super) midi: Vec<(u32, u32, Vec<Vec<u8>>)>,
     midi_error: Option<i32>,
     /// What was asked, and what the device says to it.
-    asked: Vec<(u32, u32, Vec<u8>)>,
-    says: Vec<u8>,
-    write_error: Option<i32>,
+    pub(super) asked: Vec<(u32, u32, Vec<u8>)>,
+    pub(super) says: Vec<u8>,
+    pub(super) write_error: Option<i32>,
+    /// How often the device was plugged in again. A card opened before the
+    /// last time is dead.
+    pub(super) plug: usize,
+    /// A control changed on the device, and nobody has heard of it yet.
+    pub(super) changed: bool,
+    /// The card is gone: every call to it fails.
+    pub(super) unplugged: bool,
     /// The control, by its place, that refuses every write.
     refuses: Option<usize>,
     /// How many more writes the card takes.
@@ -67,13 +77,14 @@ struct Bus {
 }
 
 #[derive(Clone, Debug, Default)]
-struct Fake(Arc<Mutex<Bus>>);
+pub(super) struct Fake(pub(super) Arc<Mutex<Bus>>, usize);
 
 impl Sound for Fake {
     fn card(&self, card: u32) -> io::Result<Box<dyn Card>> {
         assert_eq!(card, 1);
-        self.0.lock().unwrap().opened += 1;
-        Ok(Box::new(self.clone()))
+        let mut bus = self.0.lock().unwrap();
+        bus.opened += 1;
+        Ok(Box::new(Fake(self.0.clone(), bus.plug)))
     }
 
     fn midi(&self, card: u32, port: u32, messages: &[Vec<u8>]) -> io::Result<()> {
@@ -109,6 +120,14 @@ impl Sound for Fake {
 }
 
 impl Fake {
+    /// Fails when this card is of a unit that is not there any more.
+    fn there(&self, bus: &Bus) -> io::Result<()> {
+        if bus.unplugged || bus.plug != self.1 {
+            return Err(io::ErrorKind::NotConnected.into());
+        }
+        Ok(())
+    }
+
     fn with<R>(&self, id: &ElemId, read: impl FnOnce(&mut Control) -> R) -> R {
         let mut bus = self.0.lock().unwrap();
         read(&mut bus.controls[id.numid as usize - 1])
@@ -118,6 +137,7 @@ impl Fake {
 impl Card for Fake {
     fn controls(&mut self) -> io::Result<Vec<ElemId>> {
         let bus = self.0.lock().unwrap();
+        self.there(&bus)?;
         Ok((1..)
             .zip(&bus.controls)
             .map(|(numid, control)| ElemId {
@@ -156,6 +176,9 @@ impl Card for Fake {
         drop(bus);
         let name = self.with(id, |control| {
             control.values = values.to_vec();
+            if !control.items.is_empty() {
+                control.item = values[0] as u32;
+            }
             control.name.to_string()
         });
         let mut bus = self.0.lock().unwrap();
@@ -166,6 +189,18 @@ impl Card for Fake {
 
     fn tlv(&mut self, id: &ElemId) -> io::Result<Option<Vec<u32>>> {
         Ok(self.with(id, |control| control.tlv.clone()))
+    }
+
+    fn items(&mut self, id: &ElemId) -> io::Result<Vec<String>> {
+        Ok(self.with(id, |control| {
+            control.items.iter().map(|item| item.to_string()).collect()
+        }))
+    }
+
+    fn changed(&mut self, _limit: Duration) -> io::Result<bool> {
+        let mut bus = self.0.lock().unwrap();
+        self.there(&bus)?;
+        Ok(std::mem::take(&mut bus.changed))
     }
 }
 
@@ -207,11 +242,11 @@ fn listing(units: &[(u8, &str)]) -> String {
     text
 }
 
-struct Rig {
+pub(super) struct Rig {
     root: PathBuf,
-    fake: Fake,
-    pactl: FakePactl,
-    backend: LinuxBackend,
+    pub(super) fake: Fake,
+    pub(super) pactl: FakePactl,
+    pub(super) backend: LinuxBackend,
 }
 
 fn write(folder: &Path, name: &str, value: impl AsRef<[u8]>) {
@@ -235,7 +270,7 @@ fn a_sink(name: &str) -> Value {
 
 impl Rig {
     /// A device with these ids whose card has `controls`.
-    fn new(vendor: u16, product: u16, controls: Vec<Control>) -> Self {
+    pub(super) fn new(vendor: u16, product: u16, controls: Vec<Control>) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!("nf-alsa-{}-{number}", std::process::id()));
@@ -298,7 +333,12 @@ impl Rig {
             .ok(&format!("set-sink-volume {NAME} {raw} {raw}"), "");
     }
 
-    fn writes(&self) -> Vec<(String, Vec<i64>)> {
+    /// The USB device's folder in the made sysfs tree.
+    pub(super) fn device_folder(&self) -> PathBuf {
+        self.root.join(DEVICE)
+    }
+
+    pub(super) fn writes(&self) -> Vec<(String, Vec<i64>)> {
         self.fake.0.lock().unwrap().writes.clone()
     }
 

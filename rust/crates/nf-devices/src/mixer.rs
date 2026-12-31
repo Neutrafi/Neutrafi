@@ -21,6 +21,13 @@ pub use support::Support;
 /// Levels at or below this are off.
 pub const OFF_DB: f32 = -128.0;
 
+/// Whether `id` is the iD14's. The others start with their own vendor and
+/// product and say where the unit is.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn is_id14(id: &str) -> bool {
+    id == id14::UNIT_ID
+}
+
 /// An interface with a mixer that Neutrafi can drive.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct MixerUnit {

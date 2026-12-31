@@ -106,7 +106,7 @@ fn words(error: &io::Error) -> &'static str {
     }
 }
 
-fn number(sink: &Sink, key: &str) -> Option<u32> {
+pub(super) fn number(sink: &Sink, key: &str) -> Option<u32> {
     sink.properties.get(key)?.as_str()?.parse().ok()
 }
 

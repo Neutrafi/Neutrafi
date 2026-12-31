@@ -7,9 +7,8 @@ use super::id14::{self as card, Level};
 use super::{Answer, Device, UsbVolumes, READ_GAP};
 use crate::linux::model::Sink;
 use crate::linux::pw_format::base_name;
-use crate::linux::LinuxBackend;
 use crate::mixer::id14::{self, Layout, HEADPHONES_SOURCE, HEADPHONE_SOURCES};
-use crate::mixer::{support, Change, InterfaceMixers, MixerState, MixerUnit, MonitorOutput};
+use crate::mixer::{support, Change, MixerState, MixerUnit, MonitorOutput};
 use crate::types::DeviceError;
 
 /// Writes that share one claim of the interface, and so one time limit.
@@ -22,25 +21,6 @@ struct Unit<'a> {
     key: String,
     layout: Layout,
     sinks: Vec<&'a Sink>,
-}
-
-impl InterfaceMixers for LinuxBackend {
-    fn list(&self) -> Result<Vec<MixerUnit>, DeviceError> {
-        Ok(self.usb.mixer_list(&self.sinks()?))
-    }
-
-    fn state(&self, id: &str) -> Result<MixerState, DeviceError> {
-        self.usb.mixer_state(&self.sinks()?, id)
-    }
-
-    fn apply(&self, id: &str, changes: &[Change]) -> Result<MixerState, DeviceError> {
-        self.usb.mixer_apply(&self.sinks()?, id, changes)
-    }
-
-    fn wait(&self, _id: &str) -> Result<bool, DeviceError> {
-        // The iD14 does not report what is turned on it.
-        Ok(false)
-    }
 }
 
 impl UsbVolumes {
@@ -72,7 +52,7 @@ impl UsbVolumes {
         })
     }
 
-    fn mixer_list(&self, sinks: &[Sink]) -> Vec<MixerUnit> {
+    pub(in crate::linux) fn mixer_list(&self, sinks: &[Sink]) -> Vec<MixerUnit> {
         self.mixer_unit(sinks)
             .map(|_| MixerUnit {
                 id: id14::UNIT_ID.to_string(),
@@ -113,7 +93,11 @@ impl UsbVolumes {
     }
 
     /// Reads what the unit reports and returns the mixer.
-    fn mixer_state(&self, sinks: &[Sink], id: &str) -> Result<MixerState, DeviceError> {
+    pub(in crate::linux) fn mixer_state(
+        &self,
+        sinks: &[Sink],
+        id: &str,
+    ) -> Result<MixerState, DeviceError> {
         let unit = self.mixer_of(sinks, id)?;
         let layout = unit.layout;
         let read = self.mixer_op(&unit, |device, transport, now| {
@@ -131,7 +115,7 @@ impl UsbVolumes {
         Ok(self.mixer_shown(&unit, read.err()))
     }
 
-    fn mixer_apply(
+    pub(in crate::linux) fn mixer_apply(
         &self,
         sinks: &[Sink],
         id: &str,
