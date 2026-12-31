@@ -6,8 +6,12 @@
 # its own. Put a secret in single quotes. Then:
 #   docker compose up -d
 #   docker compose exec sync neutrafi-sync invite mira
+# This uses the published image. To build from source instead, in a clone of
+# the repository:
+#   docker compose up -d --build
 services:
   sync:
+    image: ghcr.io/neutrafi/neutrafi-sync:latest
     build:
       context: ../..
       dockerfile: apps/sync-server/Dockerfile
