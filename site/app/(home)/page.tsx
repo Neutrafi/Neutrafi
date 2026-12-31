@@ -492,7 +492,7 @@ export default function HomePage() {
             </div>
             <div className="glass rise">
               <b>Playback stays in memory</b>
-              <span>Processed on your computer, never uploaded. Measurements stay local until cleared.</span>
+              <span>Processed on your computer, never uploaded. Recordings stay local until cleared.</span>
             </div>
           </div>
         </div>
