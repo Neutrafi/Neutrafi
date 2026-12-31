@@ -2,11 +2,16 @@
 //! the log folder. Both pass through the log redaction rules. Nothing is
 //! uploaded, and the hook never panics itself.
 
+#[cfg(windows)]
+mod frames;
+
 use crate::diagnostics_commands::iso_utc;
 use crate::logging::CRASH_FILE_PREFIX;
 use crate::redact::{redact_log_line, Redactor};
 use std::any::Any;
+#[cfg(not(windows))]
 use std::backtrace::Backtrace;
+use std::fmt::Display;
 use std::fs;
 use std::io;
 use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
@@ -96,13 +101,25 @@ pub fn install(dir: PathBuf) {
 }
 
 /// What a panic records, captured on the panicking thread. The backtrace is
-/// unresolved here; symbolizing it is the slow step.
+/// unresolved here; writing it out is the slow step.
 struct PanicFacts {
     unix_secs: u64,
     thread: String,
     message: String,
     location: String,
-    backtrace: Backtrace,
+    backtrace: Box<dyn Display + Send>,
+}
+
+/// Forced, so a crash always has frames.
+#[cfg(not(windows))]
+fn stack() -> Box<dyn Display + Send> {
+    Box::new(Backtrace::force_capture())
+}
+
+/// Windows release builds ship no names: the frames are modules and offsets.
+#[cfg(windows)]
+fn stack() -> Box<dyn Display + Send> {
+    Box::new(frames::Stack::capture())
 }
 
 fn capture(info: &PanicHookInfo<'_>) -> PanicFacts {
@@ -124,9 +141,7 @@ fn capture(info: &PanicHookInfo<'_>) -> PanicFacts {
         thread,
         message,
         location,
-        // Forced, so a crash always has frames. Windows release builds have no
-        // names for them, because names are in a file that does not ship there.
-        backtrace: Backtrace::force_capture(),
+        backtrace: stack(),
     }
 }
 
@@ -237,7 +252,7 @@ mod tests {
             thread: "audio-io".to_string(),
             message: "failed reading /home/sam/x.toml, token=s3cr3t from 10.0.0.9".to_string(),
             location: "src/x.rs:1:2".to_string(),
-            backtrace: Backtrace::disabled(),
+            backtrace: Box::new(""),
         };
         let handle = spawn_report(&dir, facts).expect("spawn");
         assert_eq!(handle.thread().name(), Some("crash-report"));
@@ -253,7 +268,7 @@ mod tests {
 
     /// Fails with `--release` when that profile strips the symbols.
     #[test]
-    #[cfg_attr(windows, ignore = "release builds have no names on Windows")]
+    #[cfg(not(windows))]
     fn a_crash_file_names_the_functions_that_ran() {
         let dir = temp_dir("names");
         let facts = PanicFacts {
@@ -261,7 +276,7 @@ mod tests {
             thread: "main".to_string(),
             message: "boom".to_string(),
             location: "src/x.rs:1:2".to_string(),
-            backtrace: Backtrace::force_capture(),
+            backtrace: stack(),
         };
         finish(&dir, facts);
         let stamp = iso_utc(1_800_000_000).replace(':', "-");

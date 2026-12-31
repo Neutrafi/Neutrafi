@@ -18,12 +18,14 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import tomllib
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,6 +83,64 @@ def check(tag):
     return 0
 
 
+def scrub_pdb(data, home):
+    """The PDB `data` with the account name in the folder `home` overwritten.
+
+    The linker writes the paths of its object files into the PDB, and no
+    compiler flag changes them. A path can cross two blocks, so each stream is
+    put together before it is searched. Unused blocks keep old data, so the
+    whole file is searched after that."""
+    def numbers(raw):
+        return [int.from_bytes(raw[i : i + 4], "little") for i in range(0, len(raw), 4)]
+
+    if not data.startswith(b"Microsoft C/C++ MSF 7.00"):
+        raise SystemExit("the symbol file is not a PDB")
+    block, _, _, size, _, map_block = numbers(data[32:56])
+
+    def blocks_for(length):
+        return -(-length // block)
+
+    def joined(indexes):
+        return b"".join(data[i * block : (i + 1) * block] for i in indexes)
+
+    table = numbers(data[map_block * block :][: 4 * blocks_for(size)])
+    directory = numbers(joined(table)[:size])
+    count = directory[0]
+    rest = iter(directory[1 + count :])
+    parts = re.split(r"[\\/]+", home)
+    name = len(parts[-1].encode())
+    # A path as written, and as MSVC mangles it into the name of a string,
+    # where `?3` is a colon and `?2` a backslash.
+    pattern = re.compile(
+        rb"(?:[\\/]+|\?[12])".join(re.escape(part.encode()).replace(b":", rb"(?::|\?3)") for part in parts), re.I
+    )
+
+    def hidden(raw):
+        return pattern.sub(lambda found: found[0][:-name] + b"_" * name, raw)
+
+    out = bytearray(data)
+    for length in directory[1 : 1 + count]:
+        if length == 0xFFFFFFFF:  # A stream that does not exist.
+            continue
+        indexes = [next(rest) for _ in range(blocks_for(length))]
+        clean = hidden(joined(indexes))
+        for at, index in enumerate(indexes):
+            out[index * block : (index + 1) * block] = clean[at * block : (at + 1) * block]
+    return hidden(bytes(out))
+
+
+def symbols(out, stem, release_dir, home):
+    """The program and its PDB, which name the offsets in its crash reports."""
+    program, pdb = release_dir / "neutrafi.exe", release_dir / "neutrafi.pdb"
+    for needed in (program, pdb):
+        if not needed.is_file():
+            raise SystemExit(f"missing {needed}: build with rust/scripts/build-windows-installer.ps1")
+    data = pdb.read_bytes()
+    with zipfile.ZipFile(out / f"{stem}_symbols.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.write(program, program.name)
+        archive.writestr(pdb.name, scrub_pdb(data, home) if home else data)
+
+
 def collect(system, out, unsigned, version, bundle_dir):
     out.mkdir(parents=True, exist_ok=True)
     stem = f"Neutrafi_{version}_{system}_{ARCH[system]}"
@@ -95,6 +155,8 @@ def collect(system, out, unsigned, version, bundle_dir):
         if signature.is_file():
             shutil.copy2(signature, out / (stem + ending + ".sig"))
         print(f"{found[0].name} -> {stem + ending}")
+    if system == "windows":
+        symbols(out, stem, bundle_dir.parent, os.environ.get("USERPROFILE"))
     if unsigned:
         (out / f"{system}.unsigned").write_text("", encoding="utf-8")
 
@@ -190,6 +252,31 @@ def self_test():
         assert (extra / "notes.md").read_text(encoding="utf-8").startswith("> **Not ready to publish: the Windows")
         assert "@SHA256@" not in (extra / "PKGBUILD").read_text(encoding="utf-8")
         assert release_text("n", [], True) == "n\n"
+        # A PDB of 64-byte blocks whose one stream has a path across blocks 3 and 5.
+        path = rb"C:\Users\Jo\x.obj and c:/users/jo/y.rlib".ljust(70, b"\0")
+        stream = [bytes(40) + path[:24], path[24:].ljust(64, b"\0")]
+        ints = lambda *values: b"".join(v.to_bytes(4, "little") for v in values)
+        head = b"Microsoft C/C++ MSF 7.00\r\n\x1aDS".ljust(32, b"\0") + ints(64, 1, 6, 16, 0, 1)
+        unused = rb"??_C@C?3?2Users?2Jo?2x C:\Users\Jo\z"
+        blocks = [head, ints(2), ints(1, 110, 3, 5), stream[0], b"other", stream[1], unused]
+        pdb = b"".join(part.ljust(64, b"\0") for part in blocks)
+        clean = scrub_pdb(pdb, r"C:\Users\Jo")
+        read = clean[3 * 64 : 4 * 64] + clean[5 * 64 :]
+        assert len(clean) == len(pdb) and rb"C:\Users\__\x.obj and c:/users/__/y.rlib" in read
+        assert rb"??_C@C?3?2Users?2__?2x C:\Users\__\z" in clean
+        release = root / "windows-release"
+        (release / "bundle/nsis").mkdir(parents=True)
+        (release / "bundle/nsis/a.exe").write_text("x", encoding="utf-8")
+        (release / "neutrafi.exe").write_text("x", encoding="utf-8")
+        try:
+            collect("windows", root / "unpacked", False, "0.2.0", release / "bundle")
+            raise AssertionError("a release without symbols was collected")
+        except SystemExit:
+            pass
+        (release / "neutrafi.pdb").write_bytes(pdb)
+        collect("windows", root / "packed", False, "0.2.0", release / "bundle")
+        with zipfile.ZipFile(root / "packed/Neutrafi_0.2.0_windows_x86_64_symbols.zip") as archive:
+            assert sorted(archive.namelist()) == ["neutrafi.exe", "neutrafi.pdb"]
         for system, (_, binary) in PLUGIN_ARCHIVES.items():
             target = root / system
             wanted = [f"{PLUGIN}.clap", f"{PLUGIN}.vst3/{binary}", "licences.txt"]

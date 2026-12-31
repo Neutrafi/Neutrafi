@@ -60,6 +60,11 @@ $tauri = Join-Path $ui 'node_modules\.bin\tauri.cmd'
 if (-not (Test-Path $tauri)) { throw "Tauri CLI not found at $tauri; run npm ci in rust/ui first." }
 
 if ($Stage -ne 'bundle') {
+    # A crash report on Windows holds offsets, and the PDB names them. The
+    # installer does not carry it; release.py packs it beside the release.
+    $env:CARGO_PROFILE_RELEASE_STRIP = 'none'
+    $env:CARGO_PROFILE_RELEASE_DEBUG = 'line-tables-only'
+
     Push-Location $rust
     try {
         Invoke-Checked 'cargo build -p nf-windows-effect' { cargo build -p nf-windows-effect --release --locked }

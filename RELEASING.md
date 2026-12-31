@@ -35,6 +35,7 @@ A draft whose text starts with "Not ready to publish" holds unsigned files. A wr
 | `_macos_aarch64.dmg` (for people) and `.app.tar.gz` (for the updater) | macOS 14.2, Apple silicon | Developer ID, notarized, stapled |
 | `_macos_aarch64_plugin.zip` (CLAP, VST3, AU) | macOS 11, Apple silicon | Developer ID, notarized, each bundle stapled |
 | `_windows_x86_64.exe` | Windows 11, x86-64 | by hand |
+| `_windows_x86_64_symbols.zip` | the maintainer only: [crash reports](#windows-crash-reports) | none |
 | `_windows_x86_64_plugins.zip` (CLAP, VST3) | Windows, x86-64 | none |
 | `_linux_x86_64_plugins.tar.gz` (CLAP, VST3) | glibc of Ubuntu 24.04 or newer, x86-64 | none |
 | `latest.json`, `*.sig` | | the updater key |
@@ -80,13 +81,26 @@ The certificate is Certum's open source code signing certificate, held in Certum
 gh release download vX.Y.Z --dir files
 python -I rust/scripts/release.py collect --os windows --out files
 python -I rust/scripts/release.py finalize files --extra extra
-gh release upload vX.Y.Z files/*_windows_x86_64.exe* files/latest.json files/SHA256SUMS --clobber
+gh release upload vX.Y.Z files/*_windows_x86_64.exe* files/*_windows_x86_64_symbols.zip files/latest.json files/SHA256SUMS --clobber
 gh release edit vX.Y.Z --notes-file extra/notes.md
 ```
 
 The provenance attestation does not cover a file replaced this way. `finalize` here does not know about other unsigned systems, so check that the draft did not name macOS.
 
 Still missing for signing in CI: a self-hosted Windows runner with a logged-in SimplySign, or a certificate service that CI can use. No unofficial action is used for this.
+
+## Windows crash reports
+
+The Windows app ships no symbols, so a frame in its crash report is a module and an offset, such as `neutrafi.exe+0x1a2b3c`. Each release keeps `neutrafi.exe` and `neutrafi.pdb` in `_windows_x86_64_symbols.zip`; `release.py collect` writes it, with the builder's account name overwritten in the PDB. The program itself still names the builder's folders in some panic messages, as it did before. A build signed by hand is a different build, so its own zip must replace the one of the workflow.
+
+To name the frames, unpack the zip of the report's version and run, with `llvm-symbolizer` from LLVM on any system:
+
+```sh
+grep -o 'neutrafi.exe+0x[0-9a-f]*' crash.txt | cut -d+ -f2 |
+  llvm-symbolizer --obj=neutrafi.exe --relative-address
+```
+
+The `Build:` line of the report must match the program: it is the link time and the image size, as `llvm-readobj --file-headers neutrafi.exe` shows them (`TimeDateStamp`, `SizeOfImage`).
 
 ## After publishing
 
