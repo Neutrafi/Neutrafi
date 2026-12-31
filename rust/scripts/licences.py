@@ -4,7 +4,9 @@
 For the app: the crates of the desktop program for one target (normal
 dependencies only), the production packages of rust/ui/package-lock.json and
 the Rust standard library. With `--plugin`: the crates of the plug-in, its
-fonts and the SDKs that the VST3 and AU wrappers are built from.
+fonts and the SDKs that the VST3 and AU wrappers are built from. With
+`--server`, for the Docker image of the sync server: its crates, the bundled
+SQLite and the Rust standard library.
 
 A package without a licence text fails the run: add its upstream licence file
 to scripts/licence-texts and name it in TEXTS below.
@@ -12,6 +14,7 @@ to scripts/licence-texts and name it in TEXTS below.
     python3 -I rust/scripts/licences.py --target x86_64-unknown-linux-gnu --out licences.txt
     python3 -I rust/scripts/licences.py --plugin --target aarch64-apple-darwin \\
         --sdks rust/target/plugin-wrapper --out licences.txt
+    python3 -I rust/scripts/licences.py --server --target x86_64-unknown-linux-gnu --out licences.txt
 
 Needs `cargo install cargo-about --version 0.9.3 --locked --features cli`, and
 for the app an `npm ci` in rust/ui.
@@ -161,7 +164,7 @@ def self_test():
                  ("c", "3", "https://example.invalid/c", root / "without", None)], sections, missing)
         assert sections == {"text a": ["a 1", "b 2"]}, sections
         assert missing == ["c 3 (https://example.invalid/c)"], missing
-    for name in [*TEXTS.values(), "rust.txt", "fmt.txt", "oscmix.txt"]:
+    for name in [*TEXTS.values(), "rust.txt", "fmt.txt", "oscmix.txt", "sqlite.txt"]:
         assert (TEXTS_DIR / name).is_file(), name
     print("licences self-test passed")
 
@@ -170,7 +173,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--target", help="target triple of the build")
     parser.add_argument("--out", type=Path, help="file to write")
-    parser.add_argument("--plugin", action="store_true", help="for the plug-in bundles, not the app")
+    kind = parser.add_mutually_exclusive_group()
+    kind.add_argument("--plugin", action="store_true", help="for the plug-in bundles, not the app")
+    kind.add_argument("--server", action="store_true", help="for the image of the sync server, not the app")
     parser.add_argument("--sdks", type=Path, help="CMake build folder of the wrappers (with --plugin)")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -182,7 +187,8 @@ def main():
 
     version = tomllib.loads((RUST / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
     sections, missing = {}, []
-    manifest = "crates/nf-plugin/Cargo.toml" if args.plugin else "apps/desktop/Cargo.toml"
+    package = "crates/nf-plugin" if args.plugin else "apps/sync-server" if args.server else "apps/desktop"
+    manifest = f"{package}/Cargo.toml"
     collect(crates(manifest, args.target), sections, missing)
     sections.setdefault((TEXTS_DIR / "rust.txt").read_text(encoding="utf-8").strip(), []).append(
         "Rust standard library"
@@ -203,6 +209,10 @@ def main():
             for f in files:
                 sections.setdefault(f.read_text(encoding="utf-8", errors="replace").strip(), []).append(sdk)
         title = f"Licences of Neutrafi Monitor Correction {version}"
+    elif args.server:
+        # libsqlite3-sys compiles its copy of SQLite into the program; the crate's licence is not SQLite's.
+        sections.setdefault((TEXTS_DIR / "sqlite.txt").read_text(encoding="utf-8").strip(), []).append("SQLite")
+        title = f"Licences of Neutrafi Sync {version}"
     else:
         collect(npm_packages(RUST / "ui"), sections, missing)
         # The UCX II's registers are taken from it: nf-devices, mixer/ucx2.rs.
