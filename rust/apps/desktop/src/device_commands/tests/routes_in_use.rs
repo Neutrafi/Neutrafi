@@ -36,6 +36,7 @@ fn every_part_of_a_saved_route_reaches_the_live_chain() {
             mode,
             trim_db: -4.5,
             balance: 20,
+            muted: false,
         };
         assert_eq!(
             of(&mut settings, vec![interface("dev-a", 4)]),

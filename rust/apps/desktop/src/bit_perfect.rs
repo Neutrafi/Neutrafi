@@ -317,6 +317,10 @@ mod tests {
                 balance: 1,
                 ..plain
             },
+            Route {
+                muted: true,
+                ..plain
+            },
         ];
         assert!(steps_aside(true, false, true, || true, || plain.is_plain()));
         for route in changed {

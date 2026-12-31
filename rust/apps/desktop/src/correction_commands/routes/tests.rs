@@ -13,6 +13,7 @@ fn rear() -> Route {
         mode: RouteMode::Swap,
         trim_db: -6.0,
         balance: 10,
+        muted: false,
     }
 }
 

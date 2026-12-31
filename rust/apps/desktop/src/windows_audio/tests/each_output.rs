@@ -257,6 +257,7 @@ fn a_route_reaches_only_the_output_it_is_made_for() {
             mode: RouteMode::Swap,
             trim_db: -3.3,
             balance: 10,
+            muted: false,
         },
         Route::default(),
     ] {

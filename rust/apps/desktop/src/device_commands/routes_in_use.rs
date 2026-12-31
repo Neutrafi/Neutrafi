@@ -17,6 +17,7 @@ pub(super) fn live_route(route: &StoredRoute) -> Route {
         },
         trim_db: route.trim_db as f32,
         balance: route.balance.clamp(-50, 50) as i8,
+        muted: false,
     }
 }
 

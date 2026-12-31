@@ -334,7 +334,14 @@ fn a_shared_route_survives_the_trip_and_stays_in_range() {
         mode: RouteMode::Mono,
         trim_db: -23.9,
         balance: -49,
+        muted: true,
     };
+    assert_eq!(route.gains(), [0.0, 0.0]);
+    assert!(!Route {
+        muted: true,
+        ..Route::default()
+    }
+    .is_plain());
     let shared = SharedRoute::new(route);
     assert_eq!(shared.get(), route);
     shared.set(Route {

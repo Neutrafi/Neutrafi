@@ -80,6 +80,9 @@ pub struct Route {
     pub trim_db: f32,
     /// Turns the other side down, see [`MAX_BALANCE`].
     pub balance: i8,
+    /// Silent. A group mutes the output of the system this way.
+    #[serde(default)]
+    pub muted: bool,
 }
 
 impl Default for Route {
@@ -89,6 +92,7 @@ impl Default for Route {
             mode: RouteMode::Stereo,
             trim_db: 0.0,
             balance: 0,
+            muted: false,
         }
     }
 }
@@ -102,7 +106,11 @@ impl Route {
     /// Linear gain of left and right. A balance only turns one side down, in a
     /// straight line to silence at its end.
     pub fn gains(self) -> [f32; 2] {
-        let trim = db_to_gain(self.trim_db);
+        let trim = if self.muted {
+            0.0
+        } else {
+            db_to_gain(self.trim_db)
+        };
         let balance = f32::from(self.balance) / f32::from(MAX_BALANCE);
         [
             trim * (1.0 - balance.max(0.0)),
@@ -125,15 +133,17 @@ impl Route {
             | u64::from(trim.cast_unsigned()) << 32
             | u64::from(balance.cast_unsigned()) << 48
             | (self.mode as u64) << 56
+            | u64::from(self.muted) << 63
     }
 
     fn unpack(word: u64) -> Self {
-        let mode = (word >> 56) as usize;
+        let mode = (word >> 56) as usize & 0x7f;
         Self {
             channels: [word as u16, (word >> 16) as u16],
             trim_db: f32::from(((word >> 32) as u16).cast_signed()) / 100.0,
             balance: ((word >> 48) as u8).cast_signed(),
             mode: RouteMode::ALL.get(mode).copied().unwrap_or_default(),
+            muted: word >> 63 != 0,
         }
     }
 }

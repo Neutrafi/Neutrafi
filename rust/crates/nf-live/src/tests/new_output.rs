@@ -34,6 +34,7 @@ fn two_outputs() -> (LiveParams, LiveParams) {
         mode: RouteMode::Left,
         trim_db: -6.0,
         balance: 10,
+        muted: false,
     };
     (speakers, headphones)
 }

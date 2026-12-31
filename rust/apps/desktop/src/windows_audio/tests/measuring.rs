@@ -58,6 +58,7 @@ fn a_sweep_plays_without_routes_and_a_check_only_on_their_channels() {
         mode: RouteMode::Swap,
         trim_db: -6.0,
         balance: 10,
+        muted: false,
     };
     let routes = [OUT_A, OUT_B].map(|id| (id.to_string(), rear));
     let changed = state
