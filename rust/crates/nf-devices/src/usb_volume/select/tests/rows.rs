@@ -31,8 +31,15 @@ fn an_audient_device_never_gets_the_generic_feature_unit() {
         Ok(data.len())
     };
     let mut other = MockTransport::new((), answer);
-    assert!(super::resolve(0x1234, 0x7777, &uac1_descriptor(), &mut other).is_some());
+    assert!(super::resolve(0x1234, 0x7777, &uac1_descriptor(), &[], &mut other).is_some());
     let mut audient = MockTransport::new((), answer);
-    assert!(super::resolve(super::AUDIENT, 0x7777, &uac1_descriptor(), &mut audient).is_none());
+    assert!(super::resolve(
+        super::AUDIENT,
+        0x7777,
+        &uac1_descriptor(),
+        &[],
+        &mut audient
+    )
+    .is_none());
     assert!(audient.requests.is_empty());
 }

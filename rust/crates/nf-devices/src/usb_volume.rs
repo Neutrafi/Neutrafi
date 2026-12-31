@@ -10,6 +10,7 @@
 //! and read back after it. Write-only controls start at level 0 (silent) in
 //! each session, so the first change can only produce a quiet level.
 
+mod choice;
 mod control;
 mod descriptor;
 mod level;
@@ -53,8 +54,6 @@ pub const DEFAULT_MIN_RAW: i16 = -96 * 256;
 
 /// Upper bound on records walked in one configuration blob.
 const MAX_RECORDS: usize = 1024;
-/// External output terminal types (Speaker 0x0301 .. Loudspeaker, etc.).
-const EXTERNAL_OUTPUT_TERMINALS: std::ops::RangeInclusive<u16> = 0x0300..=0x03FF;
 /// USB-Streaming terminal: where playback enters the device.
 const USB_STREAMING_TERMINAL: u16 = 0x0101;
 

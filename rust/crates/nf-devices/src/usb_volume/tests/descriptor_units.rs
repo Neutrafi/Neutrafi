@@ -38,11 +38,14 @@ fn terminal_type_needs_six_bytes() {
 
 #[test]
 fn pinned_units_need_four_bytes_and_clip_sources_to_the_record() {
-    assert_eq!(pinned(&[3, 0x24, 0x04]), None);
-    assert_eq!(pinned(&[4, 0x24, 0x04, 8]), Some((8, vec![])));
+    assert_eq!(pinned(&[3, 0x24, 0x04], 4), None);
+    assert_eq!(pinned(&[4, 0x24, 0x04, 8], 4), Some((8, vec![])));
     // Two pins declared, one present: the sources that fit are kept.
-    assert_eq!(pinned(&[6, 0x24, 0x04, 8, 2, 1]), Some((8, vec![])));
-    assert_eq!(pinned(&[7, 0x24, 0x04, 8, 2, 1, 3]), Some((8, vec![1, 3])));
+    assert_eq!(pinned(&[6, 0x24, 0x04, 8, 2, 1], 4), Some((8, vec![])));
+    assert_eq!(
+        pinned(&[7, 0x24, 0x04, 8, 2, 1, 3], 4),
+        Some((8, vec![1, 3]))
+    );
 }
 
 #[test]

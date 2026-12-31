@@ -90,6 +90,7 @@ fn resolve(device: &AudioDevice, live: &mut Live) -> Result<Option<UsbVolumeCont
         usb.vendor_id,
         usb.product_id,
         &descriptor,
+        &stream_interfaces(&device.uid),
         live,
     ))
 }
@@ -103,6 +104,15 @@ fn location(uid: &str) -> Option<u32> {
         return None;
     }
     u32::from_str_radix(fields[fields.len() - 2], 16).ok()
+}
+
+/// The last field of a CoreAudio USB UID lists the streaming interfaces of the
+/// engine: `...:1124000:1,2` is interfaces 1 and 2.
+fn stream_interfaces(uid: &str) -> Vec<u8> {
+    let last = uid.rsplit(':').next().unwrap_or_default();
+    last.split(',')
+        .filter_map(|number| number.parse().ok())
+        .collect()
 }
 
 /// Matches only an attached device; anything else is no match.
@@ -261,6 +271,13 @@ mod tests {
             vendor_id: 0x2708,
             product_id: 0x0008,
         }
+    }
+
+    #[test]
+    fn uid_ends_in_the_stream_interfaces() {
+        let uid = "AppleUSBAudioEngine:Audient:Audient iD14:1124000:1,2";
+        assert_eq!(stream_interfaces(uid), [1, 2]);
+        assert!(stream_interfaces("built-in:output").is_empty());
     }
 
     #[test]

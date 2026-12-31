@@ -1,11 +1,9 @@
-use super::parse_topology;
+use super::descriptor::parse_functions;
 use super::scarlett2;
 use super::Scale;
 use super::Topology;
 use super::Transport;
 use super::UacNode;
-use super::Unit;
-use super::UnitKind;
 use super::UsbVolumeControl;
 use super::DEFAULT_MIN_RAW;
 use super::FU_VOLUME_SELECTOR;
@@ -82,22 +80,33 @@ pub(super) const MODELS: &[Model] = &[
 
 /// Chooses the control for a device. Order: the family named by VID:PID
 /// (with its descriptor checks and probes); else, but never for Audient, the
-/// first playback-path Feature Unit with a master volume; else the first with volume on
-/// channels 1 and 2. Probes are reads only. None means software volume.
+/// best Feature Unit of [`Topology::volume_units`] for the stream interfaces
+/// that the system plays to (`streams`, empty if unknown). Probes are reads
+/// only. None means software volume.
 pub fn resolve(
     vendor_id: u16,
     product_id: u16,
     descriptor: &[u8],
+    streams: &[u8],
     transport: &mut dyn Transport,
 ) -> Option<UsbVolumeControl> {
-    let topology = parse_topology(descriptor);
-    family_control(vendor_id, product_id, &topology, transport).or_else(|| {
+    let functions = parse_functions(descriptor);
+    family_control(vendor_id, product_id, &functions[0], transport).or_else(|| {
         // On iD models the search can land on Feature Unit 0x0c, which ignores
         // the left channel of a pair, so the balance would shift.
         if vendor_id == AUDIENT {
             return None;
         }
-        feature_unit_control(&topology, transport)
+        // Only the audio function that owns the playing stream, if one does.
+        let plays = |topology: &Topology| {
+            let mut links = topology.stream_links.iter();
+            links.any(|(interface, _)| streams.contains(interface))
+        };
+        let known = functions.iter().any(plays);
+        functions
+            .iter()
+            .filter(|topology| !known || plays(topology))
+            .find_map(|topology| feature_unit_control(topology, streams, transport))
     })
 }
 
@@ -188,30 +197,13 @@ pub fn family_control(
 
 pub(super) fn feature_unit_control(
     topology: &Topology,
+    streams: &[u8],
     transport: &mut dyn Transport,
 ) -> Option<UsbVolumeControl> {
-    let path = topology.playback_path();
-    let mut features: Vec<&Unit> = topology
-        .units
-        .iter()
-        .filter(|unit| unit.kind == UnitKind::Feature && path.contains(&unit.id))
-        .collect();
-    features.sort_by_key(|unit| unit.id);
-    let masters = features
-        .iter()
-        .filter(|unit| unit.master_volume)
-        .map(|unit| (unit.id, vec![0]));
-    let pairs = features
-        .iter()
-        .filter(|unit| {
-            !unit.master_volume
-                && unit.channel_volumes.contains(&1)
-                && unit.channel_volumes.contains(&2)
-        })
-        .map(|unit| (unit.id, vec![1, 2]));
-    masters
-        .chain(pairs)
-        .find_map(|(entity, channels): (u8, Vec<u8>)| {
+    topology
+        .volume_units(streams)
+        .into_iter()
+        .find_map(|(entity, channels)| {
             let mut node = UacNode {
                 entity,
                 selector: FU_VOLUME_SELECTOR,

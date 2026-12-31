@@ -125,7 +125,7 @@ fn selection_table_matches_each_family() {
     ];
     for (vid, pid, blob, want) in cases {
         let mut transport = write_only();
-        let got = match resolve(*vid, *pid, blob, &mut transport) {
+        let got = match resolve(*vid, *pid, blob, &[], &mut transport) {
             Some(UsbVolumeControl::Uac(node)) => format!(
                 "Uac({:02x}/{:02x} {:?} {})",
                 node.entity,
@@ -151,7 +151,7 @@ fn selection_table_matches_each_family() {
     }
     // Scarlett2 without a vendor interface, Gen4 FCP and Solo/2i2: no Scarlett2 control.
     for pid in [0x8215_u16, 0x821b, 0x8211, 0x8210] {
-        let control = resolve(0x1235, pid, &uac1_descriptor(), &mut write_only());
+        let control = resolve(0x1235, pid, &uac1_descriptor(), &[], &mut write_only());
         assert!(
             !matches!(control, Some(UsbVolumeControl::Scarlett2(_))),
             "{pid:04x}"
@@ -164,19 +164,19 @@ fn audient_unconfirmed_models_need_a_get_cur_answer() {
     let blob = id14_descriptor();
     // iD4 (unconfirmed): node answers -> vendor node.
     let mut answers = uac(Some(-100), None);
-    let control = resolve(0x2708, 0x0003, &blob, &mut answers);
+    let control = resolve(0x2708, 0x0003, &blob, &[], &mut answers);
     assert_eq!(uac_control(&control).entity, 0x36);
     assert_eq!(answers.requests[0].w_index, 0x3600);
     // Node silent -> nothing: no Audient gets the generic Feature Unit.
     let mut silent = MockTransport::new(Uac::default(), |_, _, _| Err(stall()));
-    assert!(resolve(0x2708, 0x0003, &blob, &mut silent).is_none());
+    assert!(resolve(0x2708, 0x0003, &blob, &[], &mut silent).is_none());
     // Confirmed models resolve without any transfer.
     let mut none = write_only();
-    assert!(resolve(0x2708, 0x0008, &blob, &mut none).is_some());
+    assert!(resolve(0x2708, 0x0008, &blob, &[], &mut none).is_some());
     assert!(none.requests.is_empty());
     // Descriptor without entity 0x36 never gets the vendor node.
     let mut playable = uac(Some(0), Some((-10240, 0)));
-    assert!(resolve(0x2708, 0x0008, &uac1_descriptor(), &mut playable).is_none());
+    assert!(resolve(0x2708, 0x0008, &uac1_descriptor(), &[], &mut playable).is_none());
 }
 
 /// UAC2 AC interface with FU 0x0a (channels 1 and 2 volume, no master)
@@ -201,7 +201,7 @@ fn evo_4_uses_fu_0a_channels_1_and_2_over_minus_96_db() {
     let fu = topology.unit(0x0a).unwrap();
     assert_eq!(fu.channel_volumes, vec![1, 2]);
     assert!(!fu.master_volume);
-    let control = resolve(0x2708, 0x0006, &evo_descriptor(), &mut write_only());
+    let control = resolve(0x2708, 0x0006, &evo_descriptor(), &[], &mut write_only());
     let node = uac_control(&control);
     assert_eq!((node.entity, node.interface, node.uac2), (0x0a, 0, true));
     assert_eq!(node.channels, vec![1, 2]);
@@ -217,17 +217,17 @@ fn evo_4_uses_fu_0a_channels_1_and_2_over_minus_96_db() {
     // EVO 8 (unconfirmed): enabled only when GET_CUR on ch 1 answers.
     let mut answers = uac(Some(-2560), None);
     assert!(matches!(
-        resolve(0x2708, 0x0007, &evo_descriptor(), &mut answers),
+        resolve(0x2708, 0x0007, &evo_descriptor(), &[], &mut answers),
         Some(UsbVolumeControl::Uac(_))
     ));
     let mut silent = uac(None, None);
-    assert!(resolve(0x2708, 0x0007, &evo_descriptor(), &mut silent).is_none());
+    assert!(resolve(0x2708, 0x0007, &evo_descriptor(), &[], &mut silent).is_none());
 }
 
 #[test]
 fn generic_master_fu_uses_uac1_min_max() {
     let mut transport = uac(Some(-2560), Some((-10240, 512)));
-    let control = resolve(0x1234, 0x5678, &uac1_descriptor(), &mut transport);
+    let control = resolve(0x1234, 0x5678, &uac1_descriptor(), &[], &mut transport);
     let node = uac_control(&control);
     assert_eq!((node.entity, node.channels.as_slice()), (7, &[0_u8][..]));
     assert!(!node.uac2);
@@ -246,9 +246,9 @@ fn generic_master_fu_uses_uac1_min_max() {
 #[test]
 fn generic_per_channel_fu_reads_range_on_channel_1() {
     let mut transport = uac(Some(-512), Some((-12800, 0)));
-    let control = resolve(0x1234, 0x5678, &id14_descriptor(), &mut transport);
+    let control = resolve(0x1234, 0x5678, &id14_descriptor(), &[], &mut transport);
     let node = uac_control(&control);
-    assert_eq!((node.entity, node.channels.clone()), (12, vec![1, 2]));
+    assert_eq!((node.entity, node.channels.clone()), (12, vec![1, 2, 3, 4]));
     assert_eq!(transport.requests[0].w_value, 0x0201);
     assert_eq!(transport.requests[0].b_request, 0x02);
     assert_eq!(
@@ -263,7 +263,7 @@ fn generic_per_channel_fu_reads_range_on_channel_1() {
 #[test]
 fn generic_fu_without_range_needs_get_cur_and_defaults_to_minus_96() {
     let mut transport = uac(Some(-512), None);
-    let control = resolve(0x1234, 0x5678, &id14_descriptor(), &mut transport);
+    let control = resolve(0x1234, 0x5678, &id14_descriptor(), &[], &mut transport);
     assert_eq!(
         uac_control(&control).scale,
         Scale::Decibel {
@@ -271,8 +271,22 @@ fn generic_fu_without_range_needs_get_cur_and_defaults_to_minus_96() {
             max: 0
         }
     );
-    assert!(resolve(0x1234, 0x5678, &id14_descriptor(), &mut uac(None, None)).is_none());
-    assert!(resolve(0x1234, 0x5678, &uac1_descriptor(), &mut uac(None, None)).is_none());
+    assert!(resolve(
+        0x1234,
+        0x5678,
+        &id14_descriptor(),
+        &[],
+        &mut uac(None, None)
+    )
+    .is_none());
+    assert!(resolve(
+        0x1234,
+        0x5678,
+        &uac1_descriptor(),
+        &[],
+        &mut uac(None, None)
+    )
+    .is_none());
 }
 
 fn per_channel_session() -> ControlSession {

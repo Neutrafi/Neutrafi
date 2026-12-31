@@ -37,10 +37,10 @@ pub(super) fn id14_descriptor() -> Vec<u8> {
         vec![13, 0x24, 0x02, 2, 0x02, 0x01, 0, 1, 2, 0x03, 0x00, 0, 0],
         vec![13, 0x24, 0x04, 60, 2, 1, 2, 0, 0, 2, 0x03, 0x00, 0],
         vec![
-            14, 0x24, 0x09, 55, 1, 60, 0x02, 0x00, 2, 0x03, 0x00, 1, 0, 0,
+            16, 0x24, 0x09, 55, 0x02, 0x00, 1, 60, 2, 0x03, 0, 0, 0, 0, 0, 0,
         ],
         vec![
-            14, 0x24, 0x09, 54, 1, 55, 0x01, 0x00, 2, 0x03, 0x00, 1, 0, 0,
+            16, 0x24, 0x09, 54, 0x01, 0x00, 1, 55, 2, 0x03, 0, 0, 0, 0, 0, 0,
         ],
         vec![
             26, 0x24, 0x06, 12, 54, 0, 0, 0, 0, 0x0C, 0, 0, 0, 0x0C, 0, 0, 0, 0x0C, 0, 0, 0, 0x0C,
@@ -218,7 +218,7 @@ pub(super) fn uac2_topology_finds_units_and_feature_volumes() {
     assert!(fu10.channel_volumes.is_empty());
 
     let xu54 = topology.units.iter().find(|u| u.id == 54).unwrap();
-    assert_eq!(xu54.kind, UnitKind::Other);
+    assert_eq!(xu54.kind, UnitKind::Extension);
     assert_eq!(xu54.sources, vec![55]);
 }
 
@@ -231,7 +231,7 @@ pub(super) fn terminals_and_pinned_units_are_classified() {
     assert_eq!(find(20).kind, UnitKind::Output);
     assert_eq!(find(20).terminal_type, Some(0x0301));
     assert_eq!(find(20).sources, vec![10]);
-    assert_eq!(find(60).kind, UnitKind::Other);
+    assert_eq!(find(60).kind, UnitKind::Mixer);
     assert_eq!(find(60).sources, vec![1, 2]);
 }
 
@@ -340,3 +340,5 @@ pub(super) fn vendor_interface_is_first_class_ff_altsetting_0() {
 
 mod descriptor_units;
 mod level_edges;
+mod real_descriptors;
+mod real_devices;
