@@ -10,6 +10,7 @@ use ashpd::zbus::{connection, Connection, Message, MessageStream};
 use futures_channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
 use futures_util::StreamExt;
 use std::collections::{BTreeMap, HashMap};
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -52,7 +53,8 @@ impl Bus {
         };
         let bus = Self { folder, daemon };
         for _ in 0..100 {
-            if bus.folder.join("bus").exists() {
+            // The socket file is there a moment before the daemon listens on it.
+            if UnixStream::connect(bus.folder.join("bus")).is_ok() {
                 return Some(bus);
             }
             std::thread::sleep(Duration::from_millis(50));
