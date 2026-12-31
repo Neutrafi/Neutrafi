@@ -40,8 +40,13 @@ pub(crate) enum SyncCommand {
     },
     /// Sign this computer out. Everything stays here and in the account.
     ///
-    /// Starts Neutrafi hidden in the tray if it is not running.
+    /// Stops if the recovery key was not saved, because signing out removes
+    /// the key from this computer. Starts Neutrafi hidden in the tray if it is
+    /// not running.
     SignOut {
+        /// Sign out although the recovery key was not saved.
+        #[arg(long)]
+        without_recovery_key: bool,
         /// Print JSON.
         #[arg(long)]
         json: bool,
@@ -54,7 +59,7 @@ impl SyncCommand {
             Self::Status { json }
             | Self::Now { json }
             | Self::SignIn { json, .. }
-            | Self::SignOut { json } => *json,
+            | Self::SignOut { json, .. } => *json,
         }
     }
 
@@ -71,11 +76,21 @@ impl SyncCommand {
                 Ok(state) => emit(Ok(state), json, |state| Ok(plain(state))),
                 Err(error) => emit_error(&error, json),
             },
-            Self::SignOut { .. } => done(
-                Action::SyncSignOut,
-                json,
-                "This computer is signed out. Everything stays here and in the account.",
-            ),
+            Self::SignOut {
+                without_recovery_key,
+                ..
+            } => {
+                if !without_recovery_key {
+                    if let Err(error) = status(true).and_then(|state| may_sign_out(&state)) {
+                        return emit_error(&error, json);
+                    }
+                }
+                done(
+                    Action::SyncSignOut,
+                    json,
+                    "This computer is signed out. Everything stays here and in the account.",
+                )
+            }
         }
     }
 }
@@ -114,6 +129,19 @@ pub(super) fn after_sign_in(state: &Value) -> Option<Result<(), CliError>> {
         None => return Some(Ok(())),
     };
     Some(Err(CliError::new("sync.sign_in_failed", problem)))
+}
+
+/// The key goes with the sign-out. While nobody saved it, it may be the only one.
+pub(super) fn may_sign_out(state: &Value) -> Result<(), CliError> {
+    let phase = &state["phase"];
+    let opens = phase["kind"] == "on" && phase["status"]["kind"] != "key_changed";
+    if opens && state["recoveryKeySaved"] == false {
+        return Err(CliError::new(
+            "sync.key_not_saved",
+            "The recovery key was not saved, and signing out removes the key from this computer. Unless another computer of yours has it, nobody can open the account again. Save the key first (in Neutrafi: Settings > Sync > Recovery key), or sign out anyway with `neutrafi sync sign-out --without-recovery-key`.",
+        ));
+    }
+    Ok(())
 }
 
 /// The state of rust/ui/src/lib/syncApi.ts in a few lines.

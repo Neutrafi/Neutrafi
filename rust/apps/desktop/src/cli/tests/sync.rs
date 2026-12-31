@@ -1,4 +1,4 @@
-use super::super::sync::{after_sign_in, plain};
+use super::super::sync::{after_sign_in, may_sign_out, plain};
 use super::parse;
 use serde_json::{json, Value};
 
@@ -74,4 +74,26 @@ fn a_sign_in_waits_until_it_is_clear_how_it_ended() {
     );
     let locked = json!({ "phase": { "kind": "locked" }, "terminalSignIn": null });
     assert!(after_sign_in(&locked).expect("over").is_ok());
+}
+
+#[test]
+fn a_sign_out_stops_while_the_only_key_may_be_here() {
+    let flag = ["neutrafi", "sync", "sign-out", "--without-recovery-key"];
+    assert!(parse(&flag).is_ok());
+    let mut state = on(json!({ "kind": "up_to_date", "syncedAtMs": 1 }));
+    state["recoveryKeySaved"] = json!(false);
+    let error = may_sign_out(&state).unwrap_err();
+    assert_eq!(error.code, "sync.key_not_saved");
+    assert!(error.message.contains("--without-recovery-key"));
+    state["recoveryKeySaved"] = json!(true);
+    assert!(may_sign_out(&state).is_ok());
+    // A key that opens nothing is no loss.
+    for mut state in [
+        on(json!({ "kind": "key_changed" })),
+        json!({ "phase": { "kind": "locked" } }),
+        json!({ "phase": { "kind": "off" } }),
+    ] {
+        state["recoveryKeySaved"] = json!(false);
+        assert!(may_sign_out(&state).is_ok(), "{state}");
+    }
 }

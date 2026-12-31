@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { AccessibleDialog } from '@/components/apps/AccessibleDialog'
 import { Name, Problem, Text, useAction, WaitButton } from '@/components/sync/SyncParts'
+import { openSyncDialog } from '@/components/sync/syncUi'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useHostPermissions } from '@/hooks/useHostPermissions'
@@ -76,6 +77,15 @@ export function SignOutDialog({ state, onClose }: { state: SyncState; onClose: (
   const { phase, unsynced } = state
   const word = computerWord(useHostPermissions()?.platform)
   const away = phase.kind === 'on' && ['offline', 'server_unreachable'].includes(phase.status.kind)
+  // The key goes with the sign-out. One that the account does not use any more opens nothing.
+  const losesKey =
+    !state.recoveryKeySaved && phase.kind === 'on' && phase.status.kind !== 'key_changed'
+  // Only a computer that has synced has a name here, so it had the key.
+  const others = state.computers.flatMap((other) => (!other.this && other.name ? [other.name] : []))
+  const showKey = () => {
+    onClose()
+    openSyncDialog({ kind: 'recovery_key', first: false })
+  }
   return (
     <Confirm
       title="Sign out on this computer?"
@@ -86,9 +96,29 @@ export function SignOutDialog({ state, onClose }: { state: SyncState; onClose: (
       onClose={onClose}
     >
       <Text>
-        Everything stays on this computer and in your account. Changes you make here no longer reach
-        your other computers.
+        Everything stays on this computer{losesKey ? '' : ' and in your account'}. Changes you make
+        here no longer reach your other computers.
       </Text>
+      {losesKey && (
+        <>
+          <p className="nf-note text-foreground" data-tone="warning">
+            <span className="min-w-0">
+              You have not saved the recovery key, and signing out removes the key from this {word}.{' '}
+              {others.length === 0 ? (
+                `No other computer that syncs can let this ${word} in again, so nobody could open your account after that.`
+              ) : (
+                <>
+                  <Name>{listNames(others)}</Name> can let this {word} in again, as long as{' '}
+                  {others.length === 1 ? 'it is' : 'one of them is'} still signed in.
+                </>
+              )}
+            </span>
+          </p>
+          <Button size="sm" variant="secondary" className="self-start" onClick={showKey}>
+            Show or save the key…
+          </Button>
+        </>
+      )}
       {unsynced > 0 && (
         <p className="nf-note text-foreground" data-tone="warning">
           {unsynced === 1

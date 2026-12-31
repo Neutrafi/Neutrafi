@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { patchMockSync } from '@/lib/mock'
+import { mockSyncComputers } from '@/lib/mock/syncStates'
 import { openSyncSettings, resetSync } from '@/test/sync'
 
 beforeEach(resetSync)
@@ -124,6 +125,44 @@ describe('Settings › Sync, on', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out.')
     await user.click(within(dialog).getByRole('button', { name: 'Sign out' }))
     expect(await button('Use your own server…')).toBeInTheDocument()
+  })
+
+  it('says before signing out that the only key goes, and offers to save it first', async () => {
+    const { user, commands } = await openSyncSettings('key-not-saved')
+    await user.click(await button('Sign out'))
+    let dialog = await screen.findByRole('dialog', { name: 'Sign out on this computer?' })
+    expect(dialog).toHaveTextContent('You have not saved the recovery key')
+    expect(dialog).toHaveTextContent(/can let this \w+ in again, as long as it is still signed in/)
+    expect(dialog).not.toHaveTextContent('and in your account')
+    await user.click(within(dialog).getByRole('button', { name: 'Show or save the key…' }))
+    const key = await screen.findByRole('dialog', { name: 'Recovery key' })
+    expect(commands.calls('sync_sign_out')).toEqual([])
+    await user.click(await within(key).findByTestId('recovery-key'))
+    await user.click(within(key).getByRole('button', { name: 'Done' }))
+    await user.click(await button('Sign out'))
+    dialog = await screen.findByRole('dialog', { name: 'Sign out on this computer?' })
+    expect(dialog).toHaveTextContent('and in your account')
+    expect(dialog).not.toHaveTextContent('recovery key')
+  })
+
+  it('says that nobody can open the account when no other computer has the key', async () => {
+    const { user, commands } = await openSyncSettings('key-not-saved')
+    await screen.findByTestId('sync-status')
+    act(() => patchMockSync({ computers: [mockSyncComputers().here] }))
+    await user.click(await button('Sign out'))
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out on this computer?' })
+    expect(dialog).toHaveTextContent('nobody could open your account after that')
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out' }))
+    expect(commands.calls('sync_sign_out')).toHaveLength(1)
+  })
+
+  it('does not warn about a key that opens nothing any more', async () => {
+    const { user } = await openSyncSettings('key-changed')
+    await screen.findByTestId('sync-status')
+    act(() => patchMockSync({ recoveryKeySaved: false }))
+    await user.click(await button('Sign out'))
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out on this computer?' })
+    expect(dialog).not.toHaveTextContent('recovery key')
   })
 
   it('says that ducking syncs with the app settings', async () => {
