@@ -149,6 +149,13 @@ describe('PopoverPage', () => {
     expect(screen.getByTestId('status-badge')).toHaveTextContent('Not running')
   })
 
+  it('marks the Escape that hides it as handled, or WebKitGTK loses the next key', () => {
+    render(<PopoverPage />)
+    // fireEvent returns false for an event that was handled.
+    expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(false)
+    expect(fireEvent.keyDown(window, { key: 'a' })).toBe(true)
+  })
+
   it('switches tabs with the arrow, Home and End keys, like the app tabs', () => {
     render(<PopoverPage />)
     const sound = screen.getByRole('tab', { name: 'Sound' })

@@ -61,6 +61,9 @@ export function PopoverPage() {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return
       if (document.querySelector('[aria-expanded="true"], [role="dialog"]')) return
+      // WebKitGTK passes an unhandled key on to the window. That window is hidden
+      // by then, and WebKit loses the first key press of the next opening.
+      event.preventDefault()
       void hidePopover()
     }
     window.addEventListener('keydown', onKeyDown)
